@@ -1,6 +1,6 @@
 /* 设计令牌：唯一配色与尺度来源，改这里，不要改组件 */
 :root{
-  --bg:#0d1014; --surface:#131820; --surface-2:#1a2029; --surface-3:#222a35;
+  --bg:#0d1014; --surface:#131820; --rail:var(--surface); --surface-2:#1a2029; --surface-3:#222a35;
   --line:#262e3a; --line-soft:rgba(255,255,255,.055); --line-strong:#333e4d;
   --text:#dfe5ec; --text-2:#8b96a5; --text-3:#5e6875;
   --accent:#2fb39a; --info:#6fa8dc; --warn:#c99a4e; --danger:#d2655f;
@@ -107,6 +107,24 @@ html[data-skin="fluent"][data-theme="light"]{
   --shadow-2:0 8px 16px rgba(0,0,0,.12);
   --shadow-3:0 16px 32px rgba(0,0,0,.16);
 }
+
+/* HIG 深色直接用设计稿 hig.html 的中性灰阶：窗体 #1b1b1d、会话栏 #202024、
+   面板 #242428、抬起层 #2c2c31。之前那套蓝黑底和设计稿不是同一个色系。 */
+html[data-skin="hig"][data-theme="dark"]{
+  --bg:#1b1b1d; --surface:#242428; --rail:#202024;
+  --surface-2:#2c2c31; --surface-3:#35353b;
+  --line:#313136; --line-soft:rgba(255,255,255,.055); --line-strong:#404046;
+  --text:#ececef; --text-2:#a3a3ab; --text-3:#75757e;
+  --term-bg:#242428; --term-fg:#ececef; --term-selection:#3a3a40;
+  --ansi-black:#2c2c31; --ansi-red:#d9736c; --ansi-green:#2fb39a; --ansi-yellow:#d8a35a;
+  --ansi-blue:#8fc9ee; --ansi-magenta:#b39ad6; --ansi-cyan:#62c2cf; --ansi-white:#ececef;
+  --mark-body:#16323a; --mark-line:#3f7a84;
+  --overlay:rgba(8,8,10,.62);
+  --shadow-1:0 6px 20px rgba(0,0,0,.28);
+  --shadow-2:0 14px 32px rgba(0,0,0,.38);
+  --shadow-3:0 24px 64px rgba(0,0,0,.45);
+}
+
 
 html[data-density="compact"]{ --row:24px; }
 /* 密度第三档「宽松」：只改 --row 一处，所有行高元素（标题条、文件栏、文件行、传输行）跟着走。

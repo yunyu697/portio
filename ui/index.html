@@ -27,7 +27,7 @@
 
   /* ---------- 标题栏 ---------- */
   .titlebar{display:flex;align-items:center;gap:8px;padding-left:12px;padding-right:0;
-            background:var(--surface);border-bottom:1px solid var(--line-strong);height:var(--titlebar)}
+            background:var(--bg);border-bottom:1px solid var(--line-strong);height:var(--titlebar)}
   .titlebar .brand{display:flex;align-items:center;gap:8px;font-weight:600;letter-spacing:-.01em;
                    padding-right:10px;border-right:1px solid var(--line);height:100%}
   .titlebar .brand img,.titlebar .brand .mark{width:18px;height:18px;flex:none;display:block}
@@ -73,7 +73,7 @@
   .main > .sidebar{grid-column:1}
   .main > .stage{grid-column:3}
   .main > #gutter-v{grid-column:2}
-  .sidebar{background:var(--surface);overflow:auto;min-width:0}
+  .sidebar{background:var(--rail);overflow:auto;min-width:0}
   .sidebar h2{margin:0;padding:0 12px;display:flex;align-items:center;gap:8px;height:var(--row);
               font-size:var(--fs-11);letter-spacing:.08em;color:var(--text-3);
               border-bottom:1px solid var(--line)}
@@ -120,7 +120,7 @@
 
   .stage{display:grid;grid-template-rows:1fr var(--drawer);overflow:hidden;min-width:0;min-height:0;
          position:relative}
-  .split{display:grid;grid-template-columns:minmax(360px,var(--split, 50%)) 0 minmax(340px,1fr);
+  .split{display:grid;grid-template-columns:minmax(360px,calc(var(--split, 50%) - 5px)) 10px minmax(340px,1fr);
          overflow:hidden;min-width:0;min-height:0;position:relative}
   /* 文件面板整体折叠：终端铺满，右缘只留一条把手，箭头指着"还能拉出来"。
      与会话栏折叠（.main.collapsed）同一套做法，别另起一套视觉。 */
@@ -176,7 +176,7 @@
   .drawer.collapsed .drawer-body{display:none}
   .drawer.collapsed{border-radius:0}
 
-  .statusbar{display:flex;align-items:center;gap:16px;padding:0 12px;background:var(--surface);
+  .statusbar{display:flex;align-items:center;gap:16px;padding:0 12px;background:var(--bg);
              border-top:1px solid var(--line-strong);font-size:var(--fs-11);color:var(--text-3)}
   .statusbar .state{display:flex;align-items:center;gap:8px;color:var(--text-2)}
   .statusbar .state i{width:8px;height:8px;border-radius:50%;background:var(--text-3)}
@@ -233,18 +233,18 @@
   .fp-block{background:var(--surface);display:flex;flex-direction:column;min-height:0;--fp-cols:16px minmax(0,1fr) 68px 64px 80px;
             border-radius:var(--r-8);overflow:hidden}
   .fp-bar{display:flex;align-items:center;gap:4px;overflow:hidden;padding:0 8px;height:var(--row);
-          border-bottom:1px solid var(--line);background:var(--surface-2)}
+          border-bottom:1px solid var(--line);background:var(--surface)}
   .fp-bar b{font-size:var(--fs-11);color:var(--text-3);font-weight:600;letter-spacing:.02em}
   .fp-break{display:none}
   .fp-path{flex:1;min-width:0;width:0;background:transparent;border:none;outline:none;color:var(--text-2);
-           font-family:var(--mono);font-size:var(--fs-12)}
+           font-family:var(--mono);font-size:var(--fs-11)}
   .fp-path:focus{color:var(--text)}
   /* 路径做成面包屑：段可点即跳，点空白处才切成输入态。平时就是一条能点的路径，
      比一个只能盲打的输入框更像导航（WinSCP / Finder 的地址栏都是这么做的）。 */
   .fp-where{flex:1;min-width:0;display:flex;align-items:center;overflow:hidden;height:100%}
   .fp-where .fp-path{flex:1}
   .fp-crumbs{display:none;align-items:center;min-width:0;overflow:hidden;white-space:nowrap;
-             font-family:var(--mono);font-size:var(--fs-12)}
+             font-family:var(--mono);font-size:var(--fs-11)}
   .fp-where:not(.editing) .fp-path{display:none}
   .fp-where:not(.editing) .fp-crumbs{display:flex}
   .fp-crumb{background:none;border:none;margin:0;padding:0 2px;color:var(--text-3);cursor:pointer;
@@ -264,7 +264,7 @@
           fill:none;stroke-linecap:round;stroke-linejoin:round}
   .fp-list{flex:1;min-height:0;overflow:auto;padding:2px 0}
   .fp-row{display:grid;grid-template-columns:var(--fp-cols);align-items:center;gap:4px;
-          height:var(--row);padding:0 8px;cursor:default;font-size:var(--fs-12)}
+          height:26px;padding:0 8px;cursor:default;font-size:11.5px}
   .fp-row.has-perm{grid-template-columns:var(--fp-cols)}
   /* 权限列可以关掉：关掉时整条轨道收走（不是把单元格留空），名字列吃掉那 68px。
      只换列，不动行高——密度那一档的规矩在这里一样适用。 */
@@ -278,7 +278,7 @@
   .fp-row.dir .ico{color:var(--info)}
   .fp-row .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .fp-row.dir .nm{color:var(--info)}
-  .fp-row .sz,.fp-row .tm{color:var(--text-3);font-size:var(--fs-11);text-align:right;
+  .fp-row .sz,.fp-row .tm{color:var(--text-3);font-size:10px;text-align:right;white-space:nowrap;
           font-variant-numeric:tabular-nums}
   .fp-row .pm{color:var(--text-3);font-size:var(--fs-11);font-family:var(--mono);white-space:nowrap}
     .fp-list .hint{padding:12px}
@@ -302,7 +302,7 @@
   /* 双栏的 360 / 340 最小宽是给宽窗口的；再窄下去整体会横着溢出去，
      右半截被裁掉。这里让两栏按比例分，不保底。 */
   @media (max-width:1040px){
-    .split{grid-template-columns:minmax(0,var(--split,50%)) 0 minmax(0,1fr)}
+    .split{grid-template-columns:minmax(0,calc(var(--split,50%) - 5px)) 10px minmax(0,1fr)}
   }
   .fp-filter:focus{border-color:var(--accent-line);color:var(--text)}
 
@@ -774,11 +774,11 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
      HIG / Fluent 2 共用同一套信息架构，只换控件形态：
      顶栏 = 品牌 + 会话页签 + 连接状态 + 新建连接；会话栏 = 236/56 图标坞；
      终端与文件并排，各自有面板头；文件内部远端/本机左右两列。 */
-  :root{--shell-title:40px;--shell-status:26px}
+  :root{--shell-title:52px;--shell-status:26px}
   html[data-skin="fluent"]{--shell-title:40px;--shell-status:28px}
   body{grid-template-rows:var(--shell-title) minmax(0,1fr) var(--shell-status)}
   .titlebar{height:var(--shell-title);padding:0 14px;gap:14px;
-    background:var(--surface);border-bottom:1px solid var(--line)}
+    background:var(--bg);border-bottom:1px solid var(--line)}
   .titlebar .brand{height:auto;padding-right:0;border-right:0;gap:7px;font-size:15px;font-weight:600}
   .titlebar .brand .mark{width:18px;height:18px}
   .tabs{flex:0 1 auto;height:auto;padding:2px;gap:2px;border-radius:8px;
@@ -808,7 +808,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   body .main.collapsed #gutter-v{display:none}
 
   .sidebar{display:flex;flex-direction:column;min-width:0;min-height:0;
-    padding:10px 10px 8px;background:var(--surface);overflow-y:auto;overflow-x:hidden}
+    padding:10px 10px 8px;background:var(--rail);overflow-y:auto;overflow-x:hidden}
   .rail-head{display:flex;align-items:center;gap:6px;padding:0 2px 8px;flex:none}
   .rail-new-main{width:100%;min-height:30px;margin:0 0 8px;gap:6px;flex:none}
   .rail-new-main svg{width:14px;height:14px;display:block;stroke:currentColor;fill:none;
@@ -855,7 +855,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   .main.collapsed .sess-row .dot{position:absolute;right:5px;bottom:5px;width:5px;height:5px;margin:0}
 
   .stage{display:grid;grid-template-rows:34px minmax(0,1fr);
-    min-width:0;min-height:0;padding:8px 12px 0;overflow:hidden}
+    min-width:0;min-height:0;padding:10px 12px 8px;overflow:hidden;background:var(--bg)}
   .stage-bar{display:flex;align-items:center;gap:10px;min-width:0;padding:0 2px 8px}
   .mode-seg{display:flex;flex:none;padding:2px;gap:2px;border-radius:7px;
     background:color-mix(in srgb,var(--text) 5%,transparent);border:1px solid transparent}
@@ -877,12 +877,14 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
     stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   .ghost[hidden]{display:none!important}
 
-  .split{display:grid;grid-template-columns:minmax(300px,var(--split,50%)) 0 minmax(300px,1fr);
+  .split{display:grid;grid-template-columns:minmax(300px,calc(var(--split,50%) - 5px)) 10px minmax(300px,1fr);
     grid-template-rows:minmax(0,1fr);min-height:0;gap:0}
   body .split > .pane.term,body .split > .pane.files,body .split > #gutter-split{grid-row:1}
-  body .split > .pane.term{grid-column:1;border-right:1px solid var(--line)}
-  body .split > .pane.files{grid-column:3;border-left:1px solid var(--line)}
-  body .split > #gutter-split{grid-column:2}
+  body .split > .pane.term{grid-column:1;border-right:0}
+  body .split > .pane.files{grid-column:3;border-left:0}
+  body .split > #gutter-split{grid-column:2;width:10px;margin-left:0;justify-self:stretch}
+  body .split > #gutter-split::before{left:50%;transform:translateX(-50%)}
+  body .split > #gutter-split::after{left:50%;transform:translateX(-50%)}
   .split.flip > .pane.term{grid-column:3;border-right:0;border-left:1px solid var(--line)}
   .split.flip > .pane.files{grid-column:1;border-left:0;border-right:1px solid var(--line)}
   .split.fold-anim{transition:grid-template-columns .18s ease}
@@ -906,8 +908,8 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   .split.flip.files-folded > .pane.files{grid-column:1;border-left:0;border-right:1px solid var(--line)}
   .split.flip.files-folded > .pane.term{grid-column:3;border-right:0;border-left:0}
 
-  .pane-head{height:34px;padding:0 10px;gap:8px;border-bottom:1px solid var(--line);background:var(--surface)}
-  body .pane{border-radius:8px 8px 0 0;overflow:hidden}
+  .pane-head{height:34px;padding:0 10px;gap:8px;border-bottom:1px solid var(--line);background:linear-gradient(rgba(255,255,255,.02),rgba(255,255,255,.02)),var(--surface)}
+  body .pane{border:1px solid var(--line);border-radius:12px;overflow:hidden}
   .pane-head .label{font-size:11px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .pane-head .label b{color:var(--text);font-weight:600}
   .pane-head .path{font-size:10px;color:var(--text-3);min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -966,7 +968,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
     .fp-block[data-side="remote"]{border-bottom:1px solid var(--line)}
   }
 
-  .statusbar{height:var(--shell-status);padding:0 12px;gap:14px;background:var(--surface);
+  .statusbar{height:var(--shell-status);padding:0 12px;gap:14px;background:var(--bg);
     border-top:1px solid var(--line)}
   .statusbar .right{gap:12px;align-items:center}
   .status-gear{width:22px;height:22px;display:grid;place-items:center;border:0;border-radius:4px;

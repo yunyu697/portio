@@ -929,6 +929,14 @@ const PREF = {
   // 抽屉的最小高度就是一行标题条：收起时只剩「传输队列 0」这一行
   drawer: { key: "portio.drawer", min: 28, max: 360 },
 };
+// 设计稿 hig.html 的基线是终端/文件各半；早先落盘的 32% 是旧布局留下的，
+// 这里只迁移一次，之后用户自己拖的比例照常记忆。
+try {
+  if (!localStorage.getItem("portio.layout.split50")) {
+    localStorage.setItem(PREF.split.key, "0.5000");
+    localStorage.setItem("portio.layout.split50", "1");
+  }
+} catch (e) {}
 const DEFAULT_DRAWER = 172;
 
 function readNum(key, fallback) {
