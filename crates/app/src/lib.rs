@@ -194,6 +194,8 @@ pub fn run() {
             sessions::sftp_remove,
             sessions::sftp_rename,
             sessions::local_rename,
+        sessions::local_mkdir,
+        sessions::local_remove,
             updater::open_external
         ])
         .setup(|app| {

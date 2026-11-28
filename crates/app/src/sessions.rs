@@ -551,6 +551,25 @@ pub fn local_rename(from: String, to: String) -> Result<(), String> {
     std::fs::rename(&from, &to).map_err(|e| format!("重命名本地文件失败：{e}"))
 }
 
+/// 本地建目录。本地栏原来只能看，连个"新建文件夹"都没有——远端有、本地没有，
+/// 一边能改一边不能改，用起来就会一直觉得这面板是摆设。
+#[tauri::command]
+pub fn local_mkdir(path: String) -> Result<(), String> {
+    std::fs::create_dir_all(&path).map_err(|e| format!("建本地目录失败：{e}"))
+}
+
+/// 本地删除。目录走 `remove_dir_all`，文件走 `remove_file`；
+/// 这里不做回收站——用户自己的规矩是删除就是删除。
+#[tauri::command]
+pub fn local_remove(path: String, is_dir: bool) -> Result<(), String> {
+    let res = if is_dir {
+        std::fs::remove_dir_all(&path)
+    } else {
+        std::fs::remove_file(&path)
+    };
+    res.map_err(|e| format!("删除本地这一项失败：{e}"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

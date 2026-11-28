@@ -217,7 +217,7 @@
 
   /* ---------- 文件双栏 ---------- */
   .fp{flex:1;min-height:0;display:grid;grid-template-rows:1fr 1fr;gap:1px;background:var(--line-strong)}
-  .fp-block{background:var(--surface);display:flex;flex-direction:column;min-height:0;
+  .fp-block{background:var(--surface);display:flex;flex-direction:column;min-height:0;--fp-cols:16px minmax(0,1fr) 68px 64px 80px;
             border-radius:var(--r-8);overflow:hidden}
   .fp-bar{display:flex;align-items:center;gap:4px;overflow:hidden;padding:0 8px;height:var(--row);
           border-bottom:1px solid var(--line);background:var(--surface-2)}
@@ -234,12 +234,12 @@
   .fp-btn svg{display:block;width:16px;height:16px;stroke:currentColor;stroke-width:1.5;
           fill:none;stroke-linecap:round;stroke-linejoin:round}
   .fp-list{flex:1;min-height:0;overflow:auto;padding:2px 0}
-  .fp-row{display:grid;grid-template-columns:16px minmax(0,1fr) 64px 80px;align-items:center;gap:4px;
+  .fp-row{display:grid;grid-template-columns:var(--fp-cols);align-items:center;gap:4px;
           height:var(--row);padding:0 8px;cursor:default;font-size:var(--fs-12)}
-  .fp-row.has-perm{grid-template-columns:16px minmax(0,1fr) 68px 64px 80px}
+  .fp-row.has-perm{grid-template-columns:var(--fp-cols)}
   /* 权限列可以关掉：关掉时整条轨道收走（不是把单元格留空），名字列吃掉那 68px。
      只换列，不动行高——密度那一档的规矩在这里一样适用。 */
-  html[data-perm="hide"] .fp-row.has-perm{grid-template-columns:16px minmax(0,1fr) 64px 80px}
+  html[data-perm="hide"] .fp-block[data-side="remote"]{--fp-cols:16px minmax(0,1fr) 64px 80px}
   html[data-perm="hide"] .fp-row .pm{display:none}
   .fp-row:hover{background:var(--surface-2)}
   .fp-row.sel{background:var(--accent-soft);box-shadow:inset 2px 0 0 var(--accent)}
@@ -252,7 +252,25 @@
   .fp-row .sz,.fp-row .tm{color:var(--text-3);font-size:var(--fs-11);text-align:right;
           font-variant-numeric:tabular-nums}
   .fp-row .pm{color:var(--text-3);font-size:var(--fs-11);font-family:var(--mono);white-space:nowrap}
-  .fp-list .hint{padding:12px}
+    .fp-list .hint{padding:12px}
+  /* 本地栏没有权限列：整条轨道短一格，跟上面的列头同一个变量，改一处两边一起改 */
+  .fp-block[data-side="local"]{--fp-cols:16px minmax(0,1fr) 64px 80px}
+  /* 列头跟行共用同一套网格轨道（--fp-cols），点列名就按那一列排序 */
+  .fp-head{display:grid;grid-template-columns:var(--fp-cols);align-items:center;gap:4px;
+          height:calc(var(--row) - 2px);padding:0 8px;position:sticky;top:0;z-index:2;
+          background:var(--surface);border-bottom:1px solid var(--line);
+          font-size:var(--fs-11);color:var(--text-3);letter-spacing:.02em}
+  .fp-head button{background:none;border:none;padding:0;margin:0;height:100%;color:inherit;
+          font:inherit;text-align:left;cursor:pointer;overflow:hidden;text-overflow:ellipsis;
+          white-space:nowrap}
+  .fp-head button:hover{color:var(--text)}
+  .fp-head button:focus-visible{outline:none;box-shadow:0 0 0 2px var(--accent-ring)}
+  .fp-head .sz,.fp-head .tm,.fp-head .tm button{text-align:right}
+  .fp-head [data-sort].on{color:var(--accent)}
+  .fp-filter{flex:none;width:76px;background:transparent;border:1px solid transparent;
+          border-radius:var(--r-4);color:var(--text-2);font-size:var(--fs-11);
+          padding:0 4px;height:calc(var(--ctl) - 4px);outline:none;min-width:0}
+  .fp-filter:focus{border-color:var(--accent-line);color:var(--text)}
 
   /* 选中后的动作条：只有选了东西才出现，贴在本块底部；空选时不占一行，也不常驻按钮。
      多选是这一栏真正能干活的前提——一次只传一个文件，74 个文件的目录等于没法用。 */
@@ -617,7 +635,7 @@
         <rect x="11.2" y="16.1" width="4.2" height="1.5" rx=".75" fill="var(--mark-accent)" opacity=".5"/>
         <rect x="15.4" y="11.3" width="3.6" height="1.4" rx=".7" fill="var(--mark-accent)"/>
       </svg>
-      <b data-tauri-drag-region>Portio</b><span class="ver" data-tauri-drag-region>1.1.1-RC7</span>
+      <b data-tauri-drag-region>Portio</b><span class="ver" data-tauri-drag-region>1.1.1-RC8</span>
     </div>
     <!-- 标签条本身就是标题栏里最大的一片空白，之前没挂 drag 区域，
          于是整条中间地段都点不动窗口。挂上后：空白处可拖、可双击最大化，标签项照常点击。 -->
@@ -710,9 +728,19 @@
                 <button class="fp-btn" id="remote-up" title="上一级" aria-label="上一级"><svg viewBox="0 0 16 16"><path d="M4 10l4-4 4 4"/></svg></button>
                 <button class="fp-btn" id="remote-refresh" title="刷新" aria-label="刷新"><svg viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5V6h-3.5"/></svg></button>
                 <button class="fp-btn" id="remote-mkdir" title="新建目录" aria-label="新建目录"><svg viewBox="0 0 16 16"><path d="M8 4v8M4 8h8"/></svg></button>
+                <input class="fp-filter" id="remote-filter" placeholder="过滤" spellcheck="false" aria-label="过滤远端列表">
                 <button class="fp-btn" id="remote-opts" title="列表设置：排序 / 隐藏点文件" aria-label="列表设置"><svg viewBox="0 0 16 16"><path d="M3 5h10M5 8h6M7 11h2"/></svg></button>
               </div>
-              <div class="fp-list" id="remote-list" tabindex="0"><span class="hint">连上主机后显示远端目录。</span></div>
+              <div class="fp-list" id="remote-list" tabindex="0">
+                <div class="fp-head" data-side="remote">
+                  <span class="ico"></span>
+                  <button type="button" class="nm" data-sort="name">名称</button>
+                  <span class="pm">权限</span>
+                  <button type="button" class="sz" data-sort="size">大小</button>
+                  <button type="button" class="tm" data-sort="time">修改时间</button>
+                </div>
+                <span class="hint">连上主机后显示远端目录。</span>
+              </div>
               <div class="fp-sel" id="remote-sel" hidden>
                 <span class="n">已选 <b>0</b> 项</span>
                 <button type="button" id="remote-download">下载到本地</button>
@@ -726,9 +754,19 @@
                 <input class="fp-path" id="local-path" spellcheck="false" value="">
                 <button class="fp-btn" id="local-up" title="上一级" aria-label="上一级"><svg viewBox="0 0 16 16"><path d="M4 10l4-4 4 4"/></svg></button>
                 <button class="fp-btn" id="local-refresh" title="刷新" aria-label="刷新"><svg viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5V6h-3.5"/></svg></button>
+                <input class="fp-filter" id="local-filter" placeholder="过滤" spellcheck="false" aria-label="过滤本地列表">
+                <button class="fp-btn" id="local-mkdir" title="新建目录" aria-label="新建目录"><svg viewBox="0 0 16 16"><path d="M8 4v8M4 8h8"/></svg></button>
                 <button class="fp-btn" id="local-opts" title="列表设置：排序 / 隐藏点文件" aria-label="列表设置"><svg viewBox="0 0 16 16"><path d="M3 5h10M5 8h6M7 11h2"/></svg></button>
               </div>
-              <div class="fp-list" id="local-list" tabindex="0"><span class="hint">正在读取本地目录…</span></div>
+              <div class="fp-list" id="local-list" tabindex="0">
+                <div class="fp-head" data-side="local">
+                  <span class="ico"></span>
+                  <button type="button" class="nm" data-sort="name">名称</button>
+                  <button type="button" class="sz" data-sort="size">大小</button>
+                  <button type="button" class="tm" data-sort="time">修改时间</button>
+                </div>
+                <span class="hint">正在读取本地目录…</span>
+              </div>
               <div class="fp-sel" id="local-sel" hidden>
                 <span class="n">已选 <b>0</b> 项</span>
                 <button type="button" id="local-upload">上传到远端</button>

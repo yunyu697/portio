@@ -2961,6 +2961,9 @@ const anchor = { remote: null, local: null };
 // 每栏最近一次从后端拿到的完整条目（含被「点文件」过滤掉的那些），
 // 批量动作要按这里取，不能按屏幕上的行取。
 const viewItems = { remote: [], local: [] };
+// 每栏的过滤词只活在这一次打开里：它是"找东西"的手边工具，不该跨会话记着。
+// 过滤只看 list 里已经拿到的名字，不另外跑一遍后端——打一个字发一次请求，慢又吵。
+const filterQ = { remote: "", local: "" };
 
 function selectionBar(side) {
   return document.getElementById(`${side}-sel`);
@@ -3019,12 +3022,31 @@ function openEntry(it, side) {
   else uploadFile(it);
 }
 
+function paintHeads() {
+  for (const btn of document.querySelectorAll(".fp-head [data-sort]")) {
+    btn.classList.toggle("on", view.sort === btn.dataset.sort);
+  }
+}
+
 function renderList(el, items, side) {
   viewItems[side] = items;
-  const rows = arrange(items);
+  const q = (filterQ[side] || "").trim().toLowerCase();
+  let rows = arrange(items);
+  if (q) rows = rows.filter((it) => it.name.toLowerCase().includes(q));
+  // 列头住在滚动容器里，重画时先摘下来再挂回去——它跟行同一套网格，位置才不会被滚动条挤歪
+  const head = el.querySelector(".fp-head");
   el.innerHTML = "";
+  if (head) el.appendChild(head);
   if (!rows.length) {
-    el.innerHTML = `<span class="hint">${items.length ? "以点开头的项都藏起来了：列表设置里可以显示" : "空目录"}</span>`;
+    const hintText = q
+      ? `没有匹配「${filterQ[side].trim()}」的项`
+      : items.length
+        ? "以点开头的项都藏起来了：列表设置里可以显示"
+        : "空目录";
+    const hint = document.createElement("span");
+    hint.className = "hint";
+    hint.textContent = hintText;
+    el.appendChild(hint);
     paintSel(el, side);
     return;
   }
@@ -3076,7 +3098,7 @@ function rowMenu(ev, it, side, el) {
         label: many ? `删除选中的 ${sel[side].size} 项` : "删除",
         danger: true,
         hint: it.is_dir ? "目录" : "文件",
-        run: () => (many ? removeSelection() : removeRemote(it)),
+        run: () => (many ? removeSelection("remote") : removeRemote(it)),
       },
       { sep: true },
       { label: "复制路径", run: () => copyText(it.path) },
@@ -3088,6 +3110,14 @@ function rowMenu(ev, it, side, el) {
       { label: "进入目录", disabled: !it.is_dir, run: () => loadLocal(it.path) },
       { sep: true },
       { label: "重命名", run: () => renameLocal(it) },
+      { label: "新建文件夹", run: () => newLocalDir() },
+      {
+        label: many ? `删除选中的 ${sel[side].size} 项` : "删除",
+        danger: true,
+        hint: it.is_dir ? "目录" : "文件",
+        run: () => (many ? removeSelection("local") : removeLocal(it)),
+      },
+      { sep: true },
       { label: "复制路径", run: () => copyText(it.path) },
       { label: "刷新列表", run: () => loadLocal(localPath) },
     ]);
@@ -3397,11 +3427,31 @@ async function newRemoteDir() {
   }
 }
 
+async function newLocalDir(preset) {
+  const name = preset || window.prompt("新目录名（建在当前本地目录下）");
+  if (!name) return;
+  const ok = await call("local_mkdir", { path: winJoin(localPath, name) });
+  if (ok !== null) {
+    toast(`已建目录 ${name}`);
+    loadLocal(localPath);
+  }
+}
+
+async function removeLocal(item) {
+  const what = item.is_dir ? "目录" : "文件";
+  if (!window.confirm(`删除${what} ${item.path}？此操作不可撤销。`)) return;
+  const ok = await call("local_remove", { path: item.path, isDir: item.is_dir });
+  if (ok !== null) {
+    toast(`已删除 ${item.name}`);
+    loadLocal(localPath);
+  }
+}
+
 async function removeRemote(item) {
   if (sessionId === null) return;
   const what = item.is_dir ? "目录" : "文件";
   if (!window.confirm(`删除${what} ${item.path}？此操作不可撤销。`)) return;
-  const ok = await call("sftp_remove", { id: sessionId, path: item.path, is_dir: item.is_dir });
+  const ok = await call("sftp_remove", { id: sessionId, path: item.path, isDir: item.is_dir });
   if (ok !== null) {
     toast(`已删除 ${item.name}`);
     loadRemote(remotePath);
@@ -3409,20 +3459,23 @@ async function removeRemote(item) {
 }
 
 // 多选时一次删一串：逐条走同一个命令，最后统一刷新一次，别每删一条重画一遍列表。
-async function removeSelection() {
-  if (sessionId === null) return toast("先连一台主机");
-  const picks = pickedItems("remote");
+async function removeSelection(side = "remote") {
+  if (side === "remote" && sessionId === null) return toast("先连一台主机");
+  const picks = pickedItems(side);
   if (!picks.length) return;
   const what = picks.length === 1 ? `${picks[0].is_dir ? "目录" : "文件"} ${picks[0].path}` : `${picks.length} 项`;
   if (!window.confirm(`删除${what}？此操作不可撤销。`)) return;
   let all = true;
   for (const it of picks) {
-    const ok = await call("sftp_remove", { id: sessionId, path: it.path, is_dir: it.is_dir });
+    const ok = side === "remote"
+      ? await call("sftp_remove", { id: sessionId, path: it.path, isDir: it.is_dir })
+      : await call("local_remove", { path: it.path, isDir: it.is_dir });
     if (ok === null) all = false;
   }
-  sel.remote.clear();
+  sel[side].clear();
   if (all) toast(picks.length > 1 ? `已删除 ${picks.length} 项` : `已删除 ${nameOf(picks[0].path)}`);
-  await loadRemote(remotePath);
+  if (side === "remote") await loadRemote(remotePath);
+  else await loadLocal(localPath);
 }
 
 // 重命名只改同一目录内的名字；改名后如果撞名，服务端会直接报错，这里不替它兜底
@@ -3469,10 +3522,39 @@ localPathEl.addEventListener("keydown", (e) => {
   if (e.key === "Enter") loadLocal(localPathEl.value.trim());
 });
 document.getElementById("remote-mkdir").addEventListener("click", () => newRemoteDir());
+document.getElementById("local-mkdir").addEventListener("click", () => newLocalDir());
+
+// 过滤框：就地过滤已经拿到的条目，Esc 清空。每栏一个，互不干扰。
+for (const side of ["remote", "local"]) {
+  const box = document.getElementById(`${side}-filter`);
+  const repaintSide = () =>
+    renderList(side === "remote" ? remoteListEl : localListEl, viewItems[side], side);
+  box.addEventListener("input", () => { filterQ[side] = box.value; repaintSide(); });
+  box.addEventListener("keydown", (ev) => {
+    if (ev.key !== "Escape") return;
+    ev.preventDefault();
+    box.value = "";
+    filterQ[side] = "";
+    repaintSide();
+  });
+}
+
+// 点列名排序：同一个排序口径，列头上也给一个入口，省得每次去翻列表设置。
+for (const btn of document.querySelectorAll(".fp-head [data-sort]")) {
+  btn.addEventListener("click", () => {
+    view.sort = btn.dataset.sort;
+    saveView();
+    paintHeads();
+    renderList(remoteListEl, viewItems.remote, "remote");
+    renderList(localListEl, viewItems.local, "local");
+  });
+}
+paintHeads();
 
 function openViewMenu(ev) {
   ev.preventDefault();
   const repaint = () => {
+    paintHeads();
     renderList(remoteListEl, viewItems.remote, "remote");
     renderList(localListEl, viewItems.local, "local");
   };
@@ -3520,14 +3602,15 @@ function bindListKeys(el, side) {
       if (picks.length === 1) openEntry(picks[0], side);
       return;
     }
-    if (key === "Delete" && side === "remote" && picks.length) {
+    if (key === "Delete" && picks.length) {
       ev.preventDefault();
-      removeSelection();
+      removeSelection(side);
       return;
     }
-    if (key === "F2" && side === "remote" && picks.length === 1) {
+    if (key === "F2" && picks.length === 1) {
       ev.preventDefault();
-      renameRemote(picks[0]);
+      if (side === "remote") renameRemote(picks[0]);
+      else renameLocal(picks[0]);
       return;
     }
     if (key === "F5") {
@@ -3608,6 +3691,10 @@ if (location.hash === "#files-test") {
           calls.push({ cmd, args });
           return null;
         }
+        if (cmd === "local_mkdir" || cmd === "local_remove") {
+          calls.push({ cmd, args });
+          return null;
+        }
         throw new Error(`未预期的命令 ${cmd}`);
       };
       sessionId = 7;
@@ -3680,9 +3767,40 @@ if (location.hash === "#files-test") {
       await uploadEntries([{ local: "C:\\tmp\\a.txt", name: "a.txt" }]);
       ok(calls.length === 1, `同意后应传一条：${calls.length}`);
 
+      // ⑧ 列头跟行共用同一套网格；过滤框就地收窄列表，Esc 清空还原
+      const headEl = document.querySelector('.fp-head[data-side="remote"]');
+      const rowEl = remoteListEl.querySelector(".fp-row");
+      ok(!!headEl, "远端块应有列头");
+      ok(
+        headEl && rowEl &&
+          getComputedStyle(headEl).gridTemplateColumns ===
+            getComputedStyle(rowEl).gridTemplateColumns,
+        "列头应与行共用同一网格"
+      );
+      const filterBox = document.getElementById("remote-filter");
+      const beforeCount = remoteListEl.querySelectorAll(".fp-row").length;
+      filterBox.value = "a.t";
+      filterBox.dispatchEvent(new Event("input", { bubbles: true }));
+      const narrowed = remoteListEl.querySelectorAll(".fp-row").length;
+      ok(narrowed > 0 && narrowed < beforeCount, `过滤「a.t」应收窄列表：${beforeCount} → ${narrowed}`);
+      filterBox.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      ok(
+        remoteListEl.querySelectorAll(".fp-row").length === beforeCount && filterBox.value === "",
+        `Esc 应清空过滤并还原列表：${remoteListEl.querySelectorAll(".fp-row").length}/${beforeCount}`
+      );
+
+      // ⑨ 本地栏也能建目录、能删：这两个原来只有远端有，本地栏等于只能看
+      calls.length = 0;
+      await newLocalDir("newdir");
+      ok(calls.some((c) => c.cmd === "local_mkdir"), `本地新建应下发 local_mkdir：${calls.map((c) => c.cmd)}`);
+      calls.length = 0;
+      await removeLocal({ path: "C:\\tmp\\b.txt", name: "b.txt", is_dir: false });
+      ok(calls.some((c) => c.cmd === "local_remove"), `本地删除应下发 local_remove：${calls.map((c) => c.cmd)}`);
+
       seen.mode = chip.textContent;
       seen.pick = sel.remote.size;
       seen.ups = ups.length;
+      seen.filter = `${beforeCount}->${narrowed}`;
     } catch (err) {
       fails.push(`核文件面板时抛了异常：${err && err.message ? err.message : err}`);
     } finally {
