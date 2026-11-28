@@ -1012,23 +1012,80 @@ document.getElementById("gutter-v").addEventListener("click", () => {
 // 双击把手收起、单击贴边把手还原，另留 Ctrl+Alt+F 与右键菜单入口）
 const FFOLD_KEY = "portio.filesFolded";
 let filesFolded = localStorage.getItem(FFOLD_KEY) === "1";
+let filesPeek = false; // 从坞临时拉开：点外面 / 失焦 / Esc 自动收回
+let filesAnimTimer = 0;
+let filesFitTimer = 0;
 // 同样拆成"只改界面"与"改界面 + 落盘"两半，启动时的强行展开/收起不许改记忆态
-function setFilesFoldUI(folded) {
-  filesFolded = folded;
-  splitEl.classList.toggle("files-folded", folded);
+function syncFilesFoldUI() {
+  const collapsed = filesFolded && !filesPeek;
+  const wasCollapsed = splitEl.classList.contains("files-folded");
+  splitEl.classList.toggle("files-folded", collapsed);
+  // 只给"折叠 / 展开"这一下加过渡；拖分隔条时不能带缓动，否则手跟不住
+  splitEl.classList.add("fold-anim");
+  clearTimeout(filesAnimTimer);
+  filesAnimTimer = setTimeout(() => splitEl.classList.remove("fold-anim"), 220);
+  // 过渡结束后的宽度才是最终宽度，终端列数要等它落定再 fit 一次，不能只按下一帧量
+  if (wasCollapsed !== collapsed) {
+    clearTimeout(filesFitTimer);
+    filesFitTimer = setTimeout(() => fitQuietly(), 240);
+  }
   // 折叠态右缘把手的提示语要跟着变：这时候它不是"拖比例"，是"点一下拉回来"
   const gut = document.getElementById("gutter-split");
-  if (gut) gut.title = folded ? "点击展开文件面板" : "拖动调整终端与文件面板比例";
+  if (gut) gut.title = collapsed ? "点击展开文件面板" : "拖动调整终端与文件面板比例";
+  const dock = document.getElementById("btn-files-dock");
+  if (dock) {
+    dock.setAttribute("aria-expanded", String(!collapsed));
+    dock.title = "展开文件面板 · 离开后自动收起";
+  }
+  const fold = document.getElementById("btn-files-fold");
+  if (fold) fold.setAttribute("aria-expanded", String(!collapsed));
   // 终端宽度变了，等一帧让网格落定再量，否则列数按旧宽度算
   requestAnimationFrame(() => fitQuietly());
+}
+function setFilesFoldUI(folded) {
+  filesFolded = folded;
+  filesPeek = false;
+  syncFilesFoldUI();
 }
 function applyFilesFold(folded) {
   setFilesFoldUI(folded);
   localStorage.setItem(FFOLD_KEY, folded ? "1" : "0");
 }
+function endFilesPeek() {
+  if (!filesPeek) return;
+  filesPeek = false;
+  syncFilesFoldUI();
+}
+function openFilesPeek() {
+  if (!filesFolded) return;
+  filesPeek = true;
+  syncFilesFoldUI();
+  requestAnimationFrame(() => {
+    const list = document.getElementById("local-list");
+    (list || document.querySelector(".pane.files"))?.focus({ preventScroll: true });
+  });
+}
 function applyBootFiles() {
   setFilesFoldUI(bootFold(readBoot(BOOT_FILES_KEY), localStorage.getItem(FFOLD_KEY) === "1"));
 }
+
+// 坞拉开只是"看一眼"：点到栏外、焦点离开、Esc 都收回；拖分隔条时不收
+document.addEventListener("pointerdown", (ev) => {
+  if (!filesPeek) return;
+  if (document.querySelector(".pane.files")?.contains(ev.target) || ev.target.closest("#gutter-split")) return;
+  endFilesPeek();
+});
+splitEl.addEventListener("focusout", () => {
+  if (!filesPeek) return;
+  setTimeout(() => {
+    if (filesPeek && !document.querySelector(".pane.files")?.contains(document.activeElement)) endFilesPeek();
+  }, 0);
+});
+document.addEventListener("keydown", (ev) => {
+  if (ev.key !== "Escape" || !filesPeek) return;
+  if (document.querySelector(".modal.open")) return; // 弹窗先收弹窗，别抢它的 Esc
+  endFilesPeek();
+});
 
 // 折叠态：单击右缘把手把文件面板拉回来；展开态：双击把手把文件面板收起来
 // （与会话栏把手同一套手势，不再双击回 50% 比例）
@@ -1037,7 +1094,7 @@ document.getElementById("gutter-split").addEventListener("click", () => {
 });
 
 document.getElementById("gutter-split").addEventListener("pointerdown", dragWith("x", (ev) => {
-  if (filesFolded) return; // 折叠态的把手只用来展开，不调比例
+  if (filesFolded && !filesPeek) return; // 折叠态的把手只用来展开，不调比例
   const box = splitEl.getBoundingClientRect();
   const ratio = (ev.clientX - box.left) / box.width;
   applySplit(Math.min(PREF.split.max, Math.max(PREF.split.min, ratio)));
@@ -5311,9 +5368,9 @@ if (location.hash.includes("fold-test")) {
   const f = rows[1];
   const checks = [
     f.cls === true,
-    f.files === 0,
-    Math.abs(f.term - (f.split - 10)) <= 1,
-    f.gutter === 10,
+    f.files === 48, // 折叠态留 48px 坞，不是整块收成 0
+    Math.abs(f.term - (f.split - 48)) <= 1,
+    f.gutter === 0,
     f.arrow === "block",
     rows[2].cls === false && rows[2].files > 0,
   ];
@@ -7627,6 +7684,10 @@ if (location.hash === "#font-test") {
       b.setAttribute("aria-pressed", String(on));
     });
     if (swapBtn) swapBtn.hidden = mode !== "split";
+    if (mode !== "split" && filesPeek) {
+      filesPeek = false;
+      syncFilesFoldUI();
+    }
     if (save) localStorage.setItem(STAGE_KEY, mode);
     requestAnimationFrame(() => { try { fitQuietly(); } catch (e) {} });
   }
@@ -7652,7 +7713,7 @@ if (location.hash === "#font-test") {
     document.getElementById("btn-log-open")?.click();
   });
   filesFold?.addEventListener("click", () => applyFilesFold(true));
-  filesDock?.addEventListener("click", () => applyFilesFold(false));
+  filesDock?.addEventListener("click", openFilesPeek);
   document.getElementById("btn-files-refresh")?.addEventListener("click", () => {
     document.getElementById("remote-refresh")?.click();
   });
