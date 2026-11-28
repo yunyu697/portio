@@ -120,12 +120,22 @@ async function tryInvoke(cmd, args) {
 
 // ---------- 右键菜单 ----------
 const ctxMenu = document.getElementById("ctx-menu");
-function hideCtx() {
+let ctxReturnFocus = null;
+function hideCtx(restoreFocus = true) {
   ctxMenu.classList.remove("open");
   ctxMenu.innerHTML = "";
+  const el = ctxReturnFocus;
+  ctxReturnFocus = null;
+  if (restoreFocus && el && el.isConnected && !ctxMenu.contains(el)) {
+    try { el.focus({ preventScroll: true }); } catch (_) {}
+  }
 }
 // items: [{label, hint, run, disabled} | {sep:true}]
 function showCtx(x, y, items) {
+  const prior = document.activeElement;
+  if (prior instanceof HTMLElement && prior !== document.body && !ctxMenu.contains(prior)) {
+    ctxReturnFocus = prior;
+  }
   ctxMenu.innerHTML = "";
   for (const it of items) {
     if (it.sep) {
@@ -137,6 +147,7 @@ function showCtx(x, y, items) {
     const row = document.createElement("div");
     row.className = "ctx-item" + (it.disabled ? " dis" : "") + (it.danger ? " danger" : "");
     row.setAttribute("role", "menuitem");
+    row.tabIndex = -1;
     if (it.icon) {
       const ico = document.createElement("span");
       ico.className = "ico";
@@ -169,14 +180,39 @@ function showCtx(x, y, items) {
   const box = ctxMenu.getBoundingClientRect();
   ctxMenu.style.left = `${Math.max(6, Math.min(x, window.innerWidth - box.width - 8))}px`;
   ctxMenu.style.top = `${Math.max(6, Math.min(y, window.innerHeight - box.height - 8))}px`;
+  // 菜单要能只用键盘走：打开即落到第一项，上下键换项，Enter / Space 执行。
+  requestAnimationFrame(() => {
+    const first = ctxMenu.querySelector(".ctx-item:not(.dis)");
+    if (first && ctxMenu.classList.contains("open")) first.focus({ preventScroll: true });
+  });
 }
+ctxMenu.addEventListener("keydown", (e) => {
+  const items = [...ctxMenu.querySelectorAll(".ctx-item:not(.dis)")];
+  if (!items.length) return;
+  const at = items.indexOf(document.activeElement);
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    const step = e.key === "ArrowDown" ? 1 : -1;
+    items[(at + step + items.length) % items.length].focus();
+  } else if (e.key === "Home" || e.key === "End") {
+    e.preventDefault();
+    (e.key === "Home" ? items[0] : items[items.length - 1]).focus();
+  } else if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    if (at >= 0) items[at].click();
+  } else if (e.key === "Escape" || e.key === "Tab") {
+    e.preventDefault();
+    e.stopPropagation();
+    hideCtx();
+  }
+});
 document.addEventListener("mousedown", (e) => {
   if (!ctxMenu.contains(e.target)) hideCtx();
 });
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") hideCtx();
 });
-window.addEventListener("blur", hideCtx);
+window.addEventListener("blur", () => hideCtx(false));
 
 // ---------- 提示条 ----------
 const toastBox = document.getElementById("toast");
@@ -741,6 +777,7 @@ if (location.hash === "#font-demo" || location.hash === "#font-demo-light") {
   toggleSettings(true);
 }
 document.getElementById("btn-settings").addEventListener("click", () => toggleSettings());
+document.getElementById("btn-settings-top")?.addEventListener("click", () => toggleSettings());
 document.getElementById("btn-set-close").addEventListener("click", () => toggleSettings(false));
 settingsModal.addEventListener("click", (e) => {
   if (e.target === settingsModal) toggleSettings(false);
@@ -975,37 +1012,102 @@ function dragWith(axis, onMove) {
 // 会话栏折叠：收起后整块让给终端，只留一条把手；鼠标移上去箭头才亮
 const FOLD_KEY = "portio.sidebarFolded";
 let sidebarFolded = localStorage.getItem(FOLD_KEY) === "1";
+let sidebarPeek = false; // 从 56px 图标坞临时拉开：点内容、失焦、Esc 都收回
+let sidebarFitTimer = 0;
 // 只改界面，不落盘：启动时按「启动时」偏好强行展开/收起，不能借此改掉记忆态
+function syncSidebarFoldUI() {
+  const collapsed = sidebarFolded && !sidebarPeek;
+  const wasCollapsed = mainEl.classList.contains("collapsed");
+  mainEl.classList.toggle("collapsed", collapsed);
+  document.getElementById("gutter-v").classList.toggle("folded", collapsed);
+  root.style.setProperty("--sidebar", collapsed ? "0px" : `${Math.round(layoutWidth())}px`);
+  // 宽度过渡结束再 fit 一次，避免终端按中间宽度算列数
+  if (wasCollapsed !== collapsed) {
+    clearTimeout(sidebarFitTimer);
+    sidebarFitTimer = setTimeout(() => fitQuietly(), 240);
+  }
+  requestAnimationFrame(() => fitQuietly());
+}
 function setFoldUI(folded) {
   sidebarFolded = folded;
-  mainEl.classList.toggle("collapsed", folded);
-  document.getElementById("gutter-v").classList.toggle("folded", folded);
-  if (folded) {
-    root.style.setProperty("--sidebar", "0px");
-  } else {
-    setSidebarUI(layoutWidth());
-  }
-  // 折叠展开改变了终端可用宽度，布局稳定后再 fit 一次，否则列数不对
-  requestAnimationFrame(() => fitQuietly());
+  sidebarPeek = false;
+  syncSidebarFoldUI();
 }
 function applyFold(folded) {
   setFoldUI(folded);
   localStorage.setItem(FOLD_KEY, folded ? "1" : "0");
 }
+function openSidebarPeek() {
+  if (!sidebarFolded) return;
+  sidebarPeek = true;
+  syncSidebarFoldUI();
+  requestAnimationFrame(() => {
+    document.getElementById("btn-rail-toggle")?.focus({ preventScroll: true });
+  });
+}
+function endSidebarPeek() {
+  if (!sidebarPeek) return;
+  sidebarPeek = false;
+  syncSidebarFoldUI();
+}
+function dismissSidebar() {
+  // 只有折叠态临时拉开（peek）才自动收；手动展开是持久态，点外面 / 失焦 / Esc 都不动它
+  if (sidebarPeek) endSidebarPeek();
+}
 function applyBootSide() {
   setFoldUI(bootFold(readBoot(BOOT_SIDE_KEY), localStorage.getItem(FOLD_KEY) === "1"));
 }
 
+// 会话栏也和文件坞同一套：折叠态点栏身临时拉开，点会话就选并收回；
+// 点栏外、焦点离开、Esc 都收。展开态点空白不关，免得误触。
+const sidebarPane = document.querySelector(".sidebar");
+// 折叠态点会话图标只负责把栏拉开，不能顺手把那条会话打开；
+// 捕获阶段拦下，等栏展开后再点才执行选中。
+sidebarPane?.addEventListener("click", (ev) => {
+  if (!sidebarFolded || sidebarPeek) return;
+  if (!ev.target.closest(".sess-row")) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  openSidebarPeek();
+}, true);
+sidebarPane?.addEventListener("click", (ev) => {
+  if (!sidebarFolded || sidebarPeek) {
+    if ((sidebarPeek || !sidebarFolded) && ev.target.closest(".sess-row") && !ev.target.closest("button")) {
+      dismissSidebar();
+    }
+    return;
+  }
+  if (ev.target.closest("button,input,textarea,select,a")) return;
+  openSidebarPeek();
+});
+document.addEventListener("pointerdown", (ev) => {
+  if (ev.target.closest(".sidebar,#gutter-v")) return;
+  if (sidebarPeek) endSidebarPeek();
+});
+document.addEventListener("focusout", () => {
+  if (!sidebarPeek) return;
+  setTimeout(() => {
+    if (!sidebarPane.contains(document.activeElement)) endSidebarPeek();
+  }, 0);
+});
+document.addEventListener("keydown", (ev) => {
+  if (ev.key !== "Escape") return;
+  if (!sidebarPeek) return;
+  if (document.querySelector(".modal.open")) return;
+  endSidebarPeek();
+  document.getElementById("btn-rail-toggle")?.focus({ preventScroll: true });
+});
+
 document.getElementById("gutter-v").addEventListener("pointerdown", dragWith("x", (ev) => {
-  if (sidebarFolded) return; // 折叠态下的拖拽不调宽，交给 click 去展开
+  if (sidebarFolded && !sidebarPeek) return; // 折叠态下的拖拽不调宽，交给 click 去展开
   const left = mainEl.getBoundingClientRect().left;
   const px = Math.min(PREF.sidebar.max, Math.max(PREF.sidebar.min, ev.clientX - left));
   applySidebar(px);
 }));
 
-// 折叠态：单击把手展开；展开态：双击把手收起（拖拽不会误触发 dblclick）
+// 折叠态：单击把手展开（peek）；展开态：双击把手收起（拖拽不会误触发 dblclick）
 document.getElementById("gutter-v").addEventListener("click", () => {
-  if (sidebarFolded) applyFold(false);
+  if (sidebarFolded) openSidebarPeek();
 });
 
 // 文件面板折叠：整块收掉，终端铺满，右缘留一条把手（与会话栏折叠同一套做法：
@@ -1017,7 +1119,10 @@ let filesAnimTimer = 0;
 let filesFitTimer = 0;
 // 同样拆成"只改界面"与"改界面 + 落盘"两半，启动时的强行展开/收起不许改记忆态
 function syncFilesFoldUI() {
-  const collapsed = filesFolded && !filesPeek;
+  // 单终端 / 单文件没有第二块面板，折叠语义不存在；只在双栏里生效，
+  // 否则会把单文件压成 48px 坞、或在单终端右边留一条 48px 空列。
+  const isSplit = !splitEl.classList.contains("mode-term") && !splitEl.classList.contains("mode-files");
+  const collapsed = isSplit && filesFolded && !filesPeek;
   const wasCollapsed = splitEl.classList.contains("files-folded");
   splitEl.classList.toggle("files-folded", collapsed);
   // 只给"折叠 / 展开"这一下加过渡；拖分隔条时不能带缓动，否则手跟不住
@@ -1058,6 +1163,7 @@ function endFilesPeek() {
 }
 function openFilesPeek() {
   if (!filesFolded) return;
+  if (splitEl.classList.contains("mode-term") || splitEl.classList.contains("mode-files")) return;
   filesPeek = true;
   syncFilesFoldUI();
   requestAnimationFrame(() => {
@@ -3843,7 +3949,8 @@ function rowMenu(ev, it, side, el) {
 
 async function loadRemote(path) {
   if (sessionId === null) {
-    remoteListEl.innerHTML = '<span class="hint">先连一台主机，远端目录才会出现。</span>';
+    // 未连接就留空表，别让「未连接」占一行装成文件名。
+    remoteListEl.innerHTML = "";
     return;
   }
   // 这一处原来直连 bridge.invoke：路径打错、目录被删、权限不够时只剩一条没人看见的拒绝，
@@ -3936,7 +4043,11 @@ async function refreshFilesMode() {
 function syncTransferCount() {
   const num = document.querySelector(".drawer .num");
   if (num) num.textContent = String(transferRows.size);
+  // 没传输时队列整块收掉，别在文件面板底部留一条 96px 的空白和「传输 0」；
+  // 第一行进来时自动出现。
+  document.getElementById("drawer")?.classList.toggle("is-empty", transferRows.size === 0);
 }
+syncTransferCount();
 
 
 // 队列忙碌状态只影响那个「取消剩余」按钮：没在跑的时候点它不该有任何动作。
@@ -4466,7 +4577,12 @@ if (
 }
 
 // 本地目录不用等连接，界面一出来就能看
-loadLocal(localStorage.getItem("portio.localPath") || null);
+// 旧版可能把 Windows 8.3 短路径（TYLERZ~1）记在 localStorage 里，路径栏会很难看；
+// 遇到这种记忆值就丢掉，让后端重新给主目录长路径。
+const storedLocalPath = localStorage.getItem("portio.localPath");
+const storedLocalLooksShort = storedLocalPath && /[\\/][^\\/]*~[0-9]+[\\/]/.test(storedLocalPath);
+if (storedLocalLooksShort) localStorage.removeItem("portio.localPath");
+loadLocal((storedLocalLooksShort ? null : storedLocalPath) || null);
 initCmdbar();
 initHostkey();
 
@@ -5296,11 +5412,17 @@ for (const block of filesPaneEl.querySelectorAll(".fp-block")) {
             { label: "新建目录", hint: "在这个目录里建", run: () => newRemoteDir() },
             { sep: true },
             { label: "回到上一级", run: () => document.getElementById("remote-up").click() },
+            { sep: true },
+            { label: "列表设置：排序 / 隐藏点文件", run: () => openViewMenu(ev) },
           ]
         : [
             { label: "刷新本地目录", run: () => loadLocal(document.getElementById("local-path").value || "") },
+            { label: "选择本地目录…", run: () => document.getElementById("local-browse").click() },
+            { label: "新建目录", run: () => document.getElementById("local-mkdir").click() },
             { sep: true },
             { label: "回到上一级", run: () => document.getElementById("local-up").click() },
+            { sep: true },
+            { label: "列表设置：排序 / 隐藏点文件", run: () => openViewMenu(ev) },
           ];
     showCtx(ev.clientX, ev.clientY, items);
   });
@@ -5378,6 +5500,88 @@ if (location.hash.includes("fold-test")) {
   document.title = ok
     ? `FOLD-SELFTEST-OK ${JSON.stringify(rows)}`
     : `FOLD-SELFTEST-FAIL ${JSON.stringify(rows)}`;
+}
+
+// #rail-test：会话栏 56px 坞 -> 点开 -> 点内容 / 失焦 / Esc 收回
+if (location.hash.includes("rail-test")) {
+  (async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const rows = [];
+    const snap = (tag) => rows.push({
+      tag,
+      cls: mainEl.className,
+      w: Math.round(document.querySelector(".sidebar").getBoundingClientRect().width),
+      active: document.activeElement.id,
+    });
+    applyFold(true);
+    await wait(260);
+    snap("folded");
+    document.querySelector(".sidebar").click();
+    await wait(300);
+    snap("peek");
+    document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    await wait(300);
+    snap("outside");
+    document.querySelector(".sidebar").click();
+    await wait(300);
+    document.getElementById("btn-settings-top").focus();
+    await wait(300);
+    snap("focusout");
+    document.querySelector(".sidebar").click();
+    await wait(300);
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await wait(300);
+    snap("esc");
+    document.getElementById("btn-rail-toggle").click();
+    await wait(300);
+    document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    await wait(300);
+    snap("pin");
+    const checks = [
+      rows[0].w === 56,
+      rows[1].w > 56 && rows[1].active === "btn-rail-toggle",
+      rows[2].w === 56,
+      rows[3].w === 56,
+      rows[4].w === 56,
+      rows[5].w > 56 && rows[5].cls === "main",
+    ];
+    document.title = (checks.every(Boolean) ? "RAIL-SELFTEST-OK " : "RAIL-SELFTEST-FAIL ") + JSON.stringify(rows);
+    applyFold(false);
+  })();
+}
+
+// #mode-test：折叠文件后再切单终端 / 单文件，不允许留下 48px 空列或 48px 坞
+if (location.hash.includes("mode-test")) {
+  setTimeout(() => {
+    document.body.classList.add("dragging"); // 关过渡量终态
+    const w = (sel) => Math.round(document.querySelector(sel).getBoundingClientRect().width);
+    const rows = [];
+    const snap = (tag) => {
+      splitEl.classList.remove("fold-anim");
+      rows.push({
+        tag,
+        cls: splitEl.className,
+        split: w("#split"),
+        term: w(".pane.term"),
+        files: w(".pane.files"),
+        foldHidden: document.getElementById("btn-files-fold").hidden,
+      });
+    };
+    applyFilesFold(false);
+    applyFilesFold(true); // 先在双栏把文件面板收起
+    document.querySelector("[data-layout=term]").click();
+    snap("term");
+    document.querySelector("[data-layout=files]").click();
+    snap("files");
+    document.querySelector("[data-layout=split]").click();
+    snap("split");
+    const checks = [
+      !rows[0].cls.includes("files-folded") && rows[0].files === 0 && rows[0].term === rows[0].split && rows[0].foldHidden,
+      !rows[1].cls.includes("files-folded") && rows[1].term === 0 && rows[1].files === rows[1].split && rows[1].foldHidden,
+      rows[2].cls.includes("files-folded") && rows[2].files === 48,
+    ];
+    document.title = (checks.every(Boolean) ? "MODE-SELFTEST-OK " : "MODE-SELFTEST-FAIL ") + JSON.stringify(rows);
+  }, 300);
 }
 
 // #ctx-test：九处面板右键菜单的回归门禁。
@@ -7668,8 +7872,14 @@ if (location.hash === "#font-test") {
   railNew?.addEventListener("click", openNew);
 
   if (railToggle) {
-    const syncRailAria = () => railToggle.setAttribute("aria-expanded", String(!sidebarFolded));
-    railToggle.addEventListener("click", () => applyFold(!sidebarFolded));
+    const syncRailAria = () =>
+      railToggle.setAttribute("aria-expanded", String(!(sidebarFolded && !sidebarPeek)));
+    railToggle.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      // 这个按钮是「手动展开 / 收起」，点了就落盘：展开后保持展开，不参与点外面就收的 peek 逻辑
+      if (sidebarFolded || sidebarPeek) applyFold(false);
+      else applyFold(true);
+    });
     new MutationObserver(syncRailAria).observe(mainEl, { attributes: true, attributeFilter: ["class"] });
     syncRailAria();
   }
@@ -7678,16 +7888,17 @@ if (location.hash === "#font-test") {
     if (!["split", "term", "files"].includes(mode)) mode = "split";
     splitBox.classList.toggle("mode-term", mode === "term");
     splitBox.classList.toggle("mode-files", mode === "files");
+    document.body.classList.toggle("stage-term", mode === "term");
+    document.body.classList.toggle("stage-files", mode === "files");
     document.querySelectorAll(".mode-seg [data-layout]").forEach((b) => {
       const on = b.dataset.layout === mode;
       b.classList.toggle("on", on);
       b.setAttribute("aria-pressed", String(on));
     });
     if (swapBtn) swapBtn.hidden = mode !== "split";
-    if (mode !== "split" && filesPeek) {
-      filesPeek = false;
-      syncFilesFoldUI();
-    }
+    if (filesFold) filesFold.hidden = mode !== "split";
+    if (mode !== "split") filesPeek = false;
+    syncFilesFoldUI();
     if (save) localStorage.setItem(STAGE_KEY, mode);
     requestAnimationFrame(() => { try { fitQuietly(); } catch (e) {} });
   }
@@ -7713,7 +7924,15 @@ if (location.hash === "#font-test") {
     document.getElementById("btn-log-open")?.click();
   });
   filesFold?.addEventListener("click", () => applyFilesFold(true));
-  filesDock?.addEventListener("click", openFilesPeek);
+  filesDock?.addEventListener("click", (ev) => {
+    // 坞底部那枚 chevron 是「手动展开」，点了保持展开；点坞身才是临时 peek
+    if (ev.target.closest(".chev")) {
+      filesPeek = false;
+      applyFilesFold(false);
+      return;
+    }
+    openFilesPeek();
+  });
   document.getElementById("btn-files-refresh")?.addEventListener("click", () => {
     document.getElementById("remote-refresh")?.click();
   });

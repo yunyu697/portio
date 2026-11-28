@@ -299,16 +299,10 @@
   .fp-filter{flex:0 1 76px;width:auto;background:transparent;border:1px solid transparent;
           border-radius:var(--r-4);color:var(--text-2);font-size:var(--fs-11);
           padding:0 4px;height:calc(var(--ctl) - 4px);outline:none;min-width:0}
-  /* 窄窗口里文件面板只剩两百多像素：路径独占一行、按钮另起一行，
-     把「上一级 / 刷新 / 新建 / 过滤 / 列表设置」全都留在框内，不裁掉最右那颗。 */
+  /* 双栏的 360 / 340 最小宽是给宽窗口的；再窄下去整体会横着溢出去，
+     右半截被裁掉。这里让两栏按比例分，不保底。 */
   @media (max-width:1040px){
-    /* 双栏的 360 / 340 最小宽是给宽窗口的；再窄下去整体会横着溢出去，
-       右半截被裁掉。这里让两栏按比例分，不保底。 */
     .split{grid-template-columns:minmax(0,var(--split,50%)) 0 minmax(0,1fr)}
-    .fp-bar{flex-wrap:wrap;height:auto;padding:4px 8px;row-gap:2px}
-    .fp-break{display:block;flex:0 0 100%;height:0}
-    .fp-where{height:calc(var(--ctl) - 8px)}
-    .fp-filter{flex:0 1 76px}
   }
   .fp-filter:focus{border-color:var(--accent-line);color:var(--text)}
 
@@ -517,7 +511,7 @@
   .ctx.open{display:block}
   .ctx-item{display:flex;align-items:center;gap:8px;height:var(--ctl);padding:0 8px;
     border-radius:var(--r-4);font-size:var(--fs-12);color:var(--text-2);cursor:pointer;white-space:nowrap}
-  .ctx-item:hover{background:var(--surface-2);color:var(--text)}
+  .ctx-item:hover,.ctx-item:focus{background:var(--surface-2);color:var(--text)}
   .ctx-item:active{background:var(--surface-3)}
   .ctx-item.dis{color:var(--text-3);cursor:default}
   .ctx-item.danger{color:var(--danger)}
@@ -780,8 +774,8 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
      HIG / Fluent 2 共用同一套信息架构，只换控件形态：
      顶栏 = 品牌 + 会话页签 + 连接状态 + 新建连接；会话栏 = 236/56 图标坞；
      终端与文件并排，各自有面板头；文件内部远端/本机左右两列。 */
-  :root{--shell-title:52px;--shell-status:26px}
-  html[data-skin="fluent"]{--shell-title:48px;--shell-status:28px}
+  :root{--shell-title:40px;--shell-status:26px}
+  html[data-skin="fluent"]{--shell-title:40px;--shell-status:28px}
   body{grid-template-rows:var(--shell-title) minmax(0,1fr) var(--shell-status)}
   .titlebar{height:var(--shell-title);padding:0 14px;gap:14px;
     background:var(--surface);border-bottom:1px solid var(--line)}
@@ -795,6 +789,8 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
     color:var(--text);box-shadow:none;font-weight:500}
   .tab .x{margin-left:2px}
   .bar-right{display:flex;align-items:center;gap:10px;margin-left:auto;flex:none}
+  .tl-gear{width:26px;height:24px;padding:0;border-radius:6px;flex:none}
+  .tl-gear svg{width:14px;height:14px}
   .conn{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--text-2)}
   .conn .dot{width:6px;height:6px;border-radius:50%;background:var(--text-3);flex:none}
   .conn[data-tone="ok"] .dot{background:var(--accent)}
@@ -803,7 +799,10 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   .win-ctl{flex:none;margin-left:2px}
   .win-ctl .tbtn{width:42px}
 
-  body .main{grid-template-columns:var(--sidebar) 0 minmax(0,1fr)}
+  body .main{grid-template-columns:var(--sidebar) 0 minmax(0,1fr);
+    transition:grid-template-columns .18s ease}
+  body.dragging .main{transition:none}
+  @media (prefers-reduced-motion:reduce){body .main{transition:none}}
   body .main.collapsed{grid-template-columns:56px 0 minmax(0,1fr)}
   body .main.collapsed > .sidebar{display:flex;width:56px;padding:8px 9px;overflow:hidden}
   body .main.collapsed #gutter-v{display:none}
@@ -893,6 +892,11 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   .split.mode-term > .pane.term{grid-column:1}
   .split.mode-files{grid-template-columns:0 0 minmax(0,1fr)}
   .split.mode-files > .pane.term,.split.mode-files > #gutter-split{display:none}
+  /* 单终端 / 单文件按设计稿把顶栏动作收成图标，别再用文字挤占内容宽度 */
+  body.stage-term .tools .ghost .lbl,
+  body.stage-files .tools .ghost .lbl{display:none}
+  body.stage-term .tools .ghost,
+  body.stage-files .tools .ghost{width:28px;padding:0;justify-content:center}
   .split.mode-files > .pane.files{grid-column:3}
   .split.files-folded{grid-template-columns:minmax(0,1fr) 0 48px}
   .split.files-folded > .pane.files{display:flex;width:48px;min-width:48px;padding:0}
@@ -931,14 +935,21 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   .fp-block{min-width:0;min-height:0;background:var(--surface)}
   .fp-block[data-side="remote"]{border-right:0}
   .fp-block[data-side="local"]{border-left:0}
-  .fp-bar{height:34px;flex:none;flex-wrap:nowrap;row-gap:0;padding:0 8px;border-bottom:1px solid var(--line)}
+  .fp-bar{height:32px;flex:none;flex-wrap:nowrap;row-gap:0;padding:0 8px;border-bottom:1px solid var(--line)}
   .fp-bar b{display:none}
   .fp-where{height:100%}
+  .fp-bar .fp-filter{flex:0 0 86px;width:auto;height:22px;padding:0 7px;
+    border-color:var(--line);border-radius:5px;background:rgba(0,0,0,.18);font-size:10px}
+  .fp-bar .fp-count{min-width:34px;text-align:right}
   .drawer-gutter{display:none}
   .pane.files .drawer{flex:none;height:96px;min-height:96px;border-top:1px solid var(--line);
     border-radius:0;background:var(--surface-2)}
+  .pane.files .drawer.is-empty{display:none}
   .pane.files .drawer-head{height:28px;border-bottom:1px solid var(--line);font-size:10px}
   .pane.files .drawer-body{padding:0 10px 8px}
+  /* 按设计稿：路径栏只有路径 + 过滤 + 计数，不放动作按钮。上一级 / 刷新 /
+     新建目录 / 选目录 / 列表设置走右键菜单，不再占路径的宽度。 */
+  .fp-bar > .fp-btn{display:none!important}
   @container (max-width:600px){
     .fp-block[data-side="remote"]{--fp-cols:14px minmax(0,1fr) 36px 44px 54px}
     .fp-block[data-side="local"]{--fp-cols:14px minmax(0,1fr) 48px 56px}
@@ -950,7 +961,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
     .fp-block[data-side="remote"] .pm{display:none}
     .fp-block[data-side="remote"]{--fp-cols:14px minmax(0,1fr) 40px 46px !important}
   }
-  @container (max-width:300px){
+  @container (max-width:540px){
     .fp{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
     .fp-block[data-side="remote"]{border-bottom:1px solid var(--line)}
   }
@@ -963,6 +974,8 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   .status-gear:hover{background:var(--surface-2);color:var(--text-2)}
   .status-gear svg{width:13px;height:13px;display:block;stroke:currentColor;fill:none;
     stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+  /* 路径栏按设计稿固定 34px 一行：路径 + 过滤 + 计数，没有动作按钮。 */
 </style>
 </head>
 <body>
@@ -981,13 +994,16 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
       </svg>
       <b data-tauri-drag-region>Portio</b>
       <!-- 版本串只留给构建验收与截图清单读，标题栏按设计稿不显示。 -->
-      <span class="ver" style="display:none">1.1.2-RC6</span>
+      <span class="ver" style="display:none">1.1.2-RC8</span>
     </div>
     <!-- 标签条本身就是标题栏里最大的一片空白，之前没挂 drag 区域，
          于是整条中间地段都点不动窗口。挂上后：空白处可拖、可双击最大化，标签项照常点击。 -->
     <div class="tabs" id="tabs" data-tauri-drag-region></div>
     <div class="bar-right" data-tauri-drag-region>
       <span class="conn"><i class="dot" id="conn-dot"></i><span id="conn-state">未连接</span></span>
+      <button class="tbtn tl-gear" id="btn-settings-top" type="button" aria-label="设置" title="设置（外观 / 主题 / 密度 / 终端字号）">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+      </button>
     </div>
     <button class="tbtn icon-only util-hidden" id="btn-theme" aria-label="切换主题" title="切换主题：深色 / 浅色（跟随系统在设置里选）">
       <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.1"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.4 5.4l1.7 1.7M16.9 16.9l1.7 1.7M18.6 5.4l-1.7 1.7M7.1 16.9l-1.7 1.7"/></svg>
@@ -1114,7 +1130,6 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
                   <button type="button" class="sz" data-sort="size">大小</button>
                   <button type="button" class="tm" data-sort="time">修改时间</button>
                 </div>
-                <span class="hint">未连接</span>
               </div>
               <div class="fp-sel" id="remote-sel" hidden>
                 <span class="n">已选 <b>0</b> 项</span>
@@ -1145,7 +1160,6 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
                   <button type="button" class="sz" data-sort="size">大小</button>
                   <button type="button" class="tm" data-sort="time">修改时间</button>
                 </div>
-                <span class="hint">空</span>
               </div>
               <div class="fp-sel" id="local-sel" hidden>
                 <span class="n">已选 <b>0</b> 项</span>
@@ -1155,7 +1169,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
             </div>
           </div>
           <div class="gutter-h drawer-gutter" id="gutter-drawer" title="拖动调整传输队列高度"></div>
-          <div class="drawer" id="drawer">
+          <div class="drawer is-empty" id="drawer">
             <div class="drawer-head" id="drawer-head">
               <span>传输</span><span class="num">0</span>
               <button class="stop" id="transfer-stop" type="button" title="当前文件传完就停，已完成的保留">取消剩余</button>
