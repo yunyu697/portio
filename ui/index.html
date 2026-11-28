@@ -225,6 +225,21 @@
   .fp-path{flex:1;min-width:0;width:0;background:transparent;border:none;outline:none;color:var(--text-2);
            font-family:var(--mono);font-size:var(--fs-12)}
   .fp-path:focus{color:var(--text)}
+  /* 路径做成面包屑：段可点即跳，点空白处才切成输入态。平时就是一条能点的路径，
+     比一个只能盲打的输入框更像导航（WinSCP / Finder 的地址栏都是这么做的）。 */
+  .fp-where{flex:1;min-width:0;display:flex;align-items:center;overflow:hidden;height:100%}
+  .fp-where .fp-path{flex:1}
+  .fp-crumbs{display:none;align-items:center;min-width:0;overflow:hidden;white-space:nowrap;
+             font-family:var(--mono);font-size:var(--fs-12)}
+  .fp-where:not(.editing) .fp-path{display:none}
+  .fp-where:not(.editing) .fp-crumbs{display:flex}
+  .fp-crumb{background:none;border:none;margin:0;padding:0 2px;color:var(--text-3);cursor:pointer;
+             font:inherit;border-radius:var(--r-4);max-width:16ch;overflow:hidden;text-overflow:ellipsis;
+             flex:none}
+  .fp-crumb:hover{color:var(--accent);background:var(--accent-soft)}
+  .fp-crumb.on{color:var(--text);cursor:default}
+  .fp-crumb.on:hover{background:none;color:var(--text)}
+  .fp-sep{color:var(--text-4);flex:none;padding:0 1px}
   .fp-btn{display:grid;place-items:center;flex:none;width:var(--ctl);height:var(--ctl);
           background:transparent;border:none;color:var(--text-3);cursor:pointer;border-radius:var(--r-4);
           transition:background var(--dur) var(--ease),color var(--dur) var(--ease)}
@@ -286,6 +301,12 @@
   .fp-sel button:hover{color:var(--text);border-color:var(--accent-line)}
   .fp-sel .clear{margin-left:auto;border-color:transparent;background:transparent;color:var(--text-3)}
   .fp-sel .clear:hover{background:var(--surface-3);color:var(--text)}
+  /* 队列里的「取消剩余」：整目录传输可能上千个文件，没有刹车就只能干等 */
+  .drawer-head .stop{margin-left:8px;height:calc(var(--ctl) - 6px);padding:0 8px;flex:none;
+          border-radius:var(--r-6);border:1px solid var(--line-strong);background:var(--surface-3);
+          color:var(--text-3);font-size:var(--fs-11);cursor:pointer}
+  .drawer-head .stop:hover{color:var(--text);border-color:var(--accent-line)}
+  .drawer-head .stop[disabled]{opacity:.42;cursor:default}
   /* 拖入提示：整块盖一层，只显示不吃指针（拖拽本身由窗口事件驱动） */
   .fp-block{position:relative}
   .fp-drop{position:absolute;inset:0;z-index:5;display:grid;place-items:center;pointer-events:none;
@@ -635,7 +656,7 @@
         <rect x="11.2" y="16.1" width="4.2" height="1.5" rx=".75" fill="var(--mark-accent)" opacity=".5"/>
         <rect x="15.4" y="11.3" width="3.6" height="1.4" rx=".7" fill="var(--mark-accent)"/>
       </svg>
-      <b data-tauri-drag-region>Portio</b><span class="ver" data-tauri-drag-region>1.1.1-RC8</span>
+      <b data-tauri-drag-region>Portio</b><span class="ver" data-tauri-drag-region>1.1.1-RC9</span>
     </div>
     <!-- 标签条本身就是标题栏里最大的一片空白，之前没挂 drag 区域，
          于是整条中间地段都点不动窗口。挂上后：空白处可拖、可双击最大化，标签项照常点击。 -->
@@ -724,7 +745,10 @@
             <div class="fp-block" data-side="remote">
               <div class="fp-bar">
                 <b>远端</b>
-                <input class="fp-path" id="remote-path" spellcheck="false" value="/">
+                <div class="fp-where" id="remote-where">
+                  <div class="fp-crumbs" id="remote-crumbs"></div>
+                  <input class="fp-path" id="remote-path" spellcheck="false" value="/">
+                </div>
                 <button class="fp-btn" id="remote-up" title="上一级" aria-label="上一级"><svg viewBox="0 0 16 16"><path d="M4 10l4-4 4 4"/></svg></button>
                 <button class="fp-btn" id="remote-refresh" title="刷新" aria-label="刷新"><svg viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5V6h-3.5"/></svg></button>
                 <button class="fp-btn" id="remote-mkdir" title="新建目录" aria-label="新建目录"><svg viewBox="0 0 16 16"><path d="M8 4v8M4 8h8"/></svg></button>
@@ -751,9 +775,13 @@
             <div class="fp-block" data-side="local">
               <div class="fp-bar">
                 <b>本地</b>
-                <input class="fp-path" id="local-path" spellcheck="false" value="">
+                <div class="fp-where" id="local-where">
+                  <div class="fp-crumbs" id="local-crumbs"></div>
+                  <input class="fp-path" id="local-path" spellcheck="false" value="">
+                </div>
                 <button class="fp-btn" id="local-up" title="上一级" aria-label="上一级"><svg viewBox="0 0 16 16"><path d="M4 10l4-4 4 4"/></svg></button>
                 <button class="fp-btn" id="local-refresh" title="刷新" aria-label="刷新"><svg viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5V6h-3.5"/></svg></button>
+                <button class="fp-btn" id="local-browse" title="选择本地目录（系统对话框）" aria-label="选择本地目录"><svg viewBox="0 0 16 16"><path d="M2.5 12.5V4.5h4l1.2 1.6h5.8v6.4z"/></svg></button>
                 <input class="fp-filter" id="local-filter" placeholder="过滤" spellcheck="false" aria-label="过滤本地列表">
                 <button class="fp-btn" id="local-mkdir" title="新建目录" aria-label="新建目录"><svg viewBox="0 0 16 16"><path d="M8 4v8M4 8h8"/></svg></button>
                 <button class="fp-btn" id="local-opts" title="列表设置：排序 / 隐藏点文件" aria-label="列表设置"><svg viewBox="0 0 16 16"><path d="M3 5h10M5 8h6M7 11h2"/></svg></button>
@@ -780,6 +808,7 @@
       <div class="drawer" id="drawer">
         <div class="drawer-head" id="drawer-head">
           <span>传输队列</span><span class="num">0</span>
+          <button class="stop" id="transfer-stop" type="button" title="当前文件传完就停，已完成的保留">取消剩余</button>
         </div>
         <div class="drawer-body"><div class="drawer-empty">空。上传、下载、同步的进度都会在这里。</div></div>
       </div>

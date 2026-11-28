@@ -5,6 +5,7 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -51,6 +52,17 @@ impl Files {
 pub struct Registry {
     next_id: Mutex<u32>,
     entries: Mutex<HashMap<u32, Entry>>,
+    /// 每个会话一个"要不要停"的开关。整目录传输是长动作，用户点取消就得真的停；
+    /// 单文件传到一半没法中断（协议层没有 abort），所以这个开关只在文件与文件之间生效。
+    cancels: Mutex<HashMap<u32, Arc<AtomicBool>>>,
+}
+
+fn cancel_of(reg: &Registry, id: u32) -> Arc<AtomicBool> {
+    let mut map = match reg.cancels.lock() {
+        Ok(m) => m,
+        Err(e) => e.into_inner(),
+    };
+    map.entry(id).or_insert_with(|| Arc::new(AtomicBool::new(false))).clone()
 }
 
 #[derive(Serialize, Clone)]
@@ -496,6 +508,258 @@ pub async fn sftp_upload(
         Files::Scp { session, .. } => session.scp_upload(&local_path, &remote, &mut cb).await,
     }
     .map_err(|e| e.to_string())
+}
+
+/// 取消当前会话正在跑的整目录传输：把开关拨到 true。
+/// 正在传的那一个文件会传完（协议层没有中途 abort），下一个文件之前就停。
+#[tauri::command]
+pub fn sftp_cancel(reg: State<'_, Registry>, id: u32) {
+    cancel_of(&reg, id).store(true, Ordering::Relaxed);
+}
+
+/// 探一下目录里到底有多少东西、总共多大（远端），用来给递归下载算总量。
+async fn remote_tree(
+    files: &Files,
+    root: &str,
+) -> Result<Vec<(String, String, u64, bool)>, String> {
+    let mut out = Vec::new();
+    let mut stack = vec![(root.to_string(), String::new())];
+    while let Some((dir, rel)) = stack.pop() {
+        let entries = match files {
+            Files::Sftp(sftp) => sftp.list(&dir).await.map_err(|e| e.to_string())?,
+            Files::Scp { session, .. } => session
+                .scp_list(&dir)
+                .await
+                .map_err(|e| e.to_string())?,
+        };
+        for e in entries {
+            if e.name == "." || e.name == ".." {
+                continue;
+            }
+            let child_rel = if rel.is_empty() {
+                e.name.clone()
+            } else {
+                format!("{rel}/{}", e.name)
+            };
+            if e.is_dir {
+                stack.push((e.path.clone(), child_rel.clone()));
+            }
+            out.push((e.path.clone(), child_rel, e.size, e.is_dir));
+        }
+    }
+    Ok(out)
+}
+
+/// 把本地一个目录整棵传到远端。目录先建、文件逐个传，进度按字节累计。
+#[tauri::command]
+pub async fn sftp_upload_dir(
+    app: AppHandle,
+    reg: State<'_, Registry>,
+    id: u32,
+    local: String,
+    remote: String,
+) -> Result<u64, String> {
+    let src = PathBuf::from(&local);
+    if !src.is_dir() {
+        return Err(format!("不是目录：{local}"));
+    }
+    // 先走一遍本地树：要建哪些目录、要传哪些文件、总共多大
+    let mut dirs: Vec<String> = Vec::new();
+    let mut files: Vec<(PathBuf, String, u64)> = Vec::new();
+    let mut stack = vec![(src.clone(), String::new())];
+    while let Some((dir, rel)) = stack.pop() {
+        let rd = std::fs::read_dir(&dir).map_err(|e| format!("读本地目录失败：{e}"))?;
+        for ent in rd.flatten() {
+            let meta = match ent.metadata() {
+                Ok(m) => m,
+                Err(_) => continue,
+            };
+            let name = ent.file_name().to_string_lossy().to_string();
+            let child = if rel.is_empty() {
+                name.clone()
+            } else {
+                format!("{rel}/{name}")
+            };
+            if meta.is_dir() {
+                dirs.push(child.clone());
+                stack.push((ent.path(), child));
+            } else {
+                files.push((ent.path(), child, meta.len()));
+            }
+        }
+    }
+    let total: u64 = files.iter().map(|f| f.2).sum();
+    let root_name = src
+        .file_name()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_else(|| "dir".into());
+    let remote_root = format!("{}/{}", remote.trim_end_matches('/'), root_name);
+
+    let cancel = cancel_of(&reg, id);
+    cancel.store(false, Ordering::Relaxed);
+    let handle = files_of(&reg, id)?;
+    let guard = handle.lock().await;
+
+    // 根目录可能已经存在（用户重传），建失败就按"已存在"处理，真正的错留到具体文件上报
+    let _ = match &*guard {
+        Files::Sftp(sftp) => sftp.mkdir(&remote_root).await,
+        Files::Scp { session, .. } => session.scp_mkdir(&remote_root).await,
+    };
+    for d in &dirs {
+        if cancel.load(Ordering::Relaxed) {
+            return Err("已取消".into());
+        }
+        let path = format!("{remote_root}/{d}");
+        let _ = match &*guard {
+            Files::Sftp(sftp) => sftp.mkdir(&path).await,
+            Files::Scp { session, .. } => session.scp_mkdir(&path).await,
+        };
+    }
+
+    let mut done = 0u64;
+    let mut last = 0u64;
+    let mut sent = 0u64;
+    for (path, rel, size) in &files {
+        if cancel.load(Ordering::Relaxed) {
+            return Err("已取消".into());
+        }
+        let target = format!("{remote_root}/{rel}");
+        let base = done;
+        let mut cb = |d: u64, _t: u64| {
+            let shown = base + d.min(*size);
+            if shown == total || shown.saturating_sub(last) >= 64 * 1024 {
+                last = shown;
+                let _ = app.emit(
+                    "transfer",
+                    TransferPayload {
+                        id,
+                        name: root_name.clone(),
+                        done: shown,
+                        total,
+                        dir: "up".into(),
+                    },
+                );
+            }
+        };
+        match &*guard {
+            Files::Sftp(sftp) => sftp.upload(path, &target, &mut cb).await,
+            Files::Scp { session, .. } => session.scp_upload(path, &target, &mut cb).await,
+        }
+        .map_err(|e| e.to_string())?;
+        done += *size;
+        sent += 1;
+    }
+    let _ = app.emit(
+        "transfer",
+        TransferPayload {
+            id,
+            name: root_name,
+            done: total,
+            total,
+            dir: "up".into(),
+        },
+    );
+    Ok(sent)
+}
+
+/// 把远端一个目录整棵拉到本地：本地先建目录，再逐个文件下载。
+#[tauri::command]
+pub async fn sftp_download_dir(
+    app: AppHandle,
+    reg: State<'_, Registry>,
+    id: u32,
+    remote: String,
+    local: String,
+) -> Result<u64, String> {
+    let handle = files_of(&reg, id)?;
+    let guard = handle.lock().await;
+    let tree = remote_tree(&guard, &remote).await?;
+    let total: u64 = tree.iter().filter(|e| !e.3).map(|e| e.2).sum();
+    let root_name = remote
+        .trim_end_matches('/')
+        .rsplit('/')
+        .next()
+        .filter(|s| !s.is_empty())
+        .unwrap_or("dir")
+        .to_string();
+    let root_local = PathBuf::from(&local).join(&root_name);
+    std::fs::create_dir_all(&root_local).map_err(|e| format!("建本地目录失败：{e}"))?;
+    for (_, rel, _, is_dir) in &tree {
+        if *is_dir {
+            let p = root_local.join(rel.replace('/', std::path::MAIN_SEPARATOR_STR));
+            std::fs::create_dir_all(&p).map_err(|e| format!("建本地目录失败：{e}"))?;
+        }
+    }
+
+    let cancel = cancel_of(&reg, id);
+    cancel.store(false, Ordering::Relaxed);
+    let mut done = 0u64;
+    let mut last = 0u64;
+    let mut sent = 0u64;
+    for (rpath, rel, size, is_dir) in &tree {
+        if *is_dir {
+            continue;
+        }
+        if cancel.load(Ordering::Relaxed) {
+            return Err("已取消".into());
+        }
+        let target = root_local.join(rel.replace('/', std::path::MAIN_SEPARATOR_STR));
+        if let Some(parent) = target.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| format!("建本地目录失败：{e}"))?;
+        }
+        let mut cb = |d: u64, _t: u64| {
+            let shown = done + d.min(*size);
+            if shown - last >= 64 * 1024 || shown == total {
+                last = shown;
+                let _ = app.emit(
+                    "transfer",
+                    TransferPayload {
+                        id,
+                        name: root_name.clone(),
+                        done: shown,
+                        total,
+                        dir: "down".into(),
+                    },
+                );
+            }
+        };
+        match &*guard {
+            Files::Sftp(sftp) => sftp.download(rpath, &target, &mut cb).await,
+            Files::Scp { session, .. } => session.scp_download(rpath, &target, &mut cb).await,
+        }
+        .map_err(|e| e.to_string())?;
+        done += *size;
+        sent += 1;
+    }
+    let _ = app.emit(
+        "transfer",
+        TransferPayload {
+            id,
+            name: root_name,
+            done: total,
+            total,
+            dir: "down".into(),
+        },
+    );
+    Ok(sent)
+}
+
+/// 本地栏「浏览…」：呼出系统原生的选文件夹对话框。返回 None 表示用户取消。
+#[tauri::command]
+pub async fn local_pick_dir(default: Option<String>) -> Option<String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut dlg = rfd::FileDialog::new();
+        if let Some(p) = default {
+            let p = PathBuf::from(p);
+            if p.is_dir() {
+                dlg = dlg.set_directory(p);
+            }
+        }
+        dlg.pick_folder().map(|p| p.display().to_string())
+    })
+    .await
+    .ok()
+    .flatten()
 }
 
 #[tauri::command]

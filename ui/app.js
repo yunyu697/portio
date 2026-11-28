@@ -92,6 +92,17 @@ async function call(cmd, args) {
     return null;
   }
 }
+// 带结果版：成功给值，失败把原始错误交回来，由调用方自己决定弹不弹、弹什么。
+async function invokeResult(cmd, args) {
+  const inv = fakeInvoke ?? (bridge ? bridge.invoke.bind(bridge) : null);
+  if (!inv) return { ok: false, err: null };
+  try {
+    return { ok: true, val: await inv(cmd, args) };
+  } catch (err) {
+    return { ok: false, err };
+  }
+}
+
 // 静默版：失败不弹 toast，由调用方自己决定说什么。救急那条用的就是它——
 // 「另存没成」和「清单读坏了」是两件事，各说一句比叠两条更清楚。
 async function tryInvoke(cmd, args) {
@@ -2872,6 +2883,11 @@ const localListEl = document.getElementById("local-list");
 const remotePathEl = document.getElementById("remote-path");
 const localPathEl = document.getElementById("local-path");
 const remoteDropEl = document.getElementById("remote-drop");
+const whereEl = { remote: document.getElementById("remote-where"), local: document.getElementById("local-where") };
+const crumbsEl = { remote: document.getElementById("remote-crumbs"), local: document.getElementById("local-crumbs") };
+// 取消位：整目录传一个目录上千个文件，用户点「取消剩余」就该在下一个文件之前停下。
+// 单个文件传一半停不了（协议层没有 abort），所以这个开关只在文件与文件之间生效。
+let abortQueue = false;
 let remotePath = null;
 let localPath = null;
 const transferRows = new Map();
@@ -2940,6 +2956,81 @@ function saveView() {
   }
 }
 
+
+// ---------- 路径面包屑 ----------
+// 把一条路径切成一串可以点的段。远端按 / 切；本地按 \ 切，盘符（C:）自带那个反斜杠。
+function splitPath(side, path) {
+  if (!path) return [];
+  if (side === "remote") {
+    const segs = path.split("/").filter(Boolean);
+    const out = [{ label: "/", path: "/" }];
+    segs.forEach((s, i) => out.push({ label: s, path: "/" + segs.slice(0, i + 1).join("/") }));
+    return out;
+  }
+  const unc = path.startsWith("\\\\");
+  const segs = path.replace(/\\\\/g, "\\").split("\\").filter(Boolean);
+  const out = [];
+  segs.forEach((s, i) => {
+    const head = segs.slice(0, i + 1).join("\\");
+    const full = /:$/.test(s) ? `${head}\\` : (unc ? `\\\\${head}` : head);
+    out.push({ label: s, path: full });
+  });
+  return out;
+}
+
+function renderCrumbs(side, path) {
+  const box = crumbsEl[side];
+  if (!box) return;
+  const segs = splitPath(side, path);
+  box.innerHTML = "";
+  // 段很多时只管末尾：前面的挤掉不显示，路径本体仍然完整（title 里有全路径）
+  const keep = segs.length > 6 ? segs.slice(-6) : segs;
+  if (segs.length > keep.length) {
+    const cut = document.createElement("span");
+    cut.className = "fp-crumb on";
+    cut.textContent = "…";
+    box.appendChild(cut);
+  }
+  keep.forEach((seg, i) => {
+    const last = seg.path === segs[segs.length - 1].path;
+    if (i || segs.length > keep.length) {
+      const sep = document.createElement("span");
+      sep.className = "fp-sep";
+      sep.textContent = side === "remote" ? "/" : "\\";
+      box.appendChild(sep);
+    }
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "fp-crumb" + (last ? " on" : "");
+    b.textContent = seg.label;
+    b.title = seg.path;
+    if (!last) {
+      b.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        if (side === "remote") loadRemote(seg.path);
+        else loadLocal(seg.path);
+      });
+    }
+    box.appendChild(b);
+  });
+  box.title = path || "";
+}
+
+function startPathEdit(side) {
+  const where = whereEl[side];
+  const input = side === "remote" ? remotePathEl : localPathEl;
+  if (!where) return;
+  where.classList.add("editing");
+  input.value = (side === "remote" ? remotePath : localPath) || "";
+  input.focus();
+  input.select();
+}
+
+function endPathEdit(side) {
+  whereEl[side]?.classList.remove("editing");
+  renderCrumbs(side, side === "remote" ? remotePath : localPath);
+}
+
 // 目录一律排在文件前面（跟资源管理器、WinSCP 一致）；组内按当前口径排。
 function arrange(items) {
   const list = items.filter((it) => view.dots || !String(it.name).startsWith("."));
@@ -2982,11 +3073,13 @@ function paintSel(el, side) {
   bar.hidden = sel[side].size === 0;
   const picks = pickedItems(side);
   const files = picks.filter((it) => !it.is_dir);
+  const dirs = picks.length - files.length;
   const btn = document.getElementById(side === "remote" ? "remote-download" : "local-upload");
   const verb = side === "remote" ? "下载到本地" : "上传到远端";
-  btn.disabled = files.length === 0;
-  btn.textContent = files.length ? `${verb} ${files.length} 项` : picks.length ? `${picks.length} 个目录不参与` : verb;
-  btn.title = picks.length > files.length ? "整目录传输还没做：先压成包再传" : "";
+  btn.disabled = picks.length === 0;
+  if (dirs) btn.textContent = `${verb} ${picks.length} 项（含 ${dirs} 个目录）`;
+  else btn.textContent = picks.length ? `${verb} ${picks.length} 项` : verb;
+  btn.title = dirs ? "目录按整棵递归：目录结构在对面照样建出来" : "";
 }
 
 function rowClick(ev, it, side, el) {
@@ -3086,8 +3179,7 @@ function rowMenu(ev, it, side, el) {
     showCtx(ev.clientX, ev.clientY, [
       {
         label: many ? `下载选中的 ${sel[side].size} 项` : "下载到本地",
-        disabled: !many && it.is_dir,
-        hint: it.is_dir && !many ? "目录不进队列" : "",
+        hint: it.is_dir && !many ? "整棵递归" : "",
         run: () => (many ? downloadSelection() : downloadFile(it)),
       },
       { label: "进入目录", disabled: !it.is_dir, run: () => loadRemote(it.path) },
@@ -3106,7 +3198,7 @@ function rowMenu(ev, it, side, el) {
     ]);
   } else {
     showCtx(ev.clientX, ev.clientY, [
-      { label: many ? `上传选中的 ${sel[side].size} 项` : "上传到远端", disabled: !many && it.is_dir, run: () => (many ? uploadSelection() : uploadFile(it)) },
+      { label: many ? `上传选中的 ${sel[side].size} 项` : "上传到远端", hint: it.is_dir && !many ? "整棵递归" : "", run: () => (many ? uploadSelection() : uploadFile(it)) },
       { label: "进入目录", disabled: !it.is_dir, run: () => loadLocal(it.path) },
       { sep: true },
       { label: "重命名", run: () => renameLocal(it) },
@@ -3139,6 +3231,7 @@ async function loadRemote(path) {
   }
   remotePath = path;
   remotePathEl.value = path;
+  renderCrumbs("remote", path);
   document.getElementById("files-path").textContent = path;
   document.getElementById("remote-drop-path").textContent = path;
   sel.remote.clear();
@@ -3155,6 +3248,7 @@ async function loadLocal(path) {
   const [dir, items] = res;
   localPath = dir;
   localPathEl.value = dir;
+  renderCrumbs("local", dir);
   localStorage.setItem("portio.localPath", dir);
   sel.local.clear();
   anchor.local = null;
@@ -3214,6 +3308,20 @@ function syncTransferCount() {
   if (num) num.textContent = String(transferRows.size);
 }
 
+
+// 队列忙碌状态只影响那个「取消剩余」按钮：没在跑的时候点它不该有任何动作。
+function setQueueBusy(on) {
+  const btn = document.getElementById("transfer-stop");
+  if (btn) btn.disabled = !on;
+}
+
+function cancelQueue() {
+  if (sessionId === null) return;
+  abortQueue = true;
+  call("sftp_cancel", { id: sessionId });
+  toast("取消剩余：当前这个文件传完就停，已完成的保留");
+}
+
 function transferRow(name, dir, retry) {
   const key = `${dir}:${name}`;
   const live = transferRows.get(key);
@@ -3263,13 +3371,24 @@ function updateTransfer(p) {
   row.querySelector(".meta").textContent = p.total ? `${pct}% · ${fmtSize(p.total)}` : fmtSize(p.done);
 }
 
-function finishTransfer(name, dir, bytes) {
+// 用户点取消留下的行：不是失败，别给它挂重试标记
+function markCanceled(name, dir) {
+  const row = transferRows.get(`${dir}:${name}`);
+  if (!row) return;
+  row.dataset.failed = "";
+  row.querySelector(".bar i").style.background = "var(--text-4)";
+  row.querySelector(".meta").textContent = "已取消 · 已传完的保留";
+}
+
+function finishTransfer(name, dir, bytes, unit) {
   const row = transferRows.get(`${dir}:${name}`);
   if (!row) return;
   const ok = bytes !== null;
   row.querySelector(".bar i").style.width = ok ? "100%" : "0%";
   row.querySelector(".bar i").style.background = ok ? "var(--accent)" : "var(--danger)";
-  row.querySelector(".meta").textContent = ok ? `完成 · ${fmtSize(bytes)}` : "失败 · 点这条重试";
+  // 整目录回来的是"传了几个文件"，不是字节数，别写成 5600 B
+  const amount = unit === "files" ? `${bytes} 个文件` : fmtSize(bytes);
+  row.querySelector(".meta").textContent = ok ? `完成 · ${amount}` : "失败 · 点这条重试";
   row.dataset.failed = ok ? "" : "1";
   syncTransferCount();
   if (window.__TAURI__?.event) {
@@ -3288,41 +3407,77 @@ async function uploadEntries(entries) {
   const existing = new Set(viewItems.remote.map((it) => it.name));
   const clash = list.filter((e) => existing.has(e.name));
   if (clash.length && !window.confirm(`远端当前目录已有同名 ${clash.length} 项，覆盖？`)) return;
+  abortQueue = false;
+  setQueueBusy(true);
   let done = 0;
+  let stopped = false;
   for (const e of list) {
+    if (abortQueue) { stopped = true; break; }
     const target = posixJoin(remotePath, e.name);
     transferRow(e.name, "up", () => uploadEntries([e]));
-    const bytes = await call("sftp_upload", { id: sessionId, local: e.local, remote: target });
-    if (bytes === null && !hasBackend()) return;
-    finishTransfer(e.name, "up", bytes);
+    // 目录不再被挡：整棵建目录、逐个文件传，进度按字节聚合（事件名就是目录名）
+    let bytes;
+    if (e.isDir) {
+      const r = await invokeResult("sftp_upload_dir", { id: sessionId, local: e.local, remote: remotePath });
+      if (!r.ok) {
+        if (abortQueue) { markCanceled(e.name, "up"); stopped = true; break; }
+        toast(explainError("sftp_upload_dir", r.err));
+        finishTransfer(e.name, "up", null);
+        continue;
+      }
+      bytes = r.val;
+    } else {
+      bytes = await call("sftp_upload", { id: sessionId, local: e.local, remote: target });
+    }
+    if (bytes === null && !hasBackend()) { setQueueBusy(false); return; }
+    if (bytes === null && abortQueue) { markCanceled(e.name, "up"); stopped = true; break; }
+    finishTransfer(e.name, "up", bytes, e.isDir ? "files" : undefined);
     if (typeof bytes === "number") done += 1;
   }
+  setQueueBusy(false);
   if (done) await loadRemote(remotePath);
-  if (done) toast(done > 1 ? `已上传 ${done} 项到 ${remotePath}` : `已上传 ${nameOf(list[0].name)} 到 ${remotePath}`);
+  if (stopped) toast(`已取消剩余：这次传完 ${done} 项`);
+  else if (done) toast(done > 1 ? `已上传 ${done} 项到 ${remotePath}` : `已上传 ${nameOf(list[0].name)} 到 ${remotePath}`);
 }
 
 // 一批文件往本地拉。本地已有同名就问一句，别把别人的文件冲掉。
 async function downloadEntries(items) {
   if (sessionId === null) return toast("先连一台主机");
-  const list = items.filter((it) => it && !it.is_dir);
-  if (!list.length) {
-    toast("目录不进传输队列：先打包再下载");
-    return;
-  }
+  const list = items.filter((it) => it);
+  if (!list.length) return;
   const existing = new Set(viewItems.local.map((it) => it.name));
   const clash = list.filter((it) => existing.has(it.name));
   if (clash.length && !window.confirm(`本地当前目录已有同名 ${clash.length} 项，覆盖？`)) return;
+  abortQueue = false;
+  setQueueBusy(true);
   let done = 0;
+  let stopped = false;
   for (const it of list) {
+    if (abortQueue) { stopped = true; break; }
     const target = winJoin(localPath, it.name);
     transferRow(it.name, "down", () => downloadEntries([it]));
-    const bytes = await call("sftp_download", { id: sessionId, remote: it.path, local: target });
-    if (bytes === null && !hasBackend()) return;
-    finishTransfer(it.name, "down", bytes);
+    let bytes;
+    if (it.is_dir) {
+      const r = await invokeResult("sftp_download_dir", { id: sessionId, remote: it.path, local: localPath });
+      if (!r.ok) {
+        if (abortQueue) { markCanceled(it.name, "down"); stopped = true; break; }
+        toast(explainError("sftp_download_dir", r.err));
+        finishTransfer(it.name, "down", null);
+        continue;
+      }
+      bytes = r.val;
+    } else {
+      bytes = await call("sftp_download", { id: sessionId, remote: it.path, local: target });
+    }
+    if (bytes === null && !hasBackend()) { setQueueBusy(false); return; }
+    if (bytes === null && abortQueue) { markCanceled(it.name, "down"); stopped = true; break; }
+    finishTransfer(it.name, "down", bytes, it.is_dir ? "files" : undefined);
     if (typeof bytes === "number") done += 1;
   }
+  setQueueBusy(false);
   if (done) await loadLocal(localPath);
-  if (done) toast(done > 1 ? `已下载 ${done} 项到 ${localPath}` : `已下载 ${nameOf(list[0].name)} 到 ${localPath}`);
+  if (stopped) toast(`已取消剩余：这次传完 ${done} 项`);
+  else if (done) toast(done > 1 ? `已下载 ${done} 项到 ${localPath}` : `已下载 ${nameOf(list[0].name)} 到 ${localPath}`);
 }
 
 function downloadFile(item) {
@@ -3330,11 +3485,11 @@ function downloadFile(item) {
 }
 
 function uploadFile(item) {
-  return uploadEntries([{ local: item.path, name: item.name }]);
+  return uploadEntries([{ local: item.path, name: item.name, isDir: item.is_dir }]);
 }
 
 function uploadSelection() {
-  return uploadEntries(pickedItems("local").map((it) => ({ local: it.path, name: it.name })));
+  return uploadEntries(pickedItems("local").map((it) => ({ local: it.path, name: it.name, isDir: it.is_dir })));
 }
 
 function downloadSelection() {
@@ -3354,13 +3509,13 @@ async function handleDroppedPaths(paths) {
   const skipped = [];
   for (const p of paths) {
     const st = await call("local_stat", { path: p });
-    if (!st || st.is_dir) {
+    if (!st) {
       skipped.push(nameOf(p));
       continue;
     }
-    entries.push({ local: p, name: nameOf(p) });
+    entries.push({ local: p, name: nameOf(p), isDir: !!st.is_dir });
   }
-  if (skipped.length) toast(`跳过 ${skipped.length} 项（目录或读不到）：目录请先压成包再拖`);
+  if (skipped.length) toast(`读不到 ${skipped.length} 项，跳过了`);
   if (entries.length) await uploadEntries(entries);
 }
 
@@ -3515,12 +3670,34 @@ document.getElementById("local-up").addEventListener("click", () => {
   loadLocal(parent || localPath);
 });
 document.getElementById("local-refresh").addEventListener("click", () => loadLocal(localPath));
-remotePathEl.addEventListener("keydown", (e) => {
-  if (e.key === "Enter") loadRemote(remotePathEl.value.trim() || "/");
+for (const side of ["remote", "local"]) {
+  const input = side === "remote" ? remotePathEl : localPathEl;
+  const go = (raw) => {
+    const v = String(raw).trim();
+    if (side === "remote") loadRemote(v || "/");
+    else if (v) loadLocal(v);
+  };
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      go(input.value);
+      endPathEdit(side);
+    } else if (e.key === "Escape") {
+      endPathEdit(side);
+    }
+  });
+  input.addEventListener("blur", () => endPathEdit(side));
+  // 点面包屑的行为：点段=跳过去（段自己处理），点空白=切成输入态
+  whereEl[side].addEventListener("click", (ev) => {
+    if (ev.target.closest(".fp-crumb")) return;
+    startPathEdit(side);
+  });
+}
+// 本地栏的「浏览…」：调系统原生的选文件夹对话框，选完直接跳过去
+document.getElementById("local-browse").addEventListener("click", async () => {
+  const picked = await call("local_pick_dir", { default: localPath || null });
+  if (picked) loadLocal(picked);
 });
-localPathEl.addEventListener("keydown", (e) => {
-  if (e.key === "Enter") loadLocal(localPathEl.value.trim());
-});
+document.getElementById("transfer-stop").addEventListener("click", cancelQueue);
 document.getElementById("remote-mkdir").addEventListener("click", () => newRemoteDir());
 document.getElementById("local-mkdir").addEventListener("click", () => newLocalDir());
 
@@ -3550,6 +3727,9 @@ for (const btn of document.querySelectorAll(".fp-head [data-sort]")) {
   });
 }
 paintHeads();
+renderCrumbs("remote", remotePath || "/");
+renderCrumbs("local", localPath || "");
+setQueueBusy(false);
 
 function openViewMenu(ev) {
   ev.preventDefault();
@@ -3695,6 +3875,18 @@ if (location.hash === "#files-test") {
           calls.push({ cmd, args });
           return null;
         }
+        if (cmd === "sftp_upload_dir" || cmd === "sftp_download_dir") {
+          calls.push({ cmd, args });
+          return 3;
+        }
+        if (cmd === "local_pick_dir") {
+          calls.push({ cmd, args });
+          return "C:\\tmp";
+        }
+        if (cmd === "sftp_cancel") {
+          calls.push({ cmd, args });
+          return null;
+        }
         throw new Error(`未预期的命令 ${cmd}`);
       };
       sessionId = 7;
@@ -3728,24 +3920,37 @@ if (location.hash === "#files-test") {
       rowOf("/upload/dir").dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true }));
       ok(sel.remote.size === 2, `Ctrl 点击应追加：${sel.remote.size}`);
       ok(document.getElementById("remote-sel").querySelector(".n b").textContent === "2", "动作条应写 2 项");
-      // 混着目录时按钮要说清「目录不参与」
-      ok(document.getElementById("remote-download").textContent.includes("1 项"), `按钮应只数文件：${document.getElementById("remote-download").textContent}`);
+      // 混着目录时按钮要把目录数出来：现在是"整棵递归"，不再只说文件
+      ok(
+        document.getElementById("remote-download").textContent.includes("含 1 个目录"),
+        `按钮应写出目录数：${document.getElementById("remote-download").textContent}`
+      );
 
       // ④ 批量下载：只传文件，目录留在原地
       calls.length = 0;
       await downloadSelection();
-      ok(calls.length === 1 && calls[0].cmd === "sftp_download", `应只下发 1 条下载：${calls.map((c) => c.cmd)}`);
-      ok(calls[0]?.args.remote === "/upload/a.txt", `下载路径不对：${calls[0]?.args.remote}`);
+      ok(calls.length === 2, `2 项应下发 2 条（文件 + 目录递归）：${calls.map((c) => c.cmd)}`);
+      ok(calls.some((c) => c.cmd === "sftp_download" && c.args.remote === "/upload/a.txt"), "文件应走单文件下载");
+      ok(
+        calls.some((c) => c.cmd === "sftp_download_dir" && c.args.remote === "/upload/dir"),
+        `目录应走递归下载：${calls.map((c) => c.cmd)}`
+      );
 
       // ⑤ 拖放进来的路径：文件上传、目录跳过，远端路径按当前目录拼
       calls.length = 0;
       sel.local.clear();
       await loadLocal("C:\\tmp");
       await handleDroppedPaths(["C:\\tmp\\b.txt", "C:\\tmp\\sub"]);
-      const ups = calls.filter((c) => c.cmd === "sftp_upload");
-      ok(ups.length === 1, `拖放应只传 1 个文件：${ups.length}`);
-      ok(ups[0]?.args.remote === "/upload/b.txt", `拖放目标路径不对：${ups[0]?.args.remote}`);
-      ok(ups[0]?.args.local === "C:\\tmp\\b.txt", `拖放本地路径不对：${ups[0]?.args.local}`);
+      const ups = calls.filter((c) => c.cmd === "sftp_upload" || c.cmd === "sftp_upload_dir");
+      ok(ups.length === 2, `拖进来的文件与目录都应传：${calls.map((c) => c.cmd)}`);
+      ok(
+        ups.some((c) => c.cmd === "sftp_upload" && c.args.remote === "/upload/b.txt" && c.args.local === "C:\\tmp\\b.txt"),
+        "文件应按当前远端目录拼路径"
+      );
+      ok(
+        ups.some((c) => c.cmd === "sftp_upload_dir" && c.args.local === "C:\\tmp\\sub"),
+        `目录应走递归上传：${calls.map((c) => c.cmd)}`
+      );
 
       // ⑥ 失败的行：落红条 + 写重试，点一下会真的再传一次
       calls.length = 0;
@@ -3797,10 +4002,44 @@ if (location.hash === "#files-test") {
       await removeLocal({ path: "C:\\tmp\\b.txt", name: "b.txt", is_dir: false });
       ok(calls.some((c) => c.cmd === "local_remove"), `本地删除应下发 local_remove：${calls.map((c) => c.cmd)}`);
 
+      // ⑩ 面包屑：段能点、当前段不打点、点空白进输入态
+      await loadRemote("/upload");
+      await loadLocal("C:\\tmp");
+      const rCrumbs = [...document.querySelectorAll("#remote-crumbs .fp-crumb")];
+      ok(rCrumbs.length === 2, `远端面包屑应是 / 与 upload 两段：${rCrumbs.length}`);
+      ok(rCrumbs[0]?.textContent === "/" && rCrumbs[1]?.textContent === "upload", `远端段名不对：${rCrumbs.map((c) => c.textContent)}`);
+      ok(rCrumbs[1]?.classList.contains("on"), "当前段应标成 on");
+      ok(remotePathEl.hidden !== true && getComputedStyle(remotePathEl).display === "none", "不在编辑态时输入框应藏起来");
+      rCrumbs[0].dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 30));
+      ok(remotePath === "/", `点根段应跳到 /：${remotePath}`);
+      document.getElementById("remote-where").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      ok(getComputedStyle(remotePathEl).display !== "none", "点面包屑空白应切成输入态");
+      endPathEdit("remote");
+      const lCrumbs = [...document.querySelectorAll("#local-crumbs .fp-crumb")];
+      ok(lCrumbs.length === 2 && lCrumbs[1].textContent === "tmp", `本地面包屑应是 C: 与 tmp：${lCrumbs.map((c) => c.textContent)}`);
+
+      // ⑪ 浏览…：调系统对话框，选完跳过去
+      calls.length = 0;
+      document.getElementById("local-browse").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 40));
+      ok(calls.some((c) => c.cmd === "local_pick_dir"), `浏览…应下发 local_pick_dir：${calls.map((c) => c.cmd)}`);
+
+      // ⑫ 整目录完成文案说"几个文件"，不说成字节；取消钮在空闲时是禁用的
+      transferRow("sub", "up", () => uploadEntries([{ local: "C:\\tmp\\sub", name: "sub", isDir: true }]));
+      finishTransfer("sub", "up", 3, "files");
+      ok(
+        transferRows.get("up:sub")?.querySelector(".meta").textContent.includes("3 个文件"),
+        `目录完成文案应是 3 个文件：${transferRows.get("up:sub")?.querySelector(".meta").textContent}`
+      );
+      ok(document.getElementById("transfer-stop").disabled === true, "空闲时取消钮应禁用");
+
       seen.mode = chip.textContent;
       seen.pick = sel.remote.size;
       seen.ups = ups.length;
       seen.filter = `${beforeCount}->${narrowed}`;
+      seen.crumbs = rCrumbs.length;
+      seen.dirup = ups.filter((c) => c.cmd === "sftp_upload_dir").length;
     } catch (err) {
       fails.push(`核文件面板时抛了异常：${err && err.message ? err.message : err}`);
     } finally {

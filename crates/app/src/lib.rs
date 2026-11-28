@@ -190,12 +190,16 @@ pub fn run() {
             sessions::local_list,
             sessions::sftp_download,
             sessions::sftp_upload,
+            sessions::sftp_download_dir,
+            sessions::sftp_upload_dir,
+            sessions::sftp_cancel,
+            sessions::local_pick_dir,
             sessions::sftp_mkdir,
             sessions::sftp_remove,
             sessions::sftp_rename,
             sessions::local_rename,
-        sessions::local_mkdir,
-        sessions::local_remove,
+            sessions::local_mkdir,
+            sessions::local_remove,
             updater::open_external
         ])
         .setup(|app| {
