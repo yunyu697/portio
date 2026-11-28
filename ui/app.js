@@ -32,6 +32,8 @@ const ICO_DOWN = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 4v8M5 
   const params = new URLSearchParams(raw.slice(raw.indexOf("?") + 1));
   const t = params.get("theme");
   if (t === "light" || t === "dark" || t === "system") localStorage.setItem("portio.theme", t);
+  const sk = params.get("skin");
+  if (sk === "hig" || sk === "fluent") localStorage.setItem("portio.skin", sk);
   try {
     history.replaceState(null, "", "#" + raw.slice(1, raw.indexOf("?")));
   } catch {}
@@ -346,6 +348,24 @@ function applyTheme(pref) {
   // 浏览器里直接打开 ui/index.html 时没有 bridge，静默跳过。
   if (bridge) bridge.invoke("ui_theme_set", { theme: root.dataset.theme }).catch(() => {});
 }
+
+// ---------- 外观（skin）：与亮暗主题正交 ----------
+// 两套外观不是两套主题：skin 决定几何 / 字体 / 控件形态，theme 决定亮暗。
+// 所以四种组合都要成立，改一个不许把另一个顺手改掉。
+const SKIN_KEY = "portio.skin";
+const SKINS = ["hig", "fluent"];
+const SKIN_NAME = { hig: "HIG", fluent: "Fluent 2" };
+function readSkin() {
+  const v = localStorage.getItem(SKIN_KEY);
+  return SKINS.includes(v) ? v : "hig"; // 没存过就按 Apple HIG：现有界面的默认
+}
+function applySkin(skin) {
+  root.dataset.skin = SKINS.includes(skin) ? skin : "hig";
+  localStorage.setItem(SKIN_KEY, root.dataset.skin);
+  // 外观换了中性表面与终端底色：终端若选「跟界面」，要跟着刷一遍；锁了预设的不动。
+  if (readTerm() === "auto") eachTerm((t) => { t.options.theme = terminalTheme(); });
+  syncSegs();
+}
 const DENSITIES = ["compact", "standard", "comfortable"];
 const DENSITY_NAME = { compact: "紧凑", standard: "标准", comfortable: "宽松" };
 function applyDensity(density) {
@@ -600,6 +620,7 @@ function applyDefWidth(px) {
   syncSegs();
 }
 function syncSegs() {
+  markSeg("seg-skin", readSkin());
   markSeg("seg-theme", localStorage.getItem("portio.theme") ?? "dark");
   markSeg("seg-density", root.dataset.density ?? "standard");
   markSeg("seg-ui-font", readUiFont());
@@ -617,6 +638,8 @@ function syncSegs() {
   if (font) font.value = String(readFontSize());
   const out = document.getElementById("font-val");
   if (out) out.textContent = String(readFontSize());
+  const skinNote = document.getElementById("skin-note");
+  if (skinNote) skinNote.textContent = SKIN_NAME[readSkin()] ?? SKIN_NAME.hig;
   const note = document.getElementById("theme-note");
   if (note) {
     const pref = localStorage.getItem("portio.theme") ?? "dark";
@@ -716,6 +739,12 @@ document.getElementById("btn-settings").addEventListener("click", () => toggleSe
 document.getElementById("btn-set-close").addEventListener("click", () => toggleSettings(false));
 settingsModal.addEventListener("click", (e) => {
   if (e.target === settingsModal) toggleSettings(false);
+});
+document.getElementById("seg-skin").addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  applySkin(btn.dataset.v);
+  toast(`外观：${SKIN_NAME[btn.dataset.v] ?? SKIN_NAME.hig}（亮暗仍按「主题」）`);
 });
 document.getElementById("seg-theme").addEventListener("click", (e) => {
   const btn = e.target.closest("button");
@@ -1287,6 +1316,7 @@ document.getElementById("find-x").addEventListener("click", () => findToggle(fal
 function 初次提示() {}
 
 // ---------- 启动：恢复用户上次调好的尺寸 ----------
+applySkin(readSkin());
 applyTheme(localStorage.getItem("portio.theme") ?? "dark");
 // #theme-light / #theme-dark：截图核验主题图标时直接锁定主题，不用靠点按钮
 if (location.hash === "#theme-light") applyTheme("light");
@@ -5543,6 +5573,108 @@ if (location.hash.includes("theme-test")) {
   document.title = bad.length === 0
     ? `THEME-SELFTEST-OK ${JSON.stringify(rows)}`
     : `THEME-SELFTEST-FAIL ${JSON.stringify(bad)} ${JSON.stringify(rows)}`;
+}
+
+
+// #skin-test：外观门禁。外观与主题是两个独立轴，四种组合都成立才算数——
+// 换外观不许顺手改亮暗，换亮暗也不许把外观带回默认；两套的几何令牌必须真的不同。
+if (location.hash.includes("skin-test")) {
+  const bad = [];
+  const rows = {};
+  const prevSkin = readSkin();
+  const prevTheme = localStorage.getItem("portio.theme") || "dark";
+  const token = (name) => getComputedStyle(root).getPropertyValue(name).trim();
+  const view = () => {
+    const t = document.querySelector(".pane.term");
+    const f = document.querySelector(".pane.files");
+    if (!t || !f) { bad.push("量不到终端 / 文件面板"); return [0, 0]; }
+    return [Math.round(t.getBoundingClientRect().width), Math.round(f.getBoundingClientRect().width)];
+  };
+  const seen = {};
+  for (const sk of SKINS) {
+    for (const th of ["dark", "light"]) {
+      applySkin(sk);
+      applyTheme(th);
+      void document.body.offsetHeight;
+      const key = `${sk}-${th}`;
+      if (root.dataset.skin !== sk) bad.push(`${key} 后 data-skin 是 ${root.dataset.skin}`);
+      if (root.dataset.theme !== th) bad.push(`${key} 后 data-theme 是 ${root.dataset.theme}`);
+      if (localStorage.getItem("portio.skin") !== sk) bad.push(`${key} 外观没落盘`);
+      if ((localStorage.getItem("portio.theme") || "dark") !== th) bad.push(`${key} 主题没落盘`);
+      const [tw, fw] = view();
+      if (tw < 200 || fw < 200) bad.push(`${key} 面板被压没：终端 ${tw} / 文件 ${fw}`);
+      const tBox = document.querySelector(".pane.term").getBoundingClientRect();
+      const fBox = document.querySelector(".pane.files").getBoundingClientRect();
+      seen[key] = {
+        r4: token("--r-4"), ctl: token("--ctl"), ui: token("--ui").slice(0, 24), tw, fw,
+        box: [Math.round(tBox.top), Math.round(tBox.height), Math.round(fBox.top), Math.round(fBox.height)],
+      };
+    }
+  }
+  // ① 同一套外观里，换亮暗不许动几何（外观管形状、主题只管颜色）
+  for (const sk of SKINS) {
+    const a = seen[`${sk}-dark`].box, b = seen[`${sk}-light`].box;
+    const d = Math.max(...a.map((v, i) => Math.abs(v - b[i])));
+    rows[`${sk}Shift`] = d;
+    if (d > 1) bad.push(`${sk} 切亮暗后几何错位 ${d}px`);
+  }
+  // ② 两套外观的中性色对比度：分隔线、正文、次要、弱化四档各自有下限
+  const toRgb = (v) => {
+    const t = String(v || "").trim();
+    if (!t.startsWith("#")) return null;
+    const h = t.slice(1);
+    const f = h.length === 3 ? [...h].map((c) => c + c).join("") : h;
+    return f.length === 6 ? [0, 2, 4].map((i) => parseInt(f.slice(i, i + 2), 16)) : null;
+  };
+  const lin = (c) => { const x = c / 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); };
+  const lum = (rgb) => 0.2126 * lin(rgb[0]) + 0.7152 * lin(rgb[1]) + 0.0722 * lin(rgb[2]);
+  const ratio = (a, b) => { const la = lum(a), lb = lum(b); return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05); };
+  const need = [["--line", 1.2], ["--text", 10], ["--text-2", 4.5], ["--text-3", 2.9]];
+  for (const sk of SKINS) {
+    for (const th of ["dark", "light"]) {
+      applySkin(sk); applyTheme(th); void document.body.offsetHeight;
+      const ink = (n) => toRgb(token(n));
+      if (!ink("--surface")) bad.push(`${sk}-${th} 的表面令牌不是十六进制`);
+      for (const [n, min] of need) {
+        const r = ratio(ink(n), ink("--surface"));
+        rows[`${sk}-${th}-${n}`] = Number(r.toFixed(2));
+        if (r < min) bad.push(`${sk}-${th} 的 ${n} 对比度 ${r.toFixed(2)} 低于 ${min}`);
+      }
+    }
+  }
+  // 两套外观必须真的不同：控件圆角与字体两处都得拉开
+  if (!(seen["hig-dark"].r4 !== seen["fluent-dark"].r4)) bad.push("两套外观的控件圆角一样，等于没换皮");
+  if (!(seen["hig-dark"].ui !== seen["fluent-dark"].ui)) bad.push("两套外观的字体一样，等于没换皮");
+  // 独立性：先换外观再换主题，外观得留在原地
+  applySkin("fluent"); applyTheme("dark");
+  applyTheme("light");
+  if (root.dataset.skin !== "fluent") bad.push("切主题后外观被带走了");
+  applySkin("hig");
+  if (root.dataset.theme !== "light") bad.push("切外观后主题被带走了");
+  // 设置项：两个按钮、恰好一个选中、右侧名称跟着走
+  const seg = document.getElementById("seg-skin");
+  if (!seg || seg.querySelectorAll("button").length !== 2) bad.push("设置里没有两个外观按钮");
+  else if (seg.querySelectorAll("button.on").length !== 1) bad.push("外观选中态不是恰好一个");
+  const note = document.getElementById("skin-note");
+  const fluentBtn = seg && seg.querySelector('button[data-v="fluent"]');
+  const higBtn = seg && seg.querySelector('button[data-v="hig"]');
+  if (fluentBtn) {
+    fluentBtn.click();
+    if (root.dataset.skin !== "fluent") bad.push("点 Fluent 2 按钮后外观没切过去");
+    if (root.dataset.theme !== "light") bad.push("点外观按钮把亮暗带走了");
+  } else bad.push("找不到 Fluent 2 外观按钮");
+  if (note && note.textContent !== "Fluent 2") bad.push(`点 Fluent 后名称是 ${note.textContent}`);
+  if (higBtn) higBtn.click();
+  if (root.dataset.skin !== "hig") bad.push("点 HIG 按钮后外观没切回来");
+  if (note && note.textContent !== "HIG") bad.push(`点 HIG 后名称是 ${note.textContent}`);
+  applySkin("fluent");
+  if (note && note.textContent !== "Fluent 2") bad.push(`切到 Fluent 后名称是 ${note.textContent}`);
+  rows.tokens = seen;
+  applySkin(prevSkin);
+  applyTheme(prevTheme);
+  document.title = bad.length === 0
+    ? `SKIN-SELFTEST-OK ${JSON.stringify(rows)}`
+    : `SKIN-SELFTEST-FAIL ${JSON.stringify(bad)} ${JSON.stringify(rows)}`;
 }
 
 // ---------- #find-test：查找门禁（M9） ----------

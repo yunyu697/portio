@@ -1,10 +1,21 @@
 <!-- Portio · S1：窗口外壳与布局。所有可交互元素都有真实现或明确提示，不留僵尸按钮。 -->
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="dark" data-density="standard">
+<html lang="zh-CN" data-theme="dark" data-skin="hig" data-density="standard">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Portio</title>
+<script>
+  // 首帧之前先把外观与亮暗挂上：存的是 Fluent + 浅色时，别先闪一下 HIG 深色。
+  // 这里只读 localStorage；带 ?skin= / ?theme= 的核验地址由 app.js 稍后再改，截图等得到终态。
+  try {
+    const t = localStorage.getItem("portio.theme") || "dark";
+    document.documentElement.dataset.theme = t === "light" ? "light"
+      : t === "system" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : "dark";
+    const sk = localStorage.getItem("portio.skin");
+    document.documentElement.dataset.skin = sk === "fluent" ? "fluent" : "hig";
+  } catch (e) {}
+</script>
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="vendor/xterm.css">
 <style>
@@ -224,6 +235,7 @@
   .fp-bar{display:flex;align-items:center;gap:4px;overflow:hidden;padding:0 8px;height:var(--row);
           border-bottom:1px solid var(--line);background:var(--surface-2)}
   .fp-bar b{font-size:var(--fs-11);color:var(--text-3);font-weight:600;letter-spacing:.02em}
+  .fp-break{display:none}
   .fp-path{flex:1;min-width:0;width:0;background:transparent;border:none;outline:none;color:var(--text-2);
            font-family:var(--mono);font-size:var(--fs-12)}
   .fp-path:focus{color:var(--text)}
@@ -284,9 +296,20 @@
   .fp-head button:focus-visible{outline:none;box-shadow:0 0 0 2px var(--accent-ring)}
   .fp-head .sz,.fp-head .tm,.fp-head .tm button{text-align:right}
   .fp-head [data-sort].on{color:var(--accent)}
-  .fp-filter{flex:none;width:76px;background:transparent;border:1px solid transparent;
+  .fp-filter{flex:0 1 76px;width:auto;background:transparent;border:1px solid transparent;
           border-radius:var(--r-4);color:var(--text-2);font-size:var(--fs-11);
           padding:0 4px;height:calc(var(--ctl) - 4px);outline:none;min-width:0}
+  /* 窄窗口里文件面板只剩两百多像素：路径独占一行、按钮另起一行，
+     把「上一级 / 刷新 / 新建 / 过滤 / 列表设置」全都留在框内，不裁掉最右那颗。 */
+  @media (max-width:1040px){
+    /* 双栏的 360 / 340 最小宽是给宽窗口的；再窄下去整体会横着溢出去，
+       右半截被裁掉。这里让两栏按比例分，不保底。 */
+    .split{grid-template-columns:minmax(0,var(--split,50%)) 0 minmax(0,1fr)}
+    .fp-bar{flex-wrap:wrap;height:auto;padding:4px 8px;row-gap:2px}
+    .fp-break{display:block;flex:0 0 100%;height:0}
+    .fp-where{height:calc(var(--ctl) - 8px)}
+    .fp-filter{flex:0 1 76px}
+  }
   .fp-filter:focus{border-color:var(--accent-line);color:var(--text)}
 
   /* 选中后的动作条：只有选了东西才出现，贴在本块底部；空选时不占一行，也不常驻按钮。
@@ -735,6 +758,23 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
 .hk-card .row button:hover{background:var(--surface-4)}
 .hk-card .row button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 
+
+  /* ---------- 外观：Fluent 2 的控件形态 ----------
+     HIG 保留连体分段、底部 2px 选中线；Fluent 2 换成有间隙的浅轨道 + 白色滑块，
+     标签页改成下划线式，主按钮压平。几何仍全部走 --r-* / --ctl-*。 */
+  html[data-skin="fluent"] .tab{border:0;border-radius:0;border-bottom:2px solid transparent;
+    background:transparent;box-shadow:none;height:100%;padding:0 12px}
+  html[data-skin="fluent"] .tab.active{background:var(--surface);border-bottom-color:var(--accent);
+    box-shadow:none}
+  html[data-skin="fluent"] .seg{border:0;background:var(--surface-3);padding:2px;gap:2px;
+    border-radius:var(--r-4);overflow:visible}
+  html[data-skin="fluent"] .seg button{padding:4px 12px;border:0;border-radius:var(--r-4)}
+  html[data-skin="fluent"] .seg button + button{border-left:0}
+  html[data-skin="fluent"] .seg button.on{background:var(--surface);color:var(--text);
+    box-shadow:var(--shadow-1)}
+  html[data-skin="fluent"] .btn{border-radius:var(--r-4);font-weight:400}
+  html[data-skin="fluent"] .btn.primary{font-weight:600;box-shadow:var(--shadow-1)}
+  html[data-skin="fluent"] .sheet{border-color:var(--line-strong)}
 </style>
 </head>
 <body>
@@ -763,7 +803,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
     <button class="tbtn icon-only" id="btn-density" aria-label="切换密度" title="切换密度：标准 / 紧凑">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h16"/></svg>
     </button>
-    <button class="tbtn icon-only" id="btn-settings" aria-label="设置" title="设置（主题 / 密度 / 终端字号）">
+    <button class="tbtn icon-only" id="btn-settings" aria-label="设置" title="设置（外观 / 主题 / 密度 / 终端字号）">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5v15M12 4.5v15M18 4.5v15"/><circle cx="6" cy="15" r="2.1"/><circle cx="12" cy="9" r="2.1"/><circle cx="18" cy="16.5" r="2.1"/></svg>
     </button>
     <button class="tbtn icon-only" id="btn-keys" aria-label="快捷键一览" title="快捷键一览（Ctrl + /）">
@@ -850,6 +890,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
                   <div class="fp-crumbs" id="remote-crumbs"></div>
                   <input class="fp-path" id="remote-path" spellcheck="false" value="/">
                 </div>
+                <span class="fp-break" aria-hidden="true"></span>
                 <button class="fp-btn" id="remote-up" title="上一级" aria-label="上一级"><svg viewBox="0 0 16 16"><path d="M4 10l4-4 4 4"/></svg></button>
                 <button class="fp-btn" id="remote-refresh" title="刷新" aria-label="刷新"><svg viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5V6h-3.5"/></svg></button>
                 <button class="fp-btn" id="remote-mkdir" title="新建目录" aria-label="新建目录"><svg viewBox="0 0 16 16"><path d="M8 4v8M4 8h8"/></svg></button>
@@ -880,6 +921,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
                   <div class="fp-crumbs" id="local-crumbs"></div>
                   <input class="fp-path" id="local-path" spellcheck="false" value="">
                 </div>
+                <span class="fp-break" aria-hidden="true"></span>
                 <button class="fp-btn" id="local-up" title="上一级" aria-label="上一级"><svg viewBox="0 0 16 16"><path d="M4 10l4-4 4 4"/></svg></button>
                 <button class="fp-btn" id="local-refresh" title="刷新" aria-label="刷新"><svg viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5V6h-3.5"/></svg></button>
                 <button class="fp-btn" id="local-browse" title="选择本地目录（系统对话框）" aria-label="选择本地目录"><svg viewBox="0 0 16 16"><path d="M2.5 12.5V4.5h4l1.2 1.6h5.8v6.4z"/></svg></button>
@@ -1045,6 +1087,14 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
     <div class="sheet set">
       <header>设置 <span class="sub">改动即时生效，关掉也记得</span></header>
       <div class="body">
+        <div class="field">
+          <label>外观 <b id="skin-note">HIG</b></label>
+          <div class="seg" id="seg-skin">
+            <button data-v="hig">HIG</button>
+            <button data-v="fluent">Fluent 2</button>
+          </div>
+          <p class="hint">两套外观各带深浅两档，跟下面的「主题」互不影响：外观定几何与字体，主题定亮暗。</p>
+        </div>
         <div class="field">
           <label>主题 <b id="theme-note">深色</b></label>
           <div class="seg" id="seg-theme">

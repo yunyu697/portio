@@ -44,6 +44,25 @@
   --dur:160ms; --dur-2:240ms;
 }
 
+
+/* ---------- 外观（skin）：与亮暗主题正交 ----------
+   skin 只改几何、字体、控件形态与中性表面，不改主色；theme 只改亮暗。
+   两套：hig（Apple HIG，圆润、发丝焦点环、SF 系字体）
+        fluent（Fluent 2，4px 控件角、Segoe 系字体、更高的行与控件）
+   组件仍只引用 --r-* / --ctl-* / --ui，别在组件里按 skin 写裸值。 */
+html[data-skin="hig"]{
+  --r-1:4px; --r-2:8px; --r-3:12px;
+  --r-4:6px; --r-6:6px; --r-8:10px; --r-12:14px;
+  --ctl:28px; --ctl-2:32px; --ctl-3:34px;
+  --ui:"HarmonyOS Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+}
+html[data-skin="fluent"]{
+  --r-1:2px; --r-2:4px; --r-3:8px;
+  --r-4:4px; --r-6:4px; --r-8:8px; --r-12:8px;
+  --ctl:32px; --ctl-2:32px; --ctl-3:36px;
+  --ui:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei",system-ui,sans-serif;
+}
+
 html[data-theme="light"]{
   --bg:#f4f6f8; --surface:#ffffff; --surface-2:#f7f9fa; --surface-3:#eef2f5;
   --line:#d5dde5; --line-soft:rgba(13,16,20,.09); --line-strong:#bcc9d5;
@@ -65,10 +84,40 @@ html[data-theme="light"]{
   --ctx-sep:rgba(13,16,20,.10);
 }
 
+
+/* Fluent 2 的中性表面：浅色更接近 Windows 11 的 mica 灰，深色走中性炭灰。
+   只覆盖中性色与终端底色；强调色仍由下面的 data-accent 决定，互不抢权。 */
+html[data-skin="fluent"][data-theme="dark"]{
+  --bg:#1f1f1f; --surface:#272727; --surface-2:#2d2d2d; --surface-3:#333333;
+  --line:#3d3d3d; --line-soft:rgba(255,255,255,.06); --line-strong:#4a4a4a;
+  --text:#f5f5f5; --text-2:#c7c7c7; --text-3:#8f8f8f;
+  --term-bg:#141414; --term-fg:#f5f5f5; --term-selection:#3a3a3a;
+  --overlay:rgba(0,0,0,.55);
+  --shadow-1:0 2px 4px rgba(0,0,0,.28);
+  --shadow-2:0 8px 16px rgba(0,0,0,.34);
+  --shadow-3:0 16px 32px rgba(0,0,0,.42);
+}
+html[data-skin="fluent"][data-theme="light"]{
+  --bg:#f3f3f3; --surface:#ffffff; --surface-2:#fafafa; --surface-3:#f0f0f0;
+  --line:#d1d1d1; --line-soft:rgba(0,0,0,.08); --line-strong:#bdbdbd;
+  --text:#1b1b1b; --text-2:#5c5c5c; --text-3:#8a8a8a;
+  --term-bg:#ffffff; --term-fg:#1b1b1b; --term-selection:#d6e6f5;
+  --overlay:rgba(0,0,0,.30);
+  --shadow-1:0 2px 4px rgba(0,0,0,.08);
+  --shadow-2:0 8px 16px rgba(0,0,0,.12);
+  --shadow-3:0 16px 32px rgba(0,0,0,.16);
+}
+
 html[data-density="compact"]{ --row:24px; }
 /* 密度第三档「宽松」：只改 --row 一处，所有行高元素（标题条、文件栏、文件行、传输行）跟着走。
    三档 24 / 28 / 32，等距 4px，量起来才不会有"某处用了别的数"的错位。 */
 html[data-density="comfortable"]{ --row:32px; }
+
+/* Fluent 的行高整体高半档，但密度三档仍然有效：外观定基线，密度定加减。 */
+html[data-skin="fluent"][data-density="compact"]{ --row:26px; }
+html[data-skin="fluent"][data-density="standard"]{ --row:32px; }
+html[data-skin="fluent"][data-density="comfortable"]{ --row:36px; }
+
 
 /* ---------- 界面字号（两档） ----------
    界面文字只有两档：默认（下面这套）与大一号。
