@@ -262,6 +262,122 @@
     window.addEventListener("resize", narrowHint);
   }
 
+  // 会话栏折叠：展开时推让内容（不盖终端）；收起是 56px 图标坞，点开原位展开，失焦自动收回
+  const rail = $(".rail, .nav");
+  if (rail) {
+    const railKey = "portio.proto.rail";
+    const railToggle = $(".rail-toggle", rail);
+    const setRail = (openState) => {
+      rail.classList.toggle("open", openState);
+      if (railToggle) {
+        railToggle.setAttribute("aria-expanded", openState ? "true" : "false");
+        railToggle.setAttribute("aria-label", openState ? "收起会话栏" : "展开会话栏");
+        railToggle.title = openState ? "收起会话栏（Esc）" : "展开会话栏";
+      }
+      try {
+        localStorage.setItem(railKey, openState ? "open" : "closed");
+      } catch (e) {}
+    };
+    let railOpen = window.innerWidth >= 1100;
+    try {
+      const saved = localStorage.getItem(railKey);
+      if (saved) railOpen = saved === "open";
+    } catch (e) {}
+    const hashRail = (location.hash.match(/^#rail=(open|collapsed)/) || [])[1];
+    if (hashRail) {
+      railOpen = hashRail === "open";
+      rail.style.transition = "none"; // 直达态不做宽度过渡，截图不落在中间帧
+    }
+    setRail(railOpen);
+    if (hashRail) setTimeout(() => { rail.style.transition = ""; }, 260);
+
+    railToggle?.addEventListener("click", () => setRail(!rail.classList.contains("open")));
+
+    $$(".sess", rail).forEach((row) => {
+      row.tabIndex = 0;
+      row.setAttribute("aria-label", (row.dataset.name || "") + " · " + (row.dataset.host || ""));
+      row.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter" || ev.key === " ") {
+          ev.preventDefault();
+          row.click();
+        }
+      });
+    });
+
+    rail.addEventListener("click", (ev) => {
+      const wasOpen = rail.classList.contains("open");
+      if (ev.target.closest(".rail-toggle,.dock-add,.icon-btn,.nav-add")) return;
+      const sess = ev.target.closest(".sess");
+      if (!sess) {
+        if (!wasOpen) setRail(true);
+        return;
+      }
+      if (!wasOpen) {
+        setRail(true);
+        return;
+      }
+      setRail(false);
+      railToggle?.focus({ preventScroll: true });
+    });
+
+    document.addEventListener("pointerdown", (ev) => {
+      if (rail.classList.contains("open") && !rail.contains(ev.target)) setRail(false);
+    });
+    rail.addEventListener("focusout", () => {
+      setTimeout(() => {
+        if (rail.classList.contains("open") && !rail.contains(document.activeElement)) setRail(false);
+      }, 0);
+    });
+
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key !== "Escape" || !rail.classList.contains("open")) return;
+      const blocking = ["#sheet-editor", "#dlg-hostkey", "#dlg-connect"].some(
+        (sel) => $(sel)?.classList.contains("open")
+      );
+      if (blocking) return;
+      setRail(false);
+      railToggle?.focus({ preventScroll: true });
+      ev.preventDefault();
+    });
+
+  // #rail-test：折叠/展开、点选后收回、失焦收回、Esc 收回
+  if (location.hash === "#rail-test" && rail) {
+    setTimeout(() => {
+      const out = [];
+      const ok = (name, pass) => out.push((pass ? "+" : "-") + name);
+      const finish = () => {
+        document.title = (out.every((x) => x[0] === "+") ? "RAIL-SELFTEST-OK " : "RAIL-SELFTEST-FAIL ") + out.join(" ");
+        rail.style.transition = "";
+        setRail(true);
+      };
+      rail.style.transition = "none";
+      setRail(false);
+      ok("collapsed-width", Math.round(rail.getBoundingClientRect().width) === 56 || Math.round(rail.getBoundingClientRect().width) === 0);
+      rail.click();
+      ok("dock-click-opens", rail.classList.contains("open"));
+      const first = $$(".sess", rail)[0];
+      first.focus();
+      ok("sess-focusable", document.activeElement === first);
+      first.click();
+      ok("pick-collapses", !rail.classList.contains("open"));
+      setRail(true);
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      ok("esc-collapses", !rail.classList.contains("open"));
+      setRail(true);
+      first.focus();
+      const outside = $("#q-remote") || $(".term-body", $(".pane"));
+      outside?.focus();
+      setTimeout(() => {
+        ok("blur-collapses", !rail.classList.contains("open"));
+        setRail(true);
+        ok("toggle-aria", railToggle && railToggle.getAttribute("aria-expanded") === "true");
+        finish();
+      }, 30);
+    }, 90);
+  }
+
+  }
+
   // 地址栏 #mode=term / #mode=files / #mode=split 直达某一形态
   const wantMode = (location.hash.match(/^#mode=(term|files|split)/) || [])[1];
   if (split && wantMode) {
