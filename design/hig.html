@@ -117,6 +117,31 @@
   .split[data-mode="files"] .pane-files{flex:1 1 auto}
   .split[data-mode="files"] .cols{grid-template-columns:1fr 1fr}
   .split[data-mode="files"] .col{border-top:0!important;border-right:1px solid var(--line)}
+
+  /* 双栏：左右互换 + 右侧面板可折叠（点坞展开、失焦收回） */
+  .pane-term{order:1}
+  .splitter{order:2}
+  .pane-files{order:3}
+  .split.flip .pane-term{order:3;flex:1 1 0}
+  .split.flip .pane-files{order:1;flex:0 0 var(--split-left,50%)}
+  .pane{transition:flex-basis .18s ease,width .18s ease}
+  body.dragging-split .pane{transition:none}
+  .pane-fold{display:none!important}
+  .pane.right .pane-fold{display:grid!important}
+  .pane.collapsed{flex:0 0 48px!important;width:48px;min-width:48px!important;max-width:48px;padding:0;
+    overflow:hidden;background:var(--rail);border-left:1px solid var(--line)}
+  .pane.collapsed>:not(.pane-dock){display:none}
+  .split.right-collapsed .pane:not(.collapsed){flex:1 1 auto}
+  .split.right-collapsed .splitter{display:none}
+  .pane-dock{display:none;width:100%;height:100%;border:0;background:transparent;color:var(--text2);
+    cursor:pointer;flex-direction:column;align-items:center;gap:10px;padding:10px 0}
+  .pane.collapsed .pane-dock{display:flex}
+  .pane-dock svg{width:14px;height:14px;flex:none}
+  .pane-dock .chev{margin-top:auto;opacity:.7}
+  .pane-dock .lbl{writing-mode:vertical-rl;font-size:11px;letter-spacing:.14em}
+  .pane-dock:hover{background:rgba(255,255,255,.05);color:var(--text)}
+  .pane-dock:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+
   body.dragging-split{cursor:col-resize;user-select:none;background:var(--bg)}
 
   .pane{display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--surface);
@@ -289,6 +314,10 @@
   @media (max-width:1100px){
     .term-foot span:nth-child(3){display:none}
   }
+  .pane-files.files-stack .cols{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
+  .pane-files.files-stack .col{border-right:0}
+  .pane-files.files-stack .col + .col{border-top:1px solid var(--line)}
+  [hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -332,12 +361,13 @@
     <main class="stage">
       <div class="stage-bar">
         <div class="seg" role="group" aria-label="面板布局">
-          <button data-layout="term" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h6M7 13h9"/></svg><span>终端</span></button>
           <button data-layout="split" class="on" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="8" height="14" rx="2"/><rect x="13" y="5" width="8" height="14" rx="2"/></svg><span>双栏</span></button>
+          <button data-layout="term" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h6M7 13h9"/></svg><span>终端</span></button>
           <button data-layout="files" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h7l2 2h9v9H3z"/></svg><span>文件</span></button>
         </div>
         <div class="stage-title"><b id="term-title">生产 Web-01</b> · <span id="term-host">root@10.0.0.2</span> · SCP 回退</div>
         <div class="tools">
+          <button class="ghost" data-swap aria-pressed="false" hidden aria-label="互换终端与文件位置" title="互换终端与文件位置（Ctrl+Shift+X）"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h11l-3-3M20 16H9l3 3"/></svg><span class="lbl">互换</span></button>
           <button class="ghost" aria-label="同步输入" title="同步输入（Ctrl+Shift+B）"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9h9M9 5l4 4-4 4M20 15h-9M15 11l-4 4 4 4"/></svg><span class="lbl">同步输入</span></button>
           <button class="ghost" aria-label="命令栏" title="命令栏（Ctrl+Shift+K）"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 10h4M15 10h2M7 14h8"/></svg><span class="lbl">命令栏</span></button>
           <button class="ghost" aria-label="历史" title="历史（Ctrl+R）"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 12a8 8 0 1 1 2.3 5.6"/><path d="M4 5v7h7"/></svg><span class="lbl">历史</span></button>
@@ -348,7 +378,7 @@
         <section class="pane pane-term">
           <div class="pane-head">
             <span class="label"><b>终端</b> · 80×24</span>
-            <div class="right"><button class="icon-btn" aria-label="清屏">⌫</button><button class="icon-btn" aria-label="日志">▤</button></div>
+            <div class="right"><button class="icon-btn pane-fold" aria-expanded="true" aria-label="收起右侧面板" title="收起右侧面板"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></button><button class="icon-btn" aria-label="清屏">⌫</button><button class="icon-btn" aria-label="日志">▤</button></div>
           </div>
           <div class="term" id="term-body">
             <div class="tline dim">Portio · root@10.0.0.2 · OpenWrt 25.12.6 · SCP 回退（无 sftp-server）</div>
@@ -359,6 +389,11 @@
             <div class="tline">root@OpenWrt:~# <span style="color:#5ed3b4">█</span></div>
           </div>
           <div class="term-foot"><span>Ctrl+Shift+B 同步输入</span><span>Ctrl+R 历史</span><span>Ctrl+F 查找</span></div>
+          <button class="pane-dock" aria-expanded="false" aria-label="展开终端面板" title="展开终端面板 · 失去焦点自动收起">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h6M7 13h9"/></svg>
+            <span class="lbl">终端</span>
+            <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 6l-6 6 6 6"/></svg>
+          </button>
         </section>
 
         <div class="splitter" role="separator" aria-orientation="vertical" tabindex="0" aria-label="拖动调整终端与文件宽度" title="拖动调宽 · 双击回到各半 · 左右方向键微调"></div>
@@ -366,7 +401,7 @@
         <section class="pane pane-files">
           <div class="pane-head">
             <span class="label"><b>文件</b> · 远端与本机</span>
-            <div class="right"><button class="icon-btn" aria-label="刷新">↻</button></div>
+            <div class="right"><button class="icon-btn pane-fold" aria-expanded="true" aria-label="收起右侧面板" title="收起右侧面板"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></button><button class="icon-btn" aria-label="刷新">↻</button></div>
           </div>
           <div class="files">
             <div class="cols">
@@ -422,6 +457,11 @@ tls:
               </div>
             </div>
           </div>
+          <button class="pane-dock" aria-expanded="false" aria-label="展开文件面板" title="展开文件面板 · 失去焦点自动收起">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h7l2 2h9v9H3z"/></svg>
+            <span class="lbl">文件</span>
+            <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 6l-6 6 6 6"/></svg>
+          </button>
         </section>
       </div>
     </main>

@@ -173,6 +173,7 @@
   const setMode = (mode) => {
     if (!split || !modeLabel[mode]) return;
     split.dataset.mode = mode;
+    split.dispatchEvent(new Event("proto:mode"));
     $$("[data-layout]").forEach((b) => {
       const on = b.dataset.layout === mode;
       b.classList.toggle("on", on);
@@ -191,7 +192,7 @@
   $$("[data-layout]").forEach((b) => {
     b.addEventListener("click", () => {
       setMode(b.dataset.layout);
-      toast("布局：" + modeLabel[b.dataset.layout] + (b.dataset.layout === "split" ? " · 拖动中间分隔条调宽" : " · Ctrl+2 回双栏"));
+      toast("布局：" + modeLabel[b.dataset.layout] + (b.dataset.layout === "split" ? " · 拖动分隔条调宽 · 可互换左右" : " · Ctrl+1 回双栏"));
     });
   });
   if (split) {
@@ -245,9 +246,139 @@
         ev.preventDefault();
       });
     }
+    
+    // 双栏：终端 / 文件互换 + 右侧面板折叠（点坞展开、失焦收回；与会话栏同一套语义）
+    const pTerm = $(".pane-term", split);
+    const pFiles = $(".pane-files", split);
+    const swapBtn = $("[data-swap]");
+    const sideKey = pageKey + ".side";
+    let flip = false;
+    let rightStored = false;
+    let peek = false;
+    try {
+      flip = localStorage.getItem(sideKey + ".flip") === "1";
+      rightStored = localStorage.getItem(sideKey + ".right") === "off";
+    } catch (e) {}
+    const isSplit = () => split.dataset.mode === "split";
+    const rightPane = () => (flip ? pTerm : pFiles);
+    const visualCollapsed = () => isSplit() && rightStored && !peek;
+    const applySide = () => {
+      split.classList.toggle("flip", flip);
+      if (swapBtn) {
+        swapBtn.hidden = !isSplit();
+        swapBtn.setAttribute("aria-pressed", flip ? "true" : "false");
+        swapBtn.title = flip ? "换回：终端在左、文件在右（Ctrl+Shift+X）" : "互换终端与文件位置（Ctrl+Shift+X）";
+      }
+      const rp = rightPane();
+      const collapsed = visualCollapsed();
+      [pTerm, pFiles].forEach((p) => p.classList.remove("right", "collapsed"));
+      split.classList.toggle("right-collapsed", collapsed);
+      if (!isSplit()) return;
+      rp.classList.add("right");
+      const dockEl = $(".pane-dock", rp);
+      const foldEl = $(".pane-fold", rp);
+      dockEl?.setAttribute("aria-expanded", collapsed ? "false" : "true");
+      foldEl?.setAttribute("aria-expanded", collapsed ? "false" : "true");
+      if (!collapsed) return;
+      rp.classList.add("collapsed");
+    };
+    const saveSide = () => {
+      try {
+        localStorage.setItem(sideKey + ".flip", flip ? "1" : "0");
+        localStorage.setItem(sideKey + ".right", rightStored ? "off" : "on");
+      } catch (e) {}
+    };
+    const endPeek = () => {
+      if (!peek) return;
+      peek = false;
+      applySide();
+    };
+    const hashSide = (location.hash.match(/^#side=(flip|fold|flip-fold)/) || [])[1];
+    if (hashSide) {
+      flip = hashSide.indexOf("flip") >= 0;
+      rightStored = hashSide.indexOf("fold") >= 0;
+      peek = false;
+    }
+    const focusRight = () => {
+      const rp = rightPane();
+      const target = $("input", rp) || rp;
+      rp.tabIndex = -1;
+      target.focus({ preventScroll: true });
+    };
+    // 文件面板自身窄于 540：远端 / 本地改上下排（按面板实测宽度，不看视口）
+    const markFilesWide = () => {
+      const w = pFiles.getBoundingClientRect().width;
+      if (w > 0) pFiles.classList.toggle("files-stack", w < 540);
+    };
+    if (window.ResizeObserver) new ResizeObserver(markFilesWide).observe(pFiles);
+    else window.addEventListener("resize", markFilesWide);
+    markFilesWide();
+    applySide();
+    split.addEventListener("proto:mode", () => {
+      if (!isSplit()) peek = false;
+      applySide();
+    });
+    swapBtn?.addEventListener("click", () => {
+      flip = !flip;
+      peek = false;
+      saveSide();
+      applySide();
+      toast(flip ? "已互换：文件在左，终端在右" : "已互换：终端在左，文件在右");
+    });
+    window.addEventListener("keydown", (ev) => {
+      if (!ev.ctrlKey || !ev.shiftKey || !isSplit()) return;
+      if (ev.key.toLowerCase() !== "x") return;
+      ev.preventDefault();
+      swapBtn?.click();
+    });
+    [pTerm, pFiles].forEach((pane) => {
+      $(".pane-fold", pane)?.addEventListener("click", () => {
+        if (pane !== rightPane() || !isSplit()) return;
+        rightStored = true;
+        peek = false;
+        saveSide();
+        applySide();
+        $(".pane-dock", pane)?.focus({ preventScroll: true });
+      });
+      const dock = $(".pane-dock", pane);
+      const openDock = () => {
+        if (pane !== rightPane() || !isSplit() || !rightStored) return;
+        peek = true;
+        applySide();
+        focusRight();
+      };
+      dock?.addEventListener("click", openDock);
+      dock?.addEventListener("keydown", (ev) => {
+        if (ev.key !== "Enter" && ev.key !== " ") return;
+        ev.preventDefault();
+        openDock();
+      });
+    });
+    // 展开后点到栏外、焦点离开、Esc 都收回；拖分隔条时不收
+    document.addEventListener("pointerdown", (ev) => {
+      if (!peek) return;
+      const rp = rightPane();
+      if (rp.contains(ev.target) || ev.target.closest(".splitter")) return;
+      endPeek();
+    });
+    split.addEventListener("focusout", () => {
+      if (!peek) return;
+      setTimeout(() => {
+        if (peek && !rightPane().contains(document.activeElement)) endPeek();
+      }, 0);
+    });
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key !== "Escape" || !peek) return;
+      const blocking = ["#sheet-editor", "#dlg-hostkey", "#dlg-connect"].some(
+        (sel) => $(sel)?.classList.contains("open")
+      );
+      if (blocking) return;
+      endPeek();
+    });
+
     window.addEventListener("keydown", (ev) => {
       if (!ev.ctrlKey || ev.altKey || ev.metaKey) return;
-      const m = { 1: "term", 2: "split", 3: "files" }[ev.key];
+      const m = { 1: "split", 2: "term", 3: "files" }[ev.key];
       if (!m) return;
       ev.preventDefault();
       setMode(m);
@@ -260,6 +391,40 @@
     };
     narrowHint();
     window.addEventListener("resize", narrowHint);
+
+    // #split-test：模式顺序、互换、右侧折叠为 48px、点坞展开、失焦收回
+    if (location.hash === "#split-test") {
+      setTimeout(() => {
+        const out = [];
+        const ok = (name, pass) => out.push((pass ? "+" : "-") + name);
+        setMode("split");
+        ok("seg-order", $$("[data-layout]")[0].dataset.layout === "split");
+        ok("swap-visible", !swapBtn.hidden);
+        const rp = rightPane();
+        ok("right-default", rp === pFiles && rp.classList.contains("right"));
+        swapBtn.click();
+        ok("flip", split.classList.contains("flip") && rightPane() === pTerm);
+        swapBtn.click();
+        ok("flip-back", !split.classList.contains("flip") && rightPane() === pFiles);
+        rp.style.transition = "none";
+        $(".pane-fold", rp).click();
+        ok("fold-dock", rp.classList.contains("collapsed") && Math.round(rp.getBoundingClientRect().width) === 48);
+        ok("left-wide", Math.round(pTerm.getBoundingClientRect().width) > 600);
+        $(".pane-dock", rp).click();
+        ok("dock-expand", !rp.classList.contains("collapsed") && rp.getBoundingClientRect().width > 300);
+        ok("peek-focus", rp.contains(document.activeElement));
+        swapBtn.focus();
+        setTimeout(() => {
+          ok("blur-collapse", rp.classList.contains("collapsed"));
+          rightStored = false;
+          peek = false;
+          saveSide();
+          applySide();
+          rp.style.transition = "";
+          document.title = (out.every((x) => x[0] === "+") ? "SPLIT-SELFTEST-OK " : "SPLIT-SELFTEST-FAIL ") + out.join(" ");
+        }, 30);
+      }, 140);
+    }
   }
 
   // 会话栏折叠：展开时推让内容（不盖终端）；收起是 56px 图标坞，点开原位展开，失焦自动收回

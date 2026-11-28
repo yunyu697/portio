@@ -60,7 +60,7 @@
 <div class="wrap">
   <header>
     <h1>Portio 界面 · 两套候选：Apple HIG 与 Fluent 2</h1>
-    <p class="lead">按你的反馈，只保留 <b>Apple HIG</b> 与 <b>Fluent 2</b> 两套，M3 / Ant 降为历史对照。两套都补齐了四件会咬人的事：<b>面板三态</b>（只终端 / 只文件 / 双栏可调宽）、<b>窄窗口不挤坏控件</b>、<b>会话栏可折叠</b>、<b>更短的操作路径</b>；并做了 900px 宽度与会话栏两态的实测截图。</p>
+    <p class="lead">按你的反馈，只保留 <b>Apple HIG</b> 与 <b>Fluent 2</b> 两套，M3 / Ant 降为历史对照。两套都补齐了五件会咬人的事：<b>面板三态</b>（双栏 / 终端 / 文件，首次默认双栏）、<b>窄窗口不挤坏控件</b>、<b>会话栏可折叠</b>、<b>双栏可互换且右栏可折叠</b>、<b>更短的操作路径</b>；并做了 900px 宽度与各折叠态的实测截图。</p>
     <div class="meta">
       <span>候选 <b>design/hig.html · fluent.html</b></span><span>对照 <b>m3.html · ant.html</b></span>
       <span>截图 <b>design/shots/</b></span>
@@ -126,11 +126,12 @@
     </div>
   </div>
 
-  <h3 class="section">这轮补的四件事（两套都已落地、已实测）</h3>
+  <h3 class="section">这轮补的五件事（两套都已落地、已实测）</h3>
   <div class="three">
-    <div class="item"><b>面板三态，宽度可调</b><p>顶栏分段切「终端 / 双栏 / 文件」，三点即换，不用拖拽猜。双栏时中间一条分隔条可拖，双击回各半，方向键微调，宽度与上次形态都记住。<span class="k">Ctrl+1 / 2 / 3</span> 直接切，快捷键只出现在动态提示里。</p></div>
+    <div class="item"><b>面板三态，宽度可调</b><p>顶栏分段顺序是「双栏 / 终端 / 文件」，默认双栏，点一下即换、不用拖拽猜。双栏时中间一条分隔条可拖，双击回各半，方向键微调，宽度与上次形态都记住。<span class="k">Ctrl+1 / 2 / 3</span> 直接切，快捷键只出现在动态提示里。</p></div>
     <div class="item"><b>窄窗口只收文字，不动形状</b><p>按钮、分段、Tag 一律不缩不折行；1180 以下工具条先藏文字留图标，1060 以下表格先砍「权限」等次要列，文件面板自身窄于约 640 时把「远端 / 本地」改成上下排。900px 实测：文件名不截、暂停/取消不竖排。</p></div>
     <div class="item"><b>会话栏可折叠</b><p>收起是 56px 图标坞：首字母 + 连接状态点 + 底部「＋」，悬停看全名。展开原位推让（≥1100 默认展开），点会话即收回、失焦或 Esc 也收回；≤1100 展开改浮层，不为看会话把终端压窄。</p></div>
+    <div class="item"><b>双栏互换 + 右栏折叠</b><p>「互换」或 <span class="k">Ctrl+Shift+X</span> 一键换左右，宽度按左栏比例跟随、互换也记住。右侧收起是 48px 竖坞，点坞原位展开、失焦或 Esc 收回；拖分隔条时不会误收。文件面板窄于 540 自动上下排，互换后也不截文件名。</p></div>
     <div class="item"><b>操作路径更短</b><p>去掉重复入口：Fluent 内容条上重复的「同步输入 / 命令栏」删掉，只留命令栏图标；常驻快捷键角标撤掉。新建连接、指纹变更、编辑回传仍各一步直达，指纹弹窗里直接给「就是这台，信任并重连」。</p></div>
   </div>
 
@@ -141,6 +142,8 @@
     <a href="shots/fluent-900-term.png"><img src="shots/fluent-900-term.png" alt="Fluent 900 只终端"><i>Fluent · 只终端</i></a>
     <a href="shots/hig-rail-closed.png"><img src="shots/hig-rail-closed.png" alt="HIG 会话栏收起"><i>HIG · 会话栏收起</i></a>
     <a href="shots/fluent-rail-closed.png"><img src="shots/fluent-rail-closed.png" alt="Fluent 会话栏收起"><i>Fluent · 会话栏收起</i></a>
+    <a href="shots/hig-split-fold.png"><img src="shots/hig-split-fold.png" alt="HIG 右栏收起"><i>HIG · 双栏右栏收起</i></a>
+    <a href="shots/fluent-split-flip.png"><img src="shots/fluent-split-flip.png" alt="Fluent 互换后"><i>Fluent · 互换后（文件在左）</i></a>
   </div>
 
   <h3 class="section">两套候选的结构差异（M3 / Ant 仅留作对照）</h3>
@@ -149,8 +152,9 @@
     <tr><td><strong>新建连接入口</strong></td><td>顶栏右上一个主按钮</td><td>命令栏第一个主按钮</td><td>终端卡内右下 FAB</td><td>侧栏底部整宽主按钮</td></tr>
     <tr><td><strong>会话切换</strong></td><td>侧栏分组 + 顶部小分段</td><td>侧栏列表 + 选中左竖条</td><td>顶栏 chips + 抽屉 pill</td><td>侧栏菜单 + 顶栏面包屑</td></tr>
     <tr><td><strong>面板切换</strong></td><td>分段控件</td><td>分段控件（白块抬升）</td><td>连接式分段按钮</td><td>Tab 下划线</td></tr>
-    <tr><td><strong>面板三态</strong></td><td>分段「终端 / 双栏 / 文件」，分隔条可拖</td><td>同左，白块抬升的分段；拖动同样生效</td><td>不参与选型</td><td>不参与选型</td></tr>
+    <tr><td><strong>面板三态</strong></td><td>分段「双栏 / 终端 / 文件」，分隔条可拖</td><td>同左，白块抬升的分段；拖动同样生效</td><td>不参与选型</td><td>不参与选型</td></tr>
     <tr><td><strong>窄窗口策略</strong></td><td>&lt;1180 藏文字留图标 · &lt;1060 砍权限列 · 面板窄于 640 竖排</td><td>&lt;1200 同左 · &lt;1080 砍权限列 · 面板窄于 660 竖排</td><td>不参与选型</td><td>不参与选型</td></tr>
+    <tr><td><strong>双栏互换 / 右栏折叠</strong></td><td>工具条「互换」；右栏 48px 竖坞</td><td>内容条「互换」；同左，坞底色随表面分层</td><td>不参与选型</td><td>不参与选型</td></tr>
     <tr><td><strong>会话栏折叠</strong></td><td>56px 字母坞；≥1100 推让展开，&lt;1100 浮层</td><td>同左，240px；选中态保留左侧竖条</td><td>不参与选型</td><td>不参与选型</td></tr>
     <tr><td><strong>行高 / 字号</strong></td><td>26 / 11.5</td><td>32 / 12</td><td>38 / 13</td><td>36 / 13</td></tr>
     <tr><td><strong>层级手段</strong></td><td>留白 + 字重</td><td>表面分层 + 焦点框</td><td>色调容器 + 阴影</td><td>边框 + 表头底色 + Tag</td></tr>
@@ -159,11 +163,11 @@
   </table>
 
   <div class="note">
-    <b>现在只剩一个决定：</b>落 <b>HIG</b> 还是 <b>Fluent 2</b>。HIG 与现有 Portio 最近、迁移风险小；Fluent 2 在 Windows 上更像原生工具，浅色对长时间盯终端稍吃亏。选定后我按那一套改真界面——令牌、行高、列宽、弹窗形态、焦点样式一起动，并把「三态 + 窄窗口不挤坏 + 会话栏折叠」写成结构断言进闸门，而不是只在稿子里成立。
+    <b>现在只剩一个决定：</b>落 <b>HIG</b> 还是 <b>Fluent 2</b>。HIG 与现有 Portio 最近、迁移风险小；Fluent 2 在 Windows 上更像原生工具，浅色对长时间盯终端稍吃亏。选定后我按那一套改真界面——令牌、行高、列宽、弹窗形态、焦点样式一起动，并把「三态 + 窄窗口不挤坏 + 会话栏折叠 + 双栏互换/右栏折叠」写成结构断言进闸门，而不是只在稿子里成立。
   </div>
 
   <footer>
-    交互说明：点会话切终端 · 点「新建连接」→ 握手 → 指纹变更弹窗 → 「信任并重连」→ 队列出现已完成行 · 双击远端文件打开编辑器 → 「保存并回传」 · 传输行「暂停 / 取消」真实生效 · 过滤框按名称过滤并更新项数 · Esc 逐层关闭 · Tab 可见焦点。地址栏加 #open=connect / #open=hostkey / #open=editor 可直接看某一层。
+    交互说明：分段顺序 双栏/终端/文件，首次默认双栏 · 双栏「互换」或 Ctrl+Shift+X 换左右，右栏折叠后点竖坞展开、失焦收回 · 点会话切终端 · 点「新建连接」→ 握手 → 指纹变更弹窗 → 「信任并重连」→ 队列出现已完成行 · 双击远端文件打开编辑器 → 「保存并回传」 · 传输行「暂停 / 取消」真实生效 · 过滤框按名称过滤并更新项数 · Esc 逐层关闭 · Tab 可见焦点。地址栏加 #open=connect / #open=hostkey / #open=editor 可直接看某一层。
   </footer>
 </div>
 </body>
