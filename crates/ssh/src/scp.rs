@@ -115,7 +115,7 @@ impl SshSession {
         if code != 0 {
             return None;
         }
-        out.trim().split_whitespace().next()?.parse::<u64>().ok()
+        out.split_whitespace().next()?.parse::<u64>().ok()
     }
 
     /// 续传上传：本地 [start..] 追加到远端文件（`cat >>`）。
@@ -349,7 +349,9 @@ impl SshSession {
         let part_len = self.remote_size(&part).await.unwrap_or(0);
         let start = crate::resume::resume_offset(part_len, total);
         if start > 0 {
-            let done = self.upload_from(local, &part, start, total, progress).await?;
+            let done = self
+                .upload_from(local, &part, start, total, progress)
+                .await?;
             self.scp_rename(&part, remote).await?;
             return Ok(done);
         }

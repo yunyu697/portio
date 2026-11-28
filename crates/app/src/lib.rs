@@ -179,6 +179,7 @@ pub fn run() {
             sessions::ssh_connect,
             sessions::hosts_list,
             sessions::hosts_forget,
+            sessions::hosts_trust,
             sessions::hosts_path,
             sessions::ssh_input,
             sessions::ssh_resize,

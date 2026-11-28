@@ -62,7 +62,9 @@ fn cancel_of(reg: &Registry, id: u32) -> Arc<AtomicBool> {
         Ok(m) => m,
         Err(e) => e.into_inner(),
     };
-    map.entry(id).or_insert_with(|| Arc::new(AtomicBool::new(false))).clone()
+    map.entry(id)
+        .or_insert_with(|| Arc::new(AtomicBool::new(false)))
+        .clone()
 }
 
 #[derive(Serialize, Clone)]
@@ -110,6 +112,23 @@ pub fn hosts_forget(app: AppHandle, host: String, port: u16) -> Result<bool, Str
     Ok(kh.forget(&host, port))
 }
 
+/// 用户当场确认"就是这台机器、只是重装过"之后，用本次指纹覆盖旧记录。
+/// 界面上的「信任这台机器，继续连」直接落这条，不再把人赶去设置里翻。
+#[tauri::command]
+pub fn hosts_trust(
+    app: AppHandle,
+    host: String,
+    port: u16,
+    fingerprint: String,
+) -> Result<(), String> {
+    if fingerprint.trim().is_empty() {
+        return Err("本次指纹是空的，没法记".into());
+    }
+    let mut kh = KnownHosts::load(known_hosts_path(&app)?);
+    kh.trust(&host, port, &fingerprint);
+    Ok(())
+}
+
 /// 记录文件在哪，给想手动看一眼的人一个路径。
 #[tauri::command]
 pub fn hosts_path(app: AppHandle) -> Result<String, String> {
@@ -120,7 +139,7 @@ pub fn hosts_path(app: AppHandle) -> Result<String, String> {
 ///
 /// 抽成函数是为了能被单测钉住——这条前缀是 app 与界面之间的约定，
 /// 以前它只在 `verify` 之后那半段代码里拼，而真正的变更早在握手阶段就被拒了，
-/// 于是界面等的那句"去设置删掉记录再连"一直没人发。
+/// 于是界面等的那句"指纹对不上"一直没人发。
 fn connect_error_text(e: portio_ssh::SshError) -> String {
     e.hostkey_changed_tag().unwrap_or_else(|| e.to_string())
 }
@@ -527,10 +546,9 @@ async fn remote_tree(
     while let Some((dir, rel)) = stack.pop() {
         let entries = match files {
             Files::Sftp(sftp) => sftp.list(&dir).await.map_err(|e| e.to_string())?,
-            Files::Scp { session, .. } => session
-                .scp_list(&dir)
-                .await
-                .map_err(|e| e.to_string())?,
+            Files::Scp { session, .. } => {
+                session.scp_list(&dir).await.map_err(|e| e.to_string())?
+            }
         };
         for e in entries {
             if e.name == "." || e.name == ".." {

@@ -2104,6 +2104,63 @@ function toggleCmdbar(force) {
   requestAnimationFrame(() => fitQuietly());
 }
 
+// ---------- 主机密钥变了：当场给按钮，不给人指路 ----------
+let hostkeyTrust = null;
+
+function showHostkeyPrompt(where, previous, current, onTrust) {
+  const box = document.getElementById("hk");
+  if (!box) return;
+  hostkeyTrust = onTrust || null;
+  const where_ = document.getElementById("hk-where");
+  const prev = document.getElementById("hk-prev");
+  const cur = document.getElementById("hk-cur");
+  if (where_) where_.textContent = where;
+  if (prev) prev.textContent = previous || "（没有记录）";
+  if (cur) cur.textContent = current || "（没拿到）";
+  box.hidden = false;
+  const trust = document.getElementById("hk-trust");
+  if (trust) trust.focus();
+}
+
+function closeHostkeyPrompt() {
+  const box = document.getElementById("hk");
+  if (box) box.hidden = true;
+  hostkeyTrust = null;
+}
+
+/// 把本次指纹写进 known_hosts。成了返回 true，调用方据此决定要不要立刻重连。
+async function trustHostKey(host, port, current) {
+  const r = await invokeResult("hosts_trust", { host, port, fingerprint: current });
+  if (!r.ok) {
+    toast(`记新指纹失败：${explainError("unknown", String(r.err))}`);
+    return false;
+  }
+  toast("已记下新指纹，正在重连");
+  return true;
+}
+
+function initHostkey() {
+  const trust = document.getElementById("hk-trust");
+  const cancel = document.getElementById("hk-cancel");
+  if (trust) {
+    trust.addEventListener("click", async () => {
+      const fn = hostkeyTrust;
+      closeHostkeyPrompt();
+      if (fn) await fn();
+    });
+  }
+  if (cancel) cancel.addEventListener("click", () => closeHostkeyPrompt());
+  const box = document.getElementById("hk");
+  if (box) {
+    box.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        closeHostkeyPrompt();
+      }
+    });
+  }
+}
+
 function initCmdbar() {
   renderQuick();
   const sync = document.getElementById("btn-sync");
@@ -2999,8 +3056,13 @@ async function connectWith(spec) {
       term.write(
         `\r\n\x1b[31m主机密钥变了！\x1b[0m\r\n` +
           `  记录：${previous}\r\n  本次：${current}\r\n` +
-          `如果你确认服务器重装过，去「设置 → 已知主机」删掉这台机器的记录，再连一次就会重新信任。\r\n`
+          `指纹对不上，我先没连。弹窗里可以当场确认：认这台机器就记下新指纹并重连。\r\n`
       );
+      showHostkeyPrompt(`${user}@${host}:${port}`, previous, current, async () => {
+        if (!(await trustHostKey(host, port, current))) return;
+        const again = document.getElementById("btn-connect");
+        if (again && !again.disabled) again.click();
+      });
     } else {
       const friendly = explainError("ssh_connect", raw);
       setStatus("连接失败", "bad");
@@ -4304,6 +4366,7 @@ if (
 // 本地目录不用等连接，界面一出来就能看
 loadLocal(localStorage.getItem("portio.localPath") || null);
 initCmdbar();
+initHostkey();
 
 
 // 带 #editor-test 核"编辑即回传"这条链：打开 → 改 → 保存（下发写命令 + 刷列表）→ 关闭。
@@ -4487,6 +4550,60 @@ if (location.hash === "#term-test") {
 
 // 带 #files-test 核一遍这一栏真能干活：多选、批量、拖放、模式标签、排序过滤、失败重试。
 // 这几条以前全都没有——拖进来的文件界面一声不响，一次只能传一个，标签写着 SFTP 却在走 SCP。
+// 带 #hostkey-test 核"指纹变了当场能处理"：弹窗自己出现、两枚指纹写得对、取消不信任、
+// 信任要真的打到 hosts_trust、写不进去要明确失败。给"让人去设置里翻"那句立的桩。
+if (location.hash === "#hostkey-test") {
+  (async () => {
+    const fails = [];
+    const ok = (cond, msg) => { if (!cond) fails.push(msg); };
+    const seen = {};
+    const calls = [];
+    const prevFake = fakeInvoke;
+    try {
+      const box = document.getElementById("hk");
+      ok(box && box.hidden, "开场这张指纹弹窗必须是关着的");
+      let trusted = 0;
+      showHostkeyPrompt("root@10.0.0.2:22", "SHA256:OLD", "SHA256:NEW", async () => { trusted += 1; });
+      ok(!box.hidden, "报指纹变化要当场弹出处理窗");
+      ok(document.getElementById("hk-prev").textContent === "SHA256:OLD", "上次的指纹要写出来");
+      ok(document.getElementById("hk-cur").textContent === "SHA256:NEW", "本次的指纹要写出来");
+      ok(document.getElementById("hk-where").textContent === "root@10.0.0.2:22", "哪台机器要说清楚");
+      ok(document.activeElement === document.getElementById("hk-trust"), "焦点应落在信任钮上，回车就能办");
+      document.getElementById("hk-cancel").click();
+      ok(box.hidden, "点「先不连」要收起");
+      ok(trusted === 0, "取消绝不能触发信任");
+      showHostkeyPrompt("root@10.0.0.2:22", "SHA256:OLD", "SHA256:NEW", async () => { trusted += 1; });
+      document.getElementById("hk-trust").click();
+      await new Promise((r) => setTimeout(r, 0));
+      ok(trusted === 1 && box.hidden, "点信任要回调一次并收起");
+
+      fakeInvoke = async (cmd, args) => { calls.push([cmd, args]); return null; };
+      const got = await trustHostKey("10.0.0.2", 22, "SHA256:NEW");
+      ok(got === true, "信任成功应返回 true");
+      const last = calls[calls.length - 1];
+      ok(last && last[0] === "hosts_trust", `必须走 hosts_trust：${last && last[0]}`);
+      ok(
+        last && last[1].host === "10.0.0.2" && last[1].port === 22,
+        `主机与端口要对：${JSON.stringify(last && last[1])}`
+      );
+      ok(last && last[1].fingerprint === "SHA256:NEW", `指纹要对：${JSON.stringify(last && last[1])}`);
+
+      fakeInvoke = async () => { throw new Error("盘写不进去"); };
+      const bad = await trustHostKey("10.0.0.2", 22, "SHA256:NEW");
+      ok(bad === false, "记不进去必须返回 false，别让人以为已经信了");
+      seen.calls = calls.length;
+    } catch (err) {
+      fails.push(`核指纹弹窗的过程抛了异常：${err && err.message ? err.message : err}`);
+    } finally {
+      fakeInvoke = prevFake;
+      closeHostkeyPrompt();
+    }
+    document.title = fails.length
+      ? `HOSTKEY-SELFTEST-FAIL ${JSON.stringify(fails)} ${JSON.stringify(seen)}`
+      : `HOSTKEY-SELFTEST-OK ${JSON.stringify(seen)}`;
+  })();
+}
+
 if (location.hash === "#files-test") {
   (async () => {
     const fails = [];
@@ -6939,11 +7056,11 @@ if (location.hash === "#boot-test") {
     const filesFoldedNow = () => splitEl.classList.contains("files-folded");
 
     // ⓪ 启动态：这些浮层必须是关着的（.qc/.hist/.cmdbar 的 display:flex 一度压过 hidden，弹窗顶在首屏）
-    const overlaysAtBoot = ["qc", "hist", "cmdbar", "editor"].map((id) => {
+    const overlaysAtBoot = ["qc", "hist", "cmdbar", "editor", "hk"].map((id) => {
       const el = byId(id);
       return `${id}:${el ? getComputedStyle(el).display : "missing"}`;
     });
-    expect("启动时浮层都得是 display:none", overlaysAtBoot, ["qc:none", "hist:none", "cmdbar:none", "editor:none"]);
+    expect("启动时浮层都得是 display:none", overlaysAtBoot, ["qc:none", "hist:none", "cmdbar:none", "editor:none", "hk:none"]);
 
     const prevSide = localStorage.getItem(FOLD_KEY);
     const prevFiles = localStorage.getItem(FFOLD_KEY);

@@ -649,7 +649,7 @@
   .ed{position:fixed;inset:calc(var(--row) + 10px) 12px 12px 12px;z-index:70;
       display:flex;flex-direction:column;min-height:0;
       background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r-8);
-      box-shadow:0 24px 64px rgba(0,0,0,.28);overflow:hidden}
+      box-shadow:var(--shadow-3);overflow:hidden}
   .ed[hidden]{display:none}
   .ed-head{display:flex;align-items:center;gap:8px;height:var(--row);padding:0 8px 0 12px;
            border-bottom:1px solid var(--line);background:var(--surface-2);flex:none}
@@ -657,12 +657,12 @@
            min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .ed-head .meta{color:var(--text-3);font-size:var(--fs-11);flex:none}
   .ed-head .state{font-size:var(--fs-11);color:var(--text-3);flex:none;margin-left:auto}
-  .ed-head .state.dirty{color:var(--warn, #d08700)}
+  .ed-head .state.dirty{color:var(--warn)}
   .ed-head button{height:var(--ctl);padding:0 12px;border-radius:var(--r-6);
            border:1px solid var(--line-strong);background:var(--surface-3);color:var(--text-2);
            font-size:var(--fs-11);cursor:pointer;flex:none}
   .ed-head button:hover{color:var(--text);border-color:var(--accent-line)}
-  .ed-head button.primary{background:var(--accent);border-color:var(--accent);color:var(--text-on-accent, #fff)}
+  .ed-head button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
   .ed-head button[disabled]{opacity:.5;cursor:default}
   .ed-text{flex:1;min-height:0;width:100%;resize:none;border:none;outline:none;padding:12px;
            background:var(--surface);color:var(--text);font-family:var(--mono);
@@ -688,7 +688,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
 .cmdbar .act{flex:none;height:calc(var(--row) - 8px);padding:0 8px;border:1px solid var(--line);border-radius:var(--r-4);
 background:transparent;color:var(--text-2);font:inherit;font-size:var(--fs-12);cursor:pointer}
 .cmdbar .act:hover{color:var(--text);background:var(--surface-3)}
-.hist{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-start;justify-content:center;background:rgba(0,0,0,.3)}
+.hist{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-start;justify-content:center;background:var(--overlay)}
 .hist-card{margin-top:10vh;width:min(640px,88vw);max-height:62vh;display:flex;flex-direction:column;
 background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-8);box-shadow:var(--shadow-2);overflow:hidden}
 .hist-head{display:flex;align-items:center;gap:8px;height:var(--row);padding:0 12px;flex:none;
@@ -706,7 +706,7 @@ font-family:var(--mono);font-size:var(--fs-12);color:var(--text-2)}
 .hist-row .t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hist-foot{display:flex;align-items:center;gap:16px;height:var(--row);padding:0 12px;flex:none;
 border-top:1px solid var(--line);color:var(--text-3);font-size:var(--fs-11)}
-.qc{position:fixed;inset:0;z-index:41;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.3)}
+.qc{position:fixed;inset:0;z-index:41;display:flex;align-items:center;justify-content:center;background:var(--overlay)}
 .qc-card{width:min(460px,88vw);padding:12px;display:flex;flex-direction:column;gap:8px;
 background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-8);box-shadow:var(--shadow-2)}
 .qc-card h3{margin:0;font-size:var(--fs-13);font-weight:600;color:var(--text)}
@@ -717,6 +717,24 @@ background:var(--surface-3);color:var(--text);font:inherit;font-size:var(--fs-12
 .qc-card .row button{height:var(--ctl);padding:0 12px;border:1px solid var(--line);border-radius:var(--r-4);
 background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-12);cursor:pointer}
 .qc-card .row button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+/* 主机密钥变了：当场给按钮，不给指路。指纹要能一眼对照，旧的一行、新的一行 */
+.hk{position:fixed;inset:0;z-index:42;display:flex;align-items:center;justify-content:center;background:var(--overlay)}
+.hk-card{width:min(540px,92vw);padding:12px;display:flex;flex-direction:column;gap:8px;
+  background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-8);box-shadow:var(--shadow-2)}
+.hk-card h3{margin:0;font-size:var(--fs-13);font-weight:600;color:var(--text)}
+.hk-lead{margin:0;font-size:var(--fs-12);line-height:1.55;color:var(--text-2)}
+.hk-where{margin:0;font-size:var(--fs-11);color:var(--text-3)}
+.hk-fp{display:flex;flex-direction:column;gap:2px;padding:8px;border:1px solid var(--line);border-radius:var(--r-6);background:var(--surface-3)}
+.hk-fp .k{font-size:var(--fs-11);color:var(--text-3)}
+.hk-fp code{font-family:var(--mono);font-size:var(--fs-11);color:var(--text-2);word-break:break-all}
+.hk-fp.now .k{color:var(--text)}
+.hk-fp.now code{color:var(--text)}
+.hk-card .row{display:flex;justify-content:flex-end;gap:8px;margin-top:2px}
+.hk-card .row button{height:var(--ctl);padding:0 12px;border:1px solid var(--line);border-radius:var(--r-4);
+  background:var(--surface-3);color:var(--text);cursor:pointer}
+.hk-card .row button:hover{background:var(--surface-4)}
+.hk-card .row button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+
 </style>
 </head>
 <body>
@@ -733,7 +751,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
         <rect x="11.2" y="16.1" width="4.2" height="1.5" rx=".75" fill="var(--mark-accent)" opacity=".5"/>
         <rect x="15.4" y="11.3" width="3.6" height="1.4" rx=".7" fill="var(--mark-accent)"/>
       </svg>
-      <b data-tauri-drag-region>Portio</b><span class="ver" data-tauri-drag-region>1.1.2-RC2</span>
+      <b data-tauri-drag-region>Portio</b><span class="ver" data-tauri-drag-region>1.1.2-RC3</span>
     </div>
     <!-- 标签条本身就是标题栏里最大的一片空白，之前没挂 drag 区域，
          于是整条中间地段都点不动窗口。挂上后：空白处可拖、可双击最大化，标签项照常点击。 -->
@@ -914,6 +932,20 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
     </div>
     <textarea class="ed-text" id="ed-text" spellcheck="false" wrap="off" aria-label="远端文件内容"></textarea>
     <div class="ed-foot"><span id="ed-info">—</span><span class="tip">Ctrl+S 保存 · Esc 关闭</span></div>
+  </div>
+
+  <div class="hk" id="hk" hidden>
+    <div class="hk-card" role="dialog" aria-label="主机密钥变了">
+      <h3>主机密钥变了</h3>
+      <p class="hk-lead">这台机器的指纹和上次记录对不上——要么系统重装过，要么路上有人在替它应答。确认清楚之前我先停手。</p>
+      <p class="hk-where" id="hk-where">—</p>
+      <div class="hk-fp old"><span class="k">上次记录</span><code id="hk-prev">—</code></div>
+      <div class="hk-fp now"><span class="k">本次拿到</span><code id="hk-cur">—</code></div>
+      <div class="row">
+        <button id="hk-cancel" type="button">先不连</button>
+        <button id="hk-trust" class="primary" type="button">就是这台，信任并重连</button>
+      </div>
+    </div>
   </div>
 
   <div class="hist" id="hist" hidden>
