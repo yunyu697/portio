@@ -222,7 +222,7 @@
      单格时没有线也没有焦点框；两格以上才给当前格一圈 1px 强调描边。 */
   .panes-grid{display:grid;height:100%;gap:1px;background:var(--line-strong)}
   .term-cell{position:relative;min-width:0;min-height:0;overflow:hidden;
-             background:var(--term-bg);padding:4px 0 0 8px}
+             background:var(--term-bg);padding:10px 0 0 12px}
   /* 多格时当前格画一圈 1px 强调色（outline 不受 overflow 裁剪，四边都画得出来） */
   .panes-grid.multi .term-cell.focus{outline:1px solid var(--accent);outline-offset:-1px}
   /* 三格时让第一格纵向占满左列，网格不留空洞 */
@@ -230,7 +230,7 @@
 
   /* ---------- 文件双栏 ---------- */
   .fp{flex:1;min-height:0;display:grid;grid-template-rows:1fr 1fr;gap:1px;background:var(--line-strong)}
-  .fp-block{background:var(--surface);display:flex;flex-direction:column;min-height:0;--fp-cols:16px minmax(0,1fr) 68px 64px 80px;
+  .fp-block{background:var(--surface);display:flex;flex-direction:column;min-height:0;--fp-cols:16px minmax(0,1fr) 34px 48px 60px;
             border-radius:var(--r-8);overflow:hidden}
   .fp-bar{display:flex;align-items:center;gap:4px;overflow:hidden;padding:0 8px;height:var(--row);
           border-bottom:1px solid var(--line);background:var(--surface)}
@@ -262,13 +262,13 @@
   .fp-btn:focus-visible{outline:none;box-shadow:0 0 0 3px var(--accent-ring)}
   .fp-btn svg{display:block;width:16px;height:16px;stroke:currentColor;stroke-width:1.5;
           fill:none;stroke-linecap:round;stroke-linejoin:round}
-  .fp-list{flex:1;min-height:0;overflow:auto;padding:2px 0}
-  .fp-row{display:grid;grid-template-columns:var(--fp-cols);align-items:center;gap:4px;
-          height:26px;padding:0 8px;cursor:default;font-size:11.5px}
+  .fp-list{flex:1;min-height:0;overflow:auto;padding:0}
+  .fp-row{display:grid;grid-template-columns:var(--fp-cols);align-items:center;gap:5px;
+          height:26px;padding:0 7px;cursor:default;font-size:11.5px}
   .fp-row.has-perm{grid-template-columns:var(--fp-cols)}
   /* 权限列可以关掉：关掉时整条轨道收走（不是把单元格留空），名字列吃掉那 68px。
      只换列，不动行高——密度那一档的规矩在这里一样适用。 */
-  html[data-perm="hide"] .fp-block[data-side="remote"]{--fp-cols:16px minmax(0,1fr) 64px 80px}
+  html[data-perm="hide"] .fp-block[data-side="remote"]{--fp-cols:16px minmax(0,1fr) 48px 60px}
   html[data-perm="hide"] .fp-row .pm{display:none}
   .fp-row:hover{background:var(--surface-2)}
   .fp-row.sel{background:var(--accent-soft);box-shadow:inset 2px 0 0 var(--accent)}
@@ -280,15 +280,15 @@
   .fp-row.dir .nm{color:var(--info)}
   .fp-row .sz,.fp-row .tm{color:var(--text-3);font-size:10px;text-align:right;white-space:nowrap;
           font-variant-numeric:tabular-nums}
-  .fp-row .pm{color:var(--text-3);font-size:var(--fs-11);font-family:var(--mono);white-space:nowrap}
+  .fp-row .pm{color:var(--text-3);font-size:10px;font-family:var(--mono);white-space:nowrap}
     .fp-list .hint{padding:12px}
   /* 本地栏没有权限列：整条轨道短一格，跟上面的列头同一个变量，改一处两边一起改 */
-  .fp-block[data-side="local"]{--fp-cols:16px minmax(0,1fr) 64px 80px}
+  .fp-block[data-side="local"]{--fp-cols:16px minmax(0,1fr) 48px 60px}
   /* 列头跟行共用同一套网格轨道（--fp-cols），点列名就按那一列排序 */
-  .fp-head{display:grid;grid-template-columns:var(--fp-cols);align-items:center;gap:4px;
-          height:calc(var(--row) - 2px);padding:0 8px;position:sticky;top:0;z-index:2;
+  .fp-head{display:grid;grid-template-columns:var(--fp-cols);align-items:center;gap:5px;
+          height:26px;padding:0 7px;position:sticky;top:0;z-index:2;
           background:var(--surface);border-bottom:1px solid var(--line);
-          font-size:var(--fs-11);color:var(--text-3);letter-spacing:.02em}
+          font-size:10px;color:var(--text-3);letter-spacing:.02em}
   .fp-head button{background:none;border:none;padding:0;margin:0;height:100%;color:inherit;
           font:inherit;text-align:left;cursor:pointer;overflow:hidden;text-overflow:ellipsis;
           white-space:nowrap}
@@ -794,7 +794,8 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   .conn{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--text-2)}
   .conn .dot{width:6px;height:6px;border-radius:50%;background:var(--text-3);flex:none}
   .conn[data-tone="ok"] .dot{background:var(--accent)}
-  #btn-new-top{height:28px;min-height:28px;padding:0 12px;font-size:11px;border-radius:6px;font-weight:600}
+  #btn-new-top{height:28px;min-height:28px;padding:0 12px;font-size:11px;border-radius:6px;font-weight:600;gap:5px}
+  #btn-new-top svg{width:13px;height:13px;flex:none;display:block;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   .util-hidden{display:none!important}
   .win-ctl{flex:none;margin-left:2px}
   .win-ctl .tbtn{width:42px}
@@ -809,7 +810,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
 
   .sidebar{display:flex;flex-direction:column;min-width:0;min-height:0;
     padding:10px 10px 8px;background:var(--rail);overflow-y:auto;overflow-x:hidden}
-  .rail-head{display:flex;align-items:center;gap:6px;padding:0 2px 8px;flex:none}
+  .rail-head{display:flex;align-items:center;gap:6px;padding:2px 6px 8px;flex:none}
   .rail-new-main{width:100%;min-height:30px;margin:0 0 8px;gap:6px;flex:none}
   .rail-new-main svg{width:14px;height:14px;display:block;stroke:currentColor;fill:none;
     stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -822,15 +823,15 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   .sidebar h2{flex:1;height:26px;margin:0;padding:0;border:0;background:transparent;
     font-size:11px;font-weight:600;color:var(--text-2);display:flex;align-items:center;gap:6px}
   .sidebar h2 .count{display:none}
-  .rail-add{width:26px;height:26px;flex:none;border:1px solid transparent;border-radius:6px;
+  .rail-add{width:24px;height:24px;flex:none;border:1px solid transparent;border-radius:6px;
     background:transparent;color:var(--text-2);font-size:16px;line-height:1;cursor:pointer}
   .rail-add:hover{background:var(--surface-2);border-color:var(--line);color:var(--text)}
   .rail-actions-hidden{display:none!important}
-  .sess-group{margin:6px 0 2px;padding:0 6px;height:18px;background:transparent;
+  .sess-group{margin:6px 0 2px;padding:0 6px;height:15px;background:transparent;
     font-size:10px;letter-spacing:.6px;text-transform:uppercase;color:var(--text-3)}
   .sess-group:hover{color:var(--text-2);background:transparent}
   .sess-row{display:grid;grid-template-columns:14px minmax(0,1fr) auto;align-items:center;
-    gap:8px;height:30px;margin:2px 0 0;padding:0 8px;border-radius:6px;color:var(--text-2);cursor:pointer;min-width:0}
+    gap:8px;height:30px;margin:0;padding:0 8px;border-radius:6px;color:var(--text-2);cursor:pointer;min-width:0}
   .sess-row:hover{background:var(--surface-2);color:var(--text)}
   .sess-row .dot{width:6px;height:6px;border-radius:50%;background:var(--text-3);flex:none}
   .sess-row .name{min-width:0;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -842,6 +843,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   .sidebar .empty{margin:12px 4px;padding:0;border:0;background:transparent;color:var(--text-3);font-size:11px}
   .main.collapsed .rail-head{justify-content:center;padding:2px 0 8px}
   .main.collapsed .rail-head h2,
+  .main.collapsed .rail-add,
   .main.collapsed .rail-group,.main.collapsed .rail-foot,.main.collapsed .rail-sep,
   .main.collapsed .sess-group,.main.collapsed .empty{display:none}
   .main.collapsed .rail-new-main{width:38px;height:38px;min-height:38px;margin:0 auto 6px;padding:0;gap:0}
@@ -953,15 +955,15 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
      新建目录 / 选目录 / 列表设置走右键菜单，不再占路径的宽度。 */
   .fp-bar > .fp-btn{display:none!important}
   @container (max-width:600px){
-    .fp-block[data-side="remote"]{--fp-cols:14px minmax(0,1fr) 36px 44px 54px}
-    .fp-block[data-side="local"]{--fp-cols:14px minmax(0,1fr) 48px 56px}
+    .fp-block[data-side="remote"]{--fp-cols:14px minmax(0,1fr) 34px 48px 60px}
+    .fp-block[data-side="local"]{--fp-cols:14px minmax(0,1fr) 48px 60px}
     .fp-btn{width:22px;height:22px}
     .fp-filter{flex:0 1 48px;min-width:0}
   }
   @container (max-width:420px){
     /* 双列再挤时先收权限列：名称、大小、时间三项留住，别把名称挤成两个字。 */
     .fp-block[data-side="remote"] .pm{display:none}
-    .fp-block[data-side="remote"]{--fp-cols:14px minmax(0,1fr) 40px 46px !important}
+    .fp-block[data-side="remote"]{--fp-cols:14px minmax(0,1fr) 48px 60px !important}
   }
   @container (max-width:540px){
     .fp{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
@@ -1004,7 +1006,10 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
     <div class="bar-right" data-tauri-drag-region>
       <span class="conn"><i class="dot" id="conn-dot"></i><span id="conn-state">未连接</span></span>
       <button class="tbtn tl-gear" id="btn-settings-top" type="button" aria-label="设置" title="设置（外观 / 主题 / 密度 / 终端字号）">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+      </button>
+      <button class="btn primary" id="btn-new-top" type="button" title="新建连接（Ctrl+T）">
+        <span class="lbl">新建连接</span>
       </button>
     </div>
     <button class="tbtn icon-only util-hidden" id="btn-theme" aria-label="切换主题" title="切换主题：深色 / 浅色（跟随系统在设置里选）">
@@ -1031,10 +1036,8 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
         </button>
         <h2>会话 <span class="count" id="session-count">0</span></h2>
+        <button class="rail-add" id="btn-rail-add" type="button" aria-label="新建连接" title="新建连接（Ctrl+T）">＋</button>
       </div>
-      <button class="btn primary rail-new-main" id="btn-new-top" type="button" title="新建连接（Ctrl+T）">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="lbl">新建连接</span>
-      </button>
       <div class="sess-actions rail-actions-hidden" id="sess-actions">
         <button class="btn primary new-session" id="btn-new">新建连接</button>
         <div class="sess-import" id="sess-import">
@@ -1368,8 +1371,8 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
           <p class="hint">选了预设之后，界面切深浅都不再带动终端——终端那套色自己站住。光标始终跟主色走。</p>
         </div>
         <div class="field">
-          <label>终端字号 <b id="font-val">13</b></label>
-          <input type="range" id="set-font" min="9" max="24" step="1" value="13">
+          <label>终端字号 <b id="font-val">11.5</b></label>
+          <input type="range" id="set-font" min="9" max="24" step="0.5" value="11.5">
         </div>
         <div class="field">
           <label>等宽字体</label>

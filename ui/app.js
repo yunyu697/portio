@@ -18,7 +18,8 @@ const bridge = window.__TAURI__?.core ?? null;
 // §6 内联 SVG 图标片段：16×16 描边、currentColor、1.5 线宽、圆角端（与静态 markup 同一档）
 const ICO_CLOSE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
 const ICO_CARET = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>';
-const ICO_DIR = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg>';
+const ICO_DIR = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.8h4.4l1.2 1.2h6.4v5.8H2z"/></svg>';
+const ICO_FILE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2h5l3 3v9H4z"/><path d="M9 2v3h3"/></svg>';
 const ICO_UP = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 12V4M5 7l3-3 3 3"/></svg>';
 const ICO_DOWN = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 4v8M5 9l3 3 3-3"/></svg>';
 
@@ -547,7 +548,7 @@ const FONT_KEY = "portio.fontSize";
 const SCROLL_KEY = "portio.scrollback";
 function readFontSize() {
   const n = Number(localStorage.getItem(FONT_KEY));
-  return Number.isFinite(n) && n >= 9 && n <= 24 ? n : 13;
+  return Number.isFinite(n) && n >= 9 && n <= 24 ? n : 11.5;
 }
 function readScrollback() {
   const n = Number(localStorage.getItem(SCROLL_KEY));
@@ -1656,13 +1657,10 @@ function renderTabs() {
     const el = document.createElement("div");
     el.className = "tab" + (t.id === activeId ? " active" : "");
     el.title = t.title;
-    const dot = document.createElement("span");
-    dot.className = "dot";
-    if (t.cells.some((c) => c.sid !== null)) dot.style.background = "var(--accent)";
     const name = document.createElement("span");
     name.className = "name";
     name.textContent = t.title;
-    el.append(dot, name);
+    el.append(name);
     // 只剩一个标签时不给关闭按钮，避免误关成空窗口
     if (tabs.length > 1) {
       const x = document.createElement("span");
@@ -1741,7 +1739,7 @@ function makeCell(tab, sid = null) {
   const t = new Terminal({
     fontFamily: termFont(),
     fontSize: readFontSize(),
-    lineHeight: 1.25,
+    lineHeight: 1.65,
     cursorBlink: true,
     scrollback: readScrollback(),
     theme: terminalTheme(),
@@ -2452,7 +2450,7 @@ function fillQuad(tab) {
   splitTab(tab, "v");
   splitTab(tab, "h");
 }
-function createLocalTab(title = "本地 · 未连接") {
+function createLocalTab(title = "本地") {
   const tab = createTab(title);
   tab.cell.term.write("Portio · 未连接\r\n");
   if (bootPanesPending) {
@@ -3882,7 +3880,7 @@ function renderList(el, items, side) {
     row.className = `fp-row${it.is_dir ? " dir" : ""}${side === "remote" ? " has-perm" : ""}`;
     row.dataset.path = it.path;
     row.innerHTML =
-      `<span class="ico">${it.is_dir ? ICO_DIR : ""}</span>` +
+      `<span class="ico">${it.is_dir ? ICO_DIR : ICO_FILE}</span>` +
       `<span class="nm">${escapeHtml(it.name)}</span>` +
       (side === "remote" ? `<span class="pm">${escapeHtml(it.perm || "—")}</span>` : "") +
       `<span class="sz">${it.is_dir ? "—" : fmtSize(it.size)}</span>` +
@@ -7758,7 +7756,7 @@ if (location.hash === "#font-test") {
       expect("没选过时没有 data-ui-font", root.dataset.uiFont, undefined);
       expect("没选过时没有 data-mono", root.dataset.mono, undefined);
       expect("出厂态界面字号令牌是 13px", tok("--fs-13"), "13px");
-      expect("出厂态终端字号是 13", real.options.fontSize, 13);
+      expect("出厂态终端字号是 11.5", real.options.fontSize, 11.5);
       seen.autoFont = String(real.options.fontFamily);
       if (!String(real.options.fontFamily).includes("JetBrains Mono")) {
         bad.push(`出厂态终端族名里没有 JetBrains Mono：${JSON.stringify(real.options.fontFamily)}`);
@@ -7772,7 +7770,7 @@ if (location.hash === "#font-test") {
       const uiAfter = uiProbe();
       expectDiff("界面上真算出来的字号确实变大了", uiAfter, uiBefore);
       if (uiAfter <= uiBefore) bad.push(`界面字号没变大：${uiBefore}px → ${uiAfter}px`);
-      expect("界面字号放大后终端字号一动不动", real.options.fontSize, 13);
+      expect("界面字号放大后终端字号一动不动", real.options.fontSize, 11.5);
       applyUiFont("standard");
       expect("切回「标准」后属性消失", root.dataset.uiFont, undefined);
       expect("切回「标准」后 --fs-13 回到 13px", tok("--fs-13"), "13px");
@@ -7785,9 +7783,9 @@ if (location.hash === "#font-test") {
 
       // ④ 越界与下界
       localStorage.setItem(FONT_KEY, "30");
-      expect("终端字号 30 超出上限，读回默认 13", readFontSize(), 13);
+      expect("终端字号 30 超出上限，读回默认 11.5", readFontSize(), 11.5);
       localStorage.setItem(FONT_KEY, "8");
-      expect("终端字号 8 低于下限，读回默认 13", readFontSize(), 13);
+      expect("终端字号 8 低于下限，读回默认 11.5", readFontSize(), 11.5);
       localStorage.setItem(FONT_KEY, "9");
       expect("终端字号下界 9 是认的", readFontSize(), 9);
       setFontSize(readFontSize());
@@ -7863,6 +7861,7 @@ if (location.hash === "#font-test") {
 // 互换、文件面板 48px 坞、面板头按钮。功能全部复用已有实现，不另起一套。
 (function () {
   const topNew = document.getElementById("btn-new-top");
+  const railAdd = document.getElementById("btn-rail-add");
   const railNew = document.getElementById("btn-rail-new");
   const railToggle = document.getElementById("btn-rail-toggle");
   const splitBox = document.getElementById("split");
@@ -7877,6 +7876,7 @@ if (location.hash === "#font-test") {
     if (btn) btn.click();
   }
   topNew?.addEventListener("click", openNew);
+  railAdd?.addEventListener("click", openNew);
   railNew?.addEventListener("click", openNew);
 
   if (railToggle) {
