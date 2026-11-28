@@ -2878,6 +2878,111 @@ if (["#layout-demo", "#layout-demo-light", "#layout-demo-set"].includes(location
 }
 
 // ---------- 文件双栏 ----------
+// ---------- 内置编辑器：打开、改、保存即回传 ----------
+// 这是文件面板上最像 WinSCP 的一条：双击一个配置文件就改，Ctrl+S 直接写回远端，
+// 不用再下载到本地、用记事本改、再拖回去。上限 4 MiB，二进制拒绝打开。
+const EDITABLE_EXT = new Set([
+  "conf", "cfg", "ini", "txt", "log", "sh", "bash", "zsh", "service", "rules", "list",
+  "json", "yaml", "yml", "toml", "xml", "md", "env", "properties", "lua", "py", "js",
+  "css", "html", "htm", "rs", "c", "h", "go", "ts", "sql", "csv", "uci",
+]);
+const edEl = document.getElementById("editor");
+const edText = document.getElementById("ed-text");
+const edName = document.getElementById("ed-name");
+const edMeta = document.getElementById("ed-meta");
+const edState = document.getElementById("ed-state");
+const edInfo = document.getElementById("ed-info");
+const edSave = document.getElementById("ed-save");
+const editor = { path: null, original: "", busy: false };
+
+function isEditable(it) {
+  if (!it || it.is_dir) return false;
+  if (it.size > 4 * 1024 * 1024) return false;
+  const ext = String(it.name).includes(".") ? String(it.name).split(".").pop().toLowerCase() : "";
+  return EDITABLE_EXT.has(ext);
+}
+
+function edDirty() {
+  return editor.path !== null && edText.value !== editor.original;
+}
+
+function paintEditor() {
+  const dirty = edDirty();
+  edState.textContent = editor.busy ? "传输中…" : dirty ? "未保存" : "已保存";
+  edState.classList.toggle("dirty", dirty && !editor.busy);
+  edSave.disabled = editor.busy || !dirty;
+  const val = edText.value;
+  const line = val.slice(0, edText.selectionStart || 0).split("\n").length;
+  edInfo.textContent = `${val.split("\n").length} 行 · ${fmtSize(new Blob([val]).size)} · 第 ${line} 行`;
+}
+
+async function openEditor(it) {
+  if (sessionId === null) return toast("先连一台主机，才能编辑远端文件");
+  const r = await invokeResult("sftp_read_text", { id: sessionId, path: it.path });
+  if (!r.ok) {
+    toast(explainError("sftp_read_text", r.err));
+    return false;
+  }
+  editor.path = it.path;
+  editor.original = r.val.text;
+  editor.busy = false;
+  edText.value = r.val.text;
+  edName.textContent = it.name;
+  edName.title = it.path;
+  edMeta.textContent = `${fmtSize(r.val.size)} · ${filesModeLabel()}`;
+  edEl.hidden = false;
+  edText.focus();
+  edText.setSelectionRange(0, 0);
+  paintEditor();
+  return true;
+}
+
+async function saveEditor() {
+  if (editor.path === null || editor.busy) return;
+  const text = edText.value;
+  editor.busy = true;
+  paintEditor();
+  const r = await invokeResult("sftp_write_text", { id: sessionId, path: editor.path, text });
+  editor.busy = false;
+  if (!r.ok) {
+    toast(explainError("sftp_write_text", r.err));
+    paintEditor();
+    return;
+  }
+  editor.original = text;
+  paintEditor();
+  toast(`已保存并回传 ${editor.path}`);
+  // 大小/时间变了，把远端列表刷一遍，别让用户以为没生效
+  if (remotePath) await loadRemote(remotePath);
+}
+
+function closeEditor() {
+  if (editor.busy) return toast("正在回传，等这一下写完再关");
+  if (edDirty() && !window.confirm("还有未保存的修改，关掉就丢了，确定关？")) return;
+  edEl.hidden = true;
+  editor.path = null;
+  editor.original = "";
+  edText.value = "";
+}
+
+edText.addEventListener("input", paintEditor);
+edText.addEventListener("click", paintEditor);
+edText.addEventListener("keyup", paintEditor);
+edText.addEventListener("keydown", (ev) => {
+  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "s") {
+    ev.preventDefault();
+    ev.stopPropagation();
+    saveEditor();
+  } else if (ev.key === "Escape") {
+    ev.preventDefault();
+    ev.stopPropagation();
+    closeEditor();
+  }
+});
+edSave.addEventListener("click", saveEditor);
+document.getElementById("ed-close").addEventListener("click", closeEditor);
+
+
 const remoteListEl = document.getElementById("remote-list");
 const localListEl = document.getElementById("local-list");
 const remotePathEl = document.getElementById("remote-path");
@@ -3111,6 +3216,8 @@ function openEntry(it, side) {
     else loadLocal(it.path);
     return;
   }
+  // 文本文件双击直接开编辑器：改配置是文件面板上最高频的动作
+  if (side === "remote" && isEditable(it)) return openEditor(it);
   if (side === "remote") downloadFile(it);
   else uploadFile(it);
 }
@@ -3183,6 +3290,12 @@ function rowMenu(ev, it, side, el) {
         run: () => (many ? downloadSelection() : downloadFile(it)),
       },
       { label: "进入目录", disabled: !it.is_dir, run: () => loadRemote(it.path) },
+      {
+        label: "编辑（改完直接回传）",
+        disabled: !isEditable(it),
+        hint: it.is_dir ? "目录" : isEditable(it) ? "文本 · ≤4 MB" : "二进制或太大",
+        run: () => openEditor(it),
+      },
       { sep: true },
       { label: "重命名", run: () => renameRemote(it) },
       { label: "新建文件夹", run: () => newRemoteDir() },
@@ -3267,6 +3380,11 @@ function refreshBothDirs() {
 
 // 文件面板走的是 SFTP 还是 SCP。以前标签写死「SFTP」，明明已经降级到 SCP 了还这么写，
 // 用户以为是另一套传输在跑，出了问题也不知道该看哪条路。
+function filesModeLabel() {
+  const chip = document.getElementById("files-mode");
+  return chip ? chip.textContent : "—";
+}
+
 function applyFilesMode(st) {
   const chip = document.getElementById("files-mode");
   if (!st) {
@@ -3830,6 +3948,94 @@ if (
 
 // 本地目录不用等连接，界面一出来就能看
 loadLocal(localStorage.getItem("portio.localPath") || null);
+
+
+// 带 #editor-test 核"编辑即回传"这条链：打开 → 改 → 保存（下发写命令 + 刷列表）→ 关闭。
+// 这条以前根本没有：改远端配置只能下载、本地改、再上传三趟。
+if (location.hash === "#editor-test") {
+  (async () => {
+    const fails = [];
+    const ok = (cond, msg) => { if (!cond) fails.push(msg); };
+    const calls = [];
+    const seen = {};
+    const prevSid = sessionId;
+    const prevFake = fakeInvoke;
+    const prevRemote = remotePath;
+    const realConfirm = window.confirm;
+    const file = { path: "/upload/app.conf", name: "app.conf", size: 40, modified: 5, perm: "-rw-r--r--", is_dir: false };
+    try {
+      fakeInvoke = async (cmd, args) => {
+        if (cmd === "sftp_read_text") { calls.push({ cmd, args }); return { text: "a=1\n", size: 4, path: args.path }; }
+        if (cmd === "sftp_write_text") { calls.push({ cmd, args }); return String(args.text.length); }
+        if (cmd === "sftp_list") return [file];
+        if (cmd === "sftp_download") { calls.push({ cmd, args }); return 40; }
+        if (cmd === "sftp_upload") { calls.push({ cmd, args }); return 40; }
+        return null;
+      };
+      sessionId = 9;
+      remotePath = "/upload";
+      window.confirm = () => true;
+
+      // ① 打开：内容进编辑框、状态是"已保存"、保存钮禁用
+      await loadRemote("/upload");
+      const opened = await openEditor(file);
+      ok(opened === true && edEl.hidden === false, "双击文本文件应打开编辑器");
+      ok(edText.value === "a=1\n", `编辑框内容不对：${JSON.stringify(edText.value)}`);
+      ok(edState.textContent === "已保存" && edSave.disabled, `刚打开应是已保存且不能存：${edState.textContent}/${edSave.disabled}`);
+      ok(calls.some((c) => c.cmd === "sftp_read_text" && c.args.path === "/upload/app.conf"), "应下发 sftp_read_text");
+
+      // ② 改一行：状态变未保存、保存钮可用
+      edText.value = "a=2\n";
+      edText.dispatchEvent(new Event("input", { bubbles: true }));
+      ok(edState.textContent === "未保存" && !edSave.disabled, `改了之后应可保存：${edState.textContent}/${edSave.disabled}`);
+
+      // ③ Ctrl+S：真的下发写命令（带上全文），完成后状态回到已保存
+      calls.length = 0;
+      edText.dispatchEvent(new KeyboardEvent("keydown", { key: "s", ctrlKey: true, bubbles: true }));
+      await new Promise((r) => setTimeout(r, 60));
+      const w = calls.find((c) => c.cmd === "sftp_write_text");
+      ok(!!w, `Ctrl+S 应下发 sftp_write_text：${calls.map((c) => c.cmd)}`);
+      ok(w && w.args.path === "/upload/app.conf" && w.args.text === "a=2\n", "写回路径或内容不对");
+      ok(edState.textContent === "已保存" && edSave.disabled, `保存后应回到已保存：${edState.textContent}`);
+
+      // ④ 关闭：有未保存改动且拒绝确认时不许关；同意才关
+      edText.value = "a=3\n";
+      edText.dispatchEvent(new Event("input", { bubbles: true }));
+      window.confirm = () => false;
+      closeEditor();
+      ok(edEl.hidden === false, "拒绝确认时不该关掉");
+      window.confirm = () => true;
+      closeEditor();
+      ok(edEl.hidden === true && editor.path === null, "同意后应关闭并清空状态");
+
+      // ⑤ 双击路由：文本文件走编辑器，.bin 走下载
+      await loadRemote("/upload");
+      const row = remoteListEl.querySelector(".fp-row");
+      row.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 60));
+      ok(!edEl.hidden, "双击 app.conf 应打开编辑器而不是下载");
+      ok(!calls.some((c) => c.cmd === "sftp_download"), "双击文本文件不该走下载");
+      closeEditor();
+      ok(!isEditable({ name: "blob.bin", size: 10, is_dir: false }), "二进制扩展名不应被当文本");
+      ok(!isEditable({ name: "big.conf", size: 5 * 1024 * 1024, is_dir: false }), "超过 4 MiB 不应打开编辑器");
+
+      seen.save = w ? "ok" : "missing";
+      seen.close = edEl.hidden ? "hidden" : "visible";
+    } catch (err) {
+      fails.push(`核编辑器时抛了异常：${err && err.message ? err.message : err}`);
+    } finally {
+      window.confirm = realConfirm;
+      fakeInvoke = prevFake;
+      sessionId = prevSid;
+      remotePath = prevRemote;
+      edEl.hidden = true;
+      editor.path = null;
+    }
+    document.title = fails.length
+      ? `EDITOR-SELFTEST-FAIL ${JSON.stringify(fails)} ${JSON.stringify(seen)}`
+      : `EDITOR-SELFTEST-OK ${JSON.stringify(seen)}`;
+  })();
+}
 
 // 带 #files-test 核一遍这一栏真能干活：多选、批量、拖放、模式标签、排序过滤、失败重试。
 // 这几条以前全都没有——拖进来的文件界面一声不响，一次只能传一个，标签写着 SFTP 却在走 SCP。

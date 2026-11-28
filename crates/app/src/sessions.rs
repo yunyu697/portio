@@ -744,6 +744,84 @@ pub async fn sftp_download_dir(
     Ok(sent)
 }
 
+/// 远端文本文件的内容。编辑器打开它、改完再写回去，就是 WinSCP 那条"编辑即回传"的路。
+#[derive(Serialize)]
+pub struct TextFile {
+    pub text: String,
+    pub size: u64,
+    pub path: String,
+}
+
+fn edit_tmp(id: u32, tag: &str) -> PathBuf {
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    std::env::temp_dir().join(format!("portio-edit-{id}-{stamp}-{tag}"))
+}
+
+/// 读一个远端文本文件。默认上限 4 MiB：再大就不该走内置编辑器了，
+/// 二进制（前 1 KiB 里出现 NUL）直接拒绝，别把一堆乱码塞进编辑框。
+#[tauri::command]
+pub async fn sftp_read_text(
+    reg: State<'_, Registry>,
+    id: u32,
+    path: String,
+    max: Option<u64>,
+) -> Result<TextFile, String> {
+    let cap = max.unwrap_or(4 * 1024 * 1024);
+    let handle = files_of(&reg, id)?;
+    let guard = handle.lock().await;
+    let tmp = edit_tmp(id, "read");
+    let mut sink = |_d: u64, _t: u64| {};
+    match &*guard {
+        Files::Sftp(sftp) => sftp.download(&path, &tmp, &mut sink).await,
+        Files::Scp { session, .. } => session.scp_download(&path, &tmp, &mut sink).await,
+    }
+    .map_err(|e| e.to_string())?;
+    let size = std::fs::metadata(&tmp).map(|m| m.len()).unwrap_or(0);
+    if size > cap {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(format!(
+            "文件 {:.1} MB，超过编辑器 {} MB 上限：先下载下来在本地改",
+            size as f64 / 1048576.0,
+            cap / 1048576
+        ));
+    }
+    let bytes = std::fs::read(&tmp).map_err(|e| format!("读临时文件失败：{e}"))?;
+    let _ = std::fs::remove_file(&tmp);
+    if bytes.iter().take(1024).any(|b| *b == 0) {
+        return Err("这不是文本文件（含 NUL 字节），编辑器打不开".into());
+    }
+    Ok(TextFile {
+        text: String::from_utf8_lossy(&bytes).to_string(),
+        size,
+        path,
+    })
+}
+
+/// 把编辑后的内容写回远端同一个路径。返回字节数。
+#[tauri::command]
+pub async fn sftp_write_text(
+    reg: State<'_, Registry>,
+    id: u32,
+    path: String,
+    text: String,
+) -> Result<u64, String> {
+    let handle = files_of(&reg, id)?;
+    let guard = handle.lock().await;
+    let tmp = edit_tmp(id, "write");
+    std::fs::write(&tmp, text.as_bytes()).map_err(|e| format!("写临时文件失败：{e}"))?;
+    let mut sink = |_d: u64, _t: u64| {};
+    let res = match &*guard {
+        Files::Sftp(sftp) => sftp.upload(&tmp, &path, &mut sink).await,
+        Files::Scp { session, .. } => session.scp_upload(&tmp, &path, &mut sink).await,
+    };
+    let _ = std::fs::remove_file(&tmp);
+    res.map_err(|e| e.to_string())?;
+    Ok(text.len() as u64)
+}
+
 /// 本地栏「浏览…」：呼出系统原生的选文件夹对话框。返回 None 表示用户取消。
 #[tauri::command]
 pub async fn local_pick_dir(default: Option<String>) -> Option<String> {
