@@ -5,9 +5,22 @@
 
 ## [Unreleased]
 
+## [1.1.2-RC4] - 2026-11-28
+
 ### Added
 
-- 设置里新增「外观」：HIG 与 Fluent 2 两套可即时切换，并与「主题」的深色 / 浅色完全正交——四种组合都成立。外观只管圆角档、控件高、行高基线、字体族与控件形态（标签页下划线、分段滑块）；亮暗只管中性色、终端底色与投影。选择分别落盘 `portio.skin` / `portio.theme`，首帧前由内联脚本挂好，切一套不会把另一套带走。
+- 设置里新增「外观」：HIG 与 Fluent 2 两套可即时切换，并与「主题」的深色 / 浅色完全正交——四种组合都成立。外观定圆角档、控件高、行高基线、字体族、控件形态与这套外观的中性表面；亮暗只决定深浅。选择分别落盘 `portio.skin` / `portio.theme`，首帧前由内联脚本挂好，切一套不会把另一套带走。
+- `#skin-test` 自检：四种组合的 `data-skin` / `data-theme` / 本地存储逐个核对，同一外观切亮暗的几何位移必须为 0；两套的 `--r-4` 与 `--uifont` 必须不同；四组中性色的正文、次级文字、边线对比度一并卡住。
+
+### Fixed
+
+- 1040 以下双栏不再保 360 / 340 的最小宽：先前 900 宽时两栏按最小宽撑开，右栏横向溢到窗口外、最右的列表设置钮被裁掉。现在窄窗按比例分栏，文件栏改为路径一行、操作一行，五个控件都留在框内。
+
+### 验证方式
+
+- 无头 Chrome 1360×860 跑 `#skin-test` → `SKIN-SELFTEST-OK`，`higShift` / `fluentShift` 均为 0；`#theme-test`、`#layout-test`、`#panes-test`、`#density-test`、`#files-test`、`#transfer-test`、`#accent-test`、`#boot-test`、`#find-test` 全绿。
+- 900×760 复核两套外观：文件栏无横向溢出，路径与全部操作钮可见。
+- `python scripts/check_design_tokens.py`、`python scripts/check_ui_scale.py` 通过。
 
 ## [1.1.2-RC3] - 2026-11-28
 
