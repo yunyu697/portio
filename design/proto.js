@@ -166,6 +166,130 @@
     });
   });
 
+  // 布局三态：只终端 / 双栏 / 只文件；双栏时中间一条可拖，宽度与模式都记在本地
+  const split = $(".split");
+  const pageKey = "portio.proto." + (location.pathname.split("/").pop() || "page");
+  const modeLabel = { term: "只看终端", split: "双栏", files: "只看文件" };
+  const setMode = (mode) => {
+    if (!split || !modeLabel[mode]) return;
+    split.dataset.mode = mode;
+    $$("[data-layout]").forEach((b) => {
+      const on = b.dataset.layout === mode;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    try {
+      localStorage.setItem(pageKey + ".mode", mode);
+    } catch (e) {}
+  };
+  $$("[data-goto-layout]").forEach((b) => {
+    b.addEventListener("click", () => {
+      setMode(b.dataset.gotoLayout);
+      toast("回到双栏：传输队列在文件面板底部");
+    });
+  });
+  $$("[data-layout]").forEach((b) => {
+    b.addEventListener("click", () => {
+      setMode(b.dataset.layout);
+      toast("布局：" + modeLabel[b.dataset.layout] + (b.dataset.layout === "split" ? " · 拖动中间分隔条调宽" : " · Ctrl+2 回双栏"));
+    });
+  });
+  if (split) {
+    let savedMode = "split";
+    let savedRatio = null;
+    try {
+      savedMode = localStorage.getItem(pageKey + ".mode") || "split";
+      savedRatio = localStorage.getItem(pageKey + ".ratio");
+    } catch (e) {}
+    setMode(savedMode);
+    if (savedRatio) split.style.setProperty("--split-left", savedRatio + "%");
+
+    const sp = $(".splitter", split);
+    let dragging = false;
+    const applyRatio = (pct, persist) => {
+      const clamped = Math.min(72, Math.max(28, pct));
+      split.style.setProperty("--split-left", clamped.toFixed(2) + "%");
+      if (persist) {
+        try {
+          localStorage.setItem(pageKey + ".ratio", clamped.toFixed(2));
+        } catch (e) {}
+      }
+    };
+    const ratioFromEvent = (ev) => {
+      const box = split.getBoundingClientRect();
+      return ((ev.clientX - box.left) / box.width) * 100;
+    };
+    if (sp) {
+      sp.addEventListener("pointerdown", (ev) => {
+        if (split.dataset.mode !== "split") return;
+        dragging = true;
+        sp.setPointerCapture(ev.pointerId);
+        document.body.classList.add("dragging-split");
+        ev.preventDefault();
+      });
+      sp.addEventListener("pointermove", (ev) => {
+        if (!dragging) return;
+        applyRatio(ratioFromEvent(ev), false);
+      });
+      sp.addEventListener("pointerup", (ev) => {
+        if (!dragging) return;
+        dragging = false;
+        applyRatio(ratioFromEvent(ev), true);
+        document.body.classList.remove("dragging-split");
+      });
+      sp.addEventListener("dblclick", () => applyRatio(50, true));
+      sp.addEventListener("keydown", (ev) => {
+        if (ev.key !== "ArrowLeft" && ev.key !== "ArrowRight") return;
+        const cur = parseFloat(split.style.getPropertyValue("--split-left")) || 50;
+        applyRatio(cur + (ev.key === "ArrowLeft" ? -4 : 4), true);
+        ev.preventDefault();
+      });
+    }
+    window.addEventListener("keydown", (ev) => {
+      if (!ev.ctrlKey || ev.altKey || ev.metaKey) return;
+      const m = { 1: "term", 2: "split", 3: "files" }[ev.key];
+      if (!m) return;
+      ev.preventDefault();
+      setMode(m);
+      toast("布局：" + modeLabel[m]);
+    });
+    // 窗口变窄时只提示，不替用户改布局（改布局会让人以为界面自己乱了）
+    const narrowHint = () => {
+      const narrow = window.innerWidth < 980;
+      document.body.classList.toggle("narrow", narrow);
+    };
+    narrowHint();
+    window.addEventListener("resize", narrowHint);
+  }
+
+  // 地址栏 #mode=term / #mode=files / #mode=split 直达某一形态
+  const wantMode = (location.hash.match(/^#mode=(term|files|split)/) || [])[1];
+  if (split && wantMode) {
+    setTimeout(() => {
+      setMode(wantMode);
+      split.setAttribute("data-hash-mode", wantMode);
+    }, 40);
+  }
+
+  // #layout-test：自检三态切换与分隔条宽度变量
+  if (location.hash === "#layout-test" && split) {
+    setTimeout(() => {
+      const out = [];
+      const ok = (name, pass) => out.push((pass ? "+" : "-") + name);
+      setMode("term");
+      ok("term", split.dataset.mode === "term" && $$("[data-layout].on").length === 1);
+      setMode("files");
+      ok("files", split.dataset.mode === "files");
+      setMode("split");
+      ok("split", split.dataset.mode === "split" && $$("[data-layout].on")[0].dataset.layout === "split");
+      const sp = $(".splitter", split);
+      ok("splitter", !!sp && sp.tabIndex === 0);
+      split.style.setProperty("--split-left", "40%");
+      ok("ratio", Math.abs(parseFloat(split.style.getPropertyValue("--split-left")) - 40) < 0.01);
+      ok("buttons-not-shrunk", $$("[data-layout]").every((b) => b.getBoundingClientRect().width >= 44));
+      document.title = (out.every((x) => x[0] === "+") ? "LAYOUT-SELFTEST-OK " : "LAYOUT-SELFTEST-FAIL ") + out.join(" ");
+    }, 80);
+  }
   // 直接看某一层：地址栏 #open=connect / #open=hostkey / #open=editor
   const want = (location.hash.match(/^#open=(connect|hostkey|editor)/) || [])[1];
   if (want) {

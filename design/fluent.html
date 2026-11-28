@@ -35,7 +35,8 @@
   .apptitle{font-size:14px;font-weight:600;letter-spacing:-.1px;margin-right:6px}
   .cmdb .sep{width:1px;height:20px;background:var(--line)}
   .tb{height:var(--ctl);display:inline-flex;align-items:center;gap:6px;padding:0 10px;border:1px solid transparent;
-    border-radius:var(--r-ctl);background:transparent;font-size:12px;color:var(--text)}
+    border-radius:var(--r-ctl);background:transparent;font-size:12px;color:var(--text);flex:none;white-space:nowrap}
+  .tb svg{width:14px;height:14px;flex:none}
   .tb:hover{background:#f5f5f5;border-color:var(--line)}
   .tb .k{font-size:10px;color:var(--text3)}
   .tb.pri{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600}
@@ -73,11 +74,26 @@
   .content-bar .ttl{font-size:13px;font-weight:600}
   .content-bar .sub{font-size:11px;color:var(--text3)}
   .content-bar .right{margin-left:auto;display:flex;gap:4px;align-items:center}
-  .seg{display:flex;gap:2px;padding:2px;background:#eaeaea;border-radius:6px}
-  .seg [data-pane]{height:26px;padding:0 12px;border:0;border-radius:4px;background:transparent;font-size:11px;color:var(--text2)}
-  .seg [data-pane].on{background:#fff;color:var(--text);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+  .seg{display:flex;gap:2px;padding:2px;background:#eaeaea;border-radius:6px;flex:none}
+  .seg [data-pane],.seg [data-layout]{height:26px;padding:0 10px;border:0;border-radius:4px;background:transparent;
+    font-size:11px;color:var(--text2);white-space:nowrap;flex:none;display:inline-flex;align-items:center;gap:5px}
+  .seg svg{width:13px;height:13px;flex:none;opacity:.85}
+  .seg [data-pane].on,.seg [data-layout].on{background:#fff;color:var(--text);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
 
-  .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:8px;min-height:0;flex:1}
+  .split{display:flex;gap:0;min-height:0;flex:1;--split-left:48%}
+  .pane-term{flex:0 0 var(--split-left,48%);min-width:300px}
+  .pane-files{flex:1 1 0;min-width:320px;container-type:inline-size}
+  .splitter{flex:none;width:9px;cursor:col-resize;position:relative;z-index:6;display:grid;place-items:center;touch-action:none}
+  .splitter::before{content:"";width:2px;height:100%;background:rgba(127,127,127,.28);border-radius:1px;transition:background .15s}
+  .splitter:hover::before,.splitter:focus-visible::before{background:var(--accent)}
+  .splitter:focus-visible{outline:none}
+  .split[data-mode="term"] .pane-files,.split[data-mode="term"] .splitter{display:none}
+  .split[data-mode="term"] .pane-term{flex:1 1 auto}
+  .split[data-mode="files"] .pane-term,.split[data-mode="files"] .splitter{display:none}
+  .split[data-mode="files"] .pane-files{flex:1 1 auto}
+  .split[data-mode="files"] .cols{grid-template-columns:1fr 1fr}
+  .split[data-mode="files"] .col{border-top:0!important;border-right:1px solid var(--line)}
+  body.dragging-split{cursor:col-resize;user-select:none}
 
   .card{background:var(--layer1);border:1px solid var(--line);border-radius:var(--r-card);
     box-shadow:0 1px 2px rgba(0,0,0,.05);display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden}
@@ -97,6 +113,11 @@
 
   .files{flex:1;min-height:0;display:grid;grid-template-rows:1fr auto}
   .cols{display:grid;grid-template-columns:1fr 1fr;min-height:0}
+    @media (max-width:1220px){
+    .cols{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
+    .col{border-right:0}
+    .col + .col{border-top:1px solid var(--line)}
+  }
   .col{display:flex;flex-direction:column;min-height:0;min-width:0;border-right:1px solid var(--line)}
   .col:last-child{border-right:0}
   .col-head{display:flex;align-items:center;gap:8px;height:34px;padding:0 10px;background:var(--layer2);border-bottom:1px solid var(--line)}
@@ -139,7 +160,15 @@
   .tq-row .tq-state{color:var(--text3);font-size:10.5px}
   .tq-row.paused .bar i{background:#c19c00}
   .tq-row.paused .tq-state{color:var(--warn-text)}
-  .tq-row .ops{display:flex;gap:4px}
+  .tq-row .ops{display:flex;gap:4px;flex:none}
+  .tq-row .ops button{white-space:nowrap}
+    @media (max-width:1120px){
+    .tq-row{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;height:auto;padding:7px 10px;row-gap:4px}
+    .tq-row .nm{grid-column:1;grid-row:1}
+    .tq-row .bar{grid-column:1;grid-row:2}
+    .tq-row .tq-state{display:none}
+    .tq-row .ops{grid-column:2;grid-row:1 / span 2;align-self:center}
+  }
   .ops button{height:24px;padding:0 9px;border:1px solid var(--line);border-radius:var(--r-ctl);background:#fff;
     color:var(--text2);font-size:10.5px}
   .ops button:hover{background:#f5f5f5;color:var(--text)}
@@ -151,7 +180,32 @@
     background:transparent;color:var(--text2);font-size:10px}
   .status-btn:hover{border-style:solid;color:var(--text)}
 
-  /* 对话框：Fluent 的 ContentDialog，标题大一号，输入框带底部强调线 */
+  /* 窄窗口：按钮形状不动，先收文字；表格先砍权限/修改时间 */
+  @media (max-width:1200px){
+    .cmdb .tb .lbl{display:none}
+    .cmdb .tb{padding:0 8px}
+    .content-bar .tb .lbl{display:none}
+    .search{width:170px}
+    .nav-foot{display:none}
+  }
+  @media (max-width:1080px){
+    .body{grid-template-columns:208px 1fr}
+    .fhead,.frow{grid-template-columns:minmax(0,1fr) 50px 58px}
+    .fhead .p,.frow .p{display:none}
+    .local-list .fhead,.local-list .frow{grid-template-columns:minmax(0,1fr) 50px 58px}
+  }
+  @media (max-width:940px){
+    .body{grid-template-columns:184px 1fr}
+    .search{display:none}
+    .sess .st{display:none}
+    .status span:nth-child(2),.status span:nth-child(3){display:none}
+    .content-bar .sub{display:none}
+  }
+  .dlg{max-width:calc(100vw - 24px)}
+  .dlg-foot{flex-wrap:wrap;row-gap:8px}
+  .field{grid-template-columns:minmax(52px,68px) minmax(0,1fr)}
+
+  .xfer{margin-left:auto;border:0;background:transparent;color:var(--text3);font:inherit;font-size:10.5px;\n    cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}\n  .xfer:hover{color:var(--text)}\n\n  /* 对话框：Fluent 的 ContentDialog，标题大一号，输入框带底部强调线 */
   .overlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.28);z-index:60}
   .overlay.open{display:flex}
   .dlg{width:480px;background:var(--layer3);border-radius:var(--r-card);border:1px solid var(--line-strong);
@@ -175,7 +229,7 @@
     border-top:1px solid var(--line)}
   .dlg-foot .tb{height:32px;padding:0 16px;border:1px solid var(--line-strong);background:#fff;font-size:12px;border-radius:var(--r-ctl)}
   .dlg-foot .tb:hover{background:#f5f5f5}
-  .dlg-foot .tb.pri{border-color:var(--accent)}
+  .dlg-foot .tb.pri{background:var(--accent);color:#fff;border-color:var(--accent)}\n  .dlg-foot .tb.pri:hover{background:var(--accent-hover);color:#fff}
 
   .editor{position:fixed;inset:0;display:none;z-index:70;background:rgba(0,0,0,.28);padding:16px}
   .editor.open{display:flex}
@@ -201,7 +255,7 @@
     <div class="appmark">P</div>
     <div class="apptitle">Portio</div>
     <button class="tb pri" data-open="#dlg-connect">＋ 新建连接</button>
-    <button class="tb">导入会话 <span class="k">⌘I</span></button>
+    <button class="tb">导入会话</button>
     <span class="sep"></span>
     <label class="search">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg>
@@ -247,19 +301,18 @@
 
     <main class="content">
       <div class="content-bar">
-        <div class="seg">
-          <button data-pane="term" class="on">终端</button>
-          <button data-pane="files">文件</button>
+        <div class="seg" role="group" aria-label="面板布局">
+          <button data-layout="term" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h6M7 13h9"/></svg>终端</button>
+          <button data-layout="split" class="on" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="8" height="14" rx="2"/><rect x="13" y="5" width="8" height="14" rx="2"/></svg>双栏</button>
+          <button data-layout="files" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h7l2 2h9v9H3z"/></svg>文件</button>
         </div>
         <span class="ttl" id="term-title">生产 Web-01</span>
         <span class="sub"><span id="term-host">root@10.0.0.2</span> · 80×24 · SCP 回退</span>
         <div class="right">
-          <button class="tb">同步输入</button>
-          <button class="tb">命令栏</button>
         </div>
       </div>
 
-      <div class="split">
+      <div class="split" data-mode="split">
         <section class="card pane-term">
           <div class="card-head">
             <span class="t">终端</span><span class="meta">root@10.0.0.2</span>
@@ -279,9 +332,11 @@
           <div class="card-foot"><span>Ctrl+Shift+B 同步输入</span><span>Ctrl+R 历史</span><span>Ctrl+F 查找</span></div>
         </section>
 
+        <div class="splitter" role="separator" aria-orientation="vertical" tabindex="0" aria-label="拖动调整终端与文件宽度" title="拖动调宽 · 双击回到各半 · 左右方向键微调"></div>
+
         <section class="card pane-files">
           <div class="card-head">
-            <span class="t">文件</span><span class="meta">双栏 · SCP 回退时按整棵目录走</span>
+            <span class="t">文件</span><span class="meta">远端与本机 · SCP 回退时按整棵目录走</span>
             <div class="right"><button class="icon sm" aria-label="刷新">↻</button></div>
           </div>
           <div class="files">
@@ -292,7 +347,7 @@
                   <div class="filters"><input class="filter" id="q-remote" placeholder="过滤"><span class="count">5 项</span></div>
                 </div>
                 <div class="list">
-                  <div class="fhead"><span>名称</span><span>权限</span><span>大小</span><span>修改时间</span></div>
+                  <div class="fhead"><span class="n">名称</span><span class="p">权限</span><span class="s">大小</span><span class="m">修改时间</span></div>
                   <div id="files-remote">
                     <div class="frow dir" data-kind="dir" data-name="backups"><span class="n"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0f6cbd" stroke-width="2"><path d="M3 7h7l2 2h9v9H3z"/></svg><span>backups</span></span><span class="p">drwx</span><span class="s">—</span><span class="m">11-27</span><span class="reveal"><button>打开</button><button>下载</button></span></div>
                     <div class="frow dir" data-kind="dir" data-name="scripts"><span class="n"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0f6cbd" stroke-width="2"><path d="M3 7h7l2 2h9v9H3z"/></svg><span>scripts</span></span><span class="p">drwx</span><span class="s">—</span><span class="m">11-26</span><span class="reveal"><button>打开</button><button>下载</button></span></div>
@@ -313,7 +368,7 @@ tls:
                   <div class="filters"><input class="filter" id="q-local" placeholder="过滤"><span class="count">3 项</span></div>
                 </div>
                 <div class="list local-list">
-                  <div class="fhead"><span>名称</span><span>大小</span><span>修改时间</span></div>
+                  <div class="fhead"><span class="n">名称</span><span class="s">大小</span><span class="m">修改时间</span></div>
                   <div id="files-local">
                     <div class="frow" data-kind="file" data-name="app.tar.gz"><span class="n"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#5c5c5c" stroke-width="2"><path d="M6 3h8l4 4v14H6z"/></svg><span>app.tar.gz</span></span><span class="s">8.4M</span><span class="m">21:02</span><span class="reveal"><button>上传</button></span></div>
                     <div class="frow" data-kind="file" data-name="nginx.conf"><span class="n"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#5c5c5c" stroke-width="2"><path d="M6 3h8l4 4v14H6z"/></svg><span>nginx.conf</span></span><span class="s">4.6K</span><span class="m">20:58</span><span class="reveal"><button>上传</button></span></div>
@@ -346,7 +401,7 @@ tls:
   <footer class="status">
     <span>1 个会话在线</span><span>SCP 回退</span><span>已知主机 4 条</span>
     <button class="status-btn" data-open="#dlg-connect">原型演示：新建连接 → 指纹变更 → 信任并重连</button>
-    <span class="sp">104.6 MB 已传 · 2.1 MB/s</span>
+    <button class="xfer" data-goto-layout="split" title="回到双栏，看传输队列">104.6 MB 已传 · 2.1 MB/s</button>
   </footer>
 </div>
 

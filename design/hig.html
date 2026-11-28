@@ -38,7 +38,8 @@
   .conn{display:flex;align-items:center;gap:6px;font-size:var(--fs-cap);color:var(--text2)}
   .dot{width:6px;height:6px;border-radius:50%;background:var(--accent)}
   .btn{height:var(--ctl);padding:0 12px;border:1px solid var(--line-strong);border-radius:var(--r-ctl);
-    background:var(--raised);color:var(--text);font-size:var(--fs-cap);transition:background .15s}
+    background:var(--raised);color:var(--text);font-size:var(--fs-cap);transition:background .15s;
+    flex:none;white-space:nowrap;max-width:100%}
   .btn:hover{background:#35353b}
   .btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
   .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
@@ -65,18 +66,36 @@
 
   /* 分段控件切面板：HIG 的 tab 语义 */
   .stage-bar{display:flex;align-items:center;gap:10px;padding:0 2px 8px}
-  .seg{display:flex;padding:2px;background:rgba(255,255,255,.05);border-radius:7px}
-  .seg [data-pane]{height:24px;padding:0 12px;border:0;border-radius:5px;background:transparent;
-    color:var(--text2);font-size:var(--fs-cap)}
-  .seg [data-pane].on{background:rgba(255,255,255,.10);color:var(--text);font-weight:500}
+  .seg{display:flex;padding:2px;background:rgba(255,255,255,.05);border-radius:7px;flex:none}
+  .seg [data-pane],.seg [data-layout]{height:24px;padding:0 10px;border:0;border-radius:5px;background:transparent;
+    color:var(--text2);font-size:var(--fs-cap);white-space:nowrap;flex:none;display:inline-flex;align-items:center;gap:5px}
+  .seg svg{width:13px;height:13px;flex:none;opacity:.8}
+  .seg [data-pane].on,.seg [data-layout].on{background:rgba(255,255,255,.10);color:var(--text);font-weight:500}
+  .seg [data-pane]:focus-visible,.seg [data-layout]:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
   .stage-title{font-size:var(--fs-cap);color:var(--text3)}
   .stage-title b{color:var(--text2);font-weight:500}
   .tools{margin-left:auto;display:flex;gap:6px;align-items:center}
-  .ghost{height:24px;padding:0 9px;border:0;border-radius:6px;background:transparent;color:var(--text2);font-size:var(--fs-cap)}
+  .ghost{height:24px;padding:0 9px;border:0;border-radius:6px;background:transparent;color:var(--text2);
+    font-size:var(--fs-cap);flex:none;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:4px}
+  .ghost .lbl{display:inline}
   .ghost:hover{background:rgba(255,255,255,.06);color:var(--text)}
   .ghost:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 
-  .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:10px;min-height:0;flex:1}
+  .split{display:flex;gap:0;min-height:0;flex:1;--split-left:50%}
+  .pane-term{flex:0 0 var(--split-left,50%);min-width:300px}
+  .pane-files{flex:1 1 0;min-width:300px;container-type:inline-size}
+  .splitter{flex:none;width:10px;margin:0 -1px;align-self:stretch;cursor:col-resize;position:relative;z-index:6;
+    display:grid;place-items:center;touch-action:none}
+  .splitter::before{content:"";width:1px;height:100%;background:rgba(127,127,127,.28);transition:background .15s,width .15s}
+  .splitter:hover::before,.splitter:focus-visible::before{background:rgba(47,179,154,.5);width:2px}
+  .splitter:focus-visible{outline:none}
+  .split[data-mode="term"] .pane-files,.split[data-mode="term"] .splitter{display:none}
+  .split[data-mode="term"] .pane-term{flex:1 1 auto}
+  .split[data-mode="files"] .pane-term,.split[data-mode="files"] .splitter{display:none}
+  .split[data-mode="files"] .pane-files{flex:1 1 auto}
+  .split[data-mode="files"] .cols{grid-template-columns:1fr 1fr}
+  .split[data-mode="files"] .col{border-top:0!important;border-right:1px solid var(--line)}
+  body.dragging-split{cursor:col-resize;user-select:none;background:var(--bg)}
 
   .pane{display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--surface);
     border:1px solid var(--line);border-radius:var(--r-card);overflow:hidden}
@@ -102,6 +121,13 @@
   /* 文件：两栏，表头与行共用一套列宽 */
   .files{flex:1;min-height:0;display:grid;grid-template-rows:1fr auto;min-width:0}
   .cols{display:grid;grid-template-columns:1fr 1fr;min-height:0}
+  /* 文件面板自身太窄时：上远程、下本地，竖着放，文件名不再被切 */
+  /* 窗口偏窄时文件面板改成上下排；只显示文件时仍并排 */
+  @media (max-width:1200px){
+    .cols{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
+    .col{border-right:0}
+    .col + .col{border-top:1px solid var(--line)}
+  }
   .col{display:flex;flex-direction:column;min-width:0;min-height:0;border-right:1px solid var(--line)}
   .col:last-child{border-right:0}
   .col-head{display:flex;align-items:center;gap:6px;height:32px;padding:0 8px;border-bottom:1px solid var(--line)}
@@ -132,13 +158,22 @@
   .tq-head{display:flex;align-items:center;gap:8px;height:28px;padding:0 10px;font-size:10px;color:var(--text3)}
   .tq-head b{color:var(--text2);font-weight:500}
   .tq-row{display:grid;grid-template-columns:1fr 92px 94px auto;gap:8px;align-items:center;height:30px;padding:0 10px;font-size:10.5px}
+    /* 队列在窄窗口换两行：名称与进度在上、按钮在右 */
+  @media (max-width:1100px){
+    .tq-row{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;height:auto;padding:6px 10px;row-gap:3px}
+    .tq-row .nm{grid-column:1;grid-row:1}
+    .tq-row .bar{grid-column:1;grid-row:2}
+    .tq-row .tq-state{display:none}
+    .tq-row .ops{grid-column:2;grid-row:1 / span 2;align-self:center}
+  }
   .tq-row .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text2)}
   .tq-row .bar{height:3px;border-radius:2px;background:rgba(255,255,255,.12);overflow:hidden}
   .tq-row .bar i{display:block;height:100%;background:var(--accent)}
   .tq-row .tq-state{color:var(--text3)}
   .tq-row.paused .bar i{background:var(--warn)}
   .tq-row.paused .tq-state{color:var(--warn)}
-  .tq-row .ops{display:flex;gap:2px}
+  .tq-row .ops{display:flex;gap:2px;flex:none}
+  .tq-row .ops button{white-space:nowrap}
   .tq-row .ops button{height:20px;padding:0 7px;border:0;border-radius:4px;background:rgba(255,255,255,.06);
     color:var(--text2);font-size:10px}
   .tq-row .ops button:hover{background:rgba(255,255,255,.12);color:var(--text)}
@@ -148,7 +183,35 @@
     font-size:10px;color:var(--text3)}
   .status .sp{margin-left:auto}
 
-  /* 浮层 */
+  /* 窄窗口：按钮只减文字不减高度，表格先砍次要列，弹窗跟着窗口走 */
+  @media (max-width:1180px){
+    .tools .ghost{padding:0 7px}
+    .tools .ghost .lbl{display:none}
+    .tools .ghost svg{display:block}
+    .stage-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  }
+  @media (max-width:1060px){
+    .body{grid-template-columns:196px 1fr}
+    .tabs [data-tab]:not(.on){display:none}
+    .bar{gap:10px}
+    .conn{display:none}
+    .fhead,.frow{grid-template-columns:minmax(0,1fr) 48px 60px}
+    .fhead .p,.frow .p{display:none}
+    .local-list .fhead,.local-list .frow{grid-template-columns:minmax(0,1fr) 48px 60px}
+  }
+  @media (max-width:900px){
+    .body{grid-template-columns:64px 1fr}
+    .rail{padding:8px 6px}
+    .rail h2,.rail-head h2,.rail-group,.sess .name,.sess .host,.rail-foot{display:none}
+    .sess{grid-template-columns:1fr;justify-items:center;height:40px;padding:0}
+    .split{--split-left:50%}
+  }
+  .sheet{max-width:calc(100vw - 24px)}
+  .sheet-foot{flex-wrap:wrap;row-gap:8px}
+  .sheet-foot .btn{min-width:72px}
+  .field{grid-template-columns:minmax(52px,64px) minmax(0,1fr)}
+
+  .xfer{margin-left:auto;border:0;background:transparent;color:var(--text3);font:inherit;font-size:10px;\n    cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}\n  .xfer:hover{color:var(--text2)}\n\n  /* 浮层 */
   .overlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;
     background:rgba(0,0,0,.42);backdrop-filter:blur(6px);z-index:60}
   .overlay.open{display:flex}
@@ -228,9 +291,10 @@
 
     <main class="stage">
       <div class="stage-bar">
-        <div class="seg">
-          <button data-pane="term" class="on">终端</button>
-          <button data-pane="files">文件</button>
+        <div class="seg" role="group" aria-label="面板布局">
+          <button data-layout="term" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h6M7 13h9"/></svg><span>终端</span></button>
+          <button data-layout="split" class="on" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="8" height="14" rx="2"/><rect x="13" y="5" width="8" height="14" rx="2"/></svg><span>双栏</span></button>
+          <button data-layout="files" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h7l2 2h9v9H3z"/></svg><span>文件</span></button>
         </div>
         <div class="stage-title"><b id="term-title">生产 Web-01</b> · <span id="term-host">root@10.0.0.2</span> · SCP 回退</div>
         <div class="tools">
@@ -240,7 +304,7 @@
         </div>
       </div>
 
-      <div class="split">
+      <div class="split" data-mode="split">
         <section class="pane pane-term">
           <div class="pane-head">
             <span class="label"><b>终端</b> · 80×24</span>
@@ -257,9 +321,11 @@
           <div class="term-foot"><span>Ctrl+Shift+B 同步输入</span><span>Ctrl+R 历史</span><span>Ctrl+F 查找</span></div>
         </section>
 
+        <div class="splitter" role="separator" aria-orientation="vertical" tabindex="0" aria-label="拖动调整终端与文件宽度" title="拖动调宽 · 双击回到各半 · 左右方向键微调"></div>
+
         <section class="pane pane-files">
           <div class="pane-head">
-            <span class="label"><b>文件</b> · 双栏</span>
+            <span class="label"><b>文件</b> · 远端与本机</span>
             <div class="right"><button class="icon-btn" aria-label="刷新">↻</button></div>
           </div>
           <div class="files">
@@ -270,7 +336,7 @@
                   <div class="filters"><input class="filter" id="q-remote" placeholder="过滤"><span class="count">5 项</span></div>
                 </div>
                 <div class="list">
-                  <div class="fhead"><span>名称</span><span>权限</span><span>大小</span><span>修改时间</span></div>
+                  <div class="fhead"><span class="n">名称</span><span class="p">权限</span><span class="s">大小</span><span class="m">修改时间</span></div>
                   <div id="files-remote">
                     <div class="frow dir" data-kind="dir" data-name="backups"><span class="n"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#8fc9ee" stroke-width="2"><path d="M3 7h7l2 2h9v9H3z"/></svg><span>backups</span></span><span class="p">drwx</span><span class="s">—</span><span class="m">11-27</span></div>
                     <div class="frow dir" data-kind="dir" data-name="scripts"><span class="n"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#8fc9ee" stroke-width="2"><path d="M3 7h7l2 2h9v9H3z"/></svg><span>scripts</span></span><span class="p">drwx</span><span class="s">—</span><span class="m">11-26</span></div>
@@ -291,7 +357,7 @@ tls:
                   <div class="filters"><input class="filter" id="q-local" placeholder="过滤"><span class="count">3 项</span></div>
                 </div>
                 <div class="list local-list">
-                  <div class="fhead"><span>名称</span><span>大小</span><span>修改时间</span></div>
+                  <div class="fhead"><span class="n">名称</span><span class="s">大小</span><span class="m">修改时间</span></div>
                   <div id="files-local">
                     <div class="frow" data-kind="file" data-name="app.tar.gz"><span class="n"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#9a9aa2" stroke-width="2"><path d="M6 3h8l4 4v14H6z"/></svg><span>app.tar.gz</span></span><span class="s">8.4M</span><span class="m">21:02</span></div>
                     <div class="frow" data-kind="file" data-name="nginx.conf"><span class="n"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#9a9aa2" stroke-width="2"><path d="M6 3h8l4 4v14H6z"/></svg><span>nginx.conf</span></span><span class="s">4.6K</span><span class="m">20:58</span></div>
@@ -323,7 +389,7 @@ tls:
 
   <footer class="status">
     <span>1 个会话在线</span><span>SCP 回退</span><span>已知主机 4 条</span>
-    <button class="status-btn" data-open="#dlg-connect">原型演示：新建连接 → 指纹变更 → 信任并重连</button><span class="sp">104.6 MB 已传 · 2.1 MB/s</span>
+    <button class="status-btn" data-open="#dlg-connect">原型演示：新建连接 → 指纹变更 → 信任并重连</button><button class="xfer" data-goto-layout="split" title="回到双栏，看传输队列">104.6 MB 已传 · 2.1 MB/s</button>
   </footer>
 </div>
 
