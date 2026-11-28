@@ -106,6 +106,147 @@ impl SshSession {
         Ok(items)
     }
 
+    /// 远端文件大小；文件不在或没权限时给 None（续传要靠它，不能瞎猜）。
+    pub async fn remote_size(&self, path: &str) -> Option<u64> {
+        let (out, _err, code) = self
+            .exec_collect(&format!("wc -c < {}", sq(path)))
+            .await
+            .ok()?;
+        if code != 0 {
+            return None;
+        }
+        out.trim().split_whitespace().next()?.parse::<u64>().ok()
+    }
+
+    /// 续传上传：本地 [start..] 追加到远端文件（`cat >>`）。
+    /// SCP 协议本身不能从中间写，只能绕到远端 shell 上追加；dropbear/BusyBox 都认。
+    async fn upload_from(
+        &self,
+        local: &Path,
+        remote: &str,
+        start: u64,
+        total: u64,
+        progress: &mut (dyn FnMut(u64, u64) + Send),
+    ) -> Result<u64, SshError> {
+        let mut channel = self
+            .handle
+            .channel_open_session()
+            .await
+            .map_err(|e| SshError::Protocol(e.to_string()))?;
+        channel
+            .exec(true, format!("cat >> {}", sq(remote)).into_bytes())
+            .await
+            .map_err(|e| SshError::Protocol(format!("远端拒绝追加写入：{e}")))?;
+        let mut file = tokio::fs::File::open(local)
+            .await
+            .map_err(|e| SshError::Protocol(e.to_string()))?;
+        tokio::io::AsyncSeekExt::seek(&mut file, std::io::SeekFrom::Start(start))
+            .await
+            .map_err(|e| SshError::Protocol(format!("本地定位到 {start} 失败：{e}")))?;
+        let mut buf = vec![0u8; 32 * 1024];
+        let mut done = start;
+        progress(done, total);
+        loop {
+            let n = tokio::io::AsyncReadExt::read(&mut file, &mut buf)
+                .await
+                .map_err(|e| SshError::Protocol(e.to_string()))?;
+            if n == 0 {
+                break;
+            }
+            channel
+                .data(&buf[..n])
+                .await
+                .map_err(|e| SshError::Protocol(e.to_string()))?;
+            done += n as u64;
+            progress(done, total);
+        }
+        drop(file);
+        let _ = channel.eof().await;
+        let mut code = 0u32;
+        loop {
+            match tokio::time::timeout(Duration::from_secs(30), channel.wait()).await {
+                Ok(Some(ChannelMsg::ExitStatus { exit_status })) => code = exit_status,
+                Ok(Some(ChannelMsg::Eof)) | Ok(Some(ChannelMsg::Close)) | Ok(None) => break,
+                Ok(Some(_)) => {}
+                Err(_) => return Err(SshError::Protocol("追加写入收尾超时".into())),
+            }
+        }
+        if code != 0 {
+            return Err(SshError::Protocol(format!("远端追加写入退出码 {code}")));
+        }
+        Ok(done)
+    }
+
+    /// 续传下载：远端从 `start` 起用 `tail -c +N` 吐出来，追加到本地半截文件。
+    async fn download_from(
+        &self,
+        remote: &str,
+        part: &Path,
+        local: &Path,
+        start: u64,
+        total: u64,
+        progress: &mut (dyn FnMut(u64, u64) + Send),
+    ) -> Result<u64, SshError> {
+        let mut channel = self
+            .handle
+            .channel_open_session()
+            .await
+            .map_err(|e| SshError::Protocol(e.to_string()))?;
+        channel
+            .exec(
+                true,
+                format!("tail -c +{} {}", start + 1, sq(remote)).into_bytes(),
+            )
+            .await
+            .map_err(|e| SshError::Protocol(format!("远端拒绝读取尾部：{e}")))?;
+        let mut out = tokio::fs::OpenOptions::new()
+            .append(true)
+            .open(part)
+            .await
+            .map_err(|e| SshError::Protocol(e.to_string()))?;
+        let mut done = start;
+        progress(done, total);
+        loop {
+            match tokio::time::timeout(Duration::from_secs(60), channel.wait()).await {
+                Ok(Some(ChannelMsg::Data { data })) => {
+                    tokio::io::AsyncWriteExt::write_all(&mut out, &data)
+                        .await
+                        .map_err(|e| SshError::Protocol(e.to_string()))?;
+                    done += data.len() as u64;
+                    progress(done, total);
+                }
+                Ok(Some(ChannelMsg::ExtendedData { data, .. })) => {
+                    return Err(SshError::Protocol(
+                        String::from_utf8_lossy(&data).trim().to_string(),
+                    ));
+                }
+                Ok(Some(ChannelMsg::ExitStatus { exit_status })) => {
+                    if exit_status != 0 {
+                        return Err(SshError::Protocol(format!(
+                            "远端 tail 退出码 {exit_status}"
+                        )));
+                    }
+                }
+                Ok(Some(ChannelMsg::Eof)) | Ok(Some(ChannelMsg::Close)) | Ok(None) => break,
+                Ok(Some(_)) => {}
+                Err(_) => return Err(SshError::Protocol("续传收尾超时".into())),
+            }
+        }
+        tokio::io::AsyncWriteExt::flush(&mut out)
+            .await
+            .map_err(|e| SshError::Protocol(e.to_string()))?;
+        drop(out);
+        if done < total {
+            return Err(SshError::Protocol(format!(
+                "续传只到 {done}/{total} 字节，远端提前结束"
+            )));
+        }
+        tokio::fs::rename(part, local)
+            .await
+            .map_err(|e| SshError::Protocol(e.to_string()))?;
+        Ok(done)
+    }
+
     /// 远端 → 本地。走 `scp -f`：对端发 `C<mode> <size> <name>` 控制行，收到后回 ACK 再收数据。
     pub async fn scp_download(
         &self,
@@ -113,6 +254,24 @@ impl SshSession {
         local: &Path,
         progress: &mut (dyn FnMut(u64, u64) + Send),
     ) -> Result<u64, SshError> {
+        // 断点续传：上次留了半截文件、远端又比它大 → 从半截末尾接着拉，不再从头。
+        let part = crate::resume::part_path(local);
+        if let Some(total) = self.remote_size(remote).await {
+            let part_len = tokio::fs::metadata(&part)
+                .await
+                .map(|m| m.len())
+                .unwrap_or(0);
+            let start = crate::resume::resume_offset(part_len, total);
+            if start > 0 {
+                return self
+                    .download_from(remote, &part, local, start, total, progress)
+                    .await;
+            }
+            if part_len > 0 {
+                // 续不了（远端变小或上次其实传满了），留着只会把下一次带歪
+                let _ = tokio::fs::remove_file(&part).await;
+            }
+        }
         let channel = self
             .handle
             .channel_open_session()
@@ -178,12 +337,26 @@ impl SshSession {
         remote: &str,
         progress: &mut (dyn FnMut(u64, u64) + Send),
     ) -> Result<u64, SshError> {
-        let name = Path::new(remote)
-            .file_name()
-            .and_then(|n| n.to_str())
-            .ok_or_else(|| SshError::Protocol(format!("远端路径不合法：{remote}")))?;
         let meta = std::fs::metadata(local).map_err(|e| SshError::Protocol(e.to_string()))?;
         let total = meta.len();
+        // 一律先写半截文件，传完再改名：中断时目标文件不会留下半个冒充成品，续传也有落脚点
+        let part = crate::resume::remote_part_path(remote);
+        let part_name = Path::new(&part)
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("upload")
+            .to_string();
+        let part_len = self.remote_size(&part).await.unwrap_or(0);
+        let start = crate::resume::resume_offset(part_len, total);
+        if start > 0 {
+            let done = self.upload_from(local, &part, start, total, progress).await?;
+            self.scp_rename(&part, remote).await?;
+            return Ok(done);
+        }
+        if part_len > 0 {
+            // 续不了（本地变小或上次其实传满了），清掉重来
+            let _ = self.scp_remove(&part, false).await;
+        }
 
         let channel = self
             .handle
@@ -191,7 +364,7 @@ impl SshSession {
             .await
             .map_err(|e| SshError::Protocol(e.to_string()))?;
         channel
-            .exec(true, format!("scp -t {}", sq(remote)).into_bytes())
+            .exec(true, format!("scp -t {}", sq(&part)).into_bytes())
             .await
             .map_err(|e| SshError::Protocol(format!("远端拒绝 scp -t：{e}")))?;
         let mut s = Stream::new(channel);
@@ -201,7 +374,8 @@ impl SshSession {
             _ => return Err(SshError::Protocol("scp -t 未就绪".into())),
         }
 
-        s.send(format!("C0644 {total} {name}\n").as_bytes()).await?;
+        s.send(format!("C0644 {total} {part_name}\n").as_bytes())
+            .await?;
         match s.next_control().await? {
             Control::Ack => {}
             Control::Error(msg) => return Err(SshError::Protocol(msg)),
@@ -232,6 +406,8 @@ impl SshSession {
             Control::Error(msg) => return Err(SshError::Protocol(msg)),
             _ => {}
         }
+        // 传完才让目标文件出现：半截名字只在这条通道里存在
+        self.scp_rename(&part, remote).await?;
         Ok(done)
     }
 

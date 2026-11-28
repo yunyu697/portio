@@ -3835,6 +3835,8 @@ function updateTransfer(p) {
   const pct = p.total ? Math.min(100, Math.round((p.done / p.total) * 100)) : 0;
   row.querySelector(".bar i").style.width = `${pct}%`;
   row.querySelector(".meta").textContent = p.total ? `${pct}% · ${fmtSize(p.total)}` : fmtSize(p.done);
+  // 记住传到哪了：失败时要靠它告诉用户"重传会接着走"，不是从头再来
+  row.dataset.pct = String(pct);
 }
 
 // 用户点取消留下的行：不是失败，别给它挂重试标记
@@ -3850,11 +3852,16 @@ function finishTransfer(name, dir, bytes, unit) {
   const row = transferRows.get(`${dir}:${name}`);
   if (!row) return;
   const ok = bytes !== null;
-  row.querySelector(".bar i").style.width = ok ? "100%" : "0%";
+  const pct = Number(row.dataset.pct || 0);
+  row.querySelector(".bar i").style.width = ok ? "100%" : `${pct}%`;
   row.querySelector(".bar i").style.background = ok ? "var(--accent)" : "var(--danger)";
   // 整目录回来的是"传了几个文件"，不是字节数，别写成 5600 B
   const amount = unit === "files" ? `${bytes} 个文件` : fmtSize(bytes);
-  row.querySelector(".meta").textContent = ok ? `完成 · ${amount}` : "失败 · 点这条重试";
+  row.querySelector(".meta").textContent = ok
+    ? `完成 · ${amount}`
+    : pct >= 1
+      ? `失败 · 已传 ${pct}%，点这条接着传`
+      : "失败 · 点这条重试";
   row.dataset.failed = ok ? "" : "1";
   syncTransferCount();
   if (window.__TAURI__?.event) {
@@ -4730,6 +4737,20 @@ if (location.hash === "#transfer-test") {
       first.querySelector(".meta").textContent === "43% · 101 MB",
       `行尾应是「43% · 101 MB」：${JSON.stringify(first.querySelector(".meta").textContent)}`
     );
+
+    // ③b 传到一半断了：进度要留着、文案要写「接着传」——续传不是从头再来
+    transferRow("big-2026.iso", "down");
+    updateTransfer({ dir: "down", name: "big-2026.iso", done: 30_000_000, total: 100_000_000 });
+    finishTransfer("big-2026.iso", "down", null);
+    const failRow = transferRows.get("down:big-2026.iso");
+    ok(
+      failRow.querySelector(".meta").textContent.includes("接着传"),
+      `断了的行要说明会接着传：${JSON.stringify(failRow.querySelector(".meta").textContent)}`
+    );
+    ok(barOf(failRow) === "30%", `断了的行进度条应停在 30%：${barOf(failRow)}`);
+    ok(failRow.dataset.failed === "1", "断了的行必须能点着重试");
+    failRow.remove();
+    transferRows.delete("down:big-2026.iso");
 
     // ④ 再塞一条完成的、一条排队的：计数、文案、行数三处都要对
     transferRow("release-notes.md", "up");

@@ -30,3 +30,4 @@ _*.html
 _*.js
 _commitmsg*.txt
 crates/ssh/examples/real_probe.rs
+crates/ssh/examples/resume_probe.rs
