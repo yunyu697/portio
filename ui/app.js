@@ -7857,12 +7857,10 @@ if (location.hash === "#font-test") {
 }
 
 // ================= 设计稿壳层接线 =================
-// 这一层只做结构：顶栏新建、会话栏 56px 图标坞、双栏/终端/文件三态、
+// 这一层只做结构：会话栏新建、会话栏 56px 图标坞、双栏/终端/文件三态、
 // 互换、文件面板 48px 坞、面板头按钮。功能全部复用已有实现，不另起一套。
 (function () {
-  const topNew = document.getElementById("btn-new-top");
-  const railAdd = document.getElementById("btn-rail-add");
-  const railNew = document.getElementById("btn-rail-new");
+  const railNew = document.getElementById("btn-new-rail");
   const railToggle = document.getElementById("btn-rail-toggle");
   const splitBox = document.getElementById("split");
   const swapBtn = document.getElementById("btn-swap");
@@ -7875,10 +7873,7 @@ if (location.hash === "#font-test") {
     const btn = document.getElementById("btn-new");
     if (btn) btn.click();
   }
-  topNew?.addEventListener("click", openNew);
-  railAdd?.addEventListener("click", openNew);
   railNew?.addEventListener("click", openNew);
-
   if (railToggle) {
     const syncRailAria = () =>
       railToggle.setAttribute("aria-expanded", String(!(sidebarFolded && !sidebarPeek)));

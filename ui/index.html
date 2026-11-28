@@ -772,7 +772,8 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
 
   /* ================= 设计稿壳层（真界面，不是皮肤） =================
      HIG / Fluent 2 共用同一套信息架构，只换控件形态：
-     顶栏 = 品牌 + 会话页签 + 连接状态 + 新建连接；会话栏 = 236/56 图标坞；
+     顶栏 = 品牌 + 会话页签 + 连接状态 + 设置/窗口控制；新建连接留在会话栏顶部；
+     会话栏 = 236/56 图标坞；
      终端与文件并排，各自有面板头；文件内部远端/本机左右两列。 */
   :root{--shell-title:52px;--shell-status:26px}
   html[data-skin="fluent"]{--shell-title:40px;--shell-status:28px}
@@ -794,8 +795,6 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   .conn{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--text-2)}
   .conn .dot{width:6px;height:6px;border-radius:50%;background:var(--text-3);flex:none}
   .conn[data-tone="ok"] .dot{background:var(--accent)}
-  #btn-new-top{height:28px;min-height:28px;padding:0 12px;font-size:11px;border-radius:6px;font-weight:600;gap:5px}
-  #btn-new-top svg{width:13px;height:13px;flex:none;display:block;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   .util-hidden{display:none!important}
   .win-ctl{flex:none;margin-left:2px}
   .win-ctl .tbtn{width:42px}
@@ -823,9 +822,6 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   .sidebar h2{flex:1;height:26px;margin:0;padding:0;border:0;background:transparent;
     font-size:11px;font-weight:600;color:var(--text-2);display:flex;align-items:center;gap:6px}
   .sidebar h2 .count{display:none}
-  .rail-add{width:24px;height:24px;flex:none;border:1px solid transparent;border-radius:6px;
-    background:transparent;color:var(--text-2);font-size:16px;line-height:1;cursor:pointer}
-  .rail-add:hover{background:var(--surface-2);border-color:var(--line);color:var(--text)}
   .rail-actions-hidden{display:none!important}
   .sess-group{margin:6px 0 2px;padding:0 6px;height:15px;background:transparent;
     font-size:10px;letter-spacing:.6px;text-transform:uppercase;color:var(--text-3)}
@@ -843,7 +839,6 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   .sidebar .empty{margin:12px 4px;padding:0;border:0;background:transparent;color:var(--text-3);font-size:11px}
   .main.collapsed .rail-head{justify-content:center;padding:2px 0 8px}
   .main.collapsed .rail-head h2,
-  .main.collapsed .rail-add,
   .main.collapsed .rail-group,.main.collapsed .rail-foot,.main.collapsed .rail-sep,
   .main.collapsed .sess-group,.main.collapsed .empty{display:none}
   .main.collapsed .rail-new-main{width:38px;height:38px;min-height:38px;margin:0 auto 6px;padding:0;gap:0}
@@ -882,13 +877,13 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   .split{display:grid;grid-template-columns:minmax(300px,calc(var(--split,50%) - 5px)) 10px minmax(300px,1fr);
     grid-template-rows:minmax(0,1fr);min-height:0;gap:0}
   body .split > .pane.term,body .split > .pane.files,body .split > #gutter-split{grid-row:1}
-  body .split > .pane.term{grid-column:1;border-right:0}
-  body .split > .pane.files{grid-column:3;border-left:0}
+  body .split > .pane.term{grid-column:1}
+  body .split > .pane.files{grid-column:3}
   body .split > #gutter-split{grid-column:2;width:10px;margin-left:0;justify-self:stretch}
   body .split > #gutter-split::before{left:50%;transform:translateX(-50%)}
   body .split > #gutter-split::after{left:50%;transform:translateX(-50%)}
-  .split.flip > .pane.term{grid-column:3;border-right:0;border-left:1px solid var(--line)}
-  .split.flip > .pane.files{grid-column:1;border-left:0;border-right:1px solid var(--line)}
+  .split.flip > .pane.term{grid-column:3}
+  .split.flip > .pane.files{grid-column:1}
   .split.fold-anim{transition:grid-template-columns .18s ease}
   @media (prefers-reduced-motion:reduce){.split.fold-anim{transition:none}}
   .split.mode-term{grid-template-columns:minmax(0,1fr) 0 0}
@@ -907,11 +902,11 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   .split.files-folded > .pane.files > :not(.pane-dock){display:none!important}
   .split.files-folded > #gutter-split{display:none}
   .split.flip.files-folded{grid-template-columns:48px 0 minmax(0,1fr)}
-  .split.flip.files-folded > .pane.files{grid-column:1;border-left:0;border-right:1px solid var(--line)}
-  .split.flip.files-folded > .pane.term{grid-column:3;border-right:0;border-left:0}
+  .split.flip.files-folded > .pane.files{grid-column:1}
+  .split.flip.files-folded > .pane.term{grid-column:3}
 
   .pane-head{height:34px;padding:0 10px;gap:8px;border-bottom:1px solid var(--line);background:linear-gradient(rgba(255,255,255,.02),rgba(255,255,255,.02)),var(--surface)}
-  body .pane{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  body .pane{border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:none;overflow:hidden}
   .pane-head .label{font-size:11px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .pane-head .label b{color:var(--text);font-weight:600}
   .pane-head .path{font-size:10px;color:var(--text-3);min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -1008,9 +1003,6 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
       <button class="tbtn tl-gear" id="btn-settings-top" type="button" aria-label="设置" title="设置（外观 / 主题 / 密度 / 终端字号）">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
       </button>
-      <button class="btn primary" id="btn-new-top" type="button" title="新建连接（Ctrl+T）">
-        <span class="lbl">新建连接</span>
-      </button>
     </div>
     <button class="tbtn icon-only util-hidden" id="btn-theme" aria-label="切换主题" title="切换主题：深色 / 浅色（跟随系统在设置里选）">
       <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.1"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.4 5.4l1.7 1.7M16.9 16.9l1.7 1.7M18.6 5.4l-1.7 1.7M7.1 16.9l-1.7 1.7"/></svg>
@@ -1036,8 +1028,10 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
         </button>
         <h2>会话 <span class="count" id="session-count">0</span></h2>
-        <button class="rail-add" id="btn-rail-add" type="button" aria-label="新建连接" title="新建连接（Ctrl+T）">＋</button>
       </div>
+      <button class="btn primary rail-new-main" id="btn-new-rail" type="button" title="新建连接（Ctrl+T）">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="lbl">新建连接</span>
+      </button>
       <div class="sess-actions rail-actions-hidden" id="sess-actions">
         <button class="btn primary new-session" id="btn-new">新建连接</button>
         <div class="sess-import" id="sess-import">
