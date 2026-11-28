@@ -180,9 +180,14 @@ window.addEventListener("blur", hideCtx);
 
 // ---------- 提示条 ----------
 const toastBox = document.getElementById("toast");
-function toast(text) {
+function toast(text, kind) {
+  // 同类提示只留最新一条：连续切外观时别在右下叠成一摞；同一句话也不重复堆。
+  for (const old of [...toastBox.children]) {
+    if ((kind && old.dataset.kind === kind) || old.textContent === text) old.remove();
+  }
   const el = document.createElement("div");
   el.textContent = text;
+  if (kind) el.dataset.kind = kind;
   toastBox.appendChild(el);
   setTimeout(() => el.remove(), 2600);
 }
@@ -744,7 +749,7 @@ document.getElementById("seg-skin").addEventListener("click", (e) => {
   const btn = e.target.closest("button");
   if (!btn) return;
   applySkin(btn.dataset.v);
-  toast(`外观：${SKIN_NAME[btn.dataset.v] ?? SKIN_NAME.hig}（亮暗仍按「主题」）`);
+  toast(`外观：${SKIN_NAME[btn.dataset.v] ?? SKIN_NAME.hig}（亮暗仍按「主题」）`, "skin");
 });
 document.getElementById("seg-theme").addEventListener("click", (e) => {
   const btn = e.target.closest("button");
@@ -2278,7 +2283,7 @@ function fillQuad(tab) {
 }
 function createLocalTab(title = "本地 · 未连接") {
   const tab = createTab(title);
-  tab.cell.term.write("Portio · 未连接。点左上「新建连接」开始。\r\n");
+  tab.cell.term.write("Portio · 未连接\r\n");
   if (bootPanesPending) {
     bootPanesPending = false;
     if (readPanes() === "quad") fillQuad(tab);
@@ -2480,6 +2485,15 @@ function setStatus(text, tone) {
   el.style.color = tone === "ok" ? "var(--accent)" : tone === "bad" ? "var(--danger)" : "";
   el.querySelector("i").style.background =
     tone === "ok" ? "var(--accent)" : tone === "bad" ? "var(--danger)" : "var(--text-3)";
+  // 顶栏的连接状态跟状态栏同源：设计稿里它是标题栏的一部分，不能只在底部说。
+  const conn = document.getElementById("conn-state");
+  const wrap = conn?.parentElement;
+  if (conn) conn.textContent = text;
+  if (wrap) wrap.dataset.tone = tone === "ok" ? "ok" : tone === "bad" ? "bad" : "";
+  const stageTitle = document.getElementById("stage-title");
+  const stageSub = document.getElementById("stage-sub");
+  if (stageTitle) stageTitle.textContent = text.replace(/^已连接\s*/, "");
+  if (stageSub) stageSub.textContent = "";
 }
 
 // 会话列表由 renderSessions() 从 localStorage 统一渲染，不再单独插行
@@ -2841,6 +2855,7 @@ function renderSessions() {
     const row = document.createElement("div");
     row.className = "sess-row";
     row.title = `${sessionKey(s)} · 双击连上，单击编辑`;
+    row.dataset.short = (s.name || `${s.user}@${s.host}`).trim().slice(0, 1).toUpperCase();
     const dot = document.createElement("span");
     dot.className = "dot";
     const name = document.createElement("span");
@@ -7573,3 +7588,109 @@ if (location.hash === "#font-test") {
       : `FONT-SELFTEST-OK ${JSON.stringify(seen)}`;
   })();
 }
+
+// ================= 设计稿壳层接线 =================
+// 这一层只做结构：顶栏新建、会话栏 56px 图标坞、双栏/终端/文件三态、
+// 互换、文件面板 48px 坞、面板头按钮。功能全部复用已有实现，不另起一套。
+(function () {
+  const topNew = document.getElementById("btn-new-top");
+  const railNew = document.getElementById("btn-rail-new");
+  const railToggle = document.getElementById("btn-rail-toggle");
+  const splitBox = document.getElementById("split");
+  const swapBtn = document.getElementById("btn-swap");
+  const filesFold = document.getElementById("btn-files-fold");
+  const filesDock = document.getElementById("btn-files-dock");
+  const STAGE_KEY = "portio.stageMode";
+  const FLIP_KEY = "portio.stageFlip";
+
+  function openNew() {
+    const btn = document.getElementById("btn-new");
+    if (btn) btn.click();
+  }
+  topNew?.addEventListener("click", openNew);
+  railNew?.addEventListener("click", openNew);
+
+  if (railToggle) {
+    const syncRailAria = () => railToggle.setAttribute("aria-expanded", String(!sidebarFolded));
+    railToggle.addEventListener("click", () => applyFold(!sidebarFolded));
+    new MutationObserver(syncRailAria).observe(mainEl, { attributes: true, attributeFilter: ["class"] });
+    syncRailAria();
+  }
+
+  function setStageMode(mode, save) {
+    if (!["split", "term", "files"].includes(mode)) mode = "split";
+    splitBox.classList.toggle("mode-term", mode === "term");
+    splitBox.classList.toggle("mode-files", mode === "files");
+    document.querySelectorAll(".mode-seg [data-layout]").forEach((b) => {
+      const on = b.dataset.layout === mode;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", String(on));
+    });
+    if (swapBtn) swapBtn.hidden = mode !== "split";
+    if (save) localStorage.setItem(STAGE_KEY, mode);
+    requestAnimationFrame(() => { try { fitQuietly(); } catch (e) {} });
+  }
+  function setFlip(on, save) {
+    splitBox.classList.toggle("flip", on);
+    if (swapBtn) swapBtn.setAttribute("aria-pressed", String(on));
+    if (save) localStorage.setItem(FLIP_KEY, on ? "1" : "0");
+    requestAnimationFrame(() => { try { fitQuietly(); } catch (e) {} });
+  }
+
+  document.querySelectorAll(".mode-seg [data-layout]").forEach((b) => {
+    b.addEventListener("click", () => setStageMode(b.dataset.layout, true));
+  });
+  swapBtn?.addEventListener("click", () => setFlip(!splitBox.classList.contains("flip"), true));
+  setStageMode(localStorage.getItem(STAGE_KEY) || "split", false);
+  setFlip(localStorage.getItem(FLIP_KEY) === "1", false);
+
+  document.getElementById("btn-history")?.addEventListener("click", () => openHist());
+  document.getElementById("btn-term-clear")?.addEventListener("click", () => {
+    try { sendRaw(activeCell(), "\f"); } catch (e) {}
+  });
+  document.getElementById("btn-term-log")?.addEventListener("click", () => {
+    document.getElementById("btn-log-open")?.click();
+  });
+  filesFold?.addEventListener("click", () => applyFilesFold(true));
+  filesDock?.addEventListener("click", () => applyFilesFold(false));
+  document.getElementById("btn-files-refresh")?.addEventListener("click", () => {
+    document.getElementById("remote-refresh")?.click();
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (!e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.shiftKey && e.key.toLowerCase() === "x") {
+      e.preventDefault();
+      setFlip(!splitBox.classList.contains("flip"), true);
+      return;
+    }
+    if (!e.shiftKey && ["1", "2", "3"].includes(e.key)) {
+      e.preventDefault();
+      setStageMode({ 1: "split", 2: "term", 3: "files" }[e.key], true);
+    }
+  });
+
+  // 文件列头计数：设计稿每列有「N 项」，这里跟着真实行数走。
+  function addCount(side) {
+    const bar = document.querySelector(`.fp-block[data-side="${side}"] .fp-bar`);
+    const list = document.getElementById(`${side}-list`);
+    if (!bar || !list) return;
+    let count = bar.querySelector(".fp-count");
+    if (!count) {
+      count = document.createElement("span");
+      count.className = "fp-count";
+      count.style.cssText = "font-size:10px;color:var(--text-3);font-family:var(--mono);flex:none";
+      const filter = bar.querySelector(".fp-filter");
+      if (filter) filter.after(count); else bar.append(count);
+    }
+    const sync = () => {
+      const n = list.querySelectorAll(".fp-row").length;
+      count.textContent = n ? `${n} 项` : "";
+    };
+    sync();
+    new MutationObserver(sync).observe(list, { childList: true });
+  }
+  addCount("remote");
+  addCount("local");
+})();
+
