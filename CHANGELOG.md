@@ -5,6 +5,16 @@
 
 ## [Unreleased]
 
+## [1.1.2-RC1] - 2026-11-28
+
+### Fixed
+
+- 启动时顶着「快捷命令」弹窗、命令条也跟着露出来：`.qc` / `.hist` / `.cmdbar` 自己写了 `display:flex`，把 `hidden` 属性压掉了。现在全局 `[hidden]{display:none!important}`，启动态由 `#boot-test` 断言「浮层必须全关」（`qc:hist:cmdbar:ed` 四个都是 `none`）。
+
+### Changed
+
+- `#boot-test` 加第 ⓪ 段：启动态浮层可见性检查，挡住同类回归。
+
 ## [1.1.1-RC10] - 2026-11-28
 
 ### Added

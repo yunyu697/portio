@@ -188,7 +188,9 @@
     transition:opacity var(--dur) var(--ease),transform var(--dur-2) var(--ease-out),
       border-color var(--dur) var(--ease)}
   .find.open{opacity:1;transform:none;pointer-events:auto}
-  .find[hidden]{display:none}
+  /* [hidden] 是全局约定：带 hidden 的元素一律不画。.qc/.hist/.cmdbar 的 display:flex 会压过它，启动时把弹窗顶在首屏 */
+[hidden]{display:none!important}
+.find[hidden]{display:none}
   .find:focus-within{border-color:var(--accent)}
   .find input{flex:1;width:132px;min-width:0;height:100%;border:0;background:transparent;
     color:var(--text);font-family:var(--mono);font-size:var(--fs-12);outline:none}
@@ -731,7 +733,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
         <rect x="11.2" y="16.1" width="4.2" height="1.5" rx=".75" fill="var(--mark-accent)" opacity=".5"/>
         <rect x="15.4" y="11.3" width="3.6" height="1.4" rx=".7" fill="var(--mark-accent)"/>
       </svg>
-      <b data-tauri-drag-region>Portio</b><span class="ver" data-tauri-drag-region>1.1.1-RC10</span>
+      <b data-tauri-drag-region>Portio</b><span class="ver" data-tauri-drag-region>1.1.2-RC1</span>
     </div>
     <!-- 标签条本身就是标题栏里最大的一片空白，之前没挂 drag 区域，
          于是整条中间地段都点不动窗口。挂上后：空白处可拖、可双击最大化，标签项照常点击。 -->

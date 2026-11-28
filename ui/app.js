@@ -6917,6 +6917,13 @@ if (location.hash === "#boot-test") {
     const sideFolded = () => mainEl.classList.contains("collapsed");
     const filesFoldedNow = () => splitEl.classList.contains("files-folded");
 
+    // ⓪ 启动态：这些浮层必须是关着的（.qc/.hist/.cmdbar 的 display:flex 一度压过 hidden，弹窗顶在首屏）
+    const overlaysAtBoot = ["qc", "hist", "cmdbar", "editor"].map((id) => {
+      const el = byId(id);
+      return `${id}:${el ? getComputedStyle(el).display : "missing"}`;
+    });
+    expect("启动时浮层都得是 display:none", overlaysAtBoot, ["qc:none", "hist:none", "cmdbar:none", "editor:none"]);
+
     const prevSide = localStorage.getItem(FOLD_KEY);
     const prevFiles = localStorage.getItem(FFOLD_KEY);
     const prevBootSide = localStorage.getItem(BOOT_SIDE_KEY);
