@@ -669,6 +669,52 @@
            border-top:1px solid var(--line);background:var(--surface-2);
            color:var(--text-3);font-size:var(--fs-11);flex:none}
   .ed-foot .tip{margin-left:auto}
+
+/* 终端侧肌肉记忆：同步输入开关、快捷命令栏、命令历史浮层（Xshell 里的 Send-to-all / Quick Command / 历史） */
+.hint-btn{height:calc(var(--row) - 6px);padding:0 8px;border:1px solid var(--line);border-radius:var(--r-4);
+background:transparent;color:var(--text-2);font:inherit;font-size:var(--fs-11);cursor:pointer;flex:none}
+.hint-btn:hover{color:var(--text);border-color:var(--accent)}
+.hint-btn.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.cmdbar{display:flex;align-items:center;gap:8px;height:var(--row);padding:0 8px;flex:none;
+background:var(--surface-2);border-bottom:1px solid var(--line);overflow:hidden}
+.cmdbar .lbl{flex:none;color:var(--text-3);font-size:var(--fs-11)}
+.cmdbar .chips{display:flex;align-items:center;gap:4px;flex:1;min-width:0;height:100%;overflow-x:auto;overflow-y:hidden}
+.cmdbar .chips .empty{color:var(--text-3);font-size:var(--fs-12);white-space:nowrap}
+.chip{flex:none;height:calc(var(--row) - 8px);padding:0 8px;border:1px solid var(--line);border-radius:var(--r-4);
+background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-12);cursor:pointer;white-space:nowrap}
+.chip:hover{color:var(--text);border-color:var(--accent)}
+.cmdbar .act{flex:none;height:calc(var(--row) - 8px);padding:0 8px;border:1px solid var(--line);border-radius:var(--r-4);
+background:transparent;color:var(--text-2);font:inherit;font-size:var(--fs-12);cursor:pointer}
+.cmdbar .act:hover{color:var(--text);background:var(--surface-3)}
+.hist{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-start;justify-content:center;background:rgba(0,0,0,.3)}
+.hist-card{margin-top:10vh;width:min(640px,88vw);max-height:62vh;display:flex;flex-direction:column;
+background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-8);box-shadow:var(--shadow-2);overflow:hidden}
+.hist-head{display:flex;align-items:center;gap:8px;height:var(--row);padding:0 12px;flex:none;
+border-bottom:1px solid var(--line);font-size:var(--fs-12);color:var(--text-2)}
+.hist-head input{flex:1;min-width:0;height:var(--ctl);padding:0 8px;border:1px solid var(--line);
+border-radius:var(--r-4);background:var(--surface-3);color:var(--text);font:inherit;font-size:var(--fs-12)}
+.hist-head button{height:var(--ctl);padding:0 8px;border:1px solid var(--line);border-radius:var(--r-4);
+background:transparent;color:var(--text-2);font:inherit;font-size:var(--fs-12);cursor:pointer}
+.hist-list{min-height:0;overflow:auto;padding:4px 0}
+.hist-list .empty{padding:0 12px;line-height:var(--row);color:var(--text-3);font-size:var(--fs-12)}
+.hist-row{display:flex;align-items:center;gap:8px;height:var(--row);padding:0 12px;cursor:pointer;
+font-family:var(--mono);font-size:var(--fs-12);color:var(--text-2)}
+.hist-row:hover,.hist-row.on{background:var(--surface-3);color:var(--text)}
+.hist-row .n{flex:none;min-width:3ch;color:var(--text-3);text-align:right}
+.hist-row .t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hist-foot{display:flex;align-items:center;gap:16px;height:var(--row);padding:0 12px;flex:none;
+border-top:1px solid var(--line);color:var(--text-3);font-size:var(--fs-11)}
+.qc{position:fixed;inset:0;z-index:41;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.3)}
+.qc-card{width:min(460px,88vw);padding:12px;display:flex;flex-direction:column;gap:8px;
+background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-8);box-shadow:var(--shadow-2)}
+.qc-card h3{margin:0;font-size:var(--fs-13);font-weight:600;color:var(--text)}
+.qc-card label{display:flex;flex-direction:column;gap:4px;font-size:var(--fs-11);color:var(--text-3)}
+.qc-card input{height:var(--ctl);padding:0 8px;border:1px solid var(--line);border-radius:var(--r-4);
+background:var(--surface-3);color:var(--text);font:inherit;font-size:var(--fs-12)}
+.qc-card .row{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
+.qc-card .row button{height:var(--ctl);padding:0 12px;border:1px solid var(--line);border-radius:var(--r-4);
+background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-12);cursor:pointer}
+.qc-card .row button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 </style>
 </head>
 <body>
@@ -748,7 +794,13 @@
       <div class="split" id="split">
         <article class="pane term">
           <div class="pane-head"><span>终端</span><span class="path">—</span>
-            <span class="right"><span id="term-dims">80×24</span></span></div>
+            <span class="right"><button class="hint-btn" id="btn-sync" type="button" aria-pressed="false" title="同步输入：键盘同时发给所有已连接的会话（Ctrl+Shift+B）">同步输入</button><button class="hint-btn" id="btn-cmdbar" type="button" aria-pressed="false" title="快捷命令栏：常敲的命令存成芯片，点一下就发（Ctrl+Shift+K）">命令栏</button><span id="term-dims">80×24</span></span></div>
+          <div class="cmdbar" id="cmdbar" hidden>
+            <span class="lbl">快捷命令</span>
+            <div class="chips" id="cmd-chips"></div>
+            <button class="act" id="cmd-add" type="button" title="新增一条快捷命令">＋ 新增</button>
+            <button class="act" id="cmd-hist" type="button" title="本机敲过的命令历史（Ctrl+Shift+R）">历史</button>
+          </div>
           <div class="term-host" id="term">
             <div class="find" id="find" hidden>
               <input id="find-q" type="text" placeholder="查找终端内容" spellcheck="false"
@@ -860,6 +912,34 @@
     </div>
     <textarea class="ed-text" id="ed-text" spellcheck="false" wrap="off" aria-label="远端文件内容"></textarea>
     <div class="ed-foot"><span id="ed-info">—</span><span class="tip">Ctrl+S 保存 · Esc 关闭</span></div>
+  </div>
+
+  <div class="hist" id="hist" hidden>
+    <div class="hist-card" role="dialog" aria-label="命令历史">
+      <div class="hist-head">
+        <span>命令历史</span>
+        <input id="hist-q" type="text" placeholder="过滤：打几个字就筛" spellcheck="false" autocomplete="off" aria-label="过滤命令历史">
+        <button id="hist-close" type="button">关闭</button>
+      </div>
+      <div class="hist-list" id="hist-list"></div>
+      <div class="hist-foot"><span>点击=插入到当前会话</span><span>Enter=直接发送</span><span>↑↓ 选条 · Esc 关</span></div>
+    </div>
+  </div>
+
+  <div class="qc" id="qc" hidden>
+    <div class="qc-card" role="dialog" aria-label="快捷命令">
+      <h3>快捷命令</h3>
+      <label>名称（可空，只存命令就照命令显示）
+        <input id="qc-name" type="text" placeholder="例：看负载" spellcheck="false" autocomplete="off">
+      </label>
+      <label>命令（不含回车，发送时自动回）
+        <input id="qc-cmd" type="text" placeholder="例：uptime" spellcheck="false" autocomplete="off">
+      </label>
+      <div class="row">
+        <button id="qc-cancel" type="button">取消</button>
+        <button id="qc-ok" class="primary" type="button">存进命令栏</button>
+      </div>
+    </div>
   </div>
 
   <div class="toast" id="toast"></div>

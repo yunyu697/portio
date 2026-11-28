@@ -1551,6 +1551,12 @@ function makeCell(tab, sid = null) {
   t.attachCustomKeyEventHandler((ev) => {
     if (ev.type !== "keydown") return true;
     if (ev.ctrlKey && !ev.altKey && ev.key.toLowerCase() === "f") return false;
+    if (ev.ctrlKey && ev.shiftKey && !ev.altKey) {
+      const k = ev.key.toLowerCase();
+      if (k === "b") { toggleBroadcast(); return false; }
+      if (k === "k") { toggleCmdbar(); return false; }
+      if (k === "r" || k === "h") { openHist(); return false; }
+    }
     const act = clipboardAction(
       { ctrl: ev.ctrlKey, shift: ev.shiftKey, alt: ev.altKey, key: ev.key },
       t.hasSelection()
@@ -1567,7 +1573,9 @@ function makeCell(tab, sid = null) {
   });
   // 回调绑定到自己的格子，避免后台格子的输入发到别的会话
   t.onData((data) => {
-    if (cell.sid !== null) call("ssh_input", { id: cell.sid, data });
+    // 同步输入开着就把这一下键发给所有已连接的会话；没开就只发本格
+    for (const c of inputTargets(cell)) call("ssh_input", { id: c.sid, data });
+    trackLine(cell, data);
   });
   t.onResize(({ cols, rows }) => {
     if (cell.sid !== null) call("ssh_resize", { id: cell.sid, cols, rows });
@@ -1764,8 +1772,10 @@ function createTab(title, sid = null) {
 
 // 往会话里塞原始控制字符：本地格子没有会话，就写到终端自己身上
 function sendRaw(cell, data) {
-  if (cell.sid !== null) call("ssh_input", { id: cell.sid, data });
-  else cell.term.write(data.replace("\f", ""));
+  for (const c of inputTargets(cell)) {
+    if (c.sid !== null) call("ssh_input", { id: c.sid, data });
+    else c.term.write(String(data).replace("\f", ""));
+  }
 }
 
 // 键盘 → 剪贴板动作的映射。纯函数，`#clip-test` 直接用它做自检，不靠模拟键盘事件。
@@ -1799,8 +1809,11 @@ async function pasteInto(cell) {
   try {
     const text = await navigator.clipboard.readText();
     if (!text) return;
-    if (cell.sid !== null) call("ssh_input", { id: cell.sid, data: text });
-    else cell.term.write(text);
+    for (const c of inputTargets(cell)) {
+      if (c.sid !== null) call("ssh_input", { id: c.sid, data: text });
+      else c.term.write(text);
+    }
+    if (text.replace(/[\r\n]+$/, "").split(/\r?\n/).length === 1) pushHistory(text);
     cell.term.focus();
     // 多行粘贴会一次执行完，给一句提示，但不阻断（命令行里本来就是这么用的）
     const lines = text.replace(/[\r\n]+$/, "").split(/\r?\n/).length;
@@ -1809,6 +1822,341 @@ async function pasteInto(cell) {
     toast("剪贴板读不出来，检查系统的剪贴板权限");
   }
 }
+
+// ---------- 终端侧肌肉记忆：同步输入 / 快捷命令栏 / 命令历史 ----------
+// 这三条在 Xshell 里是"不用想就会按"的东西：Send to all sessions、Quick Command、历史。
+// 之前一条都没有，于是开两格连着两台机，同一句命令要手打两遍。
+const QUICK_KEY = "portio.quick";
+const HIST_KEY = "portio.hist";
+
+function readStoreList(key) {
+  try {
+    const v = JSON.parse(localStorage.getItem(key) || "[]");
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+}
+function quickList() {
+  return readStoreList(QUICK_KEY).filter((q) => q && typeof q.cmd === "string" && q.cmd.trim());
+}
+function saveQuick(list) {
+  try {
+    localStorage.setItem(QUICK_KEY, JSON.stringify(list.slice(0, 40)));
+  } catch {}
+  renderQuick();
+}
+function histList() {
+  return readStoreList(HIST_KEY).filter((x) => typeof x === "string" && x.trim());
+}
+// 同一句连敲两次只留一条；最近的在最上面，和 shell 里 ↑ 的习惯一致。
+function pushHistory(line) {
+  const text = String(line || "").trim();
+  if (!text || text.length > 300) return false;
+  const h = histList();
+  if (h[0] === text) return false;
+  const rest = h.filter((x) => x !== text);
+  rest.unshift(text);
+  try {
+    localStorage.setItem(HIST_KEY, JSON.stringify(rest.slice(0, 80)));
+  } catch {}
+  renderHist();
+  return true;
+}
+
+let broadcast = false;
+function connectedCells() {
+  const out = [];
+  for (const t of tabs) for (const c of t.cells) if (c.sid !== null) out.push(c);
+  return out;
+}
+// 该发给谁：同步输入开着且至少两格连着，就发给所有会话（同一个会话只发一次，避免重复字符）。
+function inputTargets(cell) {
+  const all = connectedCells();
+  if (!broadcast || all.length < 2) return cell && cell.sid !== null ? [cell] : [];
+  const ids = new Set();
+  const out = [];
+  for (const c of all) {
+    if (ids.has(c.sid)) continue;
+    ids.add(c.sid);
+    out.push(c);
+  }
+  return out;
+}
+function setBroadcast(on) {
+  broadcast = !!on;
+  const btn = document.getElementById("btn-sync");
+  if (btn) {
+    btn.classList.toggle("on", broadcast);
+    btn.setAttribute("aria-pressed", broadcast ? "true" : "false");
+  }
+  if (broadcast) toast(`同步输入已开：${connectedCells().length} 个会话一起敲（Ctrl+Shift+B 关掉）`);
+}
+function toggleBroadcast() {
+  if (!broadcast && connectedCells().length < 2) {
+    toast("要两格以上已连接的会话才谈得上同步：先分屏，或再开一个标签连上");
+    return;
+  }
+  setBroadcast(!broadcast);
+}
+
+// 命令历史只认"整行敲完"：回车入栈、退格擦一个、Ctrl+C / Ctrl+U 作废当前行。
+// 方向键之类的转义序列先剥掉，不然会在历史里留下 "[A" 这种碎片。
+const lineBuf = new Map();
+function trackLine(cell, data) {
+  if (!cell || cell.sid === null) return;
+  const clean = String(data)
+    .replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, "")
+    .replace(/\x1b./g, "");
+  let buf = lineBuf.get(cell.id) || "";
+  for (const ch of clean) {
+    if (ch === "\r" || ch === "\n") {
+      if (buf.trim()) pushHistory(buf);
+      buf = "";
+    } else if (ch === "\x7f" || ch === "\b") {
+      buf = buf.slice(0, -1);
+    } else if (ch === "\x03" || ch === "\x15") {
+      buf = "";
+    } else if (ch >= " ") {
+      buf += ch;
+    }
+  }
+  lineBuf.set(cell.id, buf.slice(-400));
+}
+
+// 发一整条命令：默认带回车；同步输入开着时一次发给所有会话。
+function sendCommand(text, opts = {}) {
+  const cmd = String(text ?? "");
+  const cell = opts.cell || activeCell();
+  const enter = opts.enter !== false;
+  const targets = opts.targets || inputTargets(cell);
+  for (const c of targets) {
+    if (c.sid !== null) call("ssh_input", { id: c.sid, data: cmd + (enter ? "\r" : "") });
+    else if (enter) c.term.write(cmd + "\r\n");
+  }
+  if (enter && cmd.trim()) pushHistory(cmd);
+  return targets.length;
+}
+
+function renderQuick() {
+  const box = document.getElementById("cmd-chips");
+  if (!box) return;
+  box.textContent = "";
+  const list = quickList();
+  if (!list.length) {
+    const s = document.createElement("span");
+    s.className = "empty";
+    s.textContent = "还没有快捷命令。点「＋ 新增」把常敲的存下来（查负载、重载服务、看日志都行）";
+    box.appendChild(s);
+    return;
+  }
+  list.forEach((q, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "chip";
+    b.textContent = q.name || q.cmd;
+    b.title = `${q.name ? q.name + " · " : ""}${q.cmd}（点=发送并回车，Shift+点=只插入）`;
+    b.addEventListener("click", (ev) => {
+      if (ev.shiftKey) {
+        sendCommand(q.cmd, { enter: false });
+        toast("已插入，回车自己按");
+      } else {
+        const n = sendCommand(q.cmd);
+        if (n > 1) toast(`已发到 ${n} 个会话`);
+      }
+      const c = activeCell();
+      if (c) c.term.focus();
+    });
+    b.addEventListener("contextmenu", (ev) => {
+      ev.preventDefault();
+      showCtx(ev.clientX, ev.clientY, [
+        { label: "编辑这条", run: () => openQuickForm(i) },
+        {
+          label: "删掉这条",
+          run: () => {
+            const l = quickList();
+            l.splice(i, 1);
+            saveQuick(l);
+          },
+        },
+      ]);
+    });
+    box.appendChild(b);
+  });
+}
+
+let qcIndex = null;
+function openQuickForm(i) {
+  qcIndex = typeof i === "number" ? i : null;
+  const list = quickList();
+  const q = qcIndex === null ? null : list[qcIndex];
+  document.getElementById("qc-name").value = q ? q.name || "" : "";
+  document.getElementById("qc-cmd").value = q ? q.cmd || "" : "";
+  document.getElementById("qc").hidden = false;
+  document.getElementById("qc-cmd").focus();
+}
+function closeQuickForm() {
+  const box = document.getElementById("qc");
+  if (box) box.hidden = true;
+  qcIndex = null;
+}
+function saveQuickForm() {
+  const name = document.getElementById("qc-name").value.trim();
+  const cmd = document.getElementById("qc-cmd").value.trim();
+  if (!cmd) {
+    toast("命令不能空：只想起个名字不写命令，那点下去也没东西可发");
+    return;
+  }
+  const list = quickList();
+  if (qcIndex !== null && list[qcIndex]) list[qcIndex] = { name, cmd };
+  else list.push({ name, cmd });
+  saveQuick(list);
+  closeQuickForm();
+  toast(quickList().length > 1 ? `已存进命令栏（${quickList().length} 条）` : "已存进命令栏");
+}
+
+// 命令历史浮层：过滤 + ↑↓ 选条 + Enter 发送，点一下是插入（自己再敲回车）。
+let histOpen = false;
+let histPick = 0;
+let histItems = [];
+function renderHist() {
+  const box = document.getElementById("hist-list");
+  if (!box || !histOpen) return;
+  const inp = document.getElementById("hist-q");
+  const q = (inp ? inp.value : "").trim().toLowerCase();
+  const all = histList();
+  histItems = q ? all.filter((x) => x.toLowerCase().includes(q)) : all;
+  box.textContent = "";
+  if (!histItems.length) {
+    const s = document.createElement("span");
+    s.className = "empty";
+    s.textContent = q ? "没有匹配的命令" : "这份历史还是空的：在这几格敲过的整行命令，回车就记下来";
+    box.appendChild(s);
+    return;
+  }
+  histItems.forEach((cmd, i) => {
+    const row = document.createElement("div");
+    row.className = "hist-row" + (i === histPick ? " on" : "");
+    const n = document.createElement("span");
+    n.className = "n";
+    n.textContent = String(i + 1);
+    const t = document.createElement("span");
+    t.className = "t";
+    t.textContent = cmd;
+    row.append(n, t);
+    row.addEventListener("click", () => pickHist(i, false));
+    box.appendChild(row);
+  });
+}
+function pickHist(i, send) {
+  const cmd = histItems[i];
+  if (!cmd) return;
+  if (send) {
+    sendCommand(cmd);
+    closeHist();
+  } else {
+    sendCommand(cmd, { enter: false });
+    closeHist();
+    toast("已插入，回车自己按");
+  }
+}
+function openHist() {
+  const box = document.getElementById("hist");
+  if (!box) return;
+  histOpen = true;
+  histPick = 0;
+  box.hidden = false;
+  const q = document.getElementById("hist-q");
+  if (q) q.value = "";
+  renderHist();
+  if (q) q.focus();
+}
+function closeHist() {
+  histOpen = false;
+  const box = document.getElementById("hist");
+  if (box) box.hidden = true;
+  const c = activeCell();
+  if (c) c.term.focus();
+}
+function histMove(step) {
+  if (!histItems.length) return;
+  histPick = Math.max(0, Math.min(histItems.length - 1, histPick + step));
+  renderHist();
+  const on = document.querySelector("#hist-list .hist-row.on");
+  if (on && on.scrollIntoView) on.scrollIntoView({ block: "nearest" });
+}
+
+function toggleCmdbar(force) {
+  const bar = document.getElementById("cmdbar");
+  const btn = document.getElementById("btn-cmdbar");
+  if (!bar) return;
+  const open = typeof force === "boolean" ? force : bar.hidden;
+  bar.hidden = !open;
+  if (btn) {
+    btn.classList.toggle("on", open);
+    btn.setAttribute("aria-pressed", open ? "true" : "false");
+  }
+  renderQuick();
+  if (open) {
+    const c = activeCell();
+    if (c) c.term.focus();
+  }
+  requestAnimationFrame(() => fitQuietly());
+}
+
+function initCmdbar() {
+  renderQuick();
+  const sync = document.getElementById("btn-sync");
+  if (sync) sync.addEventListener("click", () => toggleBroadcast());
+  const bar = document.getElementById("btn-cmdbar");
+  if (bar) bar.addEventListener("click", () => toggleCmdbar());
+  const add = document.getElementById("cmd-add");
+  if (add) add.addEventListener("click", () => openQuickForm(null));
+  const hist = document.getElementById("cmd-hist");
+  if (hist) hist.addEventListener("click", () => openHist());
+  const ok = document.getElementById("qc-ok");
+  if (ok) ok.addEventListener("click", () => saveQuickForm());
+  const cancel = document.getElementById("qc-cancel");
+  if (cancel) cancel.addEventListener("click", () => closeQuickForm());
+  for (const id of ["qc-name", "qc-cmd"]) {
+    const inp = document.getElementById(id);
+    if (!inp) continue;
+    inp.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        saveQuickForm();
+      } else if (ev.key === "Escape") {
+        ev.preventDefault();
+        closeQuickForm();
+      }
+    });
+  }
+  const closeBtn = document.getElementById("hist-close");
+  if (closeBtn) closeBtn.addEventListener("click", () => closeHist());
+  const q = document.getElementById("hist-q");
+  if (q) {
+    q.addEventListener("input", () => {
+      histPick = 0;
+      renderHist();
+    });
+    q.addEventListener("keydown", (ev) => {
+      if (ev.key === "ArrowDown") {
+        ev.preventDefault();
+        histMove(1);
+      } else if (ev.key === "ArrowUp") {
+        ev.preventDefault();
+        histMove(-1);
+      } else if (ev.key === "Enter") {
+        ev.preventDefault();
+        pickHist(histPick, true);
+      } else if (ev.key === "Escape") {
+        ev.preventDefault();
+        closeHist();
+      }
+    });
+  }
+}
+
 
 function closeTab(id) {
   const idx = tabs.findIndex((t) => t.id === id);
@@ -3948,6 +4296,7 @@ if (
 
 // 本地目录不用等连接，界面一出来就能看
 loadLocal(localStorage.getItem("portio.localPath") || null);
+initCmdbar();
 
 
 // 带 #editor-test 核"编辑即回传"这条链：打开 → 改 → 保存（下发写命令 + 刷列表）→ 关闭。
@@ -4034,6 +4383,98 @@ if (location.hash === "#editor-test") {
     document.title = fails.length
       ? `EDITOR-SELFTEST-FAIL ${JSON.stringify(fails)} ${JSON.stringify(seen)}`
       : `EDITOR-SELFTEST-OK ${JSON.stringify(seen)}`;
+  })();
+}
+
+
+// 带 #term-test 核终端侧这三条：快捷命令点一下就发、同步输入一键发多格、命令历史回车入栈且
+// 过滤 + Enter 能把选中的那条原样发下去。三条以前一样都没有。
+if (location.hash === "#term-test") {
+  (async () => {
+    const fails = [];
+    const ok = (cond, msg) => { if (!cond) fails.push(msg); };
+    const seen = {};
+    const prevQuick = localStorage.getItem("portio.quick");
+    const prevHist = localStorage.getItem("portio.hist");
+    const prevFake = fakeInvoke;
+    const sent = [];
+    try {
+      localStorage.removeItem("portio.quick");
+      localStorage.removeItem("portio.hist");
+      fakeInvoke = async (cmd, args) => {
+        if (cmd === "ssh_input") sent.push({ id: args.id, data: args.data });
+        return null;
+      };
+      const cell = activeCell();
+      const prevSid = cell.sid;
+      cell.sid = 77;
+
+      // ① 快捷命令：存一条 → 栏里出现芯片 → 点一下发 "uptime" + 回车
+      saveQuick([{ name: "看负载", cmd: "uptime" }]);
+      toggleCmdbar(true);
+      const chips = document.querySelectorAll("#cmd-chips .chip");
+      ok(chips.length === 1 && chips[0].textContent === "看负载", `芯片应为 1 个"看负载"：${chips.length}`);
+      ok(!document.getElementById("cmdbar").hidden, "命令栏应能展开");
+      sent.length = 0;
+      chips[0].click();
+      ok(sent.length === 1 && sent[0].id === 77 && sent[0].data === "uptime\r", `点芯片应发 uptime+CR：${JSON.stringify(sent)}`);
+
+      // ② 同步输入：第二格连上后一键发两处；关掉只发本格
+      const other = makeCell(cell.tab, 88);
+      setBroadcast(true);
+      sent.length = 0;
+      for (const c of inputTargets(other)) call("ssh_input", { id: c.sid, data: "ls\r" });
+      ok(sent.length === 2 && sent.some((a) => a.id === 77) && sent.some((a) => a.id === 88),
+        `同步输入应发两处：${JSON.stringify(sent)}`);
+      setBroadcast(false);
+      sent.length = 0;
+      for (const c of inputTargets(other)) call("ssh_input", { id: c.sid, data: "x" });
+      ok(sent.length === 1 && sent[0].id === 88, `关掉同步后只发本格：${JSON.stringify(sent)}`);
+
+      // ③ 命令历史：整行回车入栈，顺序是最新在上
+      trackLine(cell, "uptime");
+      trackLine(cell, "\r");
+      trackLine(cell, "df -h");
+      trackLine(cell, "\r");
+      ok(histList()[0] === "df -h" && histList()[1] === "uptime", `历史顺序不对：${JSON.stringify(histList())}`);
+
+      // ④ Ctrl+Shift+R 那一路：打开 → 过滤 upt → Enter 把 uptime 发下去
+      openHist();
+      const q = document.getElementById("hist-q");
+      q.value = "upt";
+      q.dispatchEvent(new Event("input", { bubbles: true }));
+      const rows = document.querySelectorAll("#hist-list .hist-row");
+      ok(rows.length === 1 && rows[0].textContent.includes("uptime"), `过滤"upt"应只剩 uptime：${rows.length}`);
+      sent.length = 0;
+      q.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      await new Promise((r) => setTimeout(r, 20));
+      ok(sent.length === 1 && sent[0].data === "uptime\r", `Enter 应把选中那条发下去：${JSON.stringify(sent)}`);
+      closeHist();
+      ok(document.getElementById("hist").hidden, "历史浮层应能关掉");
+
+      // ⑤ 空命令不存、命令栏能收起
+      saveQuickForm();
+      ok(quickList().length === 1, "空命令不该被存进来");
+      toggleCmdbar(false);
+      ok(document.getElementById("cmdbar").hidden, "命令栏应能收起");
+
+      seen.quick = String(quickList().length);
+      seen.broadcast = broadcast ? "on" : "off";
+      seen.hist = String(histList().length);
+      cell.sid = prevSid;
+    } catch (err) {
+      fails.push(`核终端侧时抛了异常：${err && err.message ? err.message : err}`);
+    } finally {
+      fakeInvoke = prevFake;
+      if (prevQuick === null) localStorage.removeItem("portio.quick"); else localStorage.setItem("portio.quick", prevQuick);
+      if (prevHist === null) localStorage.removeItem("portio.hist"); else localStorage.setItem("portio.hist", prevHist);
+      setBroadcast(false);
+      const box = document.getElementById("qc");
+      if (box) box.hidden = true;
+    }
+    document.title = fails.length
+      ? `TERM-SELFTEST-FAIL ${JSON.stringify(fails)} ${JSON.stringify(seen)}`
+      : `TERM-SELFTEST-OK ${JSON.stringify(seen)}`;
   })();
 }
 
