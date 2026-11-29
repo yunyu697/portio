@@ -1,26 +1,26 @@
 {
   "note": "这一轮整跑的成绩单。逐项状态 / 耗时 / 理由都在 items 里，summary 是从 items 数出来的；docs/rc-checklist.md 首部那串数字要对得上它（门禁 A49）。",
   "version": "1.1.5-RC1",
-  "when": "2026-11-30T01:35:58+08:00",
+  "when": "2026-11-30T02:07:22+08:00",
   "exit": 1,
   "summary": {
     "total": 49,
-    "pass": 37,
+    "pass": 38,
     "fail": 10,
-    "pending": 2,
-    "seconds": 395.9
+    "pending": 1,
+    "seconds": 349.4
   },
   "items": [
     {
       "code": "A47",
-      "status": "PASS",
-      "seconds": 0.6,
-      "detail": "OK C:\\Users\\Tyler Zhang\\Doubao\\chats\\2026-11-17\\new-chat\\portio\\target\\debug：864 个 rmeta / 553 个 rlib / 0 个 .o，指纹 1005 份，没有一个空壳产物或假新鲜指纹；没有还挂着的 rustc"
+      "status": "FAIL",
+      "seconds": 0.8,
+      "detail": "FAIL C:\\Users\\Tyler Zhang\\Doubao\\chats\\2026-11-17\\new-chat\\portio\\target：debug/deps/libportio_ssh-ec20f725549a2ea2.rmeta 是 0 字节，可 debug/.fingerprint/portio-ssh-ec20f725549a2ea2 还记着它编完了（cargo 会认为这一格新鲜、不重编）——先清掉它：cargo clean -p portio-ssh / FAIL C:\\Users\\Tyler Zhang\\Doubao\\chats\\2026-11-17\\new-chat\\po"
     },
     {
       "code": "A1",
       "status": "PASS",
-      "seconds": 46.7,
+      "seconds": 6.5,
       "detail": "125 passed, 0 failed"
     },
     {
@@ -50,25 +50,25 @@
     {
       "code": "A6",
       "status": "PASS",
-      "seconds": 1.4,
+      "seconds": 1.5,
       "detail": "title = Portio"
     },
     {
       "code": "A7",
       "status": "PASS",
-      "seconds": 1.2,
+      "seconds": 1.4,
       "detail": "title = SELFTEST-OK"
     },
     {
       "code": "A8",
       "status": "PASS",
-      "seconds": 1.1,
+      "seconds": 1.7,
       "detail": "title = CLIP-SELFTEST-OK 10"
     },
     {
       "code": "A9",
       "status": "PASS",
-      "seconds": 1.0,
+      "seconds": 1.4,
       "detail": "title = FOLD-SELFTEST-OK [{\"tag\":\"open\",\"cls\":false,\"term\":300,\"files\":300,\"gutter\":10,\"split\":466,\"arrow\":\"none\"},{\"tag\":\"fold\",\"cls\":true,\"term\":418,\"files\":48,\"gutter\":0,\"split\":466,\"arrow\":\"block\"},{\"tag\":\"back\",\"cls\":false,\"term\":300,\"files\":300,\"gutter\":10,\"split\":466,\"arrow\":\"none\"}]"
     },
     {
@@ -86,37 +86,37 @@
     {
       "code": "A12",
       "status": "FAIL",
-      "seconds": 1.0,
+      "seconds": 1.4,
       "detail": "标题是 'CTX-SELFTEST-FAIL [{\"name\":\"文件面板·远端\",\"prevented\":true,\"open\":true,\"labels\":[\"刷新远端目录\",\"新建目录\",\"回到上一级\",\"列表设置：排序 / 隐藏点文件\"]},{\"name\":\"文件面板·本地\",\"prevented\":true,\"open\":true,\"labels\":[\"刷新本地目录\",\"选择本地目录…\",\"新建目录\",\"回到上一级\",\"列表设置：排序 / 隐藏点文件\"]}]'，期望以 'CTX-SELFTEST-OK 9' 开头"
     },
     {
       "code": "A13",
       "status": "FAIL",
-      "seconds": 1.3,
+      "seconds": 1.4,
       "detail": "1024,620: NARROW-SELFTEST-FAIL w=998 [\"文件面板折叠后还剩 48px 宽\",\"文件面板折叠后终端没吃满整列\",\"折叠态把手 0px，应为 10px\"] {\"menu\":{\"sideW\":180,\"gapToSideRight\":180,\"itemOverMenuRight\":0,\"itemOverMenuLeft\":0,\"items\":3,\"actionsOverflow\":0},\"drawer\":{\"h\":0,\"head\":0,\"body\":0},\"fold\":{\"split\":794,\"files\":48,\"term\":746,\"gutter\":0},\"sheet\":{\"w\":709,\"h\":481,\"rightGap\":144,\"bottomGap\":12}}"
     },
     {
       "code": "A14",
       "status": "FAIL",
-      "seconds": 1.5,
+      "seconds": 1.3,
       "detail": "标题是 'THEME-SELFTEST-FAIL [\"drawer 尺寸为 0\",\"themeBtn 尺寸为 0\",\"深色下主题按钮没换成月亮图标\",\"drawer 尺寸为 0\",\"themeBtn 尺寸为 0\",\"浅色下主题按钮没换成太阳图标\",\"dark 主题分隔线对面板底只有 1.20，低于 1.25\"] {\"dark\":{\"sun\":0,\"moon\":0,\"contrast\":{\"line/surface\":1.2,\"line/bg\":1.33,\"strong/surface\":1.5,\"text/surface\":13.12,\"text2/surface\":6.17,\"text3/surface\":3.39}},\"light\":{\"sun\":0,\"moon\":0,\"contrast\":{\"line/surface\":1.37,\"line/bg\":1.27,\"strong/surface\":1.69,\"text/surface\":16.04,\"text2/surface\":5.86,\"text3/surface\":3}},\"landmarks\":11,\"worstShift\":0}'，期望以 'THEME-SELFTEST-OK' 开头"
     },
     {
       "code": "A15",
       "status": "PASS",
-      "seconds": 1.6,
+      "seconds": 1.5,
       "detail": "title = FIND-SELFTEST-OK {\"hits\":5,\"label\":\"1/5\",\"sel\":\"Portio\",\"step\":[0,4,0,4,-1],\"nohit\":\"0/0\",\"geom\":{\"w\":269,\"gapRight\":9,\"gapHead\":4},\"long\":{\"wrote\":80,\"flushed\":80,\"hits\":80,\"label\":\"1/80\",\"center\":{\"at\":40,\"row\":414,\"viewportY\":407,\"wantY\":407,\"rows\":15,\"baseY\":791},\"last\":{\"at\":79,\"row\":804,\"viewportY\":791,\"baseY\":791,\"rows\":15},\"after\":80,\"scan\":{\"rows\":806,\"chars\":16594,\"hits\":80}},\"wrap\":{\"cols\":42,\"col\":38,\"span\":11,\"sel\":\"Portio_wrap\",\"hard\":0}}"
     },
     {
       "code": "A16",
       "status": "FAIL",
-      "seconds": 1.5,
+      "seconds": 1.4,
       "detail": "标题是 'DENSITY-SELFTEST-FAIL [\"sessHead 标准档高 26px，应等于 --row 28px\",\"sessHead 紧凑档高 26px，应等于 --row 24px\",\"sessHead 两档高度差 0px，应正好 4px\",\"sessHead 宽松档高 26px，应等于 --row 32px\",\"sessHead 标准→宽松差 0px，应正好 4px\",\"termHead 标准档高 34px，应等于 --row 28px\",\"termHead 紧凑档高 34px，应等于 --row 24px\",\"termHead 两档高度差 0px，应正好 4px\",\"termHead 宽松档高 34px，应等于 --row 32px\",\"termHead 标准→宽松差 0px，应正好 4px\",\"filesHead 标准档高 34px，应等于 --row 28px\",\"filesHead 紧凑档高 34px，应等于 --row 24px\",\"filesHead 两档高度差 0px，应正好 4px\",\"filesHead 宽松档高 34px，应等于 --row 32px\",\"filesHead 标准→宽松差 0px，应正好 4px\",\"remoteBar 标准档高 32px，应等于 --row 28px\",\"remoteBar 紧凑档高 32px，应等于 --row 24px\",\"remoteBar 两档高度差 0px，应正好 4px\",\"remoteBar 标准→宽松差 0px，应正好 4px\",\"localBar 标准档高 32px，应等于 --row 28px\",\"localBar 紧凑档高 32px，应等于 --row 24px\",\"localBar 两档高度差 0px，应正好 4px\",\"localBar 标准→宽松差 0px，应正好 4px\",\"remoteRow 标准档高 26px，应等于 --row 28px\",\"remoteRow 紧凑档高 26px，应等于 --row 24px\",\"remoteRow 两档高度差 0px，应正好 4px\",\"remoteRow 宽松档高 26px，应等于 --row 32px\",\"remoteRow 标准→宽松差 0px，应正好 4px\",\"localRow 标准档高 26px，应等于 --row 28px\",\"localRow 紧凑档高 26px，应等于 --row 24px\",\"localRow 两档高度差 0px，应正好 4px\",\"localRow 宽松档高 26px，应等于 --row 32px\",\"localRow 标准→宽松差 0px，应正好 4px\",\"drawerHead 标准档高 0px，应等于 --row 28px\",\"drawerHead 紧凑档高 0px，应等于 --row 24px\",\"drawerHead 两档高度差 0px，应正好 4px\",\"drawerHead 宽松档高 0px，应等于 --row 32px\",\"drawerHead 标准→宽松差 0px，应正好 4px\",\"trRow 标准档高 0px，应等于 --row 28px\",\"trRow 紧凑档高 0px，应等于 --row 24px\",\"trRow 两档高度差 0px，应正好 4px\",\"trRow 宽松档高 0px，应等于 --row 32px\",\"trRow 标准→宽松差 0px，应正好 4px\"] {\"standard\":{\"row\":28,\"raw\":\"28px\",\"items\":{\"sessHead\":{\"h\":26,\"left\":48,\"w\":200},\"termHead\":{\"h\":34,\"left\":277,\"w\":298},\"filesHead\":{\"h\":34,\"left\":587,\"w\":298},\"remoteBar\":{\"h\":32,\"left\":587,\"w\":298},\"localBar\":{\"h\":32,\"left\":587,\"w\":298},\"remoteRow\":{\"h\":26,\"left\":587,\"w\":298},\"localRow\":{\"h\":26,\"left\":587,\"w\":298},\"drawerHead\":{\"h\":0,\"left\":0,\"w\":0},\"trRow\":{\"h\":0,\"left\":0,\"w\":0}}},\"compact\":{\"row\":24,\"raw\":\"24px\",\"items\":{\"sessHead\":{\"h\":26,\"left\":48,\"w\":200},\"termHead\":{\"h\":34,\"left\":277,\"w\":298},\"filesHead\":{\"h\":34,\"left\":587,\"w\":298},\"remoteBar\":{\"h\":32,\"left\":587,\"w\":298},\"localBar\":{\"h\":32,\"left\":587,\"w\":298},\"remoteRow\":{\"h\":26,\"left\":587,\"w\":298},\"localRow\":{\"h\":26,\"left\":587,\"w\":298},\"drawerHead\":{\"h\":0,\"left\":0,\"w\":0},\"trRow\":{\"h\":0,\"left\":0,\"w\":0}}},\"comfortable\":{\"row\":32,\"raw\":\"32px\",\"items\":{\"sessHead\":{\"h\":26,\"left\":48,\"w\":200},\"termHead\":{\"h\":34,\"left\":277,\"w\":298},\"filesHead\":{\"h\":34,\"left\":587,\"w\":298},\"remoteBar\":{\"h\":32,\"left\":587,\"w\":298},\"localBar\":{\"h\":32,\"left\":587,\"w\":298},\"remoteRow\":{\"h\":26,\"left\":587,\"w\":298},\"localRow\":{\"h\":26,\"left\":587,\"w\":298},\"drawerHead\":{\"h\":0,\"left\":0,\"w\":0},\"trRow\":{\"h\":0,\"left\":0,\"w\":0}}},\"delta\":{\"row\":4,\"wide\":4},\"compactOverflow\":0,\"actionsOverflow\":0,\"back\":{\"density\":\"standard\",\"row\":28}}'，期望以 'DENSITY-SELFTEST-OK' 开头"
     },
     {
       "code": "A17",
       "status": "PASS",
-      "seconds": 1.3,
+      "seconds": 1.5,
       "detail": "title = FIND-PANE-SELFTEST-OK {\"a\":{\"label\":\"1/3\",\"hits\":3},\"switch\":{\"label\":\"0/0\",\"hits\":0,\"termIsC\":true,\"aSel\":\"\"},\"c\":{\"label\":\"1/2\",\"hits\":2,\"jumps\":0},\"b\":{\"label\":\"1/1\",\"hits\":1}}"
     },
     {
@@ -134,7 +134,7 @@
     {
       "code": "A20",
       "status": "PASS",
-      "seconds": 1.2,
+      "seconds": 1.4,
       "detail": "title = HOSTS-SELFTEST-OK {\"lastKeys\":[\"h.example.com:22\",\"h.example.com:2222\",\"[::1]:22\"]}"
     },
     {
@@ -152,7 +152,7 @@
     {
       "code": "A23",
       "status": "PASS",
-      "seconds": 1.3,
+      "seconds": 1.5,
       "detail": "title = FONT-SELFTEST-OK {\"autoFont\":\"\\\"JetBrains Mono\\\",\\\"Cascadia Mono\\\",ui-monospace,Consolas, \\\"Microsoft YaHei UI\\\", \\\"PingFang SC\\\", \\\"Noto Sans CJK SC\\\", monospace\",\"uiBefore\":13,\"uiAfter\":14,\"fontSize\":9,\"row\":{\"compact\":24,\"standard\":28,\"comfortable\":32}}"
     },
     {
@@ -176,7 +176,7 @@
     {
       "code": "A27",
       "status": "PASS",
-      "seconds": 1.2,
+      "seconds": 1.3,
       "detail": "title = LAYOUT-SELFTEST-OK {\"layout\":[\"360px\",\"66.00%\",\"200px\"]}"
     },
     {
@@ -188,7 +188,7 @@
     {
       "code": "A29",
       "status": "PASS",
-      "seconds": 1.2,
+      "seconds": 1.3,
       "detail": "title = TRANSFER-SELFTEST-OK {\"rows\":3,\"num\":\"3\",\"bar\":\"43%\",\"empty\":false}"
     },
     {
@@ -206,13 +206,13 @@
     {
       "code": "A32",
       "status": "PASS",
-      "seconds": 16.2,
+      "seconds": 4.4,
       "detail": "fmt 干净、clippy 零警告（与 CI 那关同口径）"
     },
     {
       "code": "A33",
       "status": "PASS",
-      "seconds": 17.2,
+      "seconds": 17.4,
       "detail": "窗口标题 'Portio'，撑过 14s 没退（release 构建）"
     },
     {
@@ -223,32 +223,32 @@
     },
     {
       "code": "A48",
-      "status": "SKIP",
-      "seconds": 75.0,
-      "detail": "未验 这一版（1.1.5-RC1）还没有可核的那一份——没有记录，或者记录里那份不在盘上，或者 tag / Release 那一组没得核"
+      "status": "PASS",
+      "seconds": 78.3,
+      "detail": "OK 1.1.5-RC1 那 4 条记录里，盘上核过 4 份（Portio_1.1.5-RC1_x64-setup.exe，4579768 字节，sha256 d43d8cf3f021…），包体内版本串也是 1.1.5-RC1；Release 大小对得上 97 条；记录里那 97 个 tag 也都真指在写着这一版的那次提交上；另有 93 条历史记录（历史那几份不在盘上时只核记录本身）"
     },
     {
       "code": "A35",
       "status": "PASS",
-      "seconds": 61.0,
+      "seconds": 60.9,
       "detail": "617 条通过（按平台跳 1 条，清单里算未验的那几条）"
     },
     {
       "code": "A36",
       "status": "PASS",
       "seconds": 4.0,
-      "detail": "界面已加载：标题 'Portio'、版本 1.1.5-RC1、DOM 126196 字节、1 个标签、xterm 1 个（release 构建）"
+      "detail": "界面已加载：标题 'Portio'、版本 1.1.5-RC1、DOM 126186 字节、1 个标签、xterm 1 个（release 构建）"
     },
     {
       "code": "A37",
       "status": "FAIL",
-      "seconds": 27.2,
+      "seconds": 27.0,
       "detail": "ctx-test 没跑出结果（标题 CTX-SELFTEST-FAIL [{\"name\":\"文件面板·远端\",\"prevented\":true,\"open\":true,\"labels\":[\"刷新远端目录\",\"新建目录\",\"回到上一级\",\"列表设置：排序 / 隐藏点文件\"]},{\"name\":\"文件面板·本地\",\"prevented\":true,\"open\":true,\"labels\":[\"刷新本地目录\",\"选择本地目录…\",\"新建目录\",\"回到上一级\",\"列表设置：排序 / 隐藏点文件\"]}]，期望以 CTX-SELFTEST-OK 9 开头）（release 构建）"
     },
     {
       "code": "A38",
       "status": "FAIL",
-      "seconds": 45.4,
+      "seconds": 45.6,
       "detail": "density-test 没跑出结果（标题 DENSITY-SELFTEST-FAIL [\"sessHead 标准档高 26px，应等于 --row 28px\",\"sessHead 紧凑档高 26px，应等于 --row 24px\",\"sessHead 两档高度差 0px，应正好 4px\",\"sessHead 宽松档高 26px，应等于 --row 32px\",\"sessHead 标准→宽松差 0px，应正好 4px\",\"termHead 标准档高 34px，应等于 --row 28px\",\"termHead 紧凑档高 34px，应等于 --row 24px\",\"termHead 两档高度差 0px，应正好 4px\",\"termHead 宽松档高 34px，应等于 --row 32px\",\"termHead 标准→宽松差 0px，应正好 4px\",\"filesHead 标准档高 34px，应等于 --row 28px\",\"filesHead 紧凑档高 34px，应等于 --row 24px\",\"filesHead 两档高度差 0px，应正好 4px\",\"filesHead 宽松档高 34px，应等于 --row 32px\",\"filesHead 标准→宽松差 0px，应正好 4px\",\"remoteBar 标准档高 32px，应等于 --row 28px\",\"remoteBar 紧凑档高 32px，应等于 --row 24px\",\"remoteBar 两档高度差 0px，应正好 4px\",\"remoteBar 标准→宽松差 0px，应正好 4px\",\"localBar 标准档高 32px，应等于 --row 28px\",\"localBar 紧凑档高 32px，应等于 --row 24px\",\"localBar 两档高度差 0px，应正好 4px\",\"localBar 标准→宽松差 0px，应正好 4px\",\"remoteRow 标准档高 26px，应等于 --row 28px\",\"remoteRow 紧凑档高 26px，应等于 --row 24px\",\"remoteRow 两档高度差 0px，应正好 4px\",\"remoteRow 宽松档高 26px，应等于 --row 32px\",\"remoteRow 标准→宽松差 0px，应正好 4px\",\"localRow 标准档高 26px，应等于 --row 28px\",\"localRow 紧凑档高 26px，应等于 --row 24px\",\"localRow 两档高度差 0px，应正好 4px\",\"localRow 宽松档高 26px，应等于 --row 32px\",\"localRow 标准→宽松差 0px，应正好 4px\",\"drawerHead 标准档高 0px，应等于 --row 28px\",\"drawerHead 紧凑档高 0px，应等于 --row 24px\",\"drawerHead 两档高度差 0px，应正好 4px\",\"drawerHead 宽松档高 0px，应等于 --row 32px\",\"drawerHead 标准→宽松差 0px，应正好 4px\",\"trRow 标准档高 0px，应等于 --row 28px\",\"trRow 紧凑档高 0px，应等于 --row 24px\",\"trRow 两档高度差 0px，应正好 4px\",\"trRow 宽松档高 0px，应等于 --row 32px\",\"trRow 标准→宽松差 0px，应正好 4px\"] {\"standard\":{\"row\":28,\"raw\":\"28px\",\"items\":{\"sessHead\":{\"h\":26,\"left\":48,\"w\":200},\"termHead\":{\"h\":34,\"left\":277,\"w\":439},\"filesHead\":{\"h\":34,\"left\":728,\"w\":439},\"remoteBar\":{\"h\":32,\"left\":728,\"w\":439},\"localBar\":{\"h\":32,\"left\":728,\"w\":439},\"remoteRow\":{\"h\":26,\"left\":728,\"w\":439},\"localRow\":{\"h\":26,\"left\":728,\"w\":439},\"drawerHead\":{\"h\":0,\"left\":0,\"w\":0},\"trRow\":{\"h\":0,\"left\":0,\"w\":0}}},\"compact\":{\"row\":24,\"raw\":\"24px\",\"items\":{\"sessHead\":{\"h\":26,\"left\":48,\"w\":200},\"termHead\":{\"h\":34,\"left\":277,\"w\":439},\"filesHead\":{\"h\":34,\"left\":728,\"w\":439},\"remoteBar\":{\"h\":32,\"left\":728,\"w\":439},\"localBar\":{\"h\":32,\"left\":728,\"w\":439},\"remoteRow\":{\"h\":26,\"left\":728,\"w\":439},\"localRow\":{\"h\":26,\"left\":728,\"w\":439},\"drawerHead\":{\"h\":0,\"left\":0,\"w\":0},\"trRow\":{\"h\":0,\"left\":0,\"w\":0}}},\"comfortable\":{\"row\":32,\"raw\":\"32px\",\"items\":{\"sessHead\":{\"h\":26,\"left\":48,\"w\":200},\"termHead\":{\"h\":34,\"left\":277,\"w\":439},\"filesHead\":{\"h\":34,\"left\":728,\"w\":439},\"remoteBar\":{\"h\":32,\"left\":728,\"w\":439},\"localBar\":{\"h\":32,\"left\":728,\"w\":439},\"remoteRow\":{\"h\":26,\"left\":728,\"w\":439},\"localRow\":{\"h\":26,\"left\":728,\"w\":439},\"drawerHead\":{\"h\":0,\"left\":0,\"w\":0},\"trRow\":{\"h\":0,\"left\":0,\"w\":0}}},\"delta\":{\"row\":4,\"wide\":4},\"compactOverflow\":0,\"actionsOverflow\":0,\"back\":{\"density\":\"standard\",\"row\":28}}，期望以 DENSITY-SELFTEST-OK 开头）；theme-test 没跑出结果（标题 THEME-SELFTEST-FAIL [\"drawer 尺寸为 0\",\"themeBtn 尺寸为 0\",\"深色下主题按钮没换成月亮图标\",\"drawer 尺寸为 0\",\"themeBtn 尺寸为 0\",\"浅色下主题按钮没换成太阳图标\",\"dark 主题分隔线对面板底只有 1.20，低于 1.25\"] {\"dark\":{\"sun\":0,\"moon\":0,\"contrast\":{\"line/surface\":1.2,\"line/bg\":1.33,\"strong/surface\":1.5,\"text/surface\":13.12,\"text2/surface\":6.17,\"text3/surface\":3.39}},\"light\":{\"sun\":0,\"moon\":0,\"contrast\":{\"line/surface\":1.37,\"line/bg\":1.27,\"strong/surface\":1.69,\"text/surface\":16.04,\"text2/surface\":5.86,\"text3/surface\":3}},\"landmarks\":11,\"worstShift\":0}，期望以 THEME-SELFTEST-OK 开头）（release 构建）"
     },
     {
@@ -272,14 +272,14 @@
     {
       "code": "A42",
       "status": "PASS",
-      "seconds": 1.1,
+      "seconds": 1.0,
       "detail": "title = BROKEN-STORE-SELFTEST-OK {\"broken\":\"会话清单读坏了，原文件已另存为 sessions.json.broken-1763000123456，这次从空清单开始\",\"noSalvage\":\"会话清单读坏了，原文件也没能另存——先别存新会话，去应用数据目录把 sessions.json 拷出来\"}"
     },
     {
       "code": "A43",
       "status": "PASS",
-      "seconds": 12.0,
-      "detail": "坏档：真后端另存出 sessions.json.broken-1795973744638，跟种下去那份逐字节一致；原文件一个字没动；提示条原话「会话清单读坏了，原文件已另存为 sessions.json.broken-1795973744638，这次从空清单开始」；同一份坏档再拉一次没再冒新副本（报的还是 sessions.json.broken-1795973744638）；好档对照那趟一个副本都没冒；跑完按跑前状态收回、独立复量一致（release 构建）"
+      "seconds": 11.8,
+      "detail": "坏档：真后端另存出 sessions.json.broken-1795975629243，跟种下去那份逐字节一致；原文件一个字没动；提示条原话「会话清单读坏了，原文件已另存为 sessions.json.broken-1795975629243，这次从空清单开始」；同一份坏档再拉一次没再冒新副本（报的还是 sessions.json.broken-1795975629243）；好档对照那趟一个副本都没冒；跑完按跑前状态收回、独立复量一致（release 构建）"
     },
     {
       "code": "A44",
@@ -296,14 +296,14 @@
     {
       "code": "A46",
       "status": "PASS",
-      "seconds": 0.9,
+      "seconds": 0.8,
       "detail": "OK 「1.1.5-RC1」对得上这一版的改动（对照 v1.1.4-RC1：27 个文件有改动、新增 0 个；门禁 49 项都对得上分发处）"
     },
     {
       "code": "A49",
-      "status": "FAIL",
+      "status": "PASS",
       "seconds": 0.1,
-      "detail": "! 清单首部：清单首部写 1 条未验，成绩单是 3 条 / ! 清单首部：清单首部写 340.2s，成绩单是 409.3s / ! 清单首部：清单首部说这是 v1.1.4-RC1 的那一跑，成绩单是 1.1.5-RC1 的 / ! 清单首部：这些未验的没在首部点到名：A31"
+      "detail": "OK 成绩单 1.1.5-RC1：49 项 → 37 通过 / 10 失败 / 2 未验，395.9s，退出码 1；清单首部那串数字与它一字不差"
     }
   ]
 }

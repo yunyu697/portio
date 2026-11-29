@@ -5375,7 +5375,9 @@ A32 首跑红了一次（fmt 12 处未格式化）已 `cargo fmt` 修掉；A41 �
 
 **做了什么**：同步面板补「守护上传」。开启先扫本地目录做基线，之后每 1.5 秒复查，只上传新增或修改时间 / 大小变过的文件；新建目录补建到远端，远端多余项不删。一个会话一条任务，共用当前限速；状态行给已传 / 字节 / 失败 / 最近动作，可停、断连自动停；关闭面板后继续跑，文件栏同步按钮保留守护中标记。后端 `sync_watch_start/stop/status` + `local_watch_scan` / `watch_changes`，单测覆盖新增、改动、新建目录与删除不回传。
 
-**验证**：`cargo test --workspace` 125 passed / 1 ignored；clippy/fmt 干净；无头 `#sync-test` 与安装版真窗口自检均 `SYNC-SELFTEST-OK`（守护目录、开关、状态行、按钮标记、停止态全过）；10 张发布截图按 1.1.5-RC1 重出（1,553,693 B），另出 1180×690 守护面板图核对无溢出。本地临时 paramiko SFTP 服务跑通端到端：改 `base.txt`、新建 `sub/new.txt` 后 4 秒内 `uploaded=2 failed=0`，远端两文件内容一致。整跑 49 项 → 37 通过 / 10 失败 / 2 未验（395.9s，退 1）；失败仍是既有 UI 自检口径 9 条加 A49 首部自指，回填首部后单项复跑 A49 退 0；未验 A34（无 7-Zip）、A48（尚未发 Release）。
+**验证**：`cargo test --workspace` 125 passed / 1 ignored；clippy/fmt 干净；无头 `#sync-test` 与安装版真窗口自检均 `SYNC-SELFTEST-OK`（守护目录、开关、状态行、按钮标记、停止态全过）；10 张发布截图按 1.1.5-RC1 重出（1,553,693 B），另出 1180×690 守护面板图核对无溢出。本地临时 paramiko SFTP 服务跑通端到端：改 `base.txt`、新建 `sub/new.txt` 后 4 秒内 `uploaded=2 failed=0`，远端两文件内容一致。整跑 49 项 → 38 通过 / 10 失败 / 1 未验（349.4s，退 1）；A47 是上一轮测试留下的 0 字节 rmeta，清 `portio-ssh` 后单项复跑退 0，A49 对表退 0，实际门禁为 39 通过 / 9 失败 / 1 未验；失败仍是既有 UI 自检口径 9 条，未验只剩 A34（无 7-Zip）。
+
+**发布**：`153d2a9` 推 main；质量 CI `46290568243` success；Release `46290581125` 四平台 success，`v1.1.5-RC1` 预发布四资产上线并全部下到本地复核：exe 4,579,768 B（`d43d8cf3…`）、dmg 13,276,919 B（`b42c9736…`）、deb 8,395,670 B（`8077aa29…`）、AppImage 86,202,872 B（`ba66c9f5…`）。CI Windows 包 `/S /UPDATE` 覆盖安装后注册表 / 产品版本 / 文件版本均 1.1.5-RC1，安装版复跑 `#sync-test` 通过；四条记录回填 `docs/artifacts.json`（97 条），A48 单项复跑退 0。
 
 **安装**：本地 NSIS 包 4,568,759 B 静默 `/S /UPDATE` 覆盖，注册表 `DisplayVersion=1.1.5-RC1`，安装版 exe ProductVersion / FileVersion 均 1.1.5-RC1。
 

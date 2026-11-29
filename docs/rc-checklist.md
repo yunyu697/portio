@@ -13,7 +13,7 @@
 | 🚫 | 卡外部条件：缺服务器 / 缺证书 / 缺平台机器，写清差什么 |
 
 **最近一次整跑**：2026-11-30 · `v1.1.5-RC1` · `python scripts\rc.py --record docs\rc-last-run.json`（49 项）→ **
-37 通过 / 10 失败 / 2 未验，395.9s，退出码 1**。失败 10 条：A3 / A4（`ui/app.js` / `ui/index.html` 既有裸色值与裸像素）、A12（右键自检只跑到远端 / 本地两块，期望九处）、A13 / A14 / A16（窄窗把手、工具栏主题钮、密度行高的自检口径还停在 HIG 改版前），以及被这三条带出来的 A37 / A38 / A40（真窗口里跑同一批自检时，ctx / density / theme / narrow 仍是同一处 FAIL）；A49 是清单首部自指，这一跑读的还是上一版首部，回填本段后单项复跑 `python scripts\rc.py A49` 退出 0。未验 2 条：A34，本机没装 7-Zip，拆不开 NSIS 包逐字节核对包内 exe；A48，1.1.5-RC1 尚未打 tag / 发 Release，没有可核的那一份。A31 已随 10 张截图重出转绿。
+38 通过 / 10 失败 / 1 未验，349.4s，退出码 1**。失败 10 条：A47（上一轮 `cargo test` 在 `target/debug` 留下 0 字节 rmeta + 新鲜指纹，清掉 `portio-ssh` / `portio-app` / `portio-core` 后单项复跑退 0）；A3 / A4（`ui/app.js` / `ui/index.html` 既有裸色值与裸像素）、A12（右键自检只跑到远端 / 本地两块，期望九处）、A13 / A14 / A16（窄窗把手、工具栏主题钮、密度行高的自检口径还停在 HIG 改版前），以及被这三条带出来的 A37 / A38 / A40（真窗口里跑同一批自检时，ctx / density / theme / narrow 仍是同一处 FAIL）。未验 1 条：A34，本机没装 7-Zip，拆不开 NSIS 包逐字节核对包内 exe；A48 已随 `docs/artifacts.json` 四条记录与 Release 四资产复核转绿，A31 已随 10 张截图重出转绿，A49 对表通过。
 
 > 谁先有空，一次点完最好；每条只要一帧截图或一句「哪一步不对」就够。
 
