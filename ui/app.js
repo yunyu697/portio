@@ -239,10 +239,31 @@ function toast(text, kind) {
   setTimeout(() => el.remove(), 2600);
 }
 
-// ---------- 更新检查（轻量通道：只提示 + 跳 Release 页，不下载、不原位安装） ----------
-const UPDATE_DISMISS_KEY = "portio.updateDismissed";
+// ---------- 更新检查与下载安装（多镜像 + GitHub digest 校验） ----------
+const UPDATE_HOME_URL = "https://github.com/yunyu697/portio";
 const UPDATE_API = "https://api.github.com/repos/yunyu697/portio";
-const UPDATE_RELEASES_URL = "https://github.com/yunyu697/portio/releases";
+const UPDATE_CHANNEL_KEY = "portio.update.channel";
+const UPDATE_FREQ_KEY = "portio.update.frequency";
+const UPDATE_SKIP_KEY = "portio.update.skipVersion";
+const UPDATE_MUTED_KEY = "portio.update.muted";
+const UPDATE_LAST_ATTEMPT_KEY = "portio.update.lastAttempt";
+
+// 镜像按「国内优先、直连兜底」排。URL 一律由最新 Release 的资产地址派生，
+// 不在前端硬编码任何版本；下载后后端再比对 GitHub 的 sha256 与 size。
+const UPDATE_MIRRORS = [
+  { name: "gh-proxy.com", prefix: "https://gh-proxy.com/" },
+  { name: "ghproxy.net", prefix: "https://ghproxy.net/" },
+  { name: "ghfast.top", prefix: "https://ghfast.top/" },
+  { name: "GitHub 直连", prefix: "" },
+];
+
+const UPDATE_FREQS = [
+  { v: "startup", label: "每次启动", ms: null },
+  { v: "daily", label: "每天", ms: 24 * 60 * 60 * 1000 },
+  { v: "weekly", label: "每周", ms: 7 * 24 * 60 * 60 * 1000 },
+  { v: "monthly", label: "每月", ms: 30 * 24 * 60 * 60 * 1000 },
+  { v: "never", label: "关闭", ms: null },
+];
 
 let updateChecking = false;
 // 设置页要把「这条通道到底通没通」说清楚：当前版本、公开最新、上次检查时间、失败原因。
@@ -254,15 +275,33 @@ const updateInfo = {
   latest: "",
   checkedAt: null,
   error: "",
+  release: null,
+  asset: null,
+  download: {
+    active: false,
+    mode: "",
+    phase: "",
+    received: 0,
+    total: 0,
+    source: "",
+    startedAt: 0,
+    path: "",
+    error: "",
+  },
 };
 
 function currentVersionText() {
   return document.querySelector(".titlebar .brand .ver")?.textContent.trim() || "";
 }
 
-function updateChannelOf(versionText) {
-  return /-RC/i.test(versionText) ? "rc" : "stable";
+function defaultUpdateChannel(versionText) {
+  return /-RC/i.test(versionText) ? "preview" : "stable";
 }
+
+const UPDATE_CHANNELS = [
+  { v: "stable", label: "稳定版" },
+  { v: "preview", label: "预览版" },
+];
 
 function updateClockText(ts) {
   if (!ts) return "";
@@ -270,14 +309,49 @@ function updateClockText(ts) {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
+function readUpdatePrefs() {
+  let freq = localStorage.getItem(UPDATE_FREQ_KEY);
+  if (!UPDATE_FREQS.some((f) => f.v === freq)) freq = "startup";
+  let channel = localStorage.getItem(UPDATE_CHANNEL_KEY);
+  if (!UPDATE_CHANNELS.some((c) => c.v === channel)) {
+    channel = defaultUpdateChannel(currentVersionText());
+  }
+  return {
+    freq,
+    channel,
+    skip: localStorage.getItem(UPDATE_SKIP_KEY) || "",
+    muted: localStorage.getItem(UPDATE_MUTED_KEY) === "1",
+  };
+}
+
+function updateFrequency() {
+  return UPDATE_FREQS.find((f) => f.v === readUpdatePrefs().freq) || UPDATE_FREQS[0];
+}
+
+function paintUpdateRecovery() {
+  const box = document.getElementById("update-recovery");
+  const note = document.getElementById("update-recovery-note");
+  if (!box || !note) return;
+  const prefs = readUpdatePrefs();
+  const parts = [];
+  if (prefs.muted) parts.push("已设永不提示");
+  if (prefs.skip) parts.push(`已跳过 ${prefs.skip}`);
+  box.hidden = !parts.length;
+  note.textContent = parts.join(" · ");
+}
+
 function paintUpdateStatus() {
   const verEl = document.getElementById("update-ver");
   const statusEl = document.getElementById("update-status");
   if (!verEl || !statusEl) return;
   if (!updateInfo.current) updateInfo.current = currentVersionText();
-  if (!updateInfo.channel && updateInfo.current) updateInfo.channel = updateChannelOf(updateInfo.current);
+  const prefs = readUpdatePrefs();
+  updateInfo.channel = prefs.channel;
   verEl.textContent = updateInfo.current || "—";
-  const channelText = updateInfo.channel === "stable" ? "正式版" : "RC 预发布";
+  paintUpdateRecovery();
+  markSeg("seg-update-channel", prefs.channel);
+  markSeg("seg-update-freq", prefs.freq);
+  const channelText = prefs.channel === "stable" ? "稳定版" : "预览版";
   if (!updateInfo.current) {
     statusEl.textContent = "版本串读不到，更新检查不会启动";
     return;
@@ -287,20 +361,25 @@ function paintUpdateStatus() {
     return;
   }
   if (updateInfo.state === "idle") {
-    statusEl.textContent = `尚未检查 · ${channelText}渠道`;
+    const freq = updateFrequency();
+    statusEl.textContent = freq.v === "never"
+      ? `自动检查已关闭 · ${channelText}渠道`
+      : `尚未检查 · ${channelText}渠道 · ${freq.label}`;
     return;
   }
   if (updateInfo.state === "error") {
-    statusEl.textContent = `检查失败：${updateInfo.error}${updateInfo.checkedAt ? ` · ${updateClockText(updateInfo.checkedAt)}` : ""}`;
+    statusEl.textContent = `检查失败（${channelText}）：${updateInfo.error}${updateInfo.checkedAt ? ` · ${updateClockText(updateInfo.checkedAt)}` : ""}`;
     return;
   }
   const at = updateInfo.checkedAt ? ` · ${updateClockText(updateInfo.checkedAt)}` : "";
   if (updateInfo.state === "newer") {
-    statusEl.textContent = `公开最新 ${updateInfo.latest}，比本机新 · 可前往下载${at}`;
+    if (prefs.muted) statusEl.textContent = `公开最新 ${updateInfo.latest}，比本机新 · 已设永不提示${at}`;
+    else if (prefs.skip === updateInfo.latest) statusEl.textContent = `公开最新 ${updateInfo.latest}，比本机新 · 已跳过此版本${at}`;
+    else statusEl.textContent = `公开最新 ${updateInfo.latest}，比本机新 · 可更新 · ${channelText}${at}`;
   } else if (updateInfo.state === "ok") {
-    statusEl.textContent = `公开最新 ${updateInfo.latest}，已是最新${at}`;
+    statusEl.textContent = `公开最新 ${updateInfo.latest}，已是最新 · ${channelText}${at}`;
   } else if (updateInfo.state === "older") {
-    statusEl.textContent = `公开最新 ${updateInfo.latest}，比本机旧；本机 ${updateInfo.current} 不在公开渠道${at}`;
+    statusEl.textContent = `公开最新 ${updateInfo.latest}，比本机旧；本机 ${updateInfo.current} 不在${channelText}渠道${at}`;
   } else {
     statusEl.textContent = `公开最新标签无法识别：${updateInfo.latest || "—"}${at}`;
   }
@@ -308,6 +387,8 @@ function paintUpdateStatus() {
 
 function updateErrorText(err) {
   const raw = String((err && err.message) || err || "");
+  if (/稳定通道暂无正式版/.test(raw)) return "稳定通道暂无正式版";
+  if (/预览通道没有可识别版本/.test(raw)) return "预览通道没有可识别版本";
   if (/HTTP 403/.test(raw)) return "GitHub API 限流或拒绝访问（HTTP 403）";
   if (/HTTP 404/.test(raw)) return "Release 接口不存在（HTTP 404）";
   if (/HTTP 5\d\d/.test(raw)) return `GitHub 服务异常（${raw}）`;
@@ -336,29 +417,86 @@ function cmpVer(a, b) {
   return 0;
 }
 
+function updatePlatform() {
+  const ua = navigator.userAgent || "";
+  const pf = navigator.platform || "";
+  if (/Win/i.test(pf) || /Windows/i.test(ua)) return "windows";
+  if (/Mac/i.test(pf) || /Macintosh/i.test(ua)) return "macos";
+  return "linux";
+}
+
+// 只认当前平台对应的安装包；Linux 优先 AppImage，macOS 优先 universal。
+function updateAssetOf(rel) {
+  const assets = Array.isArray(rel?.assets) ? rel.assets : [];
+  const platform = updatePlatform();
+  const rank = (name) => {
+    const n = String(name || "").toLowerCase();
+    if (platform === "windows") {
+      if (/x64-setup\.exe$/.test(n)) return 0;
+      if (/setup\.exe$/.test(n)) return 1;
+    } else if (platform === "macos") {
+      if (/universal\.dmg$/.test(n)) return 0;
+      if (/\.dmg$/.test(n)) return 1;
+    } else {
+      if (/\.appimage$/.test(n)) return 0;
+      if (/\.deb$/.test(n)) return 1;
+    }
+    return 99;
+  };
+  const picked = assets
+    .map((a) => ({ a, r: rank(a?.name) }))
+    .filter((x) => x.r < 99)
+    .sort((x, y) => x.r - y.r)[0];
+  return picked ? picked.a : null;
+}
+
+function updateDigest(asset) {
+  const m = String(asset?.digest || "").match(/^sha256:([a-f0-9]{64})$/i);
+  return m ? `sha256:${m[1].toLowerCase()}` : "";
+}
+
+function updateMirrorUrls(assetUrl) {
+  const base = String(assetUrl || "");
+  if (!/^https:\/\/github\.com\//i.test(base)) return [];
+  return UPDATE_MIRRORS.map((m) => ({ ...m, url: m.prefix + base }));
+}
+
+function pickLatestRelease(list, channel) {
+  const parsed = [];
+  for (const rel of list) {
+    if (!rel || rel.draft) continue;
+    if (channel === "stable" && rel.prerelease) continue;
+    const v = parseVer(rel.tag_name);
+    if (v) parsed.push({ rel, v });
+  }
+  parsed.sort((x, y) => cmpVer(x.v, y.v));
+  return parsed.length ? parsed[parsed.length - 1].rel : null;
+}
+
 async function fetchLatestRelease(channel) {
   const headers = { Accept: "application/vnd.github+json", "User-Agent": "Portio" };
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 12000);
-  try {
-    if (channel === "stable") {
-      const res = await fetch(`${UPDATE_API}/releases/latest`, { headers, signal: ctrl.signal, cache: "no-store" });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return res.json();
-    }
-    // RC 渠道：列出最近 20 条（含预发布），按版本号取最新；草稿不算。
+  const fetchList = async () => {
     const res = await fetch(`${UPDATE_API}/releases?per_page=20`, { headers, signal: ctrl.signal, cache: "no-store" });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const body = await res.json();
-    const list = Array.isArray(body) ? body : [];
-    const parsed = [];
-    for (const rel of list) {
-      if (rel.draft) continue;
-      const v = parseVer(rel.tag_name);
-      if (v) parsed.push({ rel, v });
+    return Array.isArray(body) ? body : [];
+  };
+  try {
+    if (channel === "stable") {
+      const res = await fetch(`${UPDATE_API}/releases/latest`, { headers, signal: ctrl.signal, cache: "no-store" });
+      if (res.ok) return res.json();
+      // 纯预发布仓库没有正式 latest 时会 404；回退到列表只挑正式版，不能把 RC 当稳定版。
+      if (res.status !== 404) throw new Error(`HTTP ${res.status}`);
+      const rel = pickLatestRelease(await fetchList(), "stable");
+      if (!rel) throw new Error("稳定通道暂无正式版");
+      return rel;
     }
-    parsed.sort((x, y) => cmpVer(x.v, y.v));
-    return parsed.length ? parsed[parsed.length - 1].rel : null;
+    // 预览通道：正式版与 RC 都看，按版本号取最高；草稿不算。
+    const rel = pickLatestRelease(await fetchList(), "preview");
+    if (!rel) throw new Error("预览通道没有可识别版本");
+    return rel;
   } finally {
     clearTimeout(timer);
   }
@@ -367,10 +505,17 @@ async function fetchLatestRelease(channel) {
 let updateRel = null;
 function showUpdateBanner(rel) {
   updateRel = rel;
+  updateInfo.release = rel;
+  updateInfo.asset = updateAssetOf(rel);
   const banner = document.getElementById("update-banner");
   const text = document.getElementById("update-text");
   const v = rel.tag_name || "";
-  text.textContent = rel.prerelease ? `发现新版本 ${v}（预发布）` : `发现新版本 ${v}`;
+  const asset = updateInfo.asset;
+  const digest = updateDigest(asset);
+  const canInstall = !!(asset && digest && asset.browser_download_url);
+  text.textContent = `发现新版本 ${v}${rel.prerelease ? "（预览版）" : ""}${canInstall ? "" : " · 当前平台暂无安装包"}`;
+  document.getElementById("update-upgrade").disabled = !canInstall;
+  document.getElementById("update-download").disabled = !canInstall;
   banner.hidden = false;
 }
 function hideUpdateBanner() {
@@ -394,19 +539,22 @@ async function checkUpdate({ manual = false } = {}) {
     if (manual) toast("当前版本号无法解析，更新检查未启动");
     return;
   }
-  // 当前是 RC 包就进 RC 渠道（能看到更新的预发布）；正式包只看正式版。
-  const channel = updateChannelOf(curText);
+  // 渠道是用户偏好：稳定版只收正式 Release，预览版可提前看到 RC；切换后立即重查。
+  const channel = readUpdatePrefs().channel;
   updateInfo.current = curText;
   updateInfo.channel = channel;
   updateInfo.state = "checking";
   updateChecking = true;
+  localStorage.setItem(UPDATE_LAST_ATTEMPT_KEY, String(Date.now()));
   const btn = document.getElementById("btn-update-check");
   if (btn) btn.disabled = true;
   paintUpdateStatus();
   try {
     const rel = await fetchLatestRelease(channel);
-    if (!rel || !rel.tag_name) throw new Error("公开渠道没有可识别的 Release");
+    if (!rel || !rel.tag_name) throw new Error("当前渠道没有可识别的 Release");
     const remote = parseVer(rel.tag_name);
+    updateInfo.release = rel;
+    updateInfo.asset = updateAssetOf(rel);
     updateInfo.latest = rel.tag_name;
     updateInfo.checkedAt = Date.now();
     if (!remote) {
@@ -417,14 +565,22 @@ async function checkUpdate({ manual = false } = {}) {
     const order = cmpVer(remote, cur);
     if (order > 0) {
       updateInfo.state = "newer";
-      // 「稍后」按这个版本记住一次：同一版不再每次启动都弹；手动检查不受这条限制。
-      if (!manual && localStorage.getItem(UPDATE_DISMISS_KEY) === rel.tag_name) return;
-      showUpdateBanner(rel);
+      const prefs = readUpdatePrefs();
+      // 自动检查尊重「跳过此版本 / 永不提示」；手动检查永远把结果摊开。
+      if (!manual && (prefs.muted || prefs.skip === rel.tag_name)) {
+        hideUpdateBanner();
+      } else {
+        showUpdateBanner(rel);
+        if (manual) toast(`发现新版本 ${rel.tag_name}`);
+      }
+      if (manual && !updateDigest(updateInfo.asset)) toast("该版本没有当前平台可校验的安装包");
     } else if (order === 0) {
       updateInfo.state = "ok";
+      hideUpdateBanner();
       if (manual) toast(`已是最新版本（${rel.tag_name}）`);
     } else {
       updateInfo.state = "older";
+      hideUpdateBanner();
       if (manual) toast(`本机 ${curText} 比公开最新 ${rel.tag_name} 新，没有可更新版本`);
     }
   } catch (err) {
@@ -432,6 +588,7 @@ async function checkUpdate({ manual = false } = {}) {
     updateInfo.state = "error";
     updateInfo.error = reason;
     updateInfo.checkedAt = Date.now();
+    hideUpdateBanner();
     diagLog("warn", "update", `检查更新失败：${reason}（${(err && err.message) || err}）`);
     if (manual) toast(`检查更新失败：${reason}`);
   } finally {
@@ -441,27 +598,278 @@ async function checkUpdate({ manual = false } = {}) {
   }
 }
 
-document.getElementById("update-open").addEventListener("click", async () => {
-  if (!updateRel) return;
-  const url = updateRel.html_url
-    || `https://github.com/yunyu697/portio/releases/tag/${updateRel.tag_name}`;
-  await call("open_external", { url }); // 失败原因 call 里已经 toast
-  hideUpdateBanner();
+function updateByteText(n) {
+  const v = Number(n) || 0;
+  if (v >= 1024 * 1024 * 1024) return `${(v / 1024 / 1024 / 1024).toFixed(2)} GB`;
+  if (v >= 1024 * 1024) return `${(v / 1024 / 1024).toFixed(1)} MB`;
+  if (v >= 1024) return `${(v / 1024).toFixed(0)} KB`;
+  return `${v} B`;
+}
+
+function makeUpdateChannel(handler) {
+  if (window.__TAURI__?.core?.Channel) {
+    const ch = new window.__TAURI__.core.Channel();
+    ch.onmessage = handler;
+    return ch;
+  }
+  return {
+    __fake: true,
+    onmessage: null,
+    emit(ev) {
+      handler(ev);
+    },
+  };
+}
+
+function updateInvoke(cmd, args) {
+  const inv = fakeInvoke ?? (bridge ? bridge.invoke.bind(bridge) : null);
+  if (!inv) return Promise.reject(new Error("没有可用的后端"));
+  return inv(cmd, args);
+}
+
+function updateModalEls() {
+  return {
+    modal: document.getElementById("update-modal"),
+    kicker: document.getElementById("upd-kicker"),
+    title: document.getElementById("upd-title"),
+    note: document.getElementById("upd-note"),
+    bar: document.getElementById("upd-bar"),
+    barBox: document.getElementById("upd-bar-box"),
+    pct: document.getElementById("upd-pct"),
+    detail: document.getElementById("upd-detail"),
+    done: document.getElementById("upd-done"),
+    retry: document.getElementById("upd-retry"),
+    close: document.getElementById("upd-close"),
+  };
+}
+
+function setUpdPhase(phase, title, note) {
+  const els = updateModalEls();
+  if (!els.modal) return;
+  updateInfo.download.phase = phase;
+  els.kicker.textContent = phase === "error" ? "更新失败" : "软件更新";
+  els.title.textContent = title || "";
+  els.note.textContent = note || "";
+  els.done.hidden = phase !== "done";
+  els.retry.hidden = phase !== "error";
+  els.close.disabled = phase === "downloading" || phase === "verifying" || phase === "installing";
+}
+function setUpdateProgress(received, total) {
+  const els = updateModalEls();
+  updateInfo.download.received = received;
+  updateInfo.download.total = total || 0;
+  const pct = total ? Math.max(0, Math.min(100, (received / total) * 100)) : 0;
+  if (els.bar) els.bar.style.setProperty("--p", String(pct / 100));
+  if (els.pct) els.pct.textContent = `${pct.toFixed(0)}%`;
+  if (els.detail) {
+    const speed = updateInfo.download.startedAt
+      ? received / Math.max(0.5, (Date.now() - updateInfo.download.startedAt) / 1000)
+      : 0;
+    els.detail.textContent = `${updateByteText(received)} / ${updateByteText(total)} · ${updateByteText(speed)}/s${updateInfo.download.source ? ` · ${updateInfo.download.source}` : ""}`;
+  }
+}
+function openUpdateModal() {
+  const els = updateModalEls();
+  if (!els.modal) return;
+  els.modal.classList.add("open");
+  document.getElementById("update-banner").hidden = true;
+  updateInfo.download.active = true;
+  updateInfo.download.startedAt = Date.now();
+  updateInfo.download.received = 0;
+  updateInfo.download.total = 0;
+  updateInfo.download.source = "";
+  updateInfo.download.path = "";
+  updateInfo.download.error = "";
+  if (els.bar) els.bar.style.setProperty("--p", "0");
+  if (els.pct) els.pct.textContent = "0%";
+  els.done.hidden = true;
+  els.retry.hidden = true;
+  els.close.disabled = true;
+  requestAnimationFrame(() => {
+    const first = els.modal.querySelector("button:not([disabled])");
+    if (first) first.focus();
+  });
+}
+function closeUpdateModal() {
+  const els = updateModalEls();
+  if (!els.modal) return;
+  if (updateInfo.download.active) {
+    toast("下载还在进行，完成后再关闭");
+    return;
+  }
+  els.modal.classList.remove("open");
+  const rel = updateInfo.release;
+  const tag = rel && rel.tag_name;
+  if (tag && localStorage.getItem(UPDATE_SKIP_KEY) !== tag && localStorage.getItem(UPDATE_MUTED_KEY) !== "1") {
+    showUpdateBanner(rel);
+  }
+}
+document.getElementById("update-modal").addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !updateModalEls().modal.classList.contains("open")) return;
+  e.preventDefault();
+  closeUpdateModal();
 });
-document.getElementById("update-later").addEventListener("click", () => {
-  if (updateRel) localStorage.setItem(UPDATE_DISMISS_KEY, updateRel.tag_name);
+
+async function installDownloaded(mode) {
+  const els = updateModalEls();
+  setUpdPhase("installing", "正在打开安装程序", mode === "auto" ? "安装完成后 Portio 会自动重启。" : "请在安装界面里完成安装；Portio 即将退出。");
+  try {
+    await updateInvoke("update_install", { mode });
+  } catch (err) {
+    updateInfo.download.active = false;
+    updateInfo.download.error = String(err || "安装程序启动失败");
+    setUpdPhase("error", "安装程序没有启动", updateInfo.download.error);
+  }
+}
+
+async function startUpdate(mode) {
+  const els = updateModalEls();
+  if (updateInfo.download.active) return;
+  if (!hasBackend()) {
+    toast("浏览器预览没有后端，不能下载更新");
+    return;
+  }
+  const rel = updateInfo.release || updateRel;
+  const asset = updateInfo.asset || updateAssetOf(rel);
+  const digest = updateDigest(asset);
+  if (!rel || !asset || !digest) {
+    toast("这个版本没有当前平台可校验的安装包，请到项目主页查看");
+    return;
+  }
+  const urls = updateMirrorUrls(asset.browser_download_url);
+  if (!urls.length) {
+    toast("更新包地址不是 GitHub Release 资产，已拒绝下载");
+    return;
+  }
+  updateInfo.download.mode = mode;
+  openUpdateModal();
+  setUpdPhase("downloading", `正在下载 ${rel.tag_name}`, "准备选择下载通道…");
+  const channel = makeUpdateChannel((ev) => {
+    if (!ev || !ev.kind) return;
+    if (ev.kind === "source") {
+      updateInfo.download.source = ev.name || "";
+      updateInfo.download.startedAt = Date.now();
+      const note = `正在通过 ${ev.name} 下载（${ev.index + 1}/${ev.total} 个通道）`;
+      setUpdPhase("downloading", `正在下载 ${rel.tag_name}`, note);
+    } else if (ev.kind === "progress") {
+      if (updateInfo.download.phase !== "downloading") setUpdPhase("downloading", `正在下载 ${rel.tag_name}`, "");
+      setUpdateProgress(Number(ev.received) || 0, Number(ev.total) || 0);
+    } else if (ev.kind === "verifying") {
+      setUpdPhase("verifying", "正在校验安装包", "比对 GitHub Release 的 SHA256 与文件大小…");
+      if (els.bar) els.bar.style.setProperty("--p", "1");
+      if (els.pct) els.pct.textContent = "100%";
+      if (els.detail) els.detail.textContent = "SHA256 校验中";
+    } else if (ev.kind === "done") {
+      updateInfo.download.path = ev.path || "";
+      updateInfo.download.active = false;
+      if (mode === "auto") {
+        installDownloaded("auto");
+      } else {
+        setUpdPhase("done", "下载完成", `${updateByteText(ev.size)} · SHA256 已匹配 GitHub Release`);
+        if (els.detail) els.detail.textContent = "安装包已保存到系统下载目录";
+      }
+    }
+  });
+  try {
+    await updateInvoke("update_download", {
+      req: {
+        urls: urls.map((m) => m.url),
+        sha256: digest,
+        size: Number(asset.size) || 0,
+        fileName: asset.name,
+      },
+      onEvent: channel,
+    });
+  } catch (err) {
+    updateInfo.download.active = false;
+    updateInfo.download.error = String(err || "下载失败");
+    setUpdPhase("error", "下载失败", updateInfo.download.error);
+    diagLog("warn", "update", `更新包下载失败：${updateInfo.download.error}`);
+  }
+}
+
+document.getElementById("update-upgrade").addEventListener("click", () => startUpdate("auto"));
+document.getElementById("update-download").addEventListener("click", () => startUpdate("download"));
+document.getElementById("update-skip").addEventListener("click", () => {
+  if (updateRel?.tag_name) localStorage.setItem(UPDATE_SKIP_KEY, updateRel.tag_name);
   hideUpdateBanner();
+  paintUpdateStatus();
+  toast(`已跳过 ${updateRel?.tag_name || "此版本"}，手动检查仍会提示`);
+});
+document.getElementById("update-mute").addEventListener("click", () => {
+  localStorage.setItem(UPDATE_MUTED_KEY, "1");
+  hideUpdateBanner();
+  paintUpdateStatus();
+  toast("已设永不提示，可在设置里恢复");
 });
 document.getElementById("btn-update-check").addEventListener("click", () =>
   checkUpdate({ manual: true })
 );
 document.getElementById("btn-update-open").addEventListener("click", () =>
-  call("open_external", { url: UPDATE_RELEASES_URL })
+  call("open_external", { url: UPDATE_HOME_URL })
 );
+document.getElementById("seg-update-channel").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-v]");
+  if (!btn) return;
+  const next = btn.dataset.v;
+  if (!UPDATE_CHANNELS.some((c) => c.v === next)) return;
+  if (localStorage.getItem(UPDATE_CHANNEL_KEY) === next) return;
+  localStorage.setItem(UPDATE_CHANNEL_KEY, next);
+  updateInfo.channel = next;
+  hideUpdateBanner();
+  paintUpdateStatus();
+  if (!updateInfo.download.active) {
+    setTimeout(() => checkUpdate({ manual: true }), 300);
+  }
+});
+document.getElementById("seg-update-freq").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-v]");
+  if (!btn) return;
+  localStorage.setItem(UPDATE_FREQ_KEY, btn.dataset.v);
+  paintUpdateStatus();
+  if (btn.dataset.v !== "never" && !updateInfo.download.active) {
+    setTimeout(() => checkUpdate({ manual: true }), 300);
+  }
+});
+document.getElementById("btn-update-reset").addEventListener("click", () => {
+  localStorage.removeItem(UPDATE_SKIP_KEY);
+  localStorage.removeItem(UPDATE_MUTED_KEY);
+  paintUpdateStatus();
+  toast("更新提醒已恢复");
+});
+document.getElementById("upd-close").addEventListener("click", closeUpdateModal);
+document.getElementById("upd-install").addEventListener("click", () => installDownloaded("manual"));
+document.getElementById("upd-reveal").addEventListener("click", () => call("update_reveal"));
+document.getElementById("upd-home").addEventListener("click", () => call("open_external", { url: UPDATE_HOME_URL }));
+document.getElementById("upd-retry").addEventListener("click", () => {
+  closeUpdateModal();
+  startUpdate(updateInfo.download.mode || "auto");
+});
 paintUpdateStatus();
 
 // 启动后缓一拍再查：别跟首屏绘制抢资源；离线 / 查不到都静默，不打扰。
-setTimeout(() => checkUpdate(), 1500);
+function maybeAutoUpdateCheck() {
+  if (!hasBackend()) return;
+  const prefs = readUpdatePrefs();
+  const freq = updateFrequency();
+  if (freq.v === "never") return;
+  if (freq.ms !== null) {
+    const last = Number(localStorage.getItem(UPDATE_LAST_ATTEMPT_KEY) || 0);
+    if (last && Date.now() - last < freq.ms) return;
+  }
+  setTimeout(() => checkUpdate(), 1500);
+}
+maybeAutoUpdateCheck();
+// 长驻窗口也要按周期检查：每半小时看一次是否到期（「每次启动」不参与，它只在启动时查）。
+setInterval(() => {
+  if (!hasBackend() || updateChecking) return;
+  const prefs = readUpdatePrefs();
+  const freq = UPDATE_FREQS.find((f) => f.v === prefs.freq);
+  if (!freq || freq.ms === null) return;
+  const last = Number(localStorage.getItem(UPDATE_LAST_ATTEMPT_KEY) || 0);
+  if (!last || Date.now() - last >= freq.ms) checkUpdate();
+}, 30 * 60 * 1000);
+
 // 带 #err-demo 时把几条典型报错的翻译结果摊出来，便于截图核对文案
 if (location.hash === "#err-demo") {
   for (const s of [
@@ -11624,12 +12032,13 @@ if (location.hash === "#settings-test") {
       ok(settingsModal.querySelector(".set .body").scrollTop === 0, "外层 body 不应跟着滚");
       page.scrollTop = 0;
 
-      // 20 个设置 ID 全部还在，并且都落在右侧内容里；重构不能把字段丢掉或挪到目录栏
+      // 设置项 ID 全部还在，并且都落在右侧内容里；重构不能把字段丢掉或挪到目录栏
       const ids = ["seg-skin", "seg-theme", "acc-row", "seg-ui-font", "seg-density", "seg-term",
         "set-font", "seg-mono", "set-ascii-font", "set-cjk-font", "seg-boot-side", "seg-boot-files",
         "seg-layout", "seg-defw", "seg-perm", "seg-xfer-conc", "seg-xfer-rate", "seg-panes",
         "seg-scroll", "hosts-count", "log-path", "update-ver", "update-status",
-        "btn-update-check", "btn-update-open", "btn-set-close"];
+        "seg-update-channel", "seg-update-freq", "btn-update-check", "btn-update-open", "update-recovery",
+        "btn-update-reset", "btn-set-close"];
       const missing = ids.filter((id) => !document.getElementById(id));
       ok(missing.length === 0, `设置字段丢了：${missing.join(",")}`);
       const outside = ids.filter((id) => {
@@ -12041,7 +12450,7 @@ if (location.hash === "#dirpick-test") {
   })();
 }
 
-// ---------- 无头自检：#update-test（版本解析、渠道、提示条、失败态、发布页入口） ----------
+// ---------- 无头自检：#update-test（版本解析、渠道、提示条、多镜像下载、跳过/永不提示、主页入口） ----------
 if (location.hash === "#update-test") {
   (async () => {
     const fails = [], seen = {};
@@ -12051,23 +12460,64 @@ if (location.hash === "#update-test") {
     const prevFake = fakeInvoke;
     const verEl = document.querySelector(".titlebar .brand .ver");
     const prevVer = verEl.textContent;
-    const prevDismiss = localStorage.getItem(UPDATE_DISMISS_KEY);
+    const keys = [UPDATE_CHANNEL_KEY, UPDATE_SKIP_KEY, UPDATE_MUTED_KEY, UPDATE_FREQ_KEY, UPDATE_LAST_ATTEMPT_KEY];
+    const prevPrefs = Object.fromEntries(keys.map((k) => [k, localStorage.getItem(k)]));
+    for (const k of keys) localStorage.removeItem(k);
     const opened = [];
+    let downloadReq = null;
+    let installMode = "";
+    let revealCalls = 0;
+    const sha = "a".repeat(64);
+    const assetName = (tag) => {
+      const p = updatePlatform();
+      if (p === "windows") return `Portio_${tag.replace(/^v/, "")}_x64-setup.exe`;
+      if (p === "macos") return `Portio_${tag.replace(/^v/, "")}_universal.dmg`;
+      return `Portio_${tag.replace(/^v/, "")}_amd64.AppImage`;
+    };
+    const assetFor = (tag) => ({
+      name: assetName(tag),
+      size: 1000,
+      digest: `sha256:${sha}`,
+      browser_download_url: `https://github.com/yunyu697/portio/releases/download/${tag}/${assetName(tag)}`,
+    });
     const release = (tag, extra = {}) => ({
       tag_name: tag,
       html_url: `https://github.com/yunyu697/portio/releases/tag/${tag}`,
       prerelease: tag.includes("RC"),
       draft: false,
+      assets: [assetFor(tag)],
       ...extra,
     });
     let nextBody = [];
     let nextError = null;
+    let nextLatestStatus = 0;
     let seenUrl = "";
-    fakeInvoke = async (cmd, args) => { if (cmd === "open_external") opened.push(args.url); return null; };
+    fakeInvoke = async (cmd, args) => {
+      if (cmd === "open_external") { opened.push(args.url); return null; }
+      if (cmd === "update_reveal") { revealCalls += 1; return null; }
+      if (cmd === "update_install") { installMode = args.mode; return null; }
+      if (cmd === "update_download") {
+        downloadReq = args.req;
+        const done = {
+          path: `C:\\Users\\Tyler\\Downloads\\${args.req.fileName}`,
+          sha256: args.req.sha256.replace(/^sha256:/, ""),
+          size: args.req.size,
+          fileName: args.req.fileName,
+        };
+        args.onEvent.emit({ kind: "source", name: "gh-proxy.com", url: args.req.urls[0], index: 0, total: args.req.urls.length });
+        args.onEvent.emit({ kind: "progress", received: 200, total: args.req.size });
+        args.onEvent.emit({ kind: "progress", received: 800, total: args.req.size });
+        args.onEvent.emit({ kind: "verifying", path: done.path });
+        args.onEvent.emit({ kind: "done", path: done.path, sha256: args.req.sha256, size: args.req.size });
+        return done;
+      }
+      return null;
+    };
     window.fetch = async (url) => {
       seenUrl = String(url);
       if (nextError) throw nextError;
       if (/\/releases\/latest$/.test(seenUrl)) {
+        if (nextLatestStatus) return { ok: false, status: nextLatestStatus, json: async () => ({}) };
         return { ok: true, json: async () => (Array.isArray(nextBody) ? nextBody[0] : nextBody) };
       }
       return { ok: true, json: async () => nextBody };
@@ -12080,6 +12530,8 @@ if (location.hash === "#update-test") {
       ok(cmpVer(parseVer("1.1.2-RC9"), parseVer("1.1.2-RC8")) === 1, "RC9 应高于 RC8");
       ok(cmpVer(parseVer("1.1.2"), parseVer("1.1.2-RC8")) === 1, "正式版应高于同基数 RC8");
       ok(cmpVer(parseVer("1.1.2-RC8"), parseVer("1.1.1-RC7")) === 1, "主版本高的应更大");
+      ok(defaultUpdateChannel("1.1.2-RC8") === "preview", "RC 包默认应进预览通道");
+      ok(defaultUpdateChannel("1.1.2") === "stable", "正式包默认应进稳定通道");
 
       // 有新版：提示条出现，状态写清公开最新。
       verEl.textContent = "1.1.2-RC8";
@@ -12087,26 +12539,98 @@ if (location.hash === "#update-test") {
       await checkUpdate({ manual: false });
       ok(updateInfo.state === "newer", `应判定有新版：${updateInfo.state}`);
       ok(updateInfo.latest === "v1.1.2-RC9", `最新应取 RC9：${updateInfo.latest}`);
+      ok(updateInfo.channel === "preview", `RC 包应走预览通道：${updateInfo.channel}`);
+      ok(seenUrl.includes("/releases?per_page=20"), `预览通道应查列表：${seenUrl}`);
+      ok(document.querySelector('#seg-update-channel button[data-v="preview"]').classList.contains("on"), "预览通道应显示选中");
       ok(!document.getElementById("update-banner").hidden, "有新版时提示条应出现");
       ok(document.getElementById("update-text").textContent.includes("RC9"), "提示条应写出新版本");
       ok(document.getElementById("update-status").textContent.includes("比本机新"), "设置页状态应说明有新版本");
+      ok(["update-upgrade", "update-download", "update-skip", "update-mute"].every((id) => {
+        const b = document.getElementById(id);
+        return b && !b.hidden && !b.disabled;
+      }), "提示条应同时给出更新、仅下载、跳过此版本、永不提示");
 
-      // 「前往下载」只走 open_external，URL 用 Release 的 html_url。
-      fakeInvoke = async (cmd, args) => { if (cmd === "open_external") opened.push(args.url); return null; };
-      document.getElementById("update-open").click();
+      // 仅下载：4 个镜像 URL、digest/size 原样传给后端；进度条走完并出现安装/打开目录。
+      document.getElementById("update-download").click();
+      await wait(30);
+      ok(!!downloadReq, "点「仅下载」应调用 update_download");
+      ok(downloadReq?.urls?.length === UPDATE_MIRRORS.length, `应传 ${UPDATE_MIRRORS.length} 个镜像：${downloadReq?.urls?.length}`);
+      ok(downloadReq?.urls?.[0].startsWith("https://gh-proxy.com/https://github.com/"), `首个镜像应是 gh-proxy：${downloadReq?.urls?.[0]}`);
+      ok(downloadReq?.sha256 === `sha256:${sha}`, `应传 GitHub digest：${downloadReq?.sha256}`);
+      ok(downloadReq?.size === 1000, `应传资产大小：${downloadReq?.size}`);
+      ok(!document.getElementById("upd-done").hidden, "下载完成后应出现安装与打开下载目录");
+      ok(document.getElementById("update-banner").hidden, "下载弹窗打开时应收起提示条");
+      ok(document.getElementById("upd-bar").style.getPropertyValue("--p") === "1", "进度条应到 100%");
+      ok(document.getElementById("upd-detail").textContent.includes("系统下载目录"), "完成后应说明保存位置");
+      document.getElementById("upd-install").click();
       await wait(20);
-      ok(opened[0] === "https://github.com/yunyu697/portio/releases/tag/v1.1.2-RC9", `应打开该 Release：${opened[0]}`);
-      ok(document.getElementById("update-banner").hidden, "点过后提示条应收起");
+      ok(installMode === "manual", `「安装」应走手动安装：${installMode}`);
+      document.getElementById("upd-reveal").click();
+      await wait(20);
+      ok(revealCalls === 1, `「打开下载目录」应调用 update_reveal：${revealCalls}`);
+      closeUpdateModal();
+      ok(!document.getElementById("update-banner").hidden, "关掉下载弹窗后应恢复提示条");
 
-      // 同一版记住「稍后」后，启动检查不再弹；手动检查仍然要弹。
-      localStorage.setItem(UPDATE_DISMISS_KEY, "v1.1.2-RC9");
+      // 更新：下载完成后自动安装，mode=auto。
+      installMode = "";
+      document.getElementById("update-upgrade").click();
+      await wait(30);
+      ok(installMode === "auto", `「更新」应自动安装：${installMode}`);
+      ok(updateInfo.download.active === false, "安装阶段不应还标成下载中");
+      closeUpdateModal();
+
+      // 跳过此版本：自动检查不再弹，手动检查仍然弹。
+      document.getElementById("update-skip").click();
+      ok(localStorage.getItem(UPDATE_SKIP_KEY) === "v1.1.2-RC9", "应记住被跳过的版本");
       await checkUpdate({ manual: false });
-      ok(document.getElementById("update-banner").hidden, "记住的版本启动时不应再弹");
+      ok(document.getElementById("update-banner").hidden, "跳过的版本启动时不应再弹");
       await checkUpdate({ manual: true });
-      ok(!document.getElementById("update-banner").hidden, "手动检查不受「稍后」限制");
+      ok(!document.getElementById("update-banner").hidden, "手动检查不受跳过版本限制");
+
+      // 永不提示：自动检查不再弹，手动检查仍可用；设置页可恢复。
+      localStorage.removeItem(UPDATE_SKIP_KEY);
+      localStorage.setItem(UPDATE_MUTED_KEY, "1");
+      await checkUpdate({ manual: false });
+      ok(document.getElementById("update-banner").hidden, "永不提示时启动检查不应弹");
+      await checkUpdate({ manual: true });
+      ok(!document.getElementById("update-banner").hidden, "永不提示下手动检查仍应显示结果");
+      ok(!document.getElementById("update-recovery").hidden, "设置页应显示恢复入口");
+      document.getElementById("btn-update-reset").click();
+      ok(localStorage.getItem(UPDATE_MUTED_KEY) === null, "恢复后应清掉永不提示");
+      ok(document.getElementById("update-recovery").hidden, "恢复后恢复入口应收起");
+
+      // 检查周期：默认每次启动，切到每天要落盘并被分段控件选中。
+      ok(readUpdatePrefs().freq === "startup", `默认周期应为每次启动：${readUpdatePrefs().freq}`);
+      document.querySelector('#seg-update-freq button[data-v="daily"]').click();
+      await wait(350);
+      ok(localStorage.getItem(UPDATE_FREQ_KEY) === "daily", "点每天应落盘");
+      ok(readUpdatePrefs().freq === "daily", "读回周期应为每天");
+      ok(document.querySelector('#seg-update-freq button[data-v="daily"]').classList.contains("on"), "每天应显示选中");
+
+      // 双通道：稳定版只打 /releases/latest；预览版能看到更高的 RC。
+      verEl.textContent = "1.1.2";
+      nextBody = release("v1.1.2");
+      nextLatestStatus = 0;
+      document.querySelector('#seg-update-channel button[data-v="stable"]').click();
+      await wait(420);
+      ok(localStorage.getItem(UPDATE_CHANNEL_KEY) === "stable", "切稳定版应落盘");
+      ok(seenUrl.endsWith("/releases/latest"), `稳定版应打 /releases/latest：${seenUrl}`);
+      ok(updateInfo.channel === "stable", `渠道应为 stable：${updateInfo.channel}`);
+      ok(updateInfo.state === "ok", `同版本稳定版应为 ok：${updateInfo.state}`);
+      ok(document.querySelector('#seg-update-channel button[data-v="stable"]').classList.contains("on"), "稳定版应显示选中");
+
+      nextBody = [release("v1.1.2"), release("v1.1.3-RC1")];
+      document.querySelector('#seg-update-channel button[data-v="preview"]').click();
+      await wait(420);
+      ok(localStorage.getItem(UPDATE_CHANNEL_KEY) === "preview", "切预览版应落盘");
+      ok(seenUrl.includes("/releases?per_page=20"), `预览版应查列表：${seenUrl}`);
+      ok(updateInfo.channel === "preview", `渠道应为 preview：${updateInfo.channel}`);
+      ok(updateInfo.latest === "v1.1.3-RC1", `预览版应取更高 RC：${updateInfo.latest}`);
+      ok(updateInfo.state === "newer", `预览版应判定有新版：${updateInfo.state}`);
+      ok(document.querySelector('#seg-update-channel button[data-v="preview"]').classList.contains("on"), "预览版应显示选中");
 
       // 等版本：状态 ok，手动给「已是最新」。
-      localStorage.removeItem(UPDATE_DISMISS_KEY);
+      verEl.textContent = "1.1.2-RC8";
       nextBody = [release("v1.1.2-RC8")];
       await checkUpdate({ manual: true });
       ok(updateInfo.state === "ok", `同版本应为 ok：${updateInfo.state}`);
@@ -12118,31 +12642,60 @@ if (location.hash === "#update-test") {
       ok(updateInfo.state === "older", `公开更旧应为 older：${updateInfo.state}`);
       ok(document.getElementById("update-status").textContent.includes("比本机旧"), "设置页应写本机领先");
 
-      // 标签格式不认识：不能假装已是最新。正式版通道直读 /releases/latest，这里能拿到未知标签。
+      // 标签格式不认识：不能假装已是最新。稳定版直读 /releases/latest，这里能拿到未知标签。
       verEl.textContent = "1.1.2";
+      localStorage.setItem(UPDATE_CHANNEL_KEY, "stable");
       nextBody = release("nightly-20261129");
       await checkUpdate({ manual: true });
       ok(updateInfo.state === "unknown", `标签不认识应为 unknown：${updateInfo.state}`);
 
+      // 没有当前平台资产：按钮禁用，不能把下载交给后端。
+      verEl.textContent = "1.1.2-RC8";
+      localStorage.setItem(UPDATE_CHANNEL_KEY, "preview");
+      nextBody = [release("v1.1.2-RC9", { assets: [] })];
+      await checkUpdate({ manual: true });
+      ok(document.getElementById("update-upgrade").disabled, "无资产时更新按钮应禁用");
+      ok(document.getElementById("update-download").disabled, "无资产时仅下载按钮应禁用");
+      ok(document.getElementById("update-text").textContent.includes("暂无安装包"), "提示条应说明当前平台暂无安装包");
+
       // 网络失败：状态写原因，不把「查不到」说成「最新」。
+      nextBody = [release("v1.1.2-RC9")];
       nextError = new TypeError("Failed to fetch");
       await checkUpdate({ manual: true });
       ok(updateInfo.state === "error", `网络失败应为 error：${updateInfo.state}`);
       ok(document.getElementById("update-status").textContent.includes("网络不可达"), `状态应写网络不可达：${document.getElementById("update-status").textContent}`);
       nextError = null;
 
-      // 正式版渠道只看 /releases/latest，不列预发布。
+      // 稳定版渠道只看 /releases/latest，不列预发布。
+      verEl.textContent = "1.1.2";
+      localStorage.setItem(UPDATE_CHANNEL_KEY, "stable");
       nextBody = release("v1.1.2");
       await checkUpdate({ manual: true });
-      ok(seenUrl.endsWith("/releases/latest"), `正式版应打 /releases/latest：${seenUrl}`);
+      ok(seenUrl.endsWith("/releases/latest"), `稳定版应打 /releases/latest：${seenUrl}`);
       ok(updateInfo.channel === "stable", `渠道应为 stable：${updateInfo.channel}`);
 
-      // 设置页「打开发布页」不依赖有没有新版。
+      // 纯预发布仓库：latest 404 时回退列表，只挑正式版；没有正式版不能谎报最新。
+      nextLatestStatus = 404;
+      nextBody = [release("v1.1.1-RC7"), release("v1.1.2")];
+      verEl.textContent = "1.1.2-RC8";
+      await checkUpdate({ manual: true });
+      ok(seenUrl.includes("/releases?per_page=20"), `latest 404 应回退列表：${seenUrl}`);
+      ok(updateInfo.latest === "v1.1.2", `回退列表应取正式版：${updateInfo.latest}`);
+      ok(updateInfo.state === "newer", `稳定版应高于 RC8：${updateInfo.state}`);
+
+      nextLatestStatus = 404;
+      nextBody = [release("v1.1.2-RC9")];
+      verEl.textContent = "1.1.2";
+      await checkUpdate({ manual: true });
+      ok(updateInfo.state === "error", `无正式版应为 error：${updateInfo.state}`);
+      ok(document.getElementById("update-status").textContent.includes("稳定通道暂无正式版"), "无正式版应直说，不能显示已最新");
+      nextLatestStatus = 0;
+
+      // 设置页「打开主页」必须指向 GitHub 项目页，不依赖有没有新版。
       opened.length = 0;
-      fakeInvoke = async (cmd, args) => { if (cmd === "open_external") opened.push(args.url); return null; };
       document.getElementById("btn-update-open").click();
       await wait(20);
-      ok(opened[0] === UPDATE_RELEASES_URL, `发布页按钮应打开 releases：${opened[0]}`);
+      ok(opened[0] === UPDATE_HOME_URL, `主页按钮应打开项目页：${opened[0]}`);
 
       // 版本读不到：检查不启动，状态直说。
       verEl.textContent = "";
@@ -12156,20 +12709,30 @@ if (location.hash === "#update-test") {
       seen.older = "RC7";
       seen.error = "net";
       seen.stable = "latest";
-      seen.open = "releases";
+      seen.channels = "stable+preview";
+      seen.fallback = "latest404";
+      seen.mirrors = UPDATE_MIRRORS.length;
+      seen.auto = "download+install";
+      seen.skip = "version";
+      seen.mute = "never";
+      seen.home = "github";
     } catch (err) {
       fails.push(`走更新通道的过程抛了异常：${err && err.message ? err.message : err}`);
     } finally {
       window.fetch = realFetch;
       fakeInvoke = prevFake;
       verEl.textContent = prevVer;
-      if (prevDismiss === null) localStorage.removeItem(UPDATE_DISMISS_KEY);
-      else localStorage.setItem(UPDATE_DISMISS_KEY, prevDismiss);
+      for (const k of keys) {
+        if (prevPrefs[k] === null) localStorage.removeItem(k);
+        else localStorage.setItem(k, prevPrefs[k]);
+      }
       updateChecking = false;
       updateInfo.state = "idle";
       updateInfo.current = prevVer;
       updateInfo.latest = "";
       updateInfo.error = "";
+      updateInfo.download.active = false;
+      document.getElementById("update-modal").classList.remove("open");
       hideUpdateBanner();
       paintUpdateStatus();
     }

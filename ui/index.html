@@ -849,15 +849,30 @@
              box-shadow:var(--shadow-1);animation:in var(--dur) var(--ease)}
   @keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
   /* 更新提示条：浮在状态栏上方居中，材质跟提示条同一套；不挤压终端网格 */
-  .upd{position:fixed;left:50%;bottom:calc(var(--statusbar) + 16px);transform:translateX(-50%);
-       z-index:98;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 32px);
+  .upd{position:fixed;left:0;right:0;margin-inline:auto;bottom:calc(var(--statusbar) + 16px);
+       z-index:70;display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100vw - 32px);
        background:var(--surface-3);border:1px solid var(--line);border-left:2px solid var(--accent);
        border-radius:var(--r-8);padding:8px 12px;box-shadow:var(--shadow-1)}
   .upd[hidden]{display:none}
   .upd-ico{width:16px;height:16px;flex:none;color:var(--accent);stroke:currentColor;fill:none;
            stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
-  .upd-text{font-size:var(--fs-12);color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .upd-text{font-size:var(--fs-12);color:var(--text-2);overflow:hidden;text-overflow:ellipsis;
+            white-space:nowrap;min-width:0}
   .upd .btn{min-height:var(--ctl);padding:0 12px;flex:none}
+  .sheet.update{width:520px;max-height:calc(100vh - 32px)}
+  .upd-note{margin:0;color:var(--text-2);font-size:var(--fs-12);line-height:1.6}
+  .upd-progress{display:flex;align-items:center;gap:var(--sp-3)}
+  .upd-track{flex:1;height:6px;border-radius:var(--r-full);background:var(--line-soft);overflow:hidden}
+  .upd-track i{display:block;width:100%;height:100%;border-radius:var(--r-full);
+               background:var(--accent);transform:scaleX(var(--p,0));transform-origin:left;
+               transition:transform var(--dur) linear}
+  .upd-pct{width:40px;text-align:right;color:var(--text-3);font-size:var(--fs-11);
+           font-variant-numeric:tabular-nums}
+  .upd-detail{min-height:18px;margin:0;color:var(--text-3);font-size:var(--fs-11);line-height:1.5}
+  .set-line{display:flex;align-items:center;gap:var(--sp-3);flex-wrap:wrap}
+  .set-line-name{color:var(--text-3);font-size:var(--fs-11)}
+  .upd-recovery{align-items:center}
+  .upd-recovery[hidden]{display:none}
 
   /* ---------- 动效：只做"因果明显"的那几处 ---------- */
   /* 面板伸缩：会话栏收放、传输抽屉高低都靠栅格轨道过渡，不是跳一下 */
@@ -1260,7 +1275,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
       </svg>
       <b data-tauri-drag-region>Portio</b>
       <!-- 版本串只留给构建验收与截图清单读，标题栏按设计稿不显示。 -->
-      <span class="ver" style="display:none">1.1.2-RC9</span>
+      <span class="ver" style="display:none">1.1.2-RC10</span>
     </div>
     <!-- 标签条本身就是标题栏里最大的一片空白，之前没挂 drag 区域，
          于是整条中间地段都点不动窗口。挂上后：空白处可拖、可双击最大化，标签项照常点击。 -->
@@ -1532,8 +1547,10 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   <div class="upd" id="update-banner" hidden>
     <svg class="upd-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.6 13.4 12.2H2.6L8 2.6Z"/><path d="M8 6.6v2.3M8 10.5v.2"/></svg>
     <span class="upd-text" id="update-text">发现新版本</span>
-    <button class="btn primary" id="update-open" type="button">前往下载</button>
-    <button class="btn" id="update-later" type="button">稍后</button>
+    <button class="btn primary" id="update-upgrade" type="button">更新</button>
+    <button class="btn" id="update-download" type="button">仅下载</button>
+    <button class="btn" id="update-skip" type="button">跳过此版本</button>
+    <button class="btn" id="update-mute" type="button">永不提示</button>
   </div>
 
   <div class="modal" id="connect-modal">
@@ -1989,12 +2006,33 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
         </div>
         <div class="field">
           <label>更新通道 <b id="update-ver">—</b></label>
+          <div class="set-line">
+            <span class="set-line-name">版本通道</span>
+            <div class="seg" id="seg-update-channel" role="group" aria-label="更新版本通道">
+              <button data-v="stable" type="button">稳定版</button>
+              <button data-v="preview" type="button">预览版</button>
+            </div>
+          </div>
+          <div class="set-line">
+            <span class="set-line-name">检查周期</span>
+            <div class="seg" id="seg-update-freq" role="group" aria-label="检查更新周期">
+              <button data-v="startup" type="button">每次启动</button>
+              <button data-v="daily" type="button">每天</button>
+              <button data-v="weekly" type="button">每周</button>
+              <button data-v="monthly" type="button">每月</button>
+              <button data-v="never" type="button">关闭</button>
+            </div>
+          </div>
           <p class="logpath" id="update-status" title="">尚未检查</p>
           <div class="acts">
             <button class="btn" id="btn-update-check">检查更新</button>
-            <button class="btn" id="btn-update-open">打开发布页</button>
+            <button class="btn" id="btn-update-open">打开主页</button>
           </div>
-          <p class="hint">只查 GitHub Release：RC 包看预发布，正式包看正式版；发现新版给提示条、用默认浏览器打开 Release 页，不自动下载、不原位安装。</p>
+          <div class="acts upd-recovery" id="update-recovery" hidden>
+            <span class="hint" id="update-recovery-note"></span>
+            <button class="btn" id="btn-update-reset">恢复更新提醒</button>
+          </div>
+          <p class="hint">稳定版只收正式 Release，预览版会提前看到 RC；切换后立即重查。更新包从 gh-proxy.com / ghproxy.net / ghfast.top / 直连依次尝试，并用 Release 的 SHA256 与大小校验镜像内容；「仅下载」保存到系统下载目录。</p>
         </div>
         </section>
         </div>
@@ -2003,6 +2041,29 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
         <span class="set-foot-note">设置只存本机</span>
         <button class="btn primary" id="btn-set-close">完成</button>
       </footer>
+    </div>
+  </div>
+
+  <div class="modal" id="update-modal" role="dialog" aria-modal="true" aria-labelledby="upd-title">
+    <div class="sheet update">
+      <header><span id="upd-kicker">软件更新</span> <span class="sub" id="upd-title">正在准备</span></header>
+      <div class="body">
+        <p class="upd-note" id="upd-note"></p>
+        <div class="upd-progress" id="upd-bar-box">
+          <div class="upd-track"><i id="upd-bar"></i></div>
+          <span class="upd-pct" id="upd-pct">0%</span>
+        </div>
+        <p class="upd-detail" id="upd-detail"></p>
+        <div class="acts upd-done" id="upd-done" hidden>
+          <button class="btn primary" id="upd-install" type="button">安装</button>
+          <button class="btn" id="upd-reveal" type="button">打开下载目录</button>
+        </div>
+        <div class="acts">
+          <button class="btn" id="upd-retry" type="button" hidden>重试</button>
+          <button class="btn" id="upd-home" type="button">打开项目主页</button>
+        </div>
+      </div>
+      <footer><button class="btn" id="upd-close" type="button">关闭</button></footer>
     </div>
   </div>
 

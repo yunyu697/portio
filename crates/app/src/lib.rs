@@ -157,6 +157,7 @@ pub fn run() {
     tauri::Builder::default()
         .manage(sessions::Registry::default())
         .manage(credentials::Credentials::default())
+        .manage(updater::UpdateState::default())
         .invoke_handler(tauri::generate_handler![
             window_control,
             window_state,
@@ -216,7 +217,10 @@ pub fn run() {
             sessions::local_mkdir,
             sessions::local_remove,
             dragout::drag_out,
-            updater::open_external
+            updater::open_external,
+            updater::update_download,
+            updater::update_install,
+            updater::update_reveal
         ])
         .setup(|app| {
             // 崩溃采集先装钩子：后面任何地方 panic（含 setup 自己、tokio 任务）都能落一行日志。
