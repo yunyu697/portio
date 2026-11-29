@@ -491,6 +491,15 @@
   .sync-opt span{display:grid;gap:1px}
   .sync-opt b{font-size:var(--fs-12);font-weight:500;color:var(--text)}
   .sync-opt small{font-size:var(--fs-11);color:var(--text-3)}
+  .sync-guard{border-color:var(--accent-line)}
+  .sync-guard:has(input:checked){background:var(--accent-soft)}
+  .sync-guard-live{display:flex;gap:var(--sp-2);align-items:center;margin-top:calc(var(--sp-1) * -1);padding:0 var(--sp-2);
+          font-size:var(--fs-11);color:var(--text-3)}
+  .sync-guard-live i{width:var(--sp-1);height:var(--sp-1);flex:0 0 var(--sp-1);border-radius:50%;background:var(--text-3)}
+  .sync-guard-live.on{color:var(--text)}
+  .sync-guard-live.on i{background:var(--accent)}
+  .sync-guard-live.bad{color:var(--warn)}
+  .sync-guard-live.bad i{background:var(--warn)}
   .sync-stats{font-size:var(--fs-11);color:var(--text-3);min-height:16px}
   .sync-stats b{color:var(--text);font-weight:500}
   .sync-list{display:grid;gap:2px;min-height:140px;max-height:260px;overflow:auto;
@@ -1194,6 +1203,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
     border:1px solid transparent;border-radius:5px;background:transparent;color:var(--text-2);cursor:pointer}
   .pane-head .icon-btn:hover{background:var(--surface-2);border-color:var(--line);color:var(--text)}
   .pane-head .icon-btn.on{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent)}
+  .pane-head .icon-btn.guarding{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent)}
   .pane-head .icon-btn.on svg{fill:currentColor}
   .pane-head .icon-btn:disabled{opacity:.35;cursor:default;background:transparent;border-color:transparent;color:var(--text-2)}
   .pane-head .icon-btn svg{width:13px;height:13px;display:block;stroke:currentColor;fill:none;
@@ -1276,7 +1286,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
       </svg>
       <b data-tauri-drag-region>Portio</b>
       <!-- 版本串只留给构建验收与截图清单读，标题栏按设计稿不显示。 -->
-      <span class="ver" style="display:none">1.1.4-RC1</span>
+      <span class="ver" style="display:none">1.1.5-RC1</span>
     </div>
     <!-- 标签条本身就是标题栏里最大的一片空白，之前没挂 drag 区域，
          于是整条中间地段都点不动窗口。挂上后：空白处可拖、可双击最大化，标签项照常点击。 -->
@@ -1681,6 +1691,11 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
           <input type="checkbox" id="sync-overwrite">
           <span><b id="sync-overwrite-title">覆盖目标端较新的文件</b><small id="sync-overwrite-note">默认跳过并标成冲突；勾上才按源端覆盖</small></span>
         </label>
+        <label class="sync-opt sync-guard">
+          <input type="checkbox" id="sync-guard">
+          <span><b>守护上传</b><small>开启后每 1.5 秒看一次本地目录，新增或改动过的文件自动传到远端；只传不删。首次请先「开始同步」补齐已有文件。</small></span>
+        </label>
+        <div class="sync-guard-live" id="sync-guard-live" hidden><i></i><span id="sync-guard-text">未开启</span></div>
         <div class="sync-stats" id="sync-stats">点「比较」列出会新增 / 更新 / 冲突的项，不会先动文件。</div>
         <div class="sync-list" id="sync-list">
           <div class="sync-empty">还没有比较结果</div>

@@ -6257,7 +6257,11 @@ const syncProgressEl = document.getElementById("sync-progress");
 const syncBarEl = document.getElementById("sync-bar");
 const syncPctEl = document.getElementById("sync-pct");
 const syncSubEl = document.getElementById("sync-sub");
-const syncState = { dir: "up", plan: null, scanning: false, running: false };
+const syncGuardEl = document.getElementById("sync-guard");
+const syncGuardLiveEl = document.getElementById("sync-guard-live");
+const syncGuardTextEl = document.getElementById("sync-guard-text");
+const syncState = { dir: "up", plan: null, scanning: false, running: false, guard: null, guardBusy: false };
+let syncGuardTimer = null;
 const syncOverwriteTitleEl = document.getElementById("sync-overwrite-title");
 const syncOverwriteNoteEl = document.getElementById("sync-overwrite-note");
 
@@ -6297,11 +6301,21 @@ function syncEsc(value) {
   return String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }
 
+function syncGuardRunning() {
+  return !!(syncState.guard && (syncState.guard.running || syncState.guard.stopping));
+}
+
 function syncFilesButton() {
   const btn = document.getElementById("btn-files-sync");
   if (!btn) return;
   btn.disabled = sessionId === null;
-  btn.title = sessionId === null ? "连接后才能同步目录" : "同步当前左右目录（先比较，再动手）";
+  const guarding = syncGuardRunning();
+  btn.classList.toggle("guarding", guarding);
+  btn.title = sessionId === null
+    ? "连接后才能同步目录"
+    : guarding
+      ? "守护上传中（点开可查看或停止）"
+      : "同步当前左右目录（先比较，再动手）";
 }
 
 function syncPaintPaths() {
@@ -6385,6 +6399,7 @@ async function openSync() {
   syncResetList();
   syncProgressEl.hidden = true;
   syncCancelEl.hidden = true;
+  syncGuardPaint(syncState.guard);
   syncModal.classList.add("open");
   await syncScan();
 }
@@ -6392,6 +6407,111 @@ async function openSync() {
 function closeSync() {
   if (syncState.running) return toast("同步还在跑，先点「停止」");
   syncModal.classList.remove("open");
+}
+
+function syncGuardClock(ms) {
+  if (!ms) return "";
+  const d = new Date(ms);
+  return [d.getHours(), d.getMinutes(), d.getSeconds()]
+    .map((n) => String(n).padStart(2, "0"))
+    .join(":");
+}
+
+function syncGuardPaint(status) {
+  syncState.guard = status && status.running !== undefined ? status : null;
+  const st = syncState.guard;
+  const live = !!(st && (st.running || st.stopping || st.uploaded || st.failed || st.last_ms));
+  const running = !!(st && st.running);
+  syncGuardEl.checked = running;
+  syncGuardEl.disabled = sessionId === null || syncState.guardBusy || !!(st && st.stopping);
+  syncGuardLiveEl.hidden = !live;
+  if (!live) {
+    syncGuardTextEl.textContent = "未开启";
+    syncGuardLiveEl.className = "sync-guard-live";
+    syncFilesButton();
+    return;
+  }
+  const bits = [st.stopping ? "正在停止…" : st.running ? "守护中" : "已停止"];
+  if (st.uploaded) bits.push(`↑ ${st.uploaded} 个 / ${fmtSize(st.bytes)}`);
+  if (st.failed) bits.push(`${st.failed} 次失败`);
+  const clock = syncGuardClock(st.last_ms);
+  if (clock) bits.push(`最近 ${clock}`);
+  if (st.message) bits.push(st.message);
+  syncGuardTextEl.textContent = bits.join(" · ");
+  syncGuardLiveEl.className = `sync-guard-live${st.running ? " on" : ""}${st.failed ? " bad" : ""}`;
+  syncFilesButton();
+}
+
+async function syncGuardPollOnce() {
+  if (sessionId === null) {
+    syncGuardStopPolling();
+    syncGuardPaint(null);
+    return;
+  }
+  const r = await invokeResult("sync_watch_status", { id: sessionId });
+  if (!r.ok) {
+    syncGuardStopPolling();
+    syncGuardPaint(null);
+    return;
+  }
+  syncGuardPaint(r.val);
+  if (!r.val.running) syncGuardStopPolling();
+}
+
+function syncGuardStopPolling() {
+  if (syncGuardTimer !== null) {
+    clearInterval(syncGuardTimer);
+    syncGuardTimer = null;
+  }
+}
+
+function syncGuardPollStart() {
+  syncGuardStopPolling();
+  syncGuardTimer = setInterval(syncGuardPollOnce, 1500);
+}
+
+async function syncGuardSet(on) {
+  if (syncState.guardBusy) return;
+  if (sessionId === null) {
+    syncGuardPaint(null);
+    return toast("先连一台主机，才能守护上传");
+  }
+  if (!hasBackend()) {
+    syncGuardPaint(null);
+    return toast("浏览器预览没有真实目录可守护");
+  }
+  syncState.guardBusy = true;
+  syncGuardEl.disabled = true;
+  try {
+    if (on) {
+      if (!localPath || !remotePath) {
+        syncGuardPaint(null);
+        return toast("两边目录都加载完再守护");
+      }
+      const r = await invokeResult("sync_watch_start", {
+        id: sessionId,
+        local_root: localPath,
+        remote_root: remotePath,
+      });
+      if (!r.ok) {
+        syncGuardPaint(null);
+        return toast(explainError("sync_watch_start", r.err));
+      }
+      syncGuardPaint(r.val);
+      syncGuardPollStart();
+      toast("守护上传已开启：之后本地保存的文件会自动传上去");
+    } else {
+      const r = await invokeResult("sync_watch_stop", { id: sessionId });
+      if (!r.ok) {
+        return toast(explainError("sync_watch_stop", r.err));
+      }
+      syncGuardPaint(r.val);
+      syncGuardPollStart();
+    }
+  } finally {
+    syncState.guardBusy = false;
+    syncGuardEl.disabled = sessionId === null || !!(syncState.guard && syncState.guard.stopping);
+  }
 }
 
 async function syncRun() {
@@ -6476,6 +6596,10 @@ document.addEventListener("keydown", (ev) => {
 syncOverwriteEl.addEventListener("change", () => {
   if (syncState.plan && !syncState.running) syncScan();
 });
+syncGuardEl.addEventListener("change", () => {
+  syncGuardSet(syncGuardEl.checked);
+});
+syncGuardPaint(null);
 syncModal.addEventListener("click", (ev) => {
   if (ev.target === syncModal) closeSync();
 });
@@ -8855,6 +8979,16 @@ if (location.hash === "#sync-test") {
       localPath = "C:\\tmp\\portio";
       remotePath = "/srv/portio";
       fakeInvoke = async (cmd, args) => {
+        if (cmd === "sync_watch_start") {
+          seen.guardArgs = args;
+          return { running: true, stopping: false, uploaded: 0, bytes: 0, failed: 0, last_ms: 0, message: "正在建立本地基线…", local_root: args.local_root, remote_root: args.remote_root };
+        }
+        if (cmd === "sync_watch_status") {
+          return { running: true, stopping: false, uploaded: 2, bytes: 64, failed: 0, last_ms: 1700000000000, message: "刚上传 sub/new.conf", local_root: localPath, remote_root: remotePath };
+        }
+        if (cmd === "sync_watch_stop") {
+          return { running: false, stopping: false, uploaded: 2, bytes: 64, failed: 0, last_ms: 1700000000000, message: "守护上传已停止", local_root: localPath, remote_root: remotePath };
+        }
         if (cmd !== "sync_scan") return null;
         seen.args = args;
         if (args.direction === "both") {
@@ -8923,6 +9057,15 @@ if (location.hash === "#sync-test") {
       ok(downRow && downRow.querySelector(".st").textContent.includes("↓ 新增"), "远端独有项应标下行新增");
       const upRow = [...syncListEl.querySelectorAll(".sync-row")].find((r) => r.textContent.includes("both-newer.conf"));
       ok(upRow && upRow.querySelector(".st").textContent.includes("↑ 更新"), "本地较新项应标上行更新");
+      await syncGuardSet(true);
+      ok(seen.guardArgs && seen.guardArgs.local_root === localPath, "守护上传应带当前本地目录");
+      ok(syncGuardEl.checked === true, "开启后开关应勾上");
+      ok(syncGuardLiveEl.hidden === false && syncGuardTextEl.textContent.includes("守护中"), `守护状态行应显示：${syncGuardTextEl.textContent}`);
+      ok(document.getElementById("btn-files-sync").classList.contains("guarding"), "守护中文件栏同步按钮应有标记");
+      await syncGuardSet(false);
+      ok(syncGuardEl.checked === false, "停止后开关应弹起");
+      ok(syncGuardTextEl.textContent.includes("已停止"), `停止后应写已停止：${syncGuardTextEl.textContent}`);
+      syncGuardStopPolling();
       seen.ui = "both-ok";
       closeSync();
       ok(!syncModal.classList.contains("open"), "关闭应收起同步面板");
@@ -8976,6 +9119,19 @@ if (location.hash.startsWith("#sync-demo")) {
           overwrite: false,
         }
       : null;
+  if (location.hash === "#sync-demo-guard") {
+    syncState.guard = {
+      running: true,
+      stopping: false,
+      uploaded: 3,
+      bytes: 92600,
+      failed: 0,
+      last_ms: 1700000000000,
+      message: "刚上传 dist/app.js",
+      local_root: localPath,
+      remote_root: remotePath,
+    };
+  }
   openSync();
 }
 

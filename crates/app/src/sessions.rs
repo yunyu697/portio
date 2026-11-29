@@ -64,6 +64,42 @@ pub struct Registry {
     /// 端口转发。按转发 id 存，条目里记住属于哪条会话，断开时一起撤。
     forwards: Mutex<HashMap<u32, ForwardEntry>>,
     next_forward_id: Mutex<u32>,
+    /// 守护上传。一个会话最多一条，开新的就把旧的停掉。
+    watches: Mutex<HashMap<u32, Arc<WatchShared>>>,
+}
+
+/// 守护上传的共享状态：任务线程写，命令读，前端轮询。
+struct WatchShared {
+    stop: AtomicBool,
+    status: Mutex<SyncWatchStatus>,
+}
+
+/// 守护上传状态。`running` 为 false 时，其余数字仍是最后一次的结果，方便界面交代。
+#[derive(Serialize, Clone, Default)]
+pub struct SyncWatchStatus {
+    running: bool,
+    stopping: bool,
+    uploaded: u64,
+    bytes: u64,
+    failed: u64,
+    last_ms: u64,
+    message: String,
+    local_root: String,
+    remote_root: String,
+}
+
+/// 守护上传对本地文件的最小指纹。用完整 `SystemTime`，同一秒内保存两次也不会漏。
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct WatchStamp {
+    is_dir: bool,
+    size: u64,
+    modified: Option<SystemTime>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct WatchChange {
+    rel: String,
+    is_dir: bool,
 }
 
 struct ForwardEntry {
@@ -431,6 +467,7 @@ pub async fn ssh_disconnect(reg: State<'_, Registry>, id: u32) -> Result<(), Str
     // 断会话前先撤掉它名下的转发：远端监听是挂在 SSH 连接上的，
     // 连接断了之后再发 cancel 只会报错，条目还会永远留成「运行中」。
     stop_forwards(&reg, id).await;
+    stop_watch(&reg, id);
     let entry = reg
         .entries
         .lock()
@@ -462,6 +499,20 @@ async fn stop_forwards(reg: &Registry, session_id: u32) {
     };
     for entry in entries {
         entry.runtime.stop().await;
+    }
+}
+
+fn stop_watch(reg: &Registry, session_id: u32) {
+    let Ok(mut map) = reg.watches.lock() else {
+        return;
+    };
+    if let Some(shared) = map.remove(&session_id) {
+        shared.stop.store(true, Ordering::Relaxed);
+        if let Ok(mut st) = shared.status.lock() {
+            st.running = false;
+            st.stopping = false;
+            st.message = "会话已断开，守护上传已停止".into();
+        }
     }
 }
 
@@ -1945,6 +1996,296 @@ pub async fn sync_apply(
     })
 }
 
+// ---------- 守护上传 ----------
+
+/// 开守护上传。基线在后台扫，命令先返回「正在建立基线」，避免大目录卡住界面。
+#[tauri::command]
+pub async fn sync_watch_start(
+    reg: State<'_, Registry>,
+    id: u32,
+    local_root: String,
+    remote_root: String,
+) -> Result<SyncWatchStatus, String> {
+    let local_root = local_root.trim().to_string();
+    let remote_root = remote_root.trim().to_string();
+    if local_root.is_empty() || remote_root.is_empty() {
+        return Err("守护上传需要本地与远端目录".into());
+    }
+    if !std::path::Path::new(&local_root).is_dir() {
+        return Err(format!("本地目录不存在：{local_root}"));
+    }
+    let files = files_of(&reg, id)?;
+    let rate = rate_of(&reg, id)?;
+
+    // 同一会话只留一条。先停旧的再换新的，路径改了也不会两个任务同时写。
+    stop_watch(&reg, id);
+
+    let shared = Arc::new(WatchShared {
+        stop: AtomicBool::new(false),
+        status: Mutex::new(SyncWatchStatus {
+            running: true,
+            stopping: false,
+            uploaded: 0,
+            bytes: 0,
+            failed: 0,
+            last_ms: 0,
+            message: "正在建立本地基线…".into(),
+            local_root: local_root.clone(),
+            remote_root: remote_root.clone(),
+        }),
+    });
+    reg.watches
+        .lock()
+        .map_err(|_| "内部锁出错")?
+        .insert(id, shared.clone());
+
+    tokio::spawn(run_sync_watch(
+        shared.clone(),
+        files,
+        rate,
+        local_root,
+        remote_root,
+    ));
+    Ok(shared.status.lock().map(|s| s.clone()).unwrap_or_default())
+}
+
+#[tauri::command]
+pub fn sync_watch_stop(reg: State<'_, Registry>, id: u32) -> Result<SyncWatchStatus, String> {
+    let shared = reg
+        .watches
+        .lock()
+        .map_err(|_| "内部锁出错")?
+        .get(&id)
+        .cloned();
+    let Some(shared) = shared else {
+        return Ok(SyncWatchStatus::default());
+    };
+    shared.stop.store(true, Ordering::Relaxed);
+    let mut status = shared.status.lock().map(|s| s.clone()).unwrap_or_default();
+    status.stopping = status.running;
+    status.message = if status.running {
+        "正在停止守护上传…".into()
+    } else {
+        "守护上传已停止".into()
+    };
+    Ok(status)
+}
+
+#[tauri::command]
+pub fn sync_watch_status(reg: State<'_, Registry>, id: u32) -> Result<SyncWatchStatus, String> {
+    let map = reg.watches.lock().map_err(|_| "内部锁出错")?;
+    let Some(shared) = map.get(&id) else {
+        return Ok(SyncWatchStatus::default());
+    };
+    Ok(shared.status.lock().map(|s| s.clone()).unwrap_or_default())
+}
+
+async fn run_sync_watch(
+    shared: Arc<WatchShared>,
+    files: Arc<AsyncMutex<Files>>,
+    rate: Arc<RateGate>,
+    local_root: String,
+    remote_root: String,
+) {
+    // 打开时的目录树算基线：守护只负责「开之后又变了」的部分，
+    // 而不是把整棵已有目录再传一遍。首次全量仍走「开始同步」。
+    let mut baseline = match local_watch_scan(std::path::Path::new(&local_root)) {
+        Ok(scan) => scan,
+        Err(err) => {
+            finish_watch(&shared, format!("建立基线失败：{err}"));
+            return;
+        }
+    };
+    {
+        let handle = files.lock().await;
+        let _ = remote_mkdir(&handle, remote_root.trim_end_matches('/')).await;
+    }
+    set_watch_status(&shared, |st| {
+        st.message = format!("守护中，基线 {} 项", baseline.len());
+    });
+
+    loop {
+        if shared.stop.load(Ordering::Relaxed) {
+            finish_watch(&shared, "守护上传已停止".into());
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(1500)).await;
+        if shared.stop.load(Ordering::Relaxed) {
+            finish_watch(&shared, "守护上传已停止".into());
+            return;
+        }
+        let current = match local_watch_scan(std::path::Path::new(&local_root)) {
+            Ok(scan) => scan,
+            Err(err) => {
+                bump_watch_failure(&shared, format!("扫描本地目录失败：{err}"));
+                continue;
+            }
+        };
+        let changes = watch_changes(&baseline, &current);
+        if changes.is_empty() {
+            baseline.retain(|rel, _| current.contains_key(rel));
+            continue;
+        }
+
+        let handle = files.lock().await;
+        for change in &changes {
+            if shared.stop.load(Ordering::Relaxed) {
+                break;
+            }
+            let target = remote_join(&remote_root, &change.rel);
+            if change.is_dir {
+                let _ = remote_mkdir(&handle, &target).await;
+                if let Some(stamp) = current.get(&change.rel) {
+                    baseline.insert(change.rel.clone(), stamp.clone());
+                }
+                continue;
+            }
+            let _ = remote_mkdir(&handle, &remote_parent(&target)).await;
+            let src = local_root_path(&local_root, &change.rel);
+            let size = current.get(&change.rel).map(|s| s.size).unwrap_or(0);
+            let mut cb = |_d: u64, _t: u64| {};
+            let result = match &*handle {
+                Files::Sftp(sftp) => sftp.upload(&src, &target, &mut cb, Some(&rate)).await,
+                Files::Scp { session, .. } => session.scp_upload(&src, &target, &mut cb).await,
+            };
+            match result {
+                Ok(_) => {
+                    if let Some(stamp) = current.get(&change.rel) {
+                        baseline.insert(change.rel.clone(), stamp.clone());
+                    }
+                    set_watch_status(&shared, |st| {
+                        st.uploaded += 1;
+                        st.bytes += size;
+                        st.last_ms = now_ms();
+                        st.message = format!("刚上传 {}", change.rel);
+                    });
+                }
+                Err(err) => {
+                    bump_watch_failure(
+                        &shared,
+                        format!("上传 {} 失败：{}", change.rel, one_line(&err.to_string())),
+                    );
+                }
+            }
+        }
+        drop(handle);
+        baseline.retain(|rel, _| current.contains_key(rel));
+    }
+}
+
+fn finish_watch(shared: &WatchShared, message: String) {
+    set_watch_status(shared, |st| {
+        st.running = false;
+        st.stopping = false;
+        st.message = message;
+    });
+}
+
+fn bump_watch_failure(shared: &WatchShared, message: String) {
+    set_watch_status(shared, |st| {
+        st.failed += 1;
+        st.last_ms = now_ms();
+        st.message = message;
+    });
+}
+
+fn set_watch_status(shared: &WatchShared, f: impl FnOnce(&mut SyncWatchStatus)) {
+    if let Ok(mut st) = shared.status.lock() {
+        f(&mut st);
+    }
+}
+
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+fn one_line(s: &str) -> String {
+    let flat = s.lines().next().unwrap_or(s).trim();
+    if flat.chars().count() > 160 {
+        flat.chars().take(160).collect::<String>() + "…"
+    } else {
+        flat.to_string()
+    }
+}
+
+/// 扫本地树，只收普通文件与目录；软链接跳过，避免跟着链接跑到别的盘。
+fn local_watch_scan(root: &std::path::Path) -> Result<BTreeMap<String, WatchStamp>, String> {
+    fn walk(
+        dir: &std::path::Path,
+        rel: &str,
+        out: &mut BTreeMap<String, WatchStamp>,
+    ) -> Result<(), String> {
+        let entries =
+            std::fs::read_dir(dir).map_err(|err| format!("读取 {} 失败：{err}", dir.display()))?;
+        for entry in entries {
+            let entry = entry.map_err(|err| format!("读取目录项失败：{err}"))?;
+            let name = entry.file_name().to_string_lossy().to_string();
+            if name.is_empty() {
+                continue;
+            }
+            let child_rel = if rel.is_empty() {
+                name
+            } else {
+                format!("{rel}/{name}")
+            };
+            let ty = entry
+                .file_type()
+                .map_err(|err| format!("读取类型失败 {}：{err}", child_rel))?;
+            if ty.is_symlink() {
+                continue;
+            }
+            let meta = entry
+                .metadata()
+                .map_err(|err| format!("读取属性失败 {}：{err}", child_rel))?;
+            out.insert(
+                child_rel.clone(),
+                WatchStamp {
+                    is_dir: meta.is_dir(),
+                    size: meta.len(),
+                    modified: meta.modified().ok(),
+                },
+            );
+            if meta.is_dir() {
+                walk(&entry.path(), &child_rel, out)?;
+            }
+        }
+        Ok(())
+    }
+
+    if !root.is_dir() {
+        return Err(format!("本地目录不存在：{}", root.display()));
+    }
+    let mut out = BTreeMap::new();
+    walk(root, "", &mut out)?;
+    Ok(out)
+}
+
+/// 只回「新增或内容变了」的文件；现有目录自身 mtime 变化不上传，新建目录要建。
+fn watch_changes(
+    before: &BTreeMap<String, WatchStamp>,
+    after: &BTreeMap<String, WatchStamp>,
+) -> Vec<WatchChange> {
+    let mut out = Vec::new();
+    for (rel, now) in after {
+        match before.get(rel) {
+            None => out.push(WatchChange {
+                rel: rel.clone(),
+                is_dir: now.is_dir,
+            }),
+            Some(old) if !now.is_dir && old != now => out.push(WatchChange {
+                rel: rel.clone(),
+                is_dir: false,
+            }),
+            _ => {}
+        }
+    }
+    out.sort_by_key(|c| (c.rel.matches('/').count(), !c.is_dir, c.rel.clone()));
+    out
+}
+
 fn local_root_path(root: &str, rel: &str) -> PathBuf {
     let mut p = PathBuf::from(root);
     for seg in rel.split('/') {
@@ -2417,5 +2758,65 @@ mod tests {
         assert_eq!(plan.conflicts, 1, "只剩类型冲突");
         assert_eq!(pick(&plan, "tie.conf").status, "overwrite");
         assert_eq!(pick(&plan, "tie.conf").action, "up");
+    }
+
+    fn watch_stamp(is_dir: bool, size: u64, ms: u64) -> WatchStamp {
+        WatchStamp {
+            is_dir,
+            size,
+            modified: Some(UNIX_EPOCH + Duration::from_millis(ms)),
+        }
+    }
+
+    /// 守护基线：只回新增、文件内容变化与新建目录；删除和目录自身 mtime 不产生上传。
+    #[test]
+    fn watch_changes_only_reports_new_or_modified_files() {
+        let mut before = BTreeMap::new();
+        before.insert("same.txt".into(), watch_stamp(false, 10, 100));
+        before.insert("edit.txt".into(), watch_stamp(false, 10, 100));
+        before.insert("gone.txt".into(), watch_stamp(false, 10, 100));
+        before.insert("folder".into(), watch_stamp(true, 0, 100));
+        before.insert("folder/old.txt".into(), watch_stamp(false, 10, 100));
+
+        let mut after = before.clone();
+        after.insert("edit.txt".into(), watch_stamp(false, 20, 200));
+        after.remove("gone.txt");
+        after.insert("folder".into(), watch_stamp(true, 0, 900));
+        after.insert("folder/new.txt".into(), watch_stamp(false, 30, 300));
+        after.insert("新目录".into(), watch_stamp(true, 0, 400));
+        after.insert("新目录/深文件.txt".into(), watch_stamp(false, 40, 400));
+
+        let changes = watch_changes(&before, &after);
+        let rels: Vec<&str> = changes.iter().map(|c| c.rel.as_str()).collect();
+        assert_eq!(
+            rels,
+            vec!["新目录", "edit.txt", "folder/new.txt", "新目录/深文件.txt"],
+            "目录先建、文件随后；删除项不回传"
+        );
+        assert!(!rels.contains(&"same.txt"));
+        assert!(!rels.contains(&"gone.txt"));
+        assert!(!rels.contains(&"folder"));
+    }
+
+    /// 真实文件系统上，扫描能把新增目录与同秒修改都记成不同指纹。
+    #[test]
+    fn local_watch_scan_sees_new_files_and_directories() {
+        let root =
+            std::env::temp_dir().join(format!("portio-watch-{}-{}", std::process::id(), now_ms()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("sub")).unwrap();
+        std::fs::write(root.join("sub/a.txt"), b"a").unwrap();
+        let first = local_watch_scan(&root).unwrap();
+        assert!(first["sub"].is_dir);
+        assert_eq!(first["sub/a.txt"].size, 1);
+
+        std::fs::write(root.join("sub/a.txt"), b"abc").unwrap();
+        std::fs::create_dir_all(root.join("later")).unwrap();
+        let second = local_watch_scan(&root).unwrap();
+        let changes = watch_changes(&first, &second);
+        let rels: Vec<&str> = changes.iter().map(|c| c.rel.as_str()).collect();
+        assert!(rels.contains(&"sub/a.txt"), "大小变了要重传");
+        assert!(rels.contains(&"later"), "新建目录要建远端目录");
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

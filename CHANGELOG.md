@@ -5,6 +5,27 @@
 
 ## [Unreleased]
 
+## [1.1.5-RC1] - 2026-11-30
+
+### Added
+
+- 同步面板新增「守护上传」：开启时先记下本地目录基线，之后每 1.5 秒复查，只把新增或修改时间 / 大小变过的文件传到远端；新建子目录会在远端补建，远端多余项不删。首次全量仍走「开始同步」，守护只接管开启后的变化。
+- 守护任务按会话只留一条，共用当前传输限速；状态行给已传文件数、字节、失败次数与最近一次动作，可随时停止，断开会话时自动停。关闭同步面板后任务继续跑，文件栏同步按钮保留守护中标记，重新打开面板可看到状态并停止。
+- `#sync-test` 增加守护开关、状态行与文件栏标记断言；新增 `#sync-demo-guard` 定格供截图核对。
+
+### 验证方式
+
+- Rust 单测新增 `watch_changes_only_reports_new_or_modified_files` 与 `local_watch_scan_sees_new_files_and_directories`，覆盖新增、内容变化、新建目录、删除不回传与真实临时目录扫描；`cargo test --workspace` 125 passed / 1 ignored，`cargo clippy -p portio-app --all-targets -- -D warnings` 干净，`cargo fmt --all -- --check` 干净。
+- 无头 `#sync-test` 返回 `SYNC-SELFTEST-OK`：守护开启带当前本地目录、开关勾上、状态行出现「守护中」、文件栏按钮带 `guarding`，停止后写「已停止」。
+- 安装包静默覆盖安装后 `DisplayVersion=1.1.5-RC1`，安装版 exe ProductVersion / FileVersion 均 `1.1.5-RC1`；安装版内复跑 `#sync-test` 通过。
+- 本地临时 SFTP 服务（paramiko，127.0.0.1:2222，不是真机）上跑了一轮端到端：连接后先在基线里放 `base.txt`，启动守护再改它并新建 `sub/new.txt`；4 秒后 `uploaded=2`、`failed=0`，`sftp_list` 看到 `/e2e/sub` 与 `base.txt`，两文件内容与本地一致。
+- 1180×690 无头截图核对守护开关、状态行、双向统计与底部按钮，无横向溢出与遮挡。
+
+### Known limitations
+
+- 守护上传只做本地 → 远端，不回拉远端变化，也不删除远端多余项；轮询间隔 1.5 秒，保存后最多一个周期才上传。
+- 守护任务不跨应用重启保留；本地临时 SFTP 端到端已过，但还没在真实远端的长时间、大目录、断网重连场景里跑过。
+
 ## [1.1.4-RC1] - 2026-11-29
 
 ### Added
