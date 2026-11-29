@@ -1,68 +1,68 @@
 {
   "note": "这一轮整跑的成绩单。逐项状态 / 耗时 / 理由都在 items 里，summary 是从 items 数出来的；docs/rc-checklist.md 首部那串数字要对得上它（门禁 A49）。",
-  "version": "1.1.2-RC10",
-  "when": "2026-11-29T19:52:45+08:00",
+  "version": "1.1.3-RC1",
+  "when": "2026-11-29T22:48:07+08:00",
   "exit": 1,
   "summary": {
     "total": 49,
-    "pass": 31,
-    "fail": 7,
+    "pass": 32,
+    "fail": 6,
     "pending": 11,
-    "seconds": 317.9
+    "seconds": 323.7
   },
   "items": [
     {
       "code": "A47",
       "status": "PASS",
-      "seconds": 1.4,
+      "seconds": 1.2,
       "detail": "OK C:\\Users\\Tyler Zhang\\Doubao\\chats\\2026-11-17\\new-chat\\portio\\target\\debug：864 个 rmeta / 553 个 rlib / 0 个 .o，指纹 1005 份，没有一个空壳产物或假新鲜指纹；没有还挂着的 rustc"
     },
     {
       "code": "A1",
       "status": "PASS",
-      "seconds": 72.0,
-      "detail": "121 passed, 0 failed"
+      "seconds": 63.5,
+      "detail": "122 passed, 0 failed"
     },
     {
       "code": "A2",
       "status": "PASS",
-      "seconds": 0.3,
+      "seconds": 0.2,
       "detail": "ui/app.js 语法通过"
     },
     {
       "code": "A3",
       "status": "FAIL",
-      "seconds": 0.3,
-      "detail": "ui/app.js:11967  #272822   expect(\"界面切浅色后终端底色仍不跟\", real && real.options.theme.background, \"#272822\"); / ui/app.js:11971  #272822   expect(\"导出的底色能读回\", back.background, \"#272822\"); / ui/app.js:11972  #de8e30   expect(\"导出的亮红能读回\", back.brightRed, \"#de8e30\"); / 修法：把色值搬进 ui/tokens.css 的 :root / html[data-"
+      "seconds": 0.2,
+      "detail": "ui/app.js:12038  #272822   expect(\"界面切浅色后终端底色仍不跟\", real && real.options.theme.background, \"#272822\"); / ui/app.js:12042  #272822   expect(\"导出的底色能读回\", back.background, \"#272822\"); / ui/app.js:12043  #de8e30   expect(\"导出的亮红能读回\", back.brightRed, \"#de8e30\"); / 修法：把色值搬进 ui/tokens.css 的 :root / html[data-"
     },
     {
       "code": "A4",
       "status": "FAIL",
-      "seconds": 7.1,
-      "detail": "C:\\Users\\Tyler Zhang\\Doubao\\chats\\2026-11-17\\new-chat\\portio\\ui\\index.html:1256  宽度写了裸 px [13.0]：13px / C:\\Users\\Tyler Zhang\\Doubao\\chats\\2026-11-17\\new-chat\\portio\\ui\\index.html:1256  高度写了裸 px [13.0]：13px / C:\\Users\\Tyler Zhang\\Doubao\\chats\\2026-11-17\\new-chat\\portio\\ui\\app.js:11883  字号写了裸 px：10px"
+      "seconds": 6.5,
+      "detail": "C:\\Users\\Tyler Zhang\\Doubao\\chats\\2026-11-17\\new-chat\\portio\\ui\\index.html:1256  宽度写了裸 px [13.0]：13px / C:\\Users\\Tyler Zhang\\Doubao\\chats\\2026-11-17\\new-chat\\portio\\ui\\index.html:1256  高度写了裸 px [13.0]：13px / C:\\Users\\Tyler Zhang\\Doubao\\chats\\2026-11-17\\new-chat\\portio\\ui\\app.js:11954  字号写了裸 px：10px"
     },
     {
       "code": "A5",
       "status": "PASS",
       "seconds": 0.2,
-      "detail": "OK v1.1.2-RC10（7 处一致；最小与补丁位均在 0–10）"
+      "detail": "OK v1.1.3-RC1（7 处一致；最小与补丁位均在 0–10）"
     },
     {
       "code": "A6",
       "status": "PASS",
-      "seconds": 1.7,
+      "seconds": 1.4,
       "detail": "title = Portio"
     },
     {
       "code": "A7",
       "status": "PASS",
-      "seconds": 1.5,
+      "seconds": 1.3,
       "detail": "title = SELFTEST-OK"
     },
     {
       "code": "A8",
       "status": "PASS",
-      "seconds": 1.6,
+      "seconds": 1.2,
       "detail": "title = CLIP-SELFTEST-OK 10"
     },
     {
@@ -81,7 +81,7 @@
       "code": "A11",
       "status": "SKIP",
       "seconds": 0.0,
-      "detail": "还没构建 1.1.2-RC10 的安装包（要 Portio_1.1.2-RC10_x64-setup.exe）"
+      "detail": "还没构建 1.1.3-RC1 的安装包（要 Portio_1.1.3-RC1_x64-setup.exe）"
     },
     {
       "code": "A12",
@@ -92,7 +92,7 @@
     {
       "code": "A13",
       "status": "FAIL",
-      "seconds": 1.6,
+      "seconds": 1.3,
       "detail": "1024,620: NARROW-SELFTEST-FAIL w=998 [\"文件面板折叠后还剩 48px 宽\",\"文件面板折叠后终端没吃满整列\",\"折叠态把手 0px，应为 10px\"] {\"menu\":{\"sideW\":180,\"gapToSideRight\":180,\"itemOverMenuRight\":0,\"itemOverMenuLeft\":0,\"items\":3,\"actionsOverflow\":0},\"drawer\":{\"h\":0,\"head\":0,\"body\":0},\"fold\":{\"split\":794,\"files\":48,\"term\":746,\"gutter\":0},\"sheet\":{\"w\":709,\"h\":481,\"rightGap\":144,\"bottomGap\":12}}"
     },
     {
@@ -104,67 +104,67 @@
     {
       "code": "A15",
       "status": "PASS",
-      "seconds": 1.5,
+      "seconds": 1.4,
       "detail": "title = FIND-SELFTEST-OK {\"hits\":5,\"label\":\"1/5\",\"sel\":\"Portio\",\"step\":[0,4,0,4,-1],\"nohit\":\"0/0\",\"geom\":{\"w\":269,\"gapRight\":9,\"gapHead\":4},\"long\":{\"wrote\":80,\"flushed\":80,\"hits\":80,\"label\":\"1/80\",\"center\":{\"at\":40,\"row\":414,\"viewportY\":407,\"wantY\":407,\"rows\":15,\"baseY\":791},\"last\":{\"at\":79,\"row\":804,\"viewportY\":791,\"baseY\":791,\"rows\":15},\"after\":80,\"scan\":{\"rows\":806,\"chars\":16594,\"hits\":80}},\"wrap\":{\"cols\":42,\"col\":38,\"span\":11,\"sel\":\"Portio_wrap\",\"hard\":0}}"
     },
     {
       "code": "A16",
       "status": "FAIL",
-      "seconds": 1.4,
+      "seconds": 1.5,
       "detail": "标题是 'DENSITY-SELFTEST-FAIL [\"sessHead 标准档高 26px，应等于 --row 28px\",\"sessHead 紧凑档高 26px，应等于 --row 24px\",\"sessHead 两档高度差 0px，应正好 4px\",\"sessHead 宽松档高 26px，应等于 --row 32px\",\"sessHead 标准→宽松差 0px，应正好 4px\",\"termHead 标准档高 34px，应等于 --row 28px\",\"termHead 紧凑档高 34px，应等于 --row 24px\",\"termHead 两档高度差 0px，应正好 4px\",\"termHead 宽松档高 34px，应等于 --row 32px\",\"termHead 标准→宽松差 0px，应正好 4px\",\"filesHead 标准档高 34px，应等于 --row 28px\",\"filesHead 紧凑档高 34px，应等于 --row 24px\",\"filesHead 两档高度差 0px，应正好 4px\",\"filesHead 宽松档高 34px，应等于 --row 32px\",\"filesHead 标准→宽松差 0px，应正好 4px\",\"remoteBar 标准档高 32px，应等于 --row 28px\",\"remoteBar 紧凑档高 32px，应等于 --row 24px\",\"remoteBar 两档高度差 0px，应正好 4px\",\"remoteBar 标准→宽松差 0px，应正好 4px\",\"localBar 标准档高 32px，应等于 --row 28px\",\"localBar 紧凑档高 32px，应等于 --row 24px\",\"localBar 两档高度差 0px，应正好 4px\",\"localBar 标准→宽松差 0px，应正好 4px\",\"remoteRow 标准档高 26px，应等于 --row 28px\",\"remoteRow 紧凑档高 26px，应等于 --row 24px\",\"remoteRow 两档高度差 0px，应正好 4px\",\"remoteRow 宽松档高 26px，应等于 --row 32px\",\"remoteRow 标准→宽松差 0px，应正好 4px\",\"localRow 标准档高 26px，应等于 --row 28px\",\"localRow 紧凑档高 26px，应等于 --row 24px\",\"localRow 两档高度差 0px，应正好 4px\",\"localRow 宽松档高 26px，应等于 --row 32px\",\"localRow 标准→宽松差 0px，应正好 4px\",\"drawerHead 标准档高 0px，应等于 --row 28px\",\"drawerHead 紧凑档高 0px，应等于 --row 24px\",\"drawerHead 两档高度差 0px，应正好 4px\",\"drawerHead 宽松档高 0px，应等于 --row 32px\",\"drawerHead 标准→宽松差 0px，应正好 4px\",\"trRow 标准档高 0px，应等于 --row 28px\",\"trRow 紧凑档高 0px，应等于 --row 24px\",\"trRow 两档高度差 0px，应正好 4px\",\"trRow 宽松档高 0px，应等于 --row 32px\",\"trRow 标准→宽松差 0px，应正好 4px\"] {\"standard\":{\"row\":28,\"raw\":\"28px\",\"items\":{\"sessHead\":{\"h\":26,\"left\":48,\"w\":200},\"termHead\":{\"h\":34,\"left\":277,\"w\":298},\"filesHead\":{\"h\":34,\"left\":587,\"w\":298},\"remoteBar\":{\"h\":32,\"left\":587,\"w\":298},\"localBar\":{\"h\":32,\"left\":587,\"w\":298},\"remoteRow\":{\"h\":26,\"left\":587,\"w\":298},\"localRow\":{\"h\":26,\"left\":587,\"w\":298},\"drawerHead\":{\"h\":0,\"left\":0,\"w\":0},\"trRow\":{\"h\":0,\"left\":0,\"w\":0}}},\"compact\":{\"row\":24,\"raw\":\"24px\",\"items\":{\"sessHead\":{\"h\":26,\"left\":48,\"w\":200},\"termHead\":{\"h\":34,\"left\":277,\"w\":298},\"filesHead\":{\"h\":34,\"left\":587,\"w\":298},\"remoteBar\":{\"h\":32,\"left\":587,\"w\":298},\"localBar\":{\"h\":32,\"left\":587,\"w\":298},\"remoteRow\":{\"h\":26,\"left\":587,\"w\":298},\"localRow\":{\"h\":26,\"left\":587,\"w\":298},\"drawerHead\":{\"h\":0,\"left\":0,\"w\":0},\"trRow\":{\"h\":0,\"left\":0,\"w\":0}}},\"comfortable\":{\"row\":32,\"raw\":\"32px\",\"items\":{\"sessHead\":{\"h\":26,\"left\":48,\"w\":200},\"termHead\":{\"h\":34,\"left\":277,\"w\":298},\"filesHead\":{\"h\":34,\"left\":587,\"w\":298},\"remoteBar\":{\"h\":32,\"left\":587,\"w\":298},\"localBar\":{\"h\":32,\"left\":587,\"w\":298},\"remoteRow\":{\"h\":26,\"left\":587,\"w\":298},\"localRow\":{\"h\":26,\"left\":587,\"w\":298},\"drawerHead\":{\"h\":0,\"left\":0,\"w\":0},\"trRow\":{\"h\":0,\"left\":0,\"w\":0}}},\"delta\":{\"row\":4,\"wide\":4},\"compactOverflow\":0,\"actionsOverflow\":0,\"back\":{\"density\":\"standard\",\"row\":28}}'，期望以 'DENSITY-SELFTEST-OK' 开头"
     },
     {
       "code": "A17",
       "status": "PASS",
-      "seconds": 1.4,
+      "seconds": 1.3,
       "detail": "title = FIND-PANE-SELFTEST-OK {\"a\":{\"label\":\"1/3\",\"hits\":3},\"switch\":{\"label\":\"0/0\",\"hits\":0,\"termIsC\":true,\"aSel\":\"\"},\"c\":{\"label\":\"1/2\",\"hits\":2,\"jumps\":0},\"b\":{\"label\":\"1/1\",\"hits\":1}}"
     },
     {
       "code": "A18",
       "status": "PASS",
-      "seconds": 1.3,
+      "seconds": 1.4,
       "detail": "title = CONNECT-ENTRY-SELFTEST-OK {\"fresh\":{\"open\":true,\"host\":\"\",\"port\":\"22\",\"user\":\"\",\"auth\":\"password\",\"key\":\"\",\"pwd\":\"\",\"keyShown\":false,\"pwdShown\":true},\"quick\":{\"open\":true,\"host\":\"10.0.8.12\",\"port\":\"2222\",\"user\":\"deploy\",\"auth\":\"password\",\"key\":\"\",\"pwd\":\"\",\"keyShown\":false,\"pwdShown\":true},\"sess\":{\"open\":true,\"host\":\"svc-01.internal\",\"port\":\"8022\",\"user\":\"ops\",\"auth\":\"password\",\"key\":\"\",\"pwd\":\"\",\"keyShown\":false,\"pwdShown\":true},\"ipv6\":{\"open\":true,\"host\":\"fe80::1\",\"port\":\"2200\",\"user\":\"ops\",\"auth\":\"password\",\"key\":\"\",\"pwd\":\"\",\"keyShown\":false,\"pwdShown\":true}}"
     },
     {
       "code": "A19",
       "status": "PASS",
-      "seconds": 1.5,
+      "seconds": 1.3,
       "detail": "title = SESSIONS-SELFTEST-OK {\"add\":[\"qa@stage-01:22\",\"dba@db-01.prod:2222\",\"deploy@web-01.prod:22\"],\"groups\":[{\"tag\":\"测试\",\"text\":\"测试1\",\"folded\":false},{\"tag\":\"生产\",\"text\":\"生产2\",\"folded\":false}],\"diskField\":{\"lastUsed\":5,\"lastFallback\":7}}"
     },
     {
       "code": "A20",
       "status": "PASS",
-      "seconds": 1.3,
+      "seconds": 1.2,
       "detail": "title = HOSTS-SELFTEST-OK {\"lastKeys\":[\"h.example.com:22\",\"h.example.com:2222\",\"[::1]:22\"]}"
     },
     {
       "code": "A21",
       "status": "PASS",
-      "seconds": 1.3,
+      "seconds": 1.4,
       "detail": "title = ACCENT-SELFTEST-OK {\"on\":[\"rose\"],\"accent\":\"#e07a92\",\"ansiGreen\":\"#2fb39a\"}"
     },
     {
       "code": "A22",
       "status": "PASS",
-      "seconds": 1.5,
+      "seconds": 1.2,
       "detail": "title = TERM-THEME-SELFTEST-OK {\"term\":\"nord\",\"termBg\":\"#2e3440\",\"ansiGreen\":\"#a3be8c\",\"autoBg\":\"#242428\"}"
     },
     {
       "code": "A23",
       "status": "PASS",
-      "seconds": 1.4,
+      "seconds": 1.2,
       "detail": "title = FONT-SELFTEST-OK {\"autoFont\":\"\\\"JetBrains Mono\\\",\\\"Cascadia Mono\\\",ui-monospace,Consolas, \\\"Microsoft YaHei UI\\\", \\\"PingFang SC\\\", \\\"Noto Sans CJK SC\\\", monospace\",\"uiBefore\":13,\"uiAfter\":14,\"fontSize\":9,\"row\":{\"compact\":24,\"standard\":28,\"comfortable\":32}}"
     },
     {
       "code": "A24",
       "status": "PASS",
-      "seconds": 1.2,
+      "seconds": 1.1,
       "detail": "title = BOOT-SELFTEST-OK {\"width\":{\"remembered\":\"0px\",\"after\":\"264px\"}}"
     },
     {
       "code": "A25",
       "status": "PASS",
-      "seconds": 1.3,
+      "seconds": 1.1,
       "detail": "title = PERM-SELFTEST-OK {\"perm\":{\"pmW\":34,\"nmGain\":39,\"rowH\":26}}"
     },
     {
@@ -183,12 +183,12 @@
       "code": "A28",
       "status": "PASS",
       "seconds": 0.2,
-      "detail": "OK 说明页 21 项设置 / 57 个档位与代码对上，版本 v1.1.2-RC10"
+      "detail": "OK 说明页 21 项设置 / 57 个档位与代码对上，版本 v1.1.3-RC1"
     },
     {
       "code": "A29",
       "status": "PASS",
-      "seconds": 1.4,
+      "seconds": 1.2,
       "detail": "title = TRANSFER-SELFTEST-OK {\"rows\":3,\"num\":\"3\",\"bar\":\"43%\",\"empty\":false}"
     },
     {
@@ -201,12 +201,12 @@
       "code": "A31",
       "status": "PASS",
       "seconds": 0.0,
-      "detail": "10 张全是 1.1.2-RC10 的（1.48 MiB，清单与图逐张对上）"
+      "detail": "10 张全是 1.1.3-RC1 的（1.48 MiB，清单与图逐张对上）"
     },
     {
       "code": "A32",
       "status": "PASS",
-      "seconds": 17.2,
+      "seconds": 15.9,
       "detail": "fmt 干净、clippy 零警告（与 CI 那关同口径）"
     },
     {
@@ -219,18 +219,18 @@
       "code": "A34",
       "status": "SKIP",
       "seconds": 0.0,
-      "detail": "还没构建 1.1.2-RC10 的安装包，没得拆"
+      "detail": "还没构建 1.1.3-RC1 的安装包，没得拆"
     },
     {
       "code": "A48",
       "status": "PASS",
-      "seconds": 120.5,
-      "detail": "OK 1.1.2-RC10 那 4 条记录里，盘上核过 4 份（Portio_1.1.2-RC10_x64-setup.exe，4504662 字节，sha256 061caf78a059…），包体内版本串也是 1.1.2-RC10；Release 大小对得上 85 条；记录里那 85 个 tag 也都真指在写着这一版的那次提交上；另有 81 条历史记录（历史那几份不在盘上时只核记录本身）"
+      "seconds": 140.7,
+      "detail": "OK 1.1.3-RC1 那 4 条记录里，盘上核过 4 份（Portio_1.1.3-RC1_x64-setup.exe，4516611 字节，sha256 84cef2b906a8…），包体内版本串也是 1.1.3-RC1；Release 大小对得上 85 条；记录里那 89 个 tag 也都真指在写着这一版的那次提交上；另有 85 条历史记录（历史那几份不在盘上时只核记录本身）"
     },
     {
       "code": "A35",
       "status": "PASS",
-      "seconds": 63.3,
+      "seconds": 62.5,
       "detail": "617 条通过（按平台跳 1 条，清单里算未验的那几条）"
     },
     {
@@ -272,7 +272,7 @@
     {
       "code": "A42",
       "status": "PASS",
-      "seconds": 1.2,
+      "seconds": 1.1,
       "detail": "title = BROKEN-STORE-SELFTEST-OK {\"broken\":\"会话清单读坏了，原文件已另存为 sessions.json.broken-1763000123456，这次从空清单开始\",\"noSalvage\":\"会话清单读坏了，原文件也没能另存——先别存新会话，去应用数据目录把 sessions.json 拷出来\"}"
     },
     {
@@ -290,20 +290,20 @@
     {
       "code": "A45",
       "status": "PASS",
-      "seconds": 0.3,
-      "detail": "OK 129 个版本小节；当前 1.1.2-RC10 排在最前、排版干净"
+      "seconds": 0.2,
+      "detail": "OK 130 个版本小节；当前 1.1.3-RC1 排在最前、排版干净"
     },
     {
       "code": "A46",
       "status": "PASS",
       "seconds": 1.1,
-      "detail": "OK 「1.1.2-RC10」对得上这一版的改动（对照 v1.1.2-RC9：27 个文件有改动、新增 0 个；门禁 49 项都对得上分发处）"
+      "detail": "OK 「1.1.3-RC1」对得上这一版的改动（对照 v1.1.2-RC10：29 个文件有改动、新增 0 个；门禁 49 项都对得上分发处）"
     },
     {
       "code": "A49",
-      "status": "FAIL",
+      "status": "PASS",
       "seconds": 0.2,
-      "detail": "! 版本：成绩单是 1.1.2-RC3 的，眼下是 1.1.2-RC10：只许当前这一版或紧挨着的上一版（攒着旧成绩单抄数字，等于这一轮没整跑过）"
+      "detail": "OK 成绩单 1.1.2-RC10：49 项 → 31 通过 / 7 失败 / 11 未验，317.9s，退出码 1；清单首部那串数字与它一字不差"
     }
   ]
 }
