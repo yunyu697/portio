@@ -1916,7 +1916,439 @@ function terminalTheme() {
   };
 }
 
-// 分屏后一个标签里有好几格，每格都要按自己的格子尺寸重算 cols/rows；
+// ---------- 高亮 / 触发规则 ----------
+// 规则只存本机（跟命令栏一样，不跟会话同步）。匹配在可见行上做：
+// 文本 / 正则命中后给对应列挂 xterm decoration；提示 / 发送只对新输出触发，
+// 同一规则同一行只触发一次，别让 tail -f 把提示框刷爆。
+const RULES_KEY = "portio.rules";
+const RULES_MAX = 40;
+const RULE_ACTIONS = ["highlight", "toast", "send"];
+const RULE_ACTION_NAME = { highlight: "标色", toast: "标色 + 提示", send: "标色 + 发送" };
+const RULE_KINDS = ["text", "regex"];
+const RULE_COLORS = {
+  amber: { name: "琥珀", bg: "rgba(196,128,42,.30)" },
+  rose: { name: "玫瑰", bg: "rgba(196,76,92,.28)" },
+  green: { name: "青", bg: "rgba(32,150,120,.26)" },
+  blue: { name: "蓝", bg: "rgba(58,120,190,.26)" },
+  violet: { name: "紫", bg: "rgba(130,92,190,.26)" },
+};
+let ruleSeq = 0;
+function newRuleId() {
+  return "r" + Date.now().toString(36) + (++ruleSeq).toString(36);
+}
+function ruleClip(s, n) {
+  const text = String(s ?? "").replace(/\s+/g, " ").trim();
+  return text.length > n ? text.slice(0, n) + "…" : text;
+}
+function readRules() {
+  let raw;
+  try {
+    raw = JSON.parse(localStorage.getItem(RULES_KEY) || "[]");
+  } catch {
+    raw = [];
+  }
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  for (const [i, r] of raw.entries()) {
+    if (!r || typeof r !== "object") continue;
+    const pattern = String(r.pattern || "").trim().slice(0, 200);
+    if (!pattern) continue;
+    const rule = {
+      id: String(r.id || ("r" + i)).slice(0, 32),
+      pattern,
+      kind: RULE_KINDS.includes(r.kind) ? r.kind : "text",
+      caseSensitive: !!r.caseSensitive,
+      action: RULE_ACTIONS.includes(r.action) ? r.action : "highlight",
+      color: RULE_COLORS[r.color] ? r.color : "amber",
+      sendText: String(r.sendText || "{match}").slice(0, 200),
+      enter: !!r.enter,
+    };
+    if (!ruleRegExp(rule)) continue;
+    out.push(rule);
+    if (out.length >= RULES_MAX) break;
+  }
+    return out;
+}
+function saveRules(list) {
+  localStorage.setItem(RULES_KEY, JSON.stringify(list.slice(0, RULES_MAX)));
+  refreshAllRules();
+  renderRuleList();
+}
+function ruleRegExp(rule) {
+  try {
+    const body = rule.kind === "regex"
+      ? rule.pattern
+      : rule.pattern.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(body, rule.caseSensitive ? "g" : "gi");
+  } catch {
+    return null;
+  }
+}
+// 一行里所有规则的命中集合；给 decoration 与动作共用，避免跑两遍正则。
+function ruleHits(text, rules = readRules()) {
+  const hits = [];
+  for (const rule of rules) {
+    const re = ruleRegExp(rule);
+    if (!re) continue;
+    let m;
+    re.lastIndex = 0;
+    while ((m = re.exec(text))) {
+      if (!m[0].length) {
+        re.lastIndex++;
+        if (re.lastIndex > text.length) break;
+        continue;
+      }
+      hits.push({ rule, start: m.index, end: m.index + m[0].length, text: m[0] });
+      if (hits.length > 300) return hits;
+    }
+  }
+  return hits;
+}
+// xterm 的行按"格"存，不是按字符串：宽字符占两格。拼出可搜文本并记下每个字符的列。
+function ruleLineText(line, cols) {
+  let text = "";
+  const at = [];
+  for (let x = 0; x < cols; x++) {
+    const cell = line.getCell(x);
+    if (!cell) break;
+    const chars = cell.getChars();
+    if (chars) {
+      for (let i = 0; i < chars.length; i++) {
+        text += chars[i];
+        at.push(x);
+      }
+    } else if ((cell.getWidth() || 1) === 1) {
+      text += " ";
+      at.push(x);
+    }
+  }
+  return { text, at };
+}
+function disposeRuleDecor(cell) {
+  for (const d of cell._ruleDecor || []) {
+    try { d.deco?.dispose(); } catch {}
+    try { d.marker?.dispose(); } catch {}
+  }
+  cell._ruleDecor = [];
+}
+function rulePayload(rule, match, lineText) {
+  const line = String(lineText || "").replace(/\s+$/, "");
+  return String(rule.sendText || "{match}")
+    .replace(/\{match\}/g, () => match)
+    .replace(/\{line\}/g, () => line)
+    .slice(0, 400);
+}
+function runRuleAction(cell, rule, match, lineText) {
+  if (!cell || cell.sid === null || rule.action === "highlight") return;
+  const now = Date.now();
+  cell._ruleCool = cell._ruleCool || {};
+  if ((cell._ruleCool[rule.id] || 0) > now) return;
+  if (rule.action === "toast") {
+    cell._ruleCool[rule.id] = now + 1200;
+    toast(`规则命中：${ruleClip(match, 72)}`);
+    return;
+  }
+  const payload = rulePayload(rule, match, lineText);
+  if (!payload) return;
+  cell._ruleCool[rule.id] = now + 3000;
+  invokeResult("ssh_input", { id: cell.sid, data: payload + (rule.enter ? "\r" : "") }).then(({ ok }) => {
+    toast(ok ? `规则已发送：${ruleClip(payload, 52)}` : "规则发送失败，检查连接状态");
+  });
+}
+function refreshRuleDecor(cell, triggers = false) {
+  const term = cell?.term;
+  if (!term || !term.buffer) return;
+  disposeRuleDecor(cell);
+  const rules = readRules();
+  const buf = term.buffer.active;
+  const absCursor = buf.baseY + buf.cursorY;
+  const vTop = buf.viewportY;
+  const vBottom = Math.min(buf.length - 1, vTop + term.rows - 1);
+  let scanTop = vTop;
+  let scanBottom = vBottom;
+  if (triggers) {
+    const prev = Number.isFinite(cell._ruleScanAt) ? cell._ruleScanAt : absCursor;
+    scanTop = Math.max(0, Math.min(prev, absCursor) - 1, absCursor - 240);
+    scanBottom = absCursor;
+    cell._ruleScanAt = absCursor;
+    cell._ruleFired = cell._ruleFired || new Set();
+    if (cell._ruleFired.size > 1600) cell._ruleFired.clear();
+  }
+  if (!rules.length || scanBottom < scanTop) return;
+  for (let y = scanTop; y <= scanBottom; y++) {
+    const line = buf.getLine(y);
+    if (!line) continue;
+    const { text, at } = ruleLineText(line, term.cols);
+    if (!text) continue;
+    const hits = ruleHits(text, rules);
+    const visible = y >= vTop && y <= vBottom;
+    for (const hit of hits) {
+      const startX = at[hit.start];
+      if (startX === undefined) continue;
+      if (visible) {
+        const endX = at[Math.max(hit.start, hit.end - 1)];
+        const endCell = line.getCell(endX);
+        const width = Math.min(term.cols - startX, Math.max(1, endX - startX + (endCell?.getWidth() || 1)));
+        if (width > 0 && typeof term.registerMarker === "function" && typeof term.registerDecoration === "function") {
+          const marker = term.registerMarker(y - absCursor);
+          if (marker) {
+            const deco = term.registerDecoration({
+              marker, x: startX, width, layer: "top",
+              backgroundColor: (RULE_COLORS[hit.rule.color] || RULE_COLORS.amber).bg,
+            });
+            if (deco) {
+              (cell._ruleDecor = cell._ruleDecor || []).push({ deco, marker });
+            }
+          }
+        }
+      }
+      if (!triggers || y < scanTop || y > absCursor) continue;
+      if (hit.rule.action === "highlight" || cell.sid === null) continue;
+      const key = hit.rule.id + ":" + y;
+      if (cell._ruleFired.has(key)) continue;
+      cell._ruleFired.add(key);
+      runRuleAction(cell, hit.rule, hit.text, text);
+    }
+  }
+}
+function scheduleRuleRefresh(cell, triggers = false) {
+  if (!cell || !cell.term) return;
+  if (triggers) cell._ruleWantTrigger = true;
+  if (cell._ruleRaf) return;
+  cell._ruleRaf = requestAnimationFrame(() => {
+    cell._ruleRaf = null;
+    const wantTrigger = !!cell._ruleWantTrigger;
+    cell._ruleWantTrigger = false;
+    refreshRuleDecor(cell, wantTrigger);
+  });
+}
+function refreshAllRules() {
+  for (const tab of tabs || []) {
+    for (const cell of tab.cells || []) {
+      cell._ruleWantTrigger = false;
+      if (cell._ruleRaf) cancelAnimationFrame(cell._ruleRaf);
+      cell._ruleRaf = null;
+      scheduleRuleRefresh(cell, false);
+    }
+  }
+}
+
+// ---------- 规则面板 ----------
+const ruleModal = document.getElementById("rule-modal");
+const ruleList = document.getElementById("rule-list");
+const ruleEmpty = document.getElementById("rule-empty");
+const rulePattern = document.getElementById("rule-pattern");
+const ruleSend = document.getElementById("rule-send");
+const ruleSendRow = document.getElementById("rule-send-row");
+const ruleCancel = document.getElementById("rule-cancel");
+const ruleSaveBtn = document.getElementById("rule-save");
+let ruleEditing = null;
+let ruleReturnFocus = null;
+let ruleForm = { kind: "text", action: "highlight", color: "amber" };
+function ruleEsc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function syncRuleForm() {
+  for (const b of document.querySelectorAll("#seg-rule-kind button")) {
+    const on = b.dataset.v === ruleForm.kind;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  }
+  for (const b of document.querySelectorAll("#seg-rule-action button")) {
+    const on = b.dataset.v === ruleForm.action;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  }
+  for (const b of document.querySelectorAll("#rule-colors .rule-sw")) {
+    const on = b.dataset.color === ruleForm.color;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  }
+  document.getElementById("rule-color-name").textContent = (RULE_COLORS[ruleForm.color] || RULE_COLORS.amber).name;
+  ruleSendRow.hidden = ruleForm.action !== "send";
+  ruleCancel.hidden = !ruleEditing;
+  ruleSaveBtn.textContent = ruleEditing ? "保存修改" : "保存规则";
+  document.getElementById("rule-count").textContent = `${rulePattern.value.length}/200`;
+}
+function resetRuleForm() {
+  ruleEditing = null;
+  ruleForm = { kind: "text", action: "highlight", color: "amber" };
+  rulePattern.value = "";
+  document.getElementById("rule-case").checked = false;
+  ruleSend.value = "{match}";
+  document.getElementById("rule-enter").checked = false;
+  syncRuleForm();
+}
+function renderRuleList() {
+  const list = readRules();
+  ruleList.innerHTML = list.map((r) => {
+    const color = RULE_COLORS[r.color] || RULE_COLORS.amber;
+    const action = RULE_ACTION_NAME[r.action] || RULE_ACTION_NAME.highlight;
+    return `<div class="rule-item" data-id="${ruleEsc(r.id)}">
+      <span class="rule-dot" style="background:${color.bg}" title="${ruleEsc(color.name)}"></span>
+      <div class="rule-main">
+        <div class="rule-pat" title="${ruleEsc(r.pattern)}">${ruleEsc(r.pattern)}</div>
+        <div class="rule-meta"><span class="rule-tag">${r.kind === "regex" ? "正则" : "文本"}${r.caseSensitive ? " · 区分大小写" : ""}</span><span>${ruleEsc(action)}</span></div>
+      </div>
+      <div class="rule-ops">
+        <button class="rule-icon" type="button" data-edit="${ruleEsc(r.id)}" title="编辑" aria-label="编辑规则"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l1-4 9-9 4 4-9 9z"/><path d="M13 6l4 4"/></svg></button>
+        <button class="rule-icon" type="button" data-del="${ruleEsc(r.id)}" title="删除" aria-label="删除规则"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M9 7V5h6v2M7 7l1 12h8l1-12"/></svg></button>
+      </div>
+    </div>`;
+  }).join("");
+  ruleEmpty.hidden = list.length > 0;
+  ruleList.scrollTop = 0;
+  document.getElementById("rule-sub").textContent = `${list.length} 条 · 本机保存`;
+}
+function openRuleModal(open, focusInput = true) {
+  const wasOpen = ruleModal.classList.contains("open");
+  const want = open ?? !wasOpen;
+  if (want && !wasOpen) ruleReturnFocus = document.activeElement;
+  ruleModal.classList.toggle("open", want);
+  if (want) {
+    renderRuleList();
+    syncRuleForm();
+    if (focusInput) setTimeout(() => rulePattern.focus(), 120);
+  } else if (wasOpen && ruleReturnFocus && document.contains(ruleReturnFocus)) {
+    ruleReturnFocus.focus();
+  }
+}
+function editRule(id) {
+  const r = readRules().find((x) => x.id === id);
+  if (!r) return;
+  ruleEditing = r.id;
+  ruleForm = { kind: r.kind, action: r.action, color: r.color };
+  rulePattern.value = r.pattern;
+  document.getElementById("rule-case").checked = r.caseSensitive;
+  ruleSend.value = r.sendText;
+  document.getElementById("rule-enter").checked = r.enter;
+  syncRuleForm();
+  rulePattern.focus();
+}
+function saveRuleForm() {
+  const pattern = rulePattern.value.trim();
+  if (!pattern) {
+    toast("先填一条要匹配的内容");
+    rulePattern.focus();
+    return;
+  }
+  const rule = {
+    id: ruleEditing || newRuleId(),
+    pattern,
+    kind: ruleForm.kind,
+    caseSensitive: document.getElementById("rule-case").checked,
+    action: ruleForm.action,
+    color: ruleForm.color,
+    sendText: ruleSend.value.trim() || "{match}",
+    enter: document.getElementById("rule-enter").checked,
+  };
+  if (!ruleRegExp(rule)) {
+    toast("正则写不通：检查括号和转义");
+    rulePattern.focus();
+    return;
+  }
+  if (rule.action === "send" && !rule.sendText) {
+    toast("发送内容不能为空");
+    ruleSend.focus();
+    return;
+  }
+  const list = readRules();
+  const dup = list.find((r) => r.id !== rule.id && r.pattern === rule.pattern
+    && r.kind === rule.kind && r.caseSensitive === rule.caseSensitive);
+  if (dup) {
+    toast("同样匹配方式和大小写已经有一条规则了");
+    return;
+  }
+  if (!ruleEditing && list.length >= RULES_MAX) {
+    toast(`最多存 ${RULES_MAX} 条规则，先删一条`);
+    return;
+  }
+  if (ruleEditing) {
+    const i = list.findIndex((r) => r.id === rule.id);
+    if (i >= 0) list[i] = rule;
+    else list.unshift(rule);
+  } else {
+    list.unshift(rule);
+  }
+  saveRules(list);
+  toast(ruleEditing ? "规则已更新" : "规则已保存");
+  resetRuleForm();
+}
+document.getElementById("btn-rules").addEventListener("click", () => openRuleModal(true));
+document.getElementById("rule-close").addEventListener("click", () => openRuleModal(false));
+ruleModal.addEventListener("click", (e) => { if (e.target === ruleModal) openRuleModal(false); });
+ruleModal.addEventListener("keydown", (e) => {
+  if (e.key !== "Tab") return;
+  const f = [...ruleModal.querySelectorAll("button, input")]
+    .filter((el) => !el.hidden && !el.disabled && el.offsetParent !== null);
+  if (!f.length) return;
+  const first = f[0];
+  const last = f[f.length - 1];
+  if (e.shiftKey && document.activeElement === first) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && document.activeElement === last) {
+    e.preventDefault();
+    first.focus();
+  }
+});
+rulePattern.addEventListener("input", syncRuleForm);
+rulePattern.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+    e.preventDefault();
+    saveRuleForm();
+  }
+});
+document.getElementById("seg-rule-kind").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-v]");
+  if (!b) return;
+  ruleForm.kind = b.dataset.v;
+  syncRuleForm();
+});
+document.getElementById("seg-rule-action").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-v]");
+  if (!b) return;
+  ruleForm.action = b.dataset.v;
+  syncRuleForm();
+  if (ruleForm.action === "send") setTimeout(() => ruleSend.focus(), 0);
+});
+document.getElementById("rule-colors").addEventListener("click", (e) => {
+  const b = e.target.closest(".rule-sw");
+  if (!b) return;
+  ruleForm.color = b.dataset.color;
+  syncRuleForm();
+});
+ruleList.addEventListener("click", (e) => {
+  const edit = e.target.closest("[data-edit]");
+  if (edit) return editRule(edit.dataset.edit);
+  const del = e.target.closest("[data-del]");
+  if (!del) return;
+  const r = readRules().find((x) => x.id === del.dataset.del);
+  if (!r) return;
+  saveRules(readRules().filter((x) => x.id !== r.id));
+  if (ruleEditing === r.id) resetRuleForm();
+  toast(`已删除规则「${ruleClip(r.pattern, 40)}」`);
+});
+ruleCancel.addEventListener("click", resetRuleForm);
+ruleSaveBtn.addEventListener("click", saveRuleForm);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && ruleModal.classList.contains("open")) {
+    e.preventDefault();
+    openRuleModal(false);
+  }
+});
+// 截图用：预置三条规则并打开面板（不动真实规则，只在这个核验页里写 localStorage）
+if (location.hash === "#rule-demo" || location.hash === "#rule-demo-light") {
+  saveRules([
+    { id: "demo1", pattern: "ERROR", kind: "text", caseSensitive: true, action: "toast", color: "rose" },
+    { id: "demo2", pattern: "([0-9]{1,3}\\.){3}[0-9]{1,3}", kind: "regex", action: "highlight", color: "blue" },
+    { id: "demo3", pattern: "^\\[[^]]+\\] 失败", kind: "regex", action: "send", color: "amber", sendText: "/log {line}", enter: true },
+  ]);
+  if (location.hash === "#rule-demo-light") applyTheme("light");
+  else applyTheme("dark");
+  openRuleModal(true, false);
+}
+
 // 隐藏标签里的格子等切回去时由 activateTab 再量。
 function fitQuietly() {
   const tab = activeTab();
@@ -2089,7 +2521,11 @@ function makeCell(tab, sid = null) {
   t.onResize(({ cols, rows }) => {
     if (cell.sid !== null) call("ssh_resize", { id: cell.sid, cols, rows });
     if (cell.tab.cell === cell) updateDims();
+    scheduleRuleRefresh(cell, false);
   });
+  // 高亮跟着真实输出走；滚动只重挂可见行，不重放触发动作
+  t.onWriteParsed(() => scheduleRuleRefresh(cell, true));
+  t.onScroll(() => scheduleRuleRefresh(cell, false));
   // 点一下就把焦点挪到这格（多格的时候必须能看见自己正在敲哪一格）
   el.addEventListener("mousedown", () => setActiveCell(tab, cell));
   // 终端右键：复制、粘贴、清屏——鼠标党不用记 Ctrl+Shift+V 也能干活
@@ -2130,6 +2566,9 @@ function makeCell(tab, sid = null) {
       },
     ]);
   });
+  // 规则只重放"以后的新输出"：建格那一刻把水位落在当前光标行
+  cell._ruleScanAt = t.buffer.active.baseY + t.buffer.active.cursorY;
+  scheduleRuleRefresh(cell, false);
   return cell;
 }
 
@@ -10401,5 +10840,109 @@ if (location.hash === "#scheme-test") {
     document.title = bad.length
       ? `SCHEME-SELFTEST-FAIL ${JSON.stringify(bad)} ${JSON.stringify(seen)}`
       : `SCHEME-SELFTEST-OK ${JSON.stringify(seen)}`;
+  })();
+}
+
+// 高亮 / 触发：这条自检只认真实 xterm 的 decoration 和真实写到 ssh_input 的字节。
+// 不测"正则引擎"这种纯函数，重点验证：命中挂色、触发只对新行、冷却去重、面板能键盘走通。
+if (location.hash === "#rule-test") {
+  (async () => {
+    const fails = [];
+    const ok = (cond, msg) => { if (!cond) fails.push(msg); };
+    const seen = {};
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const prevRules = localStorage.getItem(RULES_KEY);
+    const prevFake = fakeInvoke;
+    const cell = activeCell();
+    const prevSid = cell.sid;
+    const sent = [];
+    const write = async (s) => { cell.term.write(s); await wait(260); };
+    try {
+      localStorage.removeItem(RULES_KEY);
+      fakeInvoke = async (cmd, args) => {
+        if (cmd === "ssh_input") sent.push({ id: args.id, data: args.data });
+        return null;
+      };
+      cell.sid = 77;
+      cell.term.reset();
+      await wait(80);
+
+      // 非法正则不落盘：readRules 会把坏规则过滤掉，不会在输出里反复抛异常
+      saveRules([{ id: "bad", pattern: "([", kind: "regex", action: "toast", color: "rose" }]);
+      ok(readRules().length === 0, `非法正则不该留下：${JSON.stringify(readRules())}`);
+      saveRules([
+        { id: "r1", pattern: "ERROR", kind: "text", caseSensitive: true, action: "toast", color: "rose" },
+        { id: "r2", pattern: "([0-9]{1,3}\\.){3}[0-9]{1,3}", kind: "regex", action: "highlight", color: "blue" },
+        { id: "r3", pattern: "^\\[[^]]+\\] 失败", kind: "regex", action: "send", color: "amber", sendText: "/log {line}", enter: true },
+      ]);
+      await write("ok ERROR 10.0.0.1\r\n");
+      ok(cell._ruleDecor.length >= 2, `ERROR 与 IP 应各挂一段色：${cell._ruleDecor.length}`);
+      ok(ruleList.children.length === 3, `规则列表应有 3 条：${ruleList.children.length}`);
+
+      // 面板：520 宽、列表、表单、发送行都按 HIG 的字段排；Esc 能关
+      openRuleModal(true, false);
+      await wait(260);
+      ok(ruleModal.classList.contains("open"), "规则面板应能打开");
+      const sheet = ruleModal.querySelector(".sheet");
+      ok(Math.round(sheet.getBoundingClientRect().width) === 520, `面板宽度应为 520：${sheet.getBoundingClientRect().width}`);
+      ok(sheet.scrollWidth <= sheet.clientWidth + 1, `面板不该横向溢出：${sheet.scrollWidth}/${sheet.clientWidth}`);
+      ok(document.getElementById("rule-sub").textContent.includes("3 条"), "规则数应显示在标题旁");
+      const closeBtn = document.getElementById("rule-close");
+      closeBtn.focus();
+      closeBtn.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
+      ok(ruleModal.contains(document.activeElement) && document.activeElement !== closeBtn,
+        `Tab 应留在面板里：${document.activeElement && document.activeElement.id}`);
+      const firstEdit = ruleList.querySelector("[data-edit]");
+      firstEdit.focus();
+      firstEdit.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true }));
+      ok(document.activeElement === closeBtn, "Shift+Tab 应从首项绕到关闭按钮");
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      ok(!ruleModal.classList.contains("open"), "Esc 应能关掉规则面板");
+
+      // 编辑 r2 → 改成正则 FAIL、发送行出现、Ctrl+Enter 保存（全程只键盘）
+      document.querySelector('[data-edit="r2"]').click();
+      ok(rulePattern.value === "([0-9]{1,3}\\.){3}[0-9]{1,3}", `编辑应回填原 pattern：${rulePattern.value}`);
+      document.querySelector('#seg-rule-action [data-v="send"]').click();
+      ok(!ruleSendRow.hidden, "选发送后应出现发送内容");
+      rulePattern.value = "FAIL";
+      rulePattern.dispatchEvent(new Event("input", { bubbles: true }));
+      ruleSend.value = "{match}|{line}";
+      document.getElementById("rule-enter").checked = true;
+      rulePattern.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true }));
+      await wait(40);
+      ok(readRules().some((r) => r.pattern === "FAIL" && r.action === "send" && r.enter), `Ctrl+Enter 应保存 FAIL：${JSON.stringify(readRules())}`);
+      ok(ruleCancel.hidden && ruleSaveBtn.textContent === "保存规则", "保存后表单应回到新建态");
+      document.getElementById("rule-close").click();
+
+      // 只对"以后的新输出"触发：写一行 FAIL 发一次；3 秒内再来一行同规则不再发
+      sent.length = 0;
+      await write("boot FAIL now\r\n");
+      ok(sent.length === 1 && sent[0].id === 77, `新行命中应发一次：${JSON.stringify(sent)}`);
+      ok(String(sent[0] && sent[0].data).includes("FAIL|boot FAIL now"), `发送内容应替换 {match}/{line}：${sent[0] && sent[0].data}`);
+      ok(String(sent[0] && sent[0].data).endsWith("\r"), "补回车应生效");
+      await write("again FAIL\r\n");
+      ok(sent.length === 1, `3 秒冷却内同规则不应再发：${JSON.stringify(sent)}`);
+
+      // 清空规则后 decoration 要撤掉，不能把旧颜色留在屏上
+      saveRules([]);
+      await wait(200);
+      ok(cell._ruleDecor.length === 0, `清空规则后不该有残留 decoration：${cell._ruleDecor.length}`);
+      seen.decor = "2+";
+      seen.panel = "520";
+      seen.sent = "cooldown";
+    } catch (err) {
+      fails.push(`走高亮 / 触发的过程抛了异常：${err && err.message ? err.message : err}`);
+    } finally {
+      fakeInvoke = prevFake;
+      cell.sid = prevSid;
+      if (prevRules === null) localStorage.removeItem(RULES_KEY);
+      else localStorage.setItem(RULES_KEY, prevRules);
+      saveRules(readRules());
+      openRuleModal(false, false);
+      resetRuleForm();
+    }
+    document.title = fails.length
+      ? `RULE-SELFTEST-FAIL ${JSON.stringify(fails)} ${JSON.stringify(seen)}`
+      : `RULE-SELFTEST-OK ${JSON.stringify(seen)}`;
   })();
 }
