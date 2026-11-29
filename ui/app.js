@@ -5644,6 +5644,19 @@ function filterHit(name, q) {
   }
 }
 
+// 同一名字在对面栏里也有时，顺手比一下：类型、大小、修改时间（容 2 秒误差）。
+// 只做提示，不替用户决定哪边对；没同名项就什么都不标。
+function twinDiff(it, side, otherItems) {
+  const other = otherItems || viewItems[side === "remote" ? "local" : "remote"] || [];
+  const twin = other.find((o) => o.name === it.name);
+  if (!twin) return "";
+  if (!!twin.is_dir !== !!it.is_dir) return "类型不同";
+  if (it.is_dir) return "";
+  if (Number(twin.size) !== Number(it.size)) return "大小不同";
+  if (Math.abs(Number(twin.modified || 0) - Number(it.modified || 0)) > 2) return "时间不同";
+  return "";
+}
+
 function renderList(el, items, side) {
   viewItems[side] = items;
   const q = (filterQ[side] || "").trim().toLowerCase();
@@ -5669,7 +5682,8 @@ function renderList(el, items, side) {
   const frag = document.createDocumentFragment();
   for (const it of rows) {
     const row = document.createElement("div");
-    row.className = `fp-row${it.is_dir ? " dir" : ""}${side === "remote" ? " has-perm" : ""}`;
+    const diff = twinDiff(it, side);
+    row.className = `fp-row${it.is_dir ? " dir" : ""}${side === "remote" ? " has-perm" : ""}${diff ? " diff" : ""}`;
     row.dataset.path = it.path;
     row.innerHTML =
       `<span class="n"><span class="ico">${it.is_dir ? ICO_DIR : ICO_FILE}</span>` +
@@ -5677,7 +5691,7 @@ function renderList(el, items, side) {
       (side === "remote" ? `<span class="pm">${escapeHtml(it.perm || "—")}</span>` : "") +
       `<span class="sz">${it.is_dir ? "—" : fmtSize(it.size)}</span>` +
       `<span class="tm">${fmtTime(it.modified)}</span>`;
-    row.title = it.path;
+    row.title = diff ? `${it.path}（与另一栏同名项${diff}）` : it.path;
     row.addEventListener("click", (ev) => rowClick(ev, it, side, el));
     row.addEventListener("dblclick", () => openEntry(it, side));
     row.addEventListener("pointerdown", (ev) => rowDragDown(ev, it, side, row, el));
@@ -8374,6 +8388,22 @@ if (location.hash === "#files-test") {
       filterBox.dispatchEvent(new Event("input", { bubbles: true }));
       const masked = remoteListEl.querySelectorAll(".fp-row").length;
       ok(masked === 1, `掩码「*.txt」应只留 a.txt：${masked} 行`);
+      ok(
+        twinDiff(
+          { name: "a.txt", size: 5, modified: 1, is_dir: false },
+          "remote",
+          [{ name: "a.txt", size: 6, modified: 1, is_dir: false }]
+        ) === "大小不同",
+        "同名同类型但大小不同，应标大小不同"
+      );
+      ok(
+        twinDiff(
+          { name: "a.txt", size: 5, modified: 1, is_dir: false },
+          "remote",
+          [{ name: "a.txt", size: 5, modified: 2, is_dir: false }]
+        ) === "",
+        "大小与时间都在容差内，不应标差异"
+      );
       filterBox.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       ok(
         remoteListEl.querySelectorAll(".fp-row").length === beforeCount && filterBox.value === "",

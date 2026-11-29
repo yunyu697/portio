@@ -279,6 +279,9 @@
   .fp-row.dir .ico{color:var(--info)}
   .fp-row .nm{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .fp-row.dir .nm{color:var(--info)}
+  /* 两栏都有同名项但大小 / 时间对不上：左侧一条琥珀线，鼠标悬停看差在哪 */
+  .fp-row.diff{box-shadow:inset 2px 0 0 var(--warn)}
+  .fp-row.diff .nm::after{content:"≠";margin-left:6px;color:var(--warn);font-size:var(--fs-11)}
   .fp-row .sz,.fp-row .tm{color:var(--text-3);font-size:10px;text-align:right;white-space:nowrap;
           font-variant-numeric:tabular-nums}
   .fp-row .pm{color:var(--text-3);font-size:10px;font-family:var(--mono);white-space:nowrap}
