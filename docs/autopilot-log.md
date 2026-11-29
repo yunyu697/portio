@@ -5347,3 +5347,10 @@ A32 首跑红了一次（fmt 12 处未格式化）已 `cargo fmt` 修掉；A41 �
 - 四条 RC7 记录回填 `artifacts.json`（81 条），A48 对表 exit 0；四份资产已落本地目录。
 - Release：https://github.com/yunyu697/portio/releases/tag/v1.1.1-RC7
 - CI：Release run `46035320595` 四 job 全 success。
+
+**发包结果（2026-11-29）**
+- `v1.1.2-RC10`：完整更新器 + 稳定版/预览版双通道。推送 `570dd7a`；CI `46256747343` 五 job 全 success；Release `46257496188` 三平台构建全 success，`prerelease: true`。
+- 四资产：`Portio_1.1.2-RC10_x64-setup.exe` 4,504,662 B（sha256 `061caf78a059…`）；`Portio_1.1.2-RC10_universal.dmg` 13,134,234 B（`d9355c8248e2…`）；`Portio_1.1.2-RC10_amd64.deb` 8,288,092 B（`9fc748270aa0…`）；`Portio_1.1.2-RC10_amd64.AppImage` 86,092,280 B（`6c2456805cfe…`）。
+- 四份资产已下载到仓库外目录，逐份复量字节与 SHA256；RC10 四条记录回填 `docs/artifacts.json`（85 条），A48 exit 0（盘上 4 份、Release 大小 85 条、包内版本串 1.1.2-RC10）。
+- 整跑 `scripts/rc.py --record`：49 项 → 31 通过 / 7 失败 / 11 未验（317.9s）；失败集中在既有令牌基线、HIG 改版前的自检口径与 A49 自指，已如实回填 `docs/rc-checklist.md` 首部与 §7。
+- Release：https://github.com/yunyu697/portio/releases/tag/v1.1.2-RC10
