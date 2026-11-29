@@ -35,9 +35,13 @@ def norm(text: str) -> str:
 
 def settings_block(ui_text: str) -> str:
     start = ui_text.find('id="settings-modal"')
-    stop = ui_text.find('id="keys-modal"')
+    # 设置面板后面紧跟目录选择器与快捷键弹层；目录选择器里也有「远端 / 本地」分段，
+    # 若一并算进来，最后一个设置字段会凭空多出这两个档位。优先停在目录选择器。
+    stop = ui_text.find('id="dirpick-modal"')
+    if stop < 0:
+        stop = ui_text.find('id="keys-modal"')
     if start < 0 or stop <= start:
-        raise ValueError("ui/index.html 里找不到设置面板（settings-modal … keys-modal）")
+        raise ValueError("ui/index.html 里找不到设置面板（settings-modal … dirpick/keys modal）")
     return ui_text[start:stop]
 
 
@@ -87,7 +91,9 @@ def count_claim(problems: list[str], look: str, n_items: int) -> None:
     """页面开头写「设置里十六项」这种话，数目也得跟设置面板里真有的项数对上。"""
     cn = {"一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9,
           "十": 10, "十一": 11, "十二": 12, "十三": 13, "十四": 14, "十五": 15, "十六": 16,
-          "十七": 17, "十八": 18, "十九": 19, "二十": 20}
+          "十七": 17, "十八": 18, "十九": 19, "二十": 20, "二十一": 21, "二十二": 22,
+          "二十三": 23, "二十四": 24, "二十五": 25, "二十六": 26, "二十七": 27,
+          "二十八": 28, "二十九": 29, "三十": 30}
     m = re.search(r"设置里(\S{1,3}?)项", look)
     if not m:
         return

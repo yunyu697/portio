@@ -11,10 +11,10 @@
   --accent-soft:color-mix(in srgb, var(--accent) 13%, var(--surface));
   --accent-line:color-mix(in srgb, var(--accent) 36%, var(--line));
   --accent-ring:color-mix(in srgb, var(--accent) 20%, transparent);
-  /* 圆角尺度：组件一律引用这五个档，别再写裸 px——
-     --r-4 控件、--r-6 输入与标签、--r-8 面板、--r-12 浮层。 */
+  /* 圆角尺度：组件一律引用这些档，别再写裸 px——
+     --r-4 控件、--r-5 分段内钮、--r-6 输入与标签、--r-7 分段外框、--r-8 面板、--r-12 浮层。 */
   --r-1:4px; --r-2:8px; --r-3:12px;
-  --r-4:4px; --r-6:6px; --r-8:8px; --r-12:12px;
+  --r-4:4px; --r-5:5px; --r-6:6px; --r-7:7px; --r-8:8px; --r-12:12px;
   /* 大圆角胶囊与发丝圆角，避免组件里出现 999 / 2 这类裸数字 */
   --r-full:999px; --r-hair:2px;
   --fs-11:11px; --fs-12:12px; --fs-13:13px; --fs-14:14px; --fs-16:16px; --fs-20:20px;

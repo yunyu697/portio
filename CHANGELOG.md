@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [1.1.2-RC9] - 2026-11-29
+
 ### Fixed
 
 - 终端配色预设（Dracula / Solarized / Nord）此前被深浅主题的 `html[data-skin][data-theme]` 选择器压住，选中后只换了名字、终端九色没动；补上 `[data-skin]` 权重后预设真正生效，界面切深浅也不再带动。

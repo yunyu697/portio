@@ -51,8 +51,8 @@ RADIUS_TIER = {
     ".set .hz": {"--r-6"},
     ".set .hz-del": {"--r-4"},
     ".set .hosts-empty": {"--r-6"},
-    ".seg": {"--r-6"},
-    ".seg button": {"--r-4"},
+    ".seg": {"--r-7"},
+    ".seg button": {"--r-5"},
     ".toast div": {"--r-8"},
 }
 

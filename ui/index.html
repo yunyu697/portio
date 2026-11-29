@@ -825,9 +825,9 @@
   .scheme-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
               color:var(--text-3);font-size:var(--fs-11)}
   .font-custom{margin-top:4px}
-  .seg{display:flex;padding:2px;border:0;border-radius:7px;
+  .seg{display:flex;padding:2px;border:0;border-radius:var(--r-7);
     background:color-mix(in srgb,var(--text) 5%,transparent);overflow:visible;justify-self:start}
-  .seg button{appearance:none;height:24px;padding:0 10px;border:0;border-radius:5px;
+  .seg button{appearance:none;height:24px;padding:0 10px;border:0;border-radius:var(--r-5);
     background:transparent;color:var(--text-2);font:inherit;cursor:pointer;
     display:inline-flex;align-items:center;justify-content:center}
   .seg button + button{border-left:0}
@@ -1044,9 +1044,9 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
     background:var(--bg);border-bottom:1px solid var(--line)}
   .titlebar .brand{height:auto;padding-right:0;border-right:0;gap:7px;font-size:15px;font-weight:600}
   .titlebar .brand .mark{width:18px;height:18px}
-  .tabs{flex:0 1 auto;height:auto;padding:2px;gap:2px;border-radius:8px;
+  .tabs{flex:0 1 auto;height:auto;padding:2px;gap:2px;border-radius:var(--r-8);
     background:color-mix(in srgb,var(--text) 6%,transparent)}
-  .tab{height:24px;max-width:200px;padding:0 10px;border:0;border-radius:6px;
+  .tab{height:24px;max-width:200px;padding:0 10px;border:0;border-radius:var(--r-8);
     background:transparent;color:var(--text-2);font-size:11px}
   .tab.active{background:color-mix(in srgb,var(--text) 10%,transparent);
     color:var(--text);box-shadow:none;font-weight:500}
@@ -1089,7 +1089,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
     font-size:10px;letter-spacing:.6px;text-transform:uppercase;color:var(--text-3)}
   .sess-group:hover{color:var(--text-2);background:transparent}
   .sess-row{display:grid;grid-template-columns:14px minmax(0,1fr) auto;align-items:center;
-    gap:8px;height:30px;margin:0;padding:0 8px;border-radius:6px;color:var(--text-2);cursor:pointer;min-width:0}
+    gap:8px;height:30px;margin:0;padding:0 8px;border-radius:var(--r-6);color:var(--text-2);cursor:pointer;min-width:0}
   .sess-row:hover{background:var(--surface-2);color:var(--text)}
   .sess-row .dot{width:6px;height:6px;border-radius:50%;background:var(--text-3);flex:none}
   .sess-row .name{min-width:0;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1260,7 +1260,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
       </svg>
       <b data-tauri-drag-region>Portio</b>
       <!-- 版本串只留给构建验收与截图清单读，标题栏按设计稿不显示。 -->
-      <span class="ver" style="display:none">1.1.2-RC8</span>
+      <span class="ver" style="display:none">1.1.2-RC9</span>
     </div>
     <!-- 标签条本身就是标题栏里最大的一片空白，之前没挂 drag 区域，
          于是整条中间地段都点不动窗口。挂上后：空白处可拖、可双击最大化，标签项照常点击。 -->

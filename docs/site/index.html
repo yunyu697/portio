@@ -205,7 +205,7 @@ html{scroll-behavior:smooth}
       <rect x="11.2" y="16.1" width="4.2" height="1.5" rx=".75" fill="var(--mark-accent)"/>
     </svg>
     <span class="name">Portio</span>
-    <span class="ver">1.1.2-RC8</span>
+    <span class="ver">1.1.2-RC9</span>
   </div>
   <nav id="toc">
     <a href="#install">安装</a>
@@ -234,7 +234,7 @@ html{scroll-behavior:smooth}
   <h1>一个窗口，两件事</h1>
   <p class="lead">SSH 终端和 SFTP 文件管理本来就该在一起：命令敲在中间，文件摆在右边，
   不用在 <code>ssh</code> 和另一个客户端之间来回切。</p>
-  <p class="sub">Windows 版，当前 <span class="verchip">1.1.2-RC8</span>。装完双击图标就能用。</p>
+  <p class="sub">Windows 版，当前 <span class="verchip">1.1.2-RC9</span>。装完双击图标就能用。</p>
 
   <div class="mock" aria-hidden="true">
     <div class="bar">
@@ -275,7 +275,7 @@ html{scroll-behavior:smooth}
 <!-- ===== 安装 ===== -->
 <section id="install">
   <h2><span class="n">01</span>安装</h2>
-  <p>拿到的文件形如 <code>Portio_1.1.2-RC8_x64-setup.exe</code>，双击、下一步、装完。</p>
+  <p>拿到的文件形如 <code>Portio_1.1.2-RC9_x64-setup.exe</code>，双击、下一步、装完。</p>
   <ol class="steps">
     <li>双击安装包。装的是<strong>当前用户</strong>，不弹管理员授权，位置在 <code>%LOCALAPPDATA%\Portio</code>。</li>
     <li>桌面和开始菜单都会出现 Portio 快捷方式，图标是一个窗口：左边终端、右边文件。</li>
@@ -445,23 +445,31 @@ html{scroll-behavior:smooth}
 <!-- ===== 设置与外观 ===== -->
 <section id="look">
   <h2><span class="n">08</span>自定义</h2>
-  <p>标题栏右上角三颗图标：主题、快捷键一览、设置。设置里十六项，分两批：<strong>改完立刻生效的</strong>，
+  <p>标题栏右上角三颗图标：主题、快捷键一览、设置。设置里二十一项，分两批：<strong>改完立刻生效的</strong>，
   和<strong>只管下一次打开时的</strong>。后者不会为了你改一个设置就把眼前的窗口重排一遍——它说的是下次。</p>
 
   <h3>改完立刻生效</h3>
   <table>
     <thead><tr><th class="w">设置项</th><th>可选</th></tr></thead>
     <tbody>
+      <tr><td class="w">外观</td><td>HIG / Fluent 2。HIG 是 Apple 那套圆角与灰阶，Fluent 2 是 Windows 11 的 4px 圆角与控件形态；
+      两套都跟深色 / 浅色正交，换外观不会顺手改主题。</td></tr>
       <tr><td class="w">主题</td><td>深色 / 浅色 / 跟随系统（点标题栏那颗钮也能轮换）</td></tr>
       <tr><td class="w">强调色</td><td>青（默认）/ 蓝 / 紫 / 琥珀 / 玫瑰 / 青柠。主色只管界面——按钮、选中、把手、终端光标；
       终端里红绿黄蓝那套语义色不跟着变，<code>grep</code> 出来的绿还是绿。</td></tr>
       <tr><td class="w">界面字号</td><td>标准 / 大一号。只抬界面文字（会话名、按钮、路径），终端里的字不动。</td></tr>
       <tr><td class="w">界面密度</td><td>紧凑 / 标准 / 宽松，行高 24 / 28 / 32 像素，相邻两档差 4。只改高度，左右位置一寸不挪。</td></tr>
-      <tr><td class="w">终端配色</td><td>跟界面 / Dracula / Solarized / Nord。选了预设之后，界面切深浅都不再带动终端——
-      终端那套色自己站住；光标始终跟主色走。</td></tr>
+      <tr><td class="w">终端配色</td><td>跟界面 / Dracula / Solarized / Nord / 自定义。选了预设之后，界面切深浅都不再带动终端——
+      终端那套色自己站住；光标始终跟主色走。自定义可导入 / 导出 Xshell <code>.xcs</code>。</td></tr>
       <tr><td class="w">终端字号</td><td>9–24，拖动即时生效；换字号会按新格子重算列数，读数跟着变。</td></tr>
       <tr><td class="w">等宽字体</td><td>自动 / JetBrains / Cascadia / Consolas。机器上没装这一家就按次序回落，
       绝不回落到比例字体——那会让每一列都错位。</td></tr>
+      <tr><td class="w">非ASCII字体</td><td>留空沿用系统中文，或指定一款中文字体。英文仍走上面那条等宽链，
+      缺字时才回退到这里，中文不会把 ASCII 列宽撑歪。</td></tr>
+      <tr><td class="w">传输 · 并发</td><td>1 条 / 2 条 / 4 条。每条任务单开 SFTP 通道；SCP 回退仍是串行，
+      不受这一档影响。</td></tr>
+      <tr><td class="w">传输 · 限速</td><td>不限 / 1MB/s / 5MB/s / 10MB/s。按会话共享一个令牌桶，
+      4 条并发不会把 10MB/s 变成 40MB/s。</td></tr>
       <tr><td class="w">文件面板 · 权限列</td><td>显示 / 隐藏。藏起来那 68 像素还给文件名，行高和右对齐的两列一动不动。</td></tr>
       <tr><td class="w">终端滚动缓冲</td><td>2000 行 / 8000 行 / 20000 行（新开的终端按这个来）</td></tr>
     </tbody>
@@ -492,6 +500,8 @@ html{scroll-behavior:smooth}
     <tbody>
       <tr><td class="w">已知主机</td><td>列出已信任的主机与指纹，可逐条删除；删一条只是让它下次重新走首次信任，不是关掉校验</td></tr>
       <tr><td class="w">运行日志</td><td>日志路径、当前体积、「打开位置」「复制诊断」</td></tr>
+      <tr><td class="w">更新通道</td><td>当前版本、公开最新、上次检查时间与失败原因；「检查更新」查 GitHub Release，
+      「打开发布页」进浏览器。只做版本检查与跳转，不自动下载、不原位安装。</td></tr>
     </tbody>
   </table>
 
@@ -559,7 +569,7 @@ html{scroll-behavior:smooth}
 <!-- ===== 版本 ===== -->
 <section id="ver">
   <h2><span class="n">11</span>版本与进度</h2>
-  <p>版本号形如 <code>v1.1.2-RC8</code>：<strong>每完成一个交付单元进一位，满 10 进 patch 再回到 1</strong>。
+  <p>版本号形如 <code>v1.1.2-RC9</code>：<strong>每完成一个交付单元进一位，满 10 进 patch 再回到 1</strong>。
   进 RC 后功能冻结、只修 Bug，进位规则不变。标题栏上显示的就是当前版本。</p>
   <table>
     <thead><tr><th class="w">版本</th><th>范围</th></tr></thead>
@@ -573,7 +583,7 @@ html{scroll-behavior:smooth}
   <p>逐版做了什么写在仓库根的 <code>CHANGELOG.md</code>；设计约束写在 <code>docs/design-spec.md</code>；
   这一轮还没做的事记在 <code>docs/backlog.md</code>。</p>
   <footer>
-    Portio 1.1.2-RC8 · 这一页随仓库走（<code>docs/site/index.html</code>） · 没有任何外部资源请求，断网也能打开
+    Portio 1.1.2-RC9 · 这一页随仓库走（<code>docs/site/index.html</code>） · 没有任何外部资源请求，断网也能打开
   </footer>
 </section>
 
