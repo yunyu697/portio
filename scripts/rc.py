@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """一条命令跑完 Portio 的自动化回归项，逐项打印 PASS / FAIL / 未验。
 
-对应 docs/rc-checklist.md §1 的 A1–A49。以前这些步骤散在日志里，每轮都要手打一遍命令，
+对应 docs/rc-checklist.md §1 的 A1–A50。以前这些步骤散在日志里，每轮都要手打一遍命令，
 容易漏项也难对照；这里固定成一个入口，输出可以原样贴进清单的「回归记录」表。
 
 用法：
@@ -975,6 +975,63 @@ def a33_launch() -> tuple[str, str]:
         return SKIP, "还没构建 portio-app.exe（先 npm run build 或 tauri build）"
     status, detail = probe_launch(exe, enum=_win32_own_processes)
     return status, f"{detail}（{kind_label(kind)}）"
+
+
+# ---------- A50：装完之后真能起来 -----------------------------------------
+
+# A33 拉的是构建目录里那份 exe，A34 只核包里那份字节一致——两件都成立，
+# 也不等于「装到机器上之后点得开」：安装目录、WebView2 数据目录、注册表版本
+# 任何一处不对，用户双击就是没反应。这一项只认装完的那份，不拆包、不重装。
+
+INSTALL_DIR_NAME = "Portio"
+INSTALL_EXE_NAME = "portio-app.exe"
+UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Portio"
+
+
+def installed_app_exe(env: dict | None = None) -> Path | None:
+    """已安装那份 portio-app.exe 在哪儿（NSIS 默认装到 %LOCALAPPDATA%\\Portio）。"""
+    base = (env if env is not None else os.environ).get("LOCALAPPDATA")
+    if not base:
+        return None
+    exe = Path(base) / INSTALL_DIR_NAME / INSTALL_EXE_NAME
+    return exe if exe.is_file() else None
+
+
+def installed_display_version(read=None) -> str:
+    """注册表里卸载项写的版本串（读不到就回空串）。"""
+    if read is None:
+        try:
+            import winreg
+        except ImportError:
+            return ""
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY) as k:
+                return str(winreg.QueryValueEx(k, "DisplayVersion")[0])
+        except OSError:
+            return ""
+    return read()
+
+
+def installed_launch_verdict(exe_exists: bool, version: str, current: str,
+                             launched: tuple[str, str]) -> tuple[str, str]:
+    """装完那份的三件事：在不在、注册表版本是不是这一版、拉起来有没有窗口（纯函数）。"""
+    if not exe_exists:
+        return SKIP, "还没安装当前版本（先跑一遍安装包，装完再核这一项）"
+    if version and version != current:
+        return FAIL, f"注册表里装的是 {version}，不是当前 {current}——装上去的不是这一版"
+    status, detail = launched
+    if status == PASS and version:
+        return PASS, f"{detail}（安装版 {version}）"
+    return status, detail
+
+
+def a50_installed_launch() -> tuple[str, str]:
+    if sys.platform != "win32":
+        return SKIP, "只在 Windows 上核安装版（mac / linux 的安装包由 CI 的 build 那关负责起来）"
+    exe = installed_app_exe()
+    version = installed_display_version()
+    launched = probe_launch(exe, enum=_win32_own_processes) if exe is not None else (SKIP, "")
+    return installed_launch_verdict(exe is not None, version, current_version(), launched)
 
 
 # ---------- A34：包里那份 exe 跟我核的那份是同一份 -------------------------
@@ -2987,6 +3044,7 @@ def main(argv: list[str]) -> int:
         ("A32", "cargo fmt --check + cargo clippy -D warnings（本地的绿要等于 CI 的绿）", True),
         ("A33", "portio-app.exe 真的起得来（拉起这份 exe 等窗口、核标题带 Portio、再确认没当场退出，用完收干净）", True),
         ("A34", "包里那份就是核的那份（拆开安装包、拿里面的 portio-app.exe 跟构建产物逐字节对，只放过打包器写的标记）", True),
+        ("A50", "装完之后真能起来（只认已安装的那份：安装目录在、注册表版本是当前这一版、真拉起等窗口、守住首帧、用完收干净；没装就按未验走）", True),
         ("A48", "交出去的那份就是核的那份（docs/artifacts.json 里这一版那几条：记录自洽、盘上那份字节与 sha256 对得上、包体内版本串是这一版、记录里那个 tag 也真指在写着这一版的提交上、Release 上挂着的大小一字不差）", True),
         ("A35", "回归脚本自己那批单测（scripts/test_*.py 全跑，口径跟 CI 的 discover 一致；一条都没跑到也算红）", True),
         ("A36", "窗口起来了，界面也真画出来了（走 WebView2 调试口进真 webview：加载完没、版本串是不是这一版、app.js 跑完没、终端对象在不在、DOM 有没有肉）", True),
@@ -3154,6 +3212,9 @@ def main(argv: list[str]) -> int:
         elif code == "A34":
             # 拆包对字节：不开浏览器、不安装、不写注册表
             status, detail = a34_payload()
+        elif code == "A50":
+            # 装完之后真能起来：只拉已安装那份，不重装、不拆包
+            status, detail = a50_installed_launch()
         elif code == "A48":
             # 交出去的那份有没有记下来、还对不对得上：记录 + 盘上字节/sha256 + 包体内版本串
             status, detail = a_script("check_artifact_manifest.py", "交付物溯源", skip_exit=4)

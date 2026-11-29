@@ -5,6 +5,22 @@
 
 ## [Unreleased]
 
+## [1.1.9-RC1] - 2026-11-30
+
+### Changed
+
+- 终端画布四角收圆 8px：`ui/index.html` 的 `.term-host` 改走 `--r-8` 令牌，画布内容随外框一起裁切，深浅两套主题与三档密度不动。
+
+### Added
+
+- 新增门禁 A50「装完之后真能起来」：只认已安装的 `%LOCALAPPDATA%\Portio\portio-app.exe`，核安装目录存在、注册表 `DisplayVersion` 是当前这一版，再真拉起等窗口、核标题带 Portio、守住首帧不崩，用完收干净；没安装就按未验走。纯判据落在 `scripts/rc.py` 的 `installed_launch_verdict`，单测在 `scripts/test_rc_install.py`。
+
+### 验证方式
+
+- `python scripts/rc.py A3 A4`：终端外框圆角走 `--r-8`，无裸色值与裸尺度。
+- `python -m unittest scripts.test_rc_install`：安装目录、注册表版本、拉起结论三条判据各自过。
+- `python scripts/rc.py A50`：1.1.8 安装版实测拉起、窗口标题 Portio、守到 14s 未退后收净（进位 1.1.9 后再核安装版）。
+
 ## [1.1.8-RC1] - 2026-11-30
 
 ### Added

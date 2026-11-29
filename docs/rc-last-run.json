@@ -1,26 +1,26 @@
 {
   "note": "这一轮整跑的成绩单。逐项状态 / 耗时 / 理由都在 items 里，summary 是从 items 数出来的；docs/rc-checklist.md 首部那串数字要对得上它（门禁 A49）。",
-  "version": "1.1.8-RC1",
-  "when": "2026-11-30T04:52:15+08:00",
+  "version": "1.1.9-RC1",
+  "when": "2026-11-30T07:19:28+08:00",
   "exit": 1,
   "summary": {
-    "total": 49,
+    "total": 50,
     "pass": 47,
-    "fail": 1,
+    "fail": 2,
     "pending": 1,
-    "seconds": 304.5
+    "seconds": 336.4
   },
   "items": [
     {
       "code": "A47",
-      "status": "PASS",
-      "seconds": 0.6,
-      "detail": "OK C:\\Users\\Tyler Zhang\\Doubao\\chats\\2026-11-17\\new-chat\\portio\\target\\debug：874 个 rmeta / 558 个 rlib / 0 个 .o，指纹 1055 份，没有一个空壳产物或假新鲜指纹；没有还挂着的 rustc"
+      "status": "FAIL",
+      "seconds": 1.1,
+      "detail": "FAIL C:\\Users\\Tyler Zhang\\Doubao\\chats\\2026-11-17\\new-chat\\portio\\target：debug/deps/libportio_ssh-bc572ea7004f191b.rmeta 是 0 字节，可 debug/.fingerprint/portio-ssh-bc572ea7004f191b 还记着它编完了（cargo 会认为这一格新鲜、不重编）——先清掉它：cargo clean -p portio-ssh / FAIL C:\\Users\\Tyler Zhang\\Doubao\\chats\\2026-11-17\\new-chat\\po"
     },
     {
       "code": "A1",
       "status": "PASS",
-      "seconds": 51.1,
+      "seconds": 65.3,
       "detail": "125 passed, 0 failed"
     },
     {
@@ -38,14 +38,14 @@
     {
       "code": "A4",
       "status": "PASS",
-      "seconds": 6.8,
+      "seconds": 7.0,
       "detail": "OK 界面尺度全部走令牌与刻度（tokens.css），圆角档位与状态族齐备"
     },
     {
       "code": "A5",
       "status": "PASS",
       "seconds": 0.1,
-      "detail": "OK v1.1.8-RC1（7 处一致；最小与补丁位均在 0–10）"
+      "detail": "OK v1.1.9-RC1（7 处一致；最小与补丁位均在 0–10）"
     },
     {
       "code": "A6",
@@ -56,7 +56,7 @@
     {
       "code": "A7",
       "status": "PASS",
-      "seconds": 1.1,
+      "seconds": 1.0,
       "detail": "title = SELFTEST-OK"
     },
     {
@@ -68,7 +68,7 @@
     {
       "code": "A9",
       "status": "PASS",
-      "seconds": 1.2,
+      "seconds": 0.9,
       "detail": "title = FOLD-SELFTEST-OK [{\"tag\":\"open\",\"cls\":false,\"term\":300,\"files\":300,\"gutter\":10,\"split\":466,\"arrow\":\"none\"},{\"tag\":\"fold\",\"cls\":true,\"term\":418,\"files\":48,\"gutter\":0,\"split\":466,\"arrow\":\"block\"},{\"tag\":\"back\",\"cls\":false,\"term\":300,\"files\":300,\"gutter\":10,\"split\":466,\"arrow\":\"none\"}]"
     },
     {
@@ -81,18 +81,18 @@
       "code": "A11",
       "status": "PASS",
       "seconds": 0.0,
-      "detail": "Portio_1.1.8-RC1_x64-setup.exe 4571148 字节（4.36 MiB）← C:\\Users\\Tyler Zhang\\Doubao\\chats\\2026-11-17\\new-chat\\portio\\target\\release\\bundle\\nsis"
+      "detail": "Portio_1.1.9-RC1_x64-setup.exe 4572238 字节（4.36 MiB）← C:\\Users\\Tyler Zhang\\Doubao\\chats\\2026-11-17\\new-chat\\portio\\target\\release\\bundle\\nsis"
     },
     {
       "code": "A12",
       "status": "PASS",
-      "seconds": 1.2,
+      "seconds": 1.0,
       "detail": "title = CTX-SELFTEST-OK 9"
     },
     {
       "code": "A13",
       "status": "PASS",
-      "seconds": 2.2,
+      "seconds": 2.0,
       "detail": "1024 OK / 900 OK"
     },
     {
@@ -110,7 +110,7 @@
     {
       "code": "A16",
       "status": "PASS",
-      "seconds": 1.0,
+      "seconds": 0.9,
       "detail": "title = DENSITY-SELFTEST-OK {\"standard\":{\"row\":28,\"raw\":\"28px\",\"items\":{\"sessHead\":{\"h\":28,\"left\":48,\"w\":200},\"termHead\":{\"h\":28,\"left\":277,\"w\":298},\"filesHead\":{\"h\":28,\"left\":587,\"w\":298},\"remoteBar\":{\"h\":28,\"left\":587,\"w\":298},\"localBar\":{\"h\":28,\"left\":587,\"w\":298},\"remoteRow\":{\"h\":28,\"left\":587,\"w\":298},\"localRow\":{\"h\":28,\"left\":587,\"w\":298},\"drawerHead\":{\"h\":0,\"left\":0,\"w\":0},\"trRow\":{\"h\":0,\"left\":0,\"w\":0}}},\"compact\":{\"row\":24,\"raw\":\"24px\",\"items\":{\"sessHead\":{\"h\":24,\"left\":48,\"w\":200},\"termHead\":{\"h\":24,\"left\":277,\"w\":298},\"filesHead\":{\"h\":24,\"left\":587,\"w\":298},\"remoteBar\":{\"h\":24,\"left\":587,\"w\":298},\"localBar\":{\"h\":24,\"left\":587,\"w\":298},\"remoteRow\":{\"h\":24,\"left\":587,\"w\":298},\"localRow\":{\"h\":24,\"left\":587,\"w\":298},\"drawerHead\":{\"h\":0,\"left\":0,\"w\":0},\"trRow\":{\"h\":0,\"left\":0,\"w\":0}}},\"comfortable\":{\"row\":32,\"raw\":\"32px\",\"items\":{\"sessHead\":{\"h\":32,\"left\":48,\"w\":200},\"termHead\":{\"h\":32,\"left\":277,\"w\":298},\"filesHead\":{\"h\":32,\"left\":587,\"w\":298},\"remoteBar\":{\"h\":32,\"left\":587,\"w\":298},\"localBar\":{\"h\":32,\"left\":587,\"w\":298},\"remoteRow\":{\"h\":32,\"left\":587,\"w\":298},\"localRow\":{\"h\":32,\"left\":587,\"w\":298},\"drawerHead\":{\"h\":0,\"left\":0,\"w\":0},\"trRow\":{\"h\":0,\"left\":0,\"w\":0}}},\"delta\":{\"row\":4,\"wide\":4},\"compactOverflow\":0,\"actionsOverflow\":0,\"back\":{\"density\":\"standard\",\"row\":28}}"
     },
     {
@@ -152,7 +152,7 @@
     {
       "code": "A23",
       "status": "PASS",
-      "seconds": 1.1,
+      "seconds": 1.0,
       "detail": "title = FONT-SELFTEST-OK {\"autoFont\":\"\\\"JetBrains Mono\\\",\\\"Cascadia Mono\\\",ui-monospace,Consolas, \\\"Microsoft YaHei UI\\\", \\\"PingFang SC\\\", \\\"Noto Sans CJK SC\\\", monospace\",\"uiBefore\":13,\"uiAfter\":14,\"fontSize\":9,\"row\":{\"compact\":24,\"standard\":28,\"comfortable\":32}}"
     },
     {
@@ -164,44 +164,44 @@
     {
       "code": "A25",
       "status": "PASS",
-      "seconds": 1.0,
+      "seconds": 0.9,
       "detail": "title = PERM-SELFTEST-OK {\"perm\":{\"pmW\":34,\"nmGain\":39,\"rowH\":28}}"
     },
     {
       "code": "A26",
       "status": "PASS",
-      "seconds": 1.0,
+      "seconds": 0.9,
       "detail": "title = PANES-SELFTEST-OK {\"cells\":[1,4,1,1]}"
     },
     {
       "code": "A27",
       "status": "PASS",
-      "seconds": 1.0,
+      "seconds": 0.9,
       "detail": "title = LAYOUT-SELFTEST-OK {\"layout\":[\"360px\",\"66.00%\",\"200px\"]}"
     },
     {
       "code": "A28",
       "status": "PASS",
       "seconds": 0.1,
-      "detail": "OK 说明页 21 项设置 / 57 个档位与代码对上，版本 v1.1.8-RC1"
+      "detail": "OK 说明页 21 项设置 / 57 个档位与代码对上，版本 v1.1.9-RC1"
     },
     {
       "code": "A29",
       "status": "PASS",
-      "seconds": 1.0,
+      "seconds": 0.9,
       "detail": "title = TRANSFER-SELFTEST-OK {\"rows\":3,\"num\":\"3\",\"bar\":\"43%\",\"empty\":false}"
     },
     {
       "code": "A30",
       "status": "PASS",
-      "seconds": 1.0,
+      "seconds": 0.9,
       "detail": "title = NET-FAIL-SELFTEST-OK {\"remote\":\"列目录失败，原因见右下角\",\"failed\":2}"
     },
     {
       "code": "A31",
       "status": "PASS",
       "seconds": 0.0,
-      "detail": "10 张全是 1.1.8-RC1 的（1.51 MiB，清单与图逐张对上）"
+      "detail": "10 张全是 1.1.9-RC1 的（1.51 MiB，清单与图逐张对上）"
     },
     {
       "code": "A32",
@@ -219,36 +219,42 @@
       "code": "A34",
       "status": "PASS",
       "seconds": 0.3,
-      "detail": "包里那份 18228224 字节，跟构建产物逐字节一致（只差打包器写的标记：UNK → NSS） ← Portio_1.1.8-RC1_x64-setup.exe（release 构建）"
+      "detail": "包里那份 18227712 字节，跟构建产物逐字节一致（只差打包器写的标记：UNK → NSS） ← Portio_1.1.9-RC1_x64-setup.exe（release 构建）"
+    },
+    {
+      "code": "A50",
+      "status": "PASS",
+      "seconds": 16.9,
+      "detail": "窗口标题 'Portio'，撑过 14s 没退（安装版 1.1.9-RC1）"
     },
     {
       "code": "A48",
       "status": "SKIP",
-      "seconds": 85.1,
-      "detail": "未验 这一版（1.1.8-RC1）还没有可核的那一份——没有记录，或者记录里那份不在盘上，或者 tag / Release 那一组没得核"
+      "seconds": 86.3,
+      "detail": "未验 这一版（1.1.9-RC1）还没有可核的那一份——没有记录，或者记录里那份不在盘上，或者 tag / Release 那一组没得核"
     },
     {
       "code": "A35",
       "status": "PASS",
       "seconds": 61.2,
-      "detail": "617 条通过（按平台跳 1 条，清单里算未验的那几条）"
+      "detail": "624 条通过（按平台跳 1 条，清单里算未验的那几条）"
     },
     {
       "code": "A36",
       "status": "PASS",
       "seconds": 4.0,
-      "detail": "界面已加载：标题 'Portio'、版本 1.1.8-RC1、DOM 126276 字节、1 个标签、xterm 1 个（release 构建）"
+      "detail": "界面已加载：标题 'Portio'、版本 1.1.9-RC1、DOM 126276 字节、1 个标签、xterm 1 个（release 构建）"
     },
     {
       "code": "A37",
       "status": "PASS",
-      "seconds": 7.5,
+      "seconds": 7.7,
       "detail": "12 条在真窗口里跑过（split-test、clip-test、fold-test、ctx-test、find-test、find-pane-test、editor-test、term-test、files-test、transfer-test、hostkey-test、drag-test）；跑前存下、跑完写回的偏好一字没动（release 构建）"
     },
     {
       "code": "A38",
       "status": "PASS",
-      "seconds": 5.7,
+      "seconds": 5.6,
       "detail": "9 条在一次性 profile 里跑过（panes-test、layout-test、density-test、accent-test、term-theme-test、boot-test、perm-test、font-test、theme-test）；我自己的偏好库一个字节没动，底色文件写回原样（release 构建）"
     },
     {
@@ -266,7 +272,7 @@
     {
       "code": "A41",
       "status": "PASS",
-      "seconds": 4.1,
+      "seconds": 4.0,
       "detail": "2 条在真窗口 + 真后端里跑过（net-fail-test、connect-entry-test）；跑完 theme.txt / sessions.json / known_hosts 一个字节没动（这两条自检这回没写盘——收回这套是护栏，不是它们的证据）（release 构建）"
     },
     {
@@ -278,8 +284,8 @@
     {
       "code": "A43",
       "status": "PASS",
-      "seconds": 12.1,
-      "detail": "坏档：真后端另存出 sessions.json.broken-1795985521522，跟种下去那份逐字节一致；原文件一个字没动；提示条原话「会话清单读坏了，原文件已另存为 sessions.json.broken-1795985521522，这次从空清单开始」；同一份坏档再拉一次没再冒新副本（报的还是 sessions.json.broken-1795985521522）；好档对照那趟一个副本都没冒；跑完按跑前状态收回、独立复量一致（release 构建）"
+      "seconds": 12.2,
+      "detail": "坏档：真后端另存出 sessions.json.broken-1795994354920，跟种下去那份逐字节一致；原文件一个字没动；提示条原话「会话清单读坏了，原文件已另存为 sessions.json.broken-1795994354920，这次从空清单开始」；同一份坏档再拉一次没再冒新副本（报的还是 sessions.json.broken-1795994354920）；好档对照那趟一个副本都没冒；跑完按跑前状态收回、独立复量一致（release 构建）"
     },
     {
       "code": "A44",
@@ -291,19 +297,19 @@
       "code": "A45",
       "status": "PASS",
       "seconds": 0.1,
-      "detail": "OK 135 个版本小节；当前 1.1.8-RC1 排在最前、排版干净"
+      "detail": "OK 136 个版本小节；当前 1.1.9-RC1 排在最前、排版干净"
     },
     {
       "code": "A46",
       "status": "PASS",
       "seconds": 0.9,
-      "detail": "OK 「1.1.8-RC1」对得上这一版的改动（对照 v1.1.7-RC1：25 个文件有改动、新增 0 个；门禁 49 项都对得上分发处）"
+      "detail": "OK 「1.1.9-RC1」对得上这一版的改动（对照 v1.1.8-RC1：24 个文件有改动、新增 1 个；门禁 50 项都对得上分发处）"
     },
     {
       "code": "A49",
       "status": "FAIL",
       "seconds": 0.1,
-      "detail": "! 版本：成绩单是 1.1.7-RC1 的，眼下是 1.1.8-RC1：只许当前这一版或紧挨着的上一版（攒着旧成绩单抄数字，等于这一轮没整跑过）"
+      "detail": "! 版本：成绩单是 1.1.8-RC1 的，眼下是 1.1.9-RC1：只许当前这一版或紧挨着的上一版（攒着旧成绩单抄数字，等于这一轮没整跑过）"
     }
   ]
 }
