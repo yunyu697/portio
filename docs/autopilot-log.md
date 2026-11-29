@@ -5382,3 +5382,13 @@ A32 首跑红了一次（fmt 12 处未格式化）已 `cargo fmt` 修掉；A41 �
 **安装**：本地 NSIS 包 4,568,759 B 静默 `/S /UPDATE` 覆盖，注册表 `DisplayVersion=1.1.5-RC1`，安装版 exe ProductVersion / FileVersion 均 1.1.5-RC1。
 
 **仍未做**：真实远端长时 / 大目录 / 断网重连；守护任务不跨重启；包未签名，macOS/Linux 未真机安装。
+
+## 2026-11-30 · v1.1.6-RC1 · 文件面板掩码过滤与同名项对照
+
+**做了什么**：文件面板过滤框认 `*` / `?` 掩码（`*.log`、`deploy-??.sh` 整名匹配；不带通配符仍按名字子串），占位改「过滤/掩码」。两栏同名项自动对照类型 / 大小 / 修改时间（容 2 秒），有差异的行标琥珀色 `≠` 与左侧警示线，悬停写明原因；只提示、不改边。`#files-test` 增加掩码与差异断言。
+
+**验证**：`node --check ui/app.js` 通过；无头 `#files-test` 得 `FILES-SELFTEST-OK`。`cargo test --workspace` 125 passed / 1 ignored，clippy/fmt 干净。10 张发布截图按 1.1.6-RC1 重出；整跑 49 项 → 37 通过 / 10 失败 / 2 未验（393.0s，退 1），A28 / A35 / A47 / A49 单项复跑均已转绿，失败仍是既有 UI 自检 9 条，未验 A34（无 7-Zip）与 A48（待资产）。
+
+**发布**：`c075671` 推 main；质量 CI `46299233983` success；Release CI `46299240385` 四平台 success，`v1.1.6-RC1` 四资产上线并全部下到本地复核：exe 4,576,807 B（`7c1186bb…`）、dmg 13,279,406 B（`2b77cc65…`）、deb 8,395,304 B（`876edc35…`）、AppImage 86,202,872 B（`ce1cf4ae…`）。CI Windows 包 `/S /UPDATE` 覆盖安装后注册表 / 产品版本 / 文件版本均 1.1.6-RC1；四条记录回填 `docs/artifacts.json`（101 条），A48 单项复跑退 0。
+
+**仍未做**：真实远端长时 / 大目录 / 断网重连；守护任务不跨重启；包未签名，macOS/Linux 未真机安装。
