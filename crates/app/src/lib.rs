@@ -217,6 +217,7 @@ pub fn run() {
             sessions::local_mkdir,
             sessions::local_remove,
             dragout::drag_out,
+            dragout::reveal_path,
             updater::open_external,
             updater::update_download,
             updater::update_install,

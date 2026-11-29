@@ -3,7 +3,7 @@
 //! 这里是 `app` 层唯一的"业务编排"位置：取配置路径、写 known_hosts、把协议层的事件
 //! 翻译成前端事件。协议细节一律在 `portio-ssh` 里，不在这里重复。
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -750,14 +750,27 @@ pub async fn sftp_download(
     .map_err(|e| e.to_string())
 }
 
+/// 拖出前把远端项目落到本地临时目录。目录会递归拉整棵树，文件按原始字节下载；
+/// 进度走 `transfer` 事件，前端的传输队列据此显示「拖出准备」。
+///
+/// Windows 的 OLE 拖源只认真实存在的本地路径，压缩包里的条目、远端虚拟路径都不行，
+/// 所以必须先把实体落盘。调用方在指针还按着时就开始这一步；若下载没跟上松手，
+/// 前端会打开临时目录，让用户从那里继续拖。
 #[tauri::command]
 pub async fn stage_remote_drag(
+    app: AppHandle,
     reg: State<'_, Registry>,
     id: u32,
     remotes: Vec<String>,
+    dirs: Vec<bool>,
+    sizes: Vec<u64>,
+    label: String,
 ) -> Result<Vec<String>, String> {
     if remotes.is_empty() {
-        return Err("没有要拖出的远端文件".into());
+        return Err("没有要拖出的远端项目".into());
+    }
+    if dirs.len() != remotes.len() || sizes.len() != remotes.len() {
+        return Err("拖出参数不完整".into());
     }
     let stamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -768,45 +781,128 @@ pub async fn stage_remote_drag(
         .join(format!("{id}-{stamp}"));
     std::fs::create_dir_all(&root).map_err(|e| format!("建临时目录失败：{e}"))?;
 
-    let sftp_mode = is_sftp(&reg, id)?;
+    let handle = files_of(&reg, id)?;
+    let guard = handle.lock().await;
     let rate = rate_of(&reg, id)?;
-    let mut staged = Vec::with_capacity(remotes.len());
+    let mut used = HashSet::new();
+    let mut plan = Vec::with_capacity(remotes.len());
+    let mut total = 0u64;
 
-    if sftp_mode {
-        let session = session_of(&reg, id)?;
-        let sftp = session
-            .open_sftp()
-            .await
-            .map_err(|e| format!("开传输通道失败：{e}"))?;
-        for (idx, remote) in remotes.iter().enumerate() {
-            let local = root.join(staged_name(remote, idx));
-            sftp.download(remote, &local, &mut |_: u64, _: u64| {}, Some(&rate))
-                .await
-                .map_err(|e| format!("{e}"))?;
-            staged.push(local.to_string_lossy().into_owned());
-        }
-    } else {
-        let handle = files_of(&reg, id)?;
-        let guard = handle.lock().await;
-        match &*guard {
-            Files::Scp { session, .. } => {
-                for (idx, remote) in remotes.iter().enumerate() {
-                    let local = root.join(staged_name(remote, idx));
-                    session
-                        .scp_download(remote, &local, &mut |_: u64, _: u64| {})
-                        .await
-                        .map_err(|e| format!("{e}"))?;
-                    staged.push(local.to_string_lossy().into_owned());
+    for (idx, remote) in remotes.iter().enumerate() {
+        let local = root.join(unique_staged_name(staged_base(remote), &mut used));
+        let is_dir = dirs[idx];
+        let tree = if is_dir {
+            remote_tree(&guard, remote).await?
+        } else {
+            Vec::new()
+        };
+        let size = if is_dir {
+            tree.iter().filter(|e| !e.is_dir).map(|e| e.size).sum()
+        } else {
+            sizes[idx]
+        };
+        total += size;
+        plan.push((remote.clone(), local, is_dir, size, tree));
+    }
+
+    let mut done = 0u64;
+    let mut last_emit = 0u64;
+    for (remote, local, is_dir, size, tree) in &plan {
+        if *is_dir {
+            std::fs::create_dir_all(local).map_err(|e| format!("建本地目录失败：{e}"))?;
+            for e in tree {
+                if e.is_dir {
+                    let p = local.join(e.rel.replace('/', std::path::MAIN_SEPARATOR_STR));
+                    std::fs::create_dir_all(&p).map_err(|e| format!("建本地目录失败：{e}"))?;
+                    continue;
                 }
+                let target = local.join(e.rel.replace('/', std::path::MAIN_SEPARATOR_STR));
+                if let Some(parent) = target.parent() {
+                    std::fs::create_dir_all(parent).map_err(|e| format!("建本地目录失败：{e}"))?;
+                }
+                let size = e.size;
+                let base = done;
+                let mut cb = |d: u64, _t: u64| {
+                    let shown = base + d.min(size);
+                    if shown.saturating_sub(last_emit) >= 64 * 1024 || (total > 0 && shown == total)
+                    {
+                        last_emit = shown;
+                        let _ = app.emit(
+                            "transfer",
+                            TransferPayload {
+                                id,
+                                name: label.clone(),
+                                done: shown,
+                                total,
+                                dir: "down".into(),
+                            },
+                        );
+                    }
+                };
+                match &*guard {
+                    Files::Sftp(sftp) => {
+                        sftp.download(&e.path, &target, &mut cb, Some(&rate)).await
+                    }
+                    Files::Scp { session, .. } => {
+                        session.scp_download(&e.path, &target, &mut cb).await
+                    }
+                }
+                .map_err(|e| e.to_string())?;
+                done += size;
             }
-            Files::Sftp(_) => unreachable!(),
+        } else {
+            if let Some(parent) = local.parent() {
+                std::fs::create_dir_all(parent).map_err(|e| format!("建临时目录失败：{e}"))?;
+            }
+            let base = done;
+            let mut cb = |d: u64, _t: u64| {
+                let shown = base + d.min(*size);
+                if shown.saturating_sub(last_emit) >= 64 * 1024 || (total > 0 && shown == total) {
+                    last_emit = shown;
+                    let _ = app.emit(
+                        "transfer",
+                        TransferPayload {
+                            id,
+                            name: label.clone(),
+                            done: shown,
+                            total,
+                            dir: "down".into(),
+                        },
+                    );
+                }
+            };
+            match &*guard {
+                Files::Sftp(sftp) => sftp.download(remote, local, &mut cb, Some(&rate)).await,
+                Files::Scp { session, .. } => session.scp_download(remote, local, &mut cb).await,
+            }
+            .map_err(|e| e.to_string())?;
+            done += *size;
         }
     }
-    Ok(staged)
+
+    let _ = app.emit(
+        "transfer",
+        TransferPayload {
+            id,
+            name: label,
+            done: total,
+            total,
+            dir: "down".into(),
+        },
+    );
+
+    Ok(plan
+        .into_iter()
+        .map(|(_, local, _, _, _)| local.to_string_lossy().into_owned())
+        .collect())
 }
 
-fn staged_name(remote: &str, idx: usize) -> String {
-    let base = remote.rsplit('/').next().unwrap_or("file");
+fn staged_base(remote: &str) -> String {
+    let base = remote
+        .trim_end_matches('/')
+        .rsplit('/')
+        .next()
+        .unwrap_or("file");
     let clean: String = base
         .chars()
         .map(|c| {
@@ -817,12 +913,30 @@ fn staged_name(remote: &str, idx: usize) -> String {
             }
         })
         .collect();
-    let name = if clean.is_empty() {
+    if clean.is_empty() {
         "file".to_string()
     } else {
         clean
+    }
+}
+
+/// 同一次拖出里重名时保留原名并加序号，别让 Explorer 看到 `0-a.txt`、`1-a.txt`。
+fn unique_staged_name(base: String, used: &mut HashSet<String>) -> String {
+    if used.insert(base.to_lowercase()) {
+        return base;
+    }
+    let (stem, ext) = match base.rfind('.') {
+        Some(i) if i > 0 => (&base[..i], &base[i..]),
+        _ => (base.as_str(), ""),
     };
-    format!("{idx}-{name}")
+    let mut n = 2;
+    loop {
+        let candidate = format!("{stem} ({n}){ext}");
+        if used.insert(candidate.to_lowercase()) {
+            return candidate;
+        }
+        n += 1;
+    }
 }
 
 #[tauri::command]
@@ -1912,6 +2026,28 @@ mod tests {
 
         let timeout = connect_error_text(SshError::ConnectTimeout("h:22".into()));
         assert!(timeout.starts_with("连接超时"), "{timeout}");
+    }
+
+    /// 拖出临时名：远端同目录两个 `a.txt` 不该变成 `0-a.txt` 和 `1-a.txt`。
+    #[test]
+    fn staged_names_keep_original_and_add_collision_index() {
+        let mut used = HashSet::new();
+        assert_eq!(
+            unique_staged_name(staged_base("/var/log/a.txt"), &mut used),
+            "a.txt"
+        );
+        assert_eq!(
+            unique_staged_name(staged_base("/opt/a.txt"), &mut used),
+            "a (2).txt"
+        );
+        assert_eq!(
+            unique_staged_name(staged_base("/srv/dir/"), &mut used),
+            "dir"
+        );
+        assert_eq!(
+            unique_staged_name(staged_base("/srv/DIR"), &mut used),
+            "DIR (2)"
+        );
     }
 
     /// 中文名 / 空格 / 特殊字符的目录，读出来后名字必须一字不差，且目录在前。

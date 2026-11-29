@@ -242,6 +242,9 @@ function toast(text, kind) {
 // ---------- 更新检查与下载安装（多镜像 + GitHub digest 校验） ----------
 const UPDATE_HOME_URL = "https://github.com/yunyu697/portio";
 const UPDATE_API = "https://api.github.com/repos/yunyu697/portio";
+// api.github.com 对匿名请求按出口 IP 限流，CI/办公室出口很容易吃 403；直连可用时先直连，
+// 403/429 或 5xx 再走同一份 JSON 的 gh-proxy 转发，不让「查不到」冒充「已是最新」。
+const UPDATE_API_BASES = [UPDATE_API, `https://gh-proxy.com/${UPDATE_API}`];
 const UPDATE_CHANNEL_KEY = "portio.update.channel";
 const UPDATE_FREQ_KEY = "portio.update.frequency";
 const UPDATE_SKIP_KEY = "portio.update.skipVersion";
@@ -473,22 +476,44 @@ function pickLatestRelease(list, channel) {
   return parsed.length ? parsed[parsed.length - 1].rel : null;
 }
 
-async function fetchLatestRelease(channel) {
+async function fetchReleaseJson(path, signal) {
   const headers = { Accept: "application/vnd.github+json", "User-Agent": "Portio" };
+  let last = null;
+  for (const base of UPDATE_API_BASES) {
+    try {
+      const res = await fetch(`${base}${path}`, { headers, signal, cache: "no-store" });
+      if (res.ok) return res.json();
+      const err = new Error(`HTTP ${res.status}`);
+      err.status = res.status;
+      // 404 是「没有这个 Release」，不是链路问题；换代理也变不出来，直接交回调用方。
+      const retry = res.status === 403 || res.status === 429 || res.status >= 500;
+      if (!retry) throw err;
+      last = err;
+    } catch (err) {
+      if (err && err.name === "AbortError") throw err;
+      last = err;
+      // HTTP 4xx（除 403/429）已经由上面的 throw 抛出，这里只有网络错误或可重试状态。
+      if (err && err.status && !(err.status === 403 || err.status === 429 || err.status >= 500)) throw err;
+    }
+  }
+  throw last || new Error("Release 查询失败");
+}
+
+async function fetchLatestRelease(channel) {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 12000);
+  const timer = setTimeout(() => ctrl.abort(), 16000);
   const fetchList = async () => {
-    const res = await fetch(`${UPDATE_API}/releases?per_page=20`, { headers, signal: ctrl.signal, cache: "no-store" });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const body = await res.json();
+    const body = await fetchReleaseJson("/releases?per_page=20", ctrl.signal);
     return Array.isArray(body) ? body : [];
   };
   try {
     if (channel === "stable") {
-      const res = await fetch(`${UPDATE_API}/releases/latest`, { headers, signal: ctrl.signal, cache: "no-store" });
-      if (res.ok) return res.json();
-      // 纯预发布仓库没有正式 latest 时会 404；回退到列表只挑正式版，不能把 RC 当稳定版。
-      if (res.status !== 404) throw new Error(`HTTP ${res.status}`);
+      try {
+        return await fetchReleaseJson("/releases/latest", ctrl.signal);
+      } catch (err) {
+        // 纯预发布仓库没有正式 latest 时会 404；回退到列表只挑正式版，不能把 RC 当稳定版。
+        if (!err || err.status !== 404) throw err;
+      }
       const rel = pickLatestRelease(await fetchList(), "stable");
       if (!rel) throw new Error("稳定通道暂无正式版");
       return rel;
@@ -5781,53 +5806,92 @@ function rowDragMove(ev) {
 }
 
 // 拖出窗口：本机文件交给 Rust 侧的 OLE 拖源，Explorer 拿到的是真实路径；
-// 远端文件没有本地实体，先拖到「本地」栏再往外拖。
+// 远端项目先由后端落到临时目录，再交给同一个拖源。目录和任意大小的文件都走这条，
+// 不再要求用户先手动拖到「本地」栏。
 let nativeDragPaths = null;
+function invokeNativeDragOut(paths) {
+  nativeDragPaths = paths;
+  return invokeResult("drag_out", { paths }).then((r) => {
+    if (nativeDragPaths === paths) nativeDragPaths = null;
+    return r;
+  });
+}
+
 function startNativeDragOut(items) {
   if (!hasBackend() || !items.length) return false;
   const paths = items.filter((it) => it && it.path).map((it) => it.path);
   if (!paths.length) return false;
-  nativeDragPaths = paths;
-  invokeResult("drag_out", { paths }).then((r) => {
-    if (nativeDragPaths === paths) nativeDragPaths = null;
+  invokeNativeDragOut(paths).then((r) => {
     if (!r.ok && r.err) toast(explainError("drag_out", r.err));
   });
   return true;
 }
 
-// 远端文件没有本地实体：拖到窗口边缘时先落到临时目录，再交给原生拖源。
-// 目录和大文件不直接拖，避免用户握着鼠标等一次没谱的下载。
-const REMOTE_DRAG_MAX = 8 * 1024 * 1024;
+// 远端项目准备进度用一条常驻 toast 显示，不走传输队列：这是拖放手势的一部分，
+// 不该在抽屉里留下一条「传输记录」。
+let dragPrepName = null;
+let dragPrepEl = null;
+function dragPrepPaint(text) {
+  if (!dragPrepEl) {
+    dragPrepEl = document.createElement("div");
+    dragPrepEl.dataset.kind = "drag-prep";
+    toastBox.appendChild(dragPrepEl);
+  }
+  dragPrepEl.textContent = text;
+}
+function dragPrepDone(text) {
+  dragPrepName = null;
+  if (!dragPrepEl) return;
+  const el = dragPrepEl;
+  dragPrepEl = null;
+  if (text) el.textContent = text;
+  setTimeout(() => el.remove(), 2600);
+}
+
 let remoteDragStaging = false;
 async function startRemoteNativeDragOut(items) {
   if (!hasBackend() || sessionId === null || !items.length) return false;
-  if (items.some((it) => it.is_dir)) {
-    toast("远端目录先拖到「本地」栏，再从本机拖出去");
-    return false;
-  }
-  const total = items.reduce((n, it) => n + (Number(it.size) || 0), 0);
-  if (total > REMOTE_DRAG_MAX) {
-    toast("远端文件超过 8 MB，先拖到「本地」栏再往外拖");
-    return false;
-  }
   if (remoteDragStaging) return false;
   remoteDragStaging = true;
-  toast(`正在准备 ${items.length} 个远端文件…`);
+  const label = items.length === 1
+    ? `拖出准备 · ${items[0].name || items[0].path.split("/").pop() || "远端项目"}`
+    : `拖出准备 · ${items.length} 项`;
+  dragPrepName = label;
+  dragPrepPaint(label + " · 正在建立临时文件…");
+  toast("远端项目较大时可以直接松开鼠标：下完会打开临时目录，从那里拖进 Explorer");
   try {
     const r = await invokeResult("stage_remote_drag", {
       id: sessionId,
       remotes: items.map((it) => it.path),
+      dirs: items.map((it) => !!it.is_dir),
+      sizes: items.map((it) => Number(it.size) || 0),
+      label,
     });
     if (!r.ok) {
       if (r.err) toast(explainError("stage_remote_drag", r.err));
+      dragPrepDone(label + " · 准备失败");
       return false;
     }
     const paths = Array.isArray(r.val) ? r.val : [];
     if (!paths.length) {
-      toast("没有可拖出的远端文件");
+      dragPrepDone(label + " · 没有可拖出的内容");
+      toast("没有可拖出的远端内容");
       return false;
     }
-    return startNativeDragOut(paths.map((p) => ({ path: p })));
+    dragPrepDone(label + " · 已就绪，正在起拖…");
+    const dr = await invokeNativeDragOut(paths);
+    if (!dr.ok) {
+      const msg = String(dr.err || "");
+      // 下载没跟上松手：拖源拒绝在光标处假投放。把临时目录打开，用户不用再回本地栏。
+      if (msg.includes("鼠标已松开")) {
+        await invokeResult("reveal_path", { path: paths[0] });
+        toast("已准备好临时文件，并从资源管理器打开；可以直接从那里拖进目标位置");
+      } else if (msg) {
+        toast(explainError("drag_out", dr.err));
+      }
+      return false;
+    }
+    return true;
   } finally {
     remoteDragStaging = false;
   }
@@ -7704,7 +7768,14 @@ bindListKeys(localListEl, "local");
 bindDrops();
 
 if (window.__TAURI__?.event) {
-  window.__TAURI__.event.listen("transfer", (e) => updateTransfer(e.payload));
+  window.__TAURI__.event.listen("transfer", (e) => {
+    const p = e.payload || {};
+    updateTransfer(p);
+    if (dragPrepName && p.name === dragPrepName) {
+      const pct = p.total ? Math.min(100, Math.round((p.done / p.total) * 100)) : 0;
+      dragPrepPaint(`${dragPrepName} · ${p.total ? `${pct}% · ${fmtSize(p.done)} / ${fmtSize(p.total)}` : fmtSize(p.done)}`);
+    }
+  });
   window.__TAURI__.event.listen("sync-progress", (e) => syncProgressPaint(e.payload));
 }
 
@@ -12491,6 +12562,7 @@ if (location.hash === "#update-test") {
     let nextBody = [];
     let nextError = null;
     let nextLatestStatus = 0;
+    let failDirect403 = false;
     let seenUrl = "";
     fakeInvoke = async (cmd, args) => {
       if (cmd === "open_external") { opened.push(args.url); return null; }
@@ -12516,6 +12588,9 @@ if (location.hash === "#update-test") {
     window.fetch = async (url) => {
       seenUrl = String(url);
       if (nextError) throw nextError;
+      if (failDirect403 && seenUrl.startsWith(UPDATE_API)) {
+        return { ok: false, status: 403, json: async () => ({}) };
+      }
       if (/\/releases\/latest$/.test(seenUrl)) {
         if (nextLatestStatus) return { ok: false, status: nextLatestStatus, json: async () => ({}) };
         return { ok: true, json: async () => (Array.isArray(nextBody) ? nextBody[0] : nextBody) };
@@ -12665,6 +12740,16 @@ if (location.hash === "#update-test") {
       ok(updateInfo.state === "error", `网络失败应为 error：${updateInfo.state}`);
       ok(document.getElementById("update-status").textContent.includes("网络不可达"), `状态应写网络不可达：${document.getElementById("update-status").textContent}`);
       nextError = null;
+
+      // 直连 403：自动换 gh-proxy 转发的同一份 JSON，仍要查到新版，不能报限流了事。
+      verEl.textContent = "1.1.2-RC8";
+      localStorage.setItem(UPDATE_CHANNEL_KEY, "preview");
+      nextBody = [release("v1.1.2-RC9")];
+      failDirect403 = true;
+      await checkUpdate({ manual: true });
+      ok(updateInfo.state === "newer", `直连 403 应走代理兜底并查到新版：${updateInfo.state}`);
+      ok(seenUrl.startsWith("https://gh-proxy.com/https://api.github.com/"), `403 应改走 gh-proxy：${seenUrl}`);
+      failDirect403 = false;
 
       // 稳定版渠道只看 /releases/latest，不列预发布。
       verEl.textContent = "1.1.2";

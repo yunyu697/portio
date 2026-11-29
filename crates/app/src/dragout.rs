@@ -76,3 +76,37 @@ pub async fn drag_out(window: tauri::Window, paths: Vec<String>) -> Result<Strin
         Err("当前平台暂不支持拖出到文件管理器".into())
     }
 }
+
+/// 远端目录/大文件没赶上用户松手时，把临时落地目录打开，让用户直接拖进去。
+#[tauri::command]
+pub fn reveal_path(path: String) -> Result<(), String> {
+    let p = PathBuf::from(path.trim());
+    if !p.is_absolute() {
+        return Err("要显示的路径必须是绝对路径".into());
+    }
+    if !p.exists() {
+        return Err(format!("路径已不存在：{}", p.display()));
+    }
+    // 统一「在父目录里选中这一项」：单个目录也能直接拖走，多个项目时兄弟文件也都看得见。
+    // 以前目录会直接进到目录里，选中的是内容而不是目录本身，和资源管理器里的拖拽习惯相反。
+    let spawned = {
+        #[cfg(target_os = "windows")]
+        {
+            let mut arg = std::ffi::OsString::from("/select,");
+            arg.push(&p);
+            std::process::Command::new("explorer").arg(arg).spawn()
+        }
+        #[cfg(target_os = "macos")]
+        {
+            std::process::Command::new("open").arg("-R").arg(&p).spawn()
+        }
+        #[cfg(all(unix, not(target_os = "macos")))]
+        {
+            std::process::Command::new("xdg-open")
+                .arg(p.parent().unwrap_or(&p))
+                .spawn()
+        }
+    };
+    spawned.map_err(|e| format!("打开临时目录失败：{e}"))?;
+    Ok(())
+}
