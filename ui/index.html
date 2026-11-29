@@ -467,6 +467,52 @@
   .jump-box[hidden]{display:none}
   /* 端口转发：宽面板 520，列表在上、新建表单在下 */
   .sheet.wide{width:520px}
+  /* 同步：宽 760，方向 / 路径 / 选项 / 计划列表一屏说清 */
+  .sheet.sync{width:760px;max-height:calc(100vh - 32px)}
+  .sheet.sync .body{gap:12px;max-height:min(64vh,520px)}
+  .sync-dir{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .sync-dir button{display:grid;gap:2px;justify-items:start;text-align:left;padding:9px 12px;
+          border:1px solid var(--line);border-radius:var(--r-8);background:var(--surface-2);
+          color:var(--text-2);cursor:pointer}
+  .sync-dir button b{font-size:var(--fs-12);font-weight:600;color:var(--text)}
+  .sync-dir button span{font-size:var(--fs-11);color:var(--text-3)}
+  .sync-dir button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+  .sync-dir button[aria-pressed="true"] b{color:var(--accent)}
+  .sync-paths{display:grid;gap:6px;padding:10px;background:var(--surface-2);
+          border:1px solid var(--line);border-radius:var(--r-8)}
+  .sync-paths div{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;align-items:baseline}
+  .sync-paths .k{font-size:var(--fs-11);color:var(--text-3)}
+  .sync-paths code{font-family:var(--mono);font-size:var(--fs-11);color:var(--text);
+          overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sync-opt{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;
+          border:1px solid var(--line);border-radius:var(--r-8);background:var(--surface-2)}
+  .sync-opt input{margin:2px 0 0}
+  .sync-opt span{display:grid;gap:1px}
+  .sync-opt b{font-size:var(--fs-12);font-weight:500;color:var(--text)}
+  .sync-opt small{font-size:var(--fs-11);color:var(--text-3)}
+  .sync-stats{font-size:var(--fs-11);color:var(--text-3);min-height:16px}
+  .sync-stats b{color:var(--text);font-weight:500}
+  .sync-list{display:grid;gap:2px;min-height:140px;max-height:260px;overflow:auto;
+          border:1px solid var(--line);border-radius:var(--r-8);background:var(--surface-2);padding:4px}
+  .sync-empty{padding:24px 12px;text-align:center;color:var(--text-3);font-size:var(--fs-12)}
+  .sync-row{display:grid;grid-template-columns:70px minmax(0,1fr) 72px;gap:8px;align-items:center;
+          min-height:26px;padding:0 6px;border-radius:var(--r-4)}
+  .sync-row:hover{background:var(--surface-3)}
+  .sync-row .st{font-size:10px;text-align:center;padding:1px 5px;border-radius:var(--r-4);
+          border:1px solid var(--line);color:var(--text-3)}
+  .sync-row .st.new{color:var(--accent);border-color:var(--accent-line);background:var(--accent-soft)}
+  .sync-row .st.update{color:var(--warn);border-color:var(--warn);background:transparent}
+  .sync-row .st.conflict{color:var(--danger);border-color:var(--danger);background:transparent}
+  .sync-row .st.same{color:var(--text-3)}
+  .sync-row .st.mkdir{color:var(--text-2)}
+  .sync-row .rel{font-family:var(--mono);font-size:var(--fs-11);color:var(--text);
+          overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sync-row .sz{font-family:var(--mono);font-size:var(--fs-11);color:var(--text-3);text-align:right}
+  .sync-progress{display:grid;grid-template-columns:minmax(0,1fr) 52px;gap:8px;align-items:center}
+  .sync-progress[hidden]{display:none}
+  .sync-progress .bar{height:4px;background:var(--surface-3);border-radius:2px;overflow:hidden}
+  .sync-progress .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .12s linear}
+  .sync-progress span{font-family:var(--mono);font-size:var(--fs-11);color:var(--text-3);text-align:right}
   .fwd-list{display:grid;gap:6px}
   .fwd-list:empty{display:none}
   .fwd-empty{padding:18px 10px;border:1px dashed var(--line);border-radius:var(--r-8);
@@ -1187,7 +1233,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
         <div class="gutter-v" id="gutter-split" title="拖动调整终端与文件面板比例"><svg class="rail-arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 4l-4 4 4 4"/></svg></div>
         <article class="pane files">
           <div class="pane-head"><span class="label"><b>文件</b> · 远端与本机 <span id="files-mode">未连接</span></span><span class="path" id="files-path">—</span>
-            <span class="right"><button class="icon-btn" id="btn-remote-fav" type="button" disabled aria-haspopup="menu" aria-pressed="false" title="书签与最近目录" aria-label="书签与最近目录"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.8l2.5 5.1 5.6.8-4.1 4 .9 5.6-4.9-2.6-4.9 2.6.9-5.6-4.1-4 5.6-.8z"/></svg></button><button class="icon-btn" id="btn-files-fold" type="button" title="收起文件面板" aria-label="收起文件面板"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><button class="icon-btn" id="btn-files-refresh" type="button" title="刷新远端列表" aria-label="刷新远端列表"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v6h-6"/></svg></button></span></div>
+            <span class="right"><button class="icon-btn" id="btn-files-sync" type="button" disabled title="同步当前左右目录（先比较，再动手）" aria-label="同步目录"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h12l-3-3M20 16H8l3 3"/></svg></button><button class="icon-btn" id="btn-remote-fav" type="button" disabled aria-haspopup="menu" aria-pressed="false" title="书签与最近目录" aria-label="书签与最近目录"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.8l2.5 5.1 5.6.8-4.1 4 .9 5.6-4.9-2.6-4.9 2.6.9-5.6-4.1-4 5.6-.8z"/></svg></button><button class="icon-btn" id="btn-files-fold" type="button" title="收起文件面板" aria-label="收起文件面板"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><button class="icon-btn" id="btn-files-refresh" type="button" title="刷新远端列表" aria-label="刷新远端列表"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v6h-6"/></svg></button></span></div>
           <div class="fp" id="fp">
             <div class="fp-block" data-side="remote">
               <div class="fp-bar">
@@ -1439,6 +1485,40 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
       <footer>
         <button class="btn" id="chmod-cancel">取消</button>
         <button class="btn primary" id="chmod-apply">应用</button>
+      </footer>
+    </div>
+  </div>
+
+  <div class="modal" id="sync-modal">
+    <div class="sheet sync">
+      <header>同步目录 <span class="sub" id="sync-sub">先比较，再动手</span></header>
+      <div class="body">
+        <div class="sync-dir" id="sync-dir" role="group" aria-label="同步方向">
+          <button type="button" data-dir="up" aria-pressed="true"><b>本地 → 远端</b><span>把本地新增和较新的文件传上去</span></button>
+          <button type="button" data-dir="down" aria-pressed="false"><b>远端 → 本地</b><span>把远端新增和较新的文件拉下来</span></button>
+        </div>
+        <div class="sync-paths">
+          <div><span class="k">本地</span><code id="sync-local-path">—</code></div>
+          <div><span class="k">远端</span><code id="sync-remote-path">—</code></div>
+        </div>
+        <label class="sync-opt">
+          <input type="checkbox" id="sync-overwrite">
+          <span><b>覆盖目标端较新的文件</b><small>默认跳过并标成冲突；勾上才按源端覆盖</small></span>
+        </label>
+        <div class="sync-stats" id="sync-stats">点「比较」列出会新增 / 更新 / 冲突的项，不会先动文件。</div>
+        <div class="sync-list" id="sync-list">
+          <div class="sync-empty">还没有比较结果</div>
+        </div>
+        <div class="sync-progress" id="sync-progress" hidden>
+          <div class="bar"><i id="sync-bar"></i></div>
+          <span id="sync-pct">0 / 0</span>
+        </div>
+      </div>
+      <footer>
+        <button class="btn" id="sync-close" type="button">关闭</button>
+        <button class="btn" id="sync-cancel" type="button" hidden>停止</button>
+        <button class="btn" id="sync-scan" type="button">比较</button>
+        <button class="btn primary" id="sync-start" type="button" disabled>开始同步</button>
       </footer>
     </div>
   </div>

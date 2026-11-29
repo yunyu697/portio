@@ -4607,6 +4607,8 @@ function addRecentRemote(path) {
 
 function syncBookmarkButton() {
   const btn = document.getElementById("btn-remote-fav");
+  const sb = document.getElementById("btn-files-sync");
+  if (sb) sb.disabled = sessionId === null;
   if (!btn) return;
   const key = bookmarkSiteKey();
   const can = sessionId !== null && !!key;
@@ -4621,8 +4623,208 @@ function syncBookmarkButton() {
     : "连接后才能收藏远端目录";
 }
 
-function toggleBookmark(path) {
-  const key = bookmarkSiteKey();
+const syncModal = document.getElementById("sync-modal");
+const syncDirEl = document.getElementById("sync-dir");
+const syncLocalPathEl = document.getElementById("sync-local-path");
+const syncRemotePathEl = document.getElementById("sync-remote-path");
+const syncStatsEl = document.getElementById("sync-stats");
+const syncListEl = document.getElementById("sync-list");
+const syncOverwriteEl = document.getElementById("sync-overwrite");
+const syncStartEl = document.getElementById("sync-start");
+const syncScanEl = document.getElementById("sync-scan");
+const syncCloseEl = document.getElementById("sync-close");
+const syncCancelEl = document.getElementById("sync-cancel");
+const syncProgressEl = document.getElementById("sync-progress");
+const syncBarEl = document.getElementById("sync-bar");
+const syncPctEl = document.getElementById("sync-pct");
+const syncSubEl = document.getElementById("sync-sub");
+const syncState = { dir: "up", plan: null, scanning: false, running: false };
+
+const SYNC_STATUS = {
+  new: "新增",
+  update: "更新",
+  overwrite: "覆盖",
+  conflict: "冲突",
+  same: "一致",
+  mkdir: "建目录",
+  "type-conflict": "类型冲突",
+};
+
+function syncDirectionName(dir = syncState.dir) {
+  return dir === "down" ? "远端 → 本地" : "本地 → 远端";
+}
+
+function syncEsc(value) {
+  return String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+}
+
+function syncFilesButton() {
+  const btn = document.getElementById("btn-files-sync");
+  if (!btn) return;
+  btn.disabled = sessionId === null;
+  btn.title = sessionId === null ? "连接后才能同步目录" : "同步当前左右目录（先比较，再动手）";
+}
+
+function syncPaintPaths() {
+  syncLocalPathEl.textContent = localPath || "—";
+  syncRemotePathEl.textContent = sessionId === null ? "—" : remotePath || "—";
+}
+
+function syncResetList(message = "点「比较」列出会新增 / 更新 / 冲突的项，不会先动文件。") {
+  syncState.plan = null;
+  syncStatsEl.textContent = message;
+  syncListEl.innerHTML = `<div class="sync-empty">${message}</div>`;
+  syncStartEl.disabled = true;
+}
+
+function syncPaintPlan(plan) {
+  syncState.plan = plan;
+  const actions = plan.copy_files + plan.mkdirs;
+  const bits = [`${actions} 个动作`, `${fmtSize(plan.copy_bytes)}`];
+  if (plan.mkdirs) bits.push(`${plan.mkdirs} 个目录`);
+  if (plan.conflicts) bits.push(`${plan.conflicts} 个冲突${plan.overwrite ? "" : "（已跳过）"}`);
+  if (plan.same) bits.push(`${plan.same} 个一致`);
+  syncStatsEl.innerHTML = bits
+    .map((s, i) => (i === 0 ? `<b>${s}</b>` : s))
+    .join(" · ");
+  syncSubEl.textContent = `${syncDirectionName(plan.direction)} · ${actions} 个动作`;
+  syncStartEl.disabled = actions === 0;
+  const rows = plan.entries.filter((e) => e.status !== "same").slice(0, 240);
+  if (!rows.length) {
+    syncListEl.innerHTML = `<div class="sync-empty">两边一致，没有要动的文件${plan.conflicts ? "" : "或目录"}</div>`;
+    return;
+  }
+  syncListEl.innerHTML = rows
+    .map((e) => {
+      const st = SYNC_STATUS[e.status] || e.status;
+      const rel = e.rel + (e.is_dir ? "/" : "");
+      const size = e.is_dir ? "—" : fmtSize(e.size);
+      const title = e.is_dir ? rel : `${rel} · ${size}`;
+      return `<div class="sync-row" title="${syncEsc(title)}"><span class="st ${syncEsc(e.status)}">${syncEsc(st)}</span><span class="rel">${syncEsc(rel)}</span><span class="sz">${syncEsc(size)}</span></div>`;
+    })
+    .join("");
+}
+
+async function syncScan() {
+  if (sessionId === null) return toast("先连一台主机，才能比较目录");
+  if (syncState.scanning || syncState.running) return;
+  if (!hasBackend()) return toast("浏览器预览没有真实目录可比较");
+  syncState.scanning = true;
+  syncScanEl.disabled = true;
+  syncStartEl.disabled = true;
+  syncStatsEl.textContent = "正在比较两边目录…";
+  try {
+    const r = await invokeResult("sync_scan", {
+      id: sessionId,
+      direction: syncState.dir,
+      local_root: localPath,
+      remote_root: remotePath,
+      overwrite: syncOverwriteEl.checked,
+    });
+    if (!r.ok) {
+      syncStatsEl.textContent = "比较失败";
+      toast(explainError("sync_scan", r.err));
+      return;
+    }
+    syncPaintPlan(r.val);
+  } finally {
+    syncState.scanning = false;
+    syncScanEl.disabled = false;
+  }
+}
+
+async function openSync() {
+  if (sessionId === null) return toast("先连一台主机，才能同步目录");
+  if (!localPath || !remotePath) return toast("两边目录都加载完再同步");
+  syncPaintPaths();
+  syncResetList();
+  syncProgressEl.hidden = true;
+  syncCancelEl.hidden = true;
+  syncModal.classList.add("open");
+  await syncScan();
+}
+
+function closeSync() {
+  if (syncState.running) return toast("同步还在跑，先点「停止」");
+  syncModal.classList.remove("open");
+}
+
+async function syncRun() {
+  if (sessionId === null) return toast("先连一台主机");
+  if (syncState.running || syncState.scanning) return;
+  if (!syncState.plan || syncState.plan.copy_files + syncState.plan.mkdirs === 0) {
+    return toast("没有要同步的动作");
+  }
+  if (!hasBackend()) return toast("浏览器预览没有真实传输");
+  syncState.running = true;
+  syncScanEl.disabled = true;
+  syncStartEl.disabled = true;
+  syncCancelEl.hidden = false;
+  syncProgressEl.hidden = false;
+  syncBarEl.style.width = "0%";
+  syncPctEl.textContent = "0 / 0";
+  const r = await invokeResult("sync_apply", {
+    id: sessionId,
+    direction: syncState.dir,
+    local_root: localPath,
+    remote_root: remotePath,
+    overwrite: syncOverwriteEl.checked,
+  });
+  syncState.running = false;
+  syncCancelEl.hidden = true;
+  syncScanEl.disabled = false;
+  if (!r.ok) {
+    toast(explainError("sync_apply", r.err));
+    syncProgressEl.hidden = true;
+    return;
+  }
+  const res = r.val;
+  toast(
+    `同步完成：${res.copied} 个文件${res.dirs ? `、${res.dirs} 个目录` : ""}，${fmtSize(res.bytes)}`,
+  );
+  syncProgressEl.hidden = true;
+  await loadRemote(remotePath);
+  await loadLocal(localPath);
+  await syncScan();
+}
+
+function syncProgressPaint(p) {
+  if (!syncState.running) return;
+  const pct = p.total ? Math.min(100, Math.round((p.done / p.total) * 100)) : 0;
+  syncBarEl.style.width = `${pct}%`;
+  syncPctEl.textContent = `${p.done} / ${p.total}`;
+}
+
+if (syncDirEl) {
+  syncDirEl.addEventListener("click", (ev) => {
+    const btn = ev.target.closest("button[data-dir]");
+    if (!btn || syncState.running) return;
+    syncState.dir = btn.dataset.dir;
+    for (const b of syncDirEl.querySelectorAll("button[data-dir]")) {
+      b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+    }
+    syncSubEl.textContent = syncDirectionName();
+    syncResetList(`方向已切到「${syncDirectionName()}」，点「比较」`);
+  });
+}
+document.getElementById("btn-files-sync").addEventListener("click", openSync);
+syncFilesButton();
+syncScanEl.addEventListener("click", syncScan);
+syncStartEl.addEventListener("click", syncRun);
+syncCloseEl.addEventListener("click", closeSync);
+syncCancelEl.addEventListener("click", async () => {
+  if (!syncState.running) return;
+  await invokeResult("sync_cancel", { id: sessionId });
+  toast("已请求停止；当前文件传完后停");
+});
+syncOverwriteEl.addEventListener("change", () => {
+  if (syncState.plan && !syncState.running) syncScan();
+});
+syncModal.addEventListener("click", (ev) => {
+  if (ev.target === syncModal) closeSync();
+});
+
+function toggleBookmark(path) {  const key = bookmarkSiteKey();
   if (!key) {
     toast("先连接一台主机，再收藏目录");
     return;
@@ -5658,6 +5860,7 @@ bindDrops();
 
 if (window.__TAURI__?.event) {
   window.__TAURI__.event.listen("transfer", (e) => updateTransfer(e.payload));
+  window.__TAURI__.event.listen("sync-progress", (e) => syncProgressPaint(e.payload));
 }
 
 // 截图用：无头页没有后端，传输队列一直是空的（0 条 + 一句提示）。#transfer-demo 塞三行
@@ -6686,6 +6889,104 @@ if (location.hash === "#preview-test") {
       ? `PREVIEW-SELFTEST-FAIL ${JSON.stringify(fails)} ${JSON.stringify(seen)}`
       : `PREVIEW-SELFTEST-OK ${JSON.stringify(seen)}`;
   })();
+}
+
+// 带 #sync-test 核同步计划面板：先比后动、冲突默认不勾、切方向清空旧结果。
+if (location.hash === "#sync-test") {
+  (async () => {
+    const fails = [];
+    const ok = (cond, msg) => { if (!cond) fails.push(msg); };
+    const prev = { sid: sessionId, fake: fakeInvoke, lp: localPath, rp: remotePath };
+    const seen = {};
+    try {
+      sessionId = 1;
+      localPath = "C:\\tmp\\portio";
+      remotePath = "/srv/portio";
+      fakeInvoke = async (cmd, args) => {
+        if (cmd !== "sync_scan") return null;
+        seen.args = args;
+        return {
+          direction: args.direction,
+          local_root: args.local_root,
+          remote_root: args.remote_root,
+          entries: [
+            { rel: "app.conf", is_dir: false, size: 2048, src_modified: 200, dst_modified: 100, dst_size: 1024, status: "update" },
+            { rel: "new.log", is_dir: false, size: 512, src_modified: 300, dst_modified: null, dst_size: null, status: "new" },
+            { rel: "old.conf", is_dir: false, size: 900, src_modified: 100, dst_modified: 500, dst_size: 900, status: "conflict" },
+            { rel: "logs", is_dir: true, size: 0, src_modified: 100, dst_modified: null, dst_size: null, status: "mkdir" },
+            { rel: "same.txt", is_dir: false, size: 10, src_modified: 100, dst_modified: 100, dst_size: 10, status: "same" },
+          ],
+          copy_files: 2,
+          copy_bytes: 2560,
+          mkdirs: 1,
+          conflicts: 1,
+          same: 1,
+          overwrite: false,
+        };
+      };
+      await openSync();
+      ok(syncModal.classList.contains("open"), "同步面板应打开");
+      ok(seen.args && seen.args.local_root === localPath, "比较应带当前本地目录");
+      ok(seen.args && seen.args.remote_root === remotePath, "比较应带当前远端目录");
+      ok(seen.args && seen.args.direction === "up", "默认方向应为本地到远端");
+      ok(syncListEl.querySelectorAll(".sync-row").length === 4, `列表应列 4 条动作（一致项不列）：${syncListEl.querySelectorAll(".sync-row").length}`);
+      ok(syncStatsEl.textContent.includes("3 个动作"), `统计应写 3 个动作：${syncStatsEl.textContent}`);
+      ok(syncStatsEl.textContent.includes("1 个冲突"), "统计应把冲突单独列出来");
+      ok(syncStartEl.disabled === false, "有计划时开始按钮应可点");
+      const row = [...syncListEl.querySelectorAll(".sync-row")].find((r) => r.textContent.includes("old.conf"));
+      ok(row && row.querySelector(".st").textContent === "冲突", "目标端较新的文件应标冲突");
+      const down = syncDirEl.querySelector('button[data-dir="down"]');
+      down.click();
+      ok(syncState.dir === "down", "点方向按钮应切到远端到本地");
+      ok(syncStartEl.disabled === true, "切方向后旧计划应清空，开始按钮禁用");
+      ok(syncStatsEl.textContent.includes("方向已切到"), "切方向后应提示重新比较");
+      seen.ui = "ok";
+      closeSync();
+      ok(!syncModal.classList.contains("open"), "关闭应收起同步面板");
+    } catch (err) {
+      fails.push(`核同步面板时抛了异常：${err && err.message ? err.message : err}`);
+    } finally {
+      closeSync();
+      sessionId = prev.sid;
+      fakeInvoke = prev.fake;
+      localPath = prev.lp;
+      remotePath = prev.rp;
+    }
+    document.title = fails.length
+      ? `SYNC-SELFTEST-FAIL ${JSON.stringify(fails)} ${JSON.stringify(seen)}`
+      : `SYNC-SELFTEST-OK ${JSON.stringify(seen)}`;
+  })();
+}
+
+// 带 #sync-demo / #sync-demo-light 摆同步面板定格，供截图核对。
+if (location.hash.startsWith("#sync-demo")) {
+  applyTheme(location.hash === "#sync-demo-light" ? "light" : "dark");
+  sessionId = 1;
+  localPath = "C:\\Users\\Tyler\\Deploy";
+  remotePath = "/srv/app";
+  fakeInvoke = async (cmd) =>
+    cmd === "sync_scan"
+      ? {
+          direction: "up",
+          local_root: localPath,
+          remote_root: remotePath,
+          entries: [
+            { rel: "app.conf", is_dir: false, size: 4096, src_modified: 200, dst_modified: 100, dst_size: 2048, status: "update" },
+            { rel: "dist/app.js", is_dir: false, size: 812345, src_modified: 300, dst_modified: null, dst_size: null, status: "new" },
+            { rel: "dist/index.html", is_dir: false, size: 10240, src_modified: 310, dst_modified: null, dst_size: null, status: "new" },
+            { rel: "logs", is_dir: true, size: 0, src_modified: 100, dst_modified: null, dst_size: null, status: "mkdir" },
+            { rel: "logs/app.log", is_dir: false, size: 92000, src_modified: 90, dst_modified: 900, dst_size: 92000, status: "conflict" },
+            { rel: "README.md", is_dir: false, size: 1200, src_modified: 100, dst_modified: 100, dst_size: 1200, status: "same" },
+          ],
+          copy_files: 3,
+          copy_bytes: 823041,
+          mkdirs: 1,
+          conflicts: 1,
+          same: 1,
+          overwrite: false,
+        }
+      : null;
+  openSync();
 }
 
 // 带 #preview-demo / #preview-demo-light 摆一个只读预览定格，供截图核对。

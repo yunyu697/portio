@@ -3,7 +3,7 @@
 //! 这里是 `app` 层唯一的"业务编排"位置：取配置路径、写 known_hosts、把协议层的事件
 //! 翻译成前端事件。协议细节一律在 `portio-ssh` 里，不在这里重复。
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -929,11 +929,16 @@ pub fn sftp_cancel(reg: State<'_, Registry>, id: u32) {
     cancel_of(&reg, id).store(true, Ordering::Relaxed);
 }
 
-/// 探一下目录里到底有多少东西、总共多大（远端），用来给递归下载算总量。
-async fn remote_tree(
-    files: &Files,
-    root: &str,
-) -> Result<Vec<(String, String, u64, bool)>, String> {
+/// 远端目录整棵扫一遍：给递归下载和同步比较共用，保留修改时间。
+struct RemoteNode {
+    path: String,
+    rel: String,
+    size: u64,
+    modified: i64,
+    is_dir: bool,
+}
+
+async fn remote_tree(files: &Files, root: &str) -> Result<Vec<RemoteNode>, String> {
     let mut out = Vec::new();
     let mut stack = vec![(root.to_string(), String::new())];
     while let Some((dir, rel)) = stack.pop() {
@@ -955,7 +960,13 @@ async fn remote_tree(
             if e.is_dir {
                 stack.push((e.path.clone(), child_rel.clone()));
             }
-            out.push((e.path.clone(), child_rel, e.size, e.is_dir));
+            out.push(RemoteNode {
+                path: e.path,
+                rel: child_rel,
+                size: e.size,
+                modified: e.modified,
+                is_dir: e.is_dir,
+            });
         }
     }
     Ok(out)
@@ -1087,7 +1098,7 @@ pub async fn sftp_download_dir(
     let guard = handle.lock().await;
     let rate = rate_of(&reg, id)?;
     let tree = remote_tree(&guard, &remote).await?;
-    let total: u64 = tree.iter().filter(|e| !e.3).map(|e| e.2).sum();
+    let total: u64 = tree.iter().filter(|e| !e.is_dir).map(|e| e.size).sum();
     let root_name = remote
         .trim_end_matches('/')
         .rsplit('/')
@@ -1097,9 +1108,9 @@ pub async fn sftp_download_dir(
         .to_string();
     let root_local = PathBuf::from(&local).join(&root_name);
     std::fs::create_dir_all(&root_local).map_err(|e| format!("建本地目录失败：{e}"))?;
-    for (_, rel, _, is_dir) in &tree {
-        if *is_dir {
-            let p = root_local.join(rel.replace('/', std::path::MAIN_SEPARATOR_STR));
+    for e in &tree {
+        if e.is_dir {
+            let p = root_local.join(e.rel.replace('/', std::path::MAIN_SEPARATOR_STR));
             std::fs::create_dir_all(&p).map_err(|e| format!("建本地目录失败：{e}"))?;
         }
     }
@@ -1109,19 +1120,20 @@ pub async fn sftp_download_dir(
     let mut done = 0u64;
     let mut last = 0u64;
     let mut sent = 0u64;
-    for (rpath, rel, size, is_dir) in &tree {
-        if *is_dir {
+    for e in &tree {
+        if e.is_dir {
             continue;
         }
         if cancel.load(Ordering::Relaxed) {
             return Err("已取消".into());
         }
-        let target = root_local.join(rel.replace('/', std::path::MAIN_SEPARATOR_STR));
+        let target = root_local.join(e.rel.replace('/', std::path::MAIN_SEPARATOR_STR));
         if let Some(parent) = target.parent() {
             std::fs::create_dir_all(parent).map_err(|e| format!("建本地目录失败：{e}"))?;
         }
+        let size = e.size;
         let mut cb = |d: u64, _t: u64| {
-            let shown = done + d.min(*size);
+            let shown = done + d.min(size);
             if shown - last >= 64 * 1024 || shown == total {
                 last = shown;
                 let _ = app.emit(
@@ -1137,11 +1149,13 @@ pub async fn sftp_download_dir(
             }
         };
         match &*guard {
-            Files::Sftp(sftp) => sftp.download(rpath, &target, &mut cb, Some(&rate)).await,
-            Files::Scp { session, .. } => session.scp_download(rpath, &target, &mut cb).await,
+            Files::Sftp(sftp) => sftp.download(&e.path, &target, &mut cb, Some(&rate)).await,
+            Files::Scp { session, .. } => {
+                session.scp_download(&e.path, &target, &mut cb).await
+            }
         }
         .map_err(|e| e.to_string())?;
-        done += *size;
+        done += size;
         sent += 1;
     }
     let _ = app.emit(
@@ -1155,6 +1169,456 @@ pub async fn sftp_download_dir(
         },
     );
     Ok(sent)
+}
+
+/// 同步比较用的一棵树：键是相对路径，值是文件类型 / 大小 / 修改时间。
+#[derive(Clone, Copy)]
+struct SyncNode {
+    is_dir: bool,
+    size: u64,
+    modified: i64,
+}
+
+#[derive(Serialize)]
+pub struct SyncEntry {
+    rel: String,
+    is_dir: bool,
+    size: u64,
+    src_modified: i64,
+    dst_modified: Option<i64>,
+    dst_size: Option<u64>,
+    status: String,
+}
+
+#[derive(Serialize)]
+pub struct SyncPlan {
+    direction: String,
+    local_root: String,
+    remote_root: String,
+    entries: Vec<SyncEntry>,
+    copy_files: u64,
+    copy_bytes: u64,
+    mkdirs: u64,
+    conflicts: u64,
+    same: u64,
+    overwrite: bool,
+}
+
+#[derive(Serialize)]
+pub struct SyncResult {
+    copied: u64,
+    dirs: u64,
+    bytes: u64,
+    skipped_conflicts: u64,
+}
+
+#[derive(Serialize, Clone)]
+struct SyncProgress {
+    id: u32,
+    done: u64,
+    total: u64,
+    bytes: u64,
+    total_bytes: u64,
+    name: String,
+}
+
+fn local_scan(root: &std::path::Path) -> Result<BTreeMap<String, SyncNode>, String> {
+    if !root.is_dir() {
+        return Err(format!("不是目录：{}", root.display()));
+    }
+    let mut out = BTreeMap::new();
+    let mut stack = vec![(root.to_path_buf(), String::new())];
+    while let Some((dir, rel)) = stack.pop() {
+        let rd = std::fs::read_dir(&dir)
+            .map_err(|e| format!("读本地目录失败 {}：{e}", dir.display()))?;
+        for ent in rd.flatten() {
+            let ft = match ent.file_type() {
+                Ok(t) => t,
+                Err(_) => continue,
+            };
+            // 软链接不跟：跟进去可能绕圈，也可能把目录外的文件带进同步范围。
+            if ft.is_symlink() {
+                continue;
+            }
+            let name = ent.file_name().to_string_lossy().to_string();
+            let child = if rel.is_empty() {
+                name
+            } else {
+                format!("{rel}/{name}")
+            };
+            let meta = match ent.metadata() {
+                Ok(m) => m,
+                Err(_) => continue,
+            };
+            let modified = meta
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                .map(|d| d.as_secs() as i64)
+                .unwrap_or(0);
+            if ft.is_dir() {
+                out.insert(
+                    child.clone(),
+                    SyncNode { is_dir: true, size: 0, modified },
+                );
+                stack.push((ent.path(), child));
+            } else {
+                out.insert(
+                    child,
+                    SyncNode { is_dir: false, size: meta.len(), modified },
+                );
+            }
+        }
+    }
+    Ok(out)
+}
+
+fn remote_join(root: &str, rel: &str) -> String {
+    let base = root.trim_end_matches('/');
+    if base.is_empty() {
+        format!("/{rel}")
+    } else {
+        format!("{base}/{rel}")
+    }
+}
+
+fn remote_parent(path: &str) -> String {
+    match path.rfind('/') {
+        Some(0) => "/".into(),
+        Some(i) => path[..i].to_string(),
+        None => ".".into(),
+    }
+}
+
+async fn remote_mkdir(files: &Files, path: &str) -> Result<(), String> {
+    match files {
+        Files::Sftp(sftp) => sftp.mkdir(path).await.map_err(|e| e.to_string()),
+        Files::Scp { session, .. } => {
+            session.scp_mkdir(path).await.map_err(|e| e.to_string())
+        }
+    }
+}
+
+fn build_sync_plan(
+    direction: &str,
+    local_root: &str,
+    remote_root: &str,
+    local: BTreeMap<String, SyncNode>,
+    remote: BTreeMap<String, SyncNode>,
+    overwrite: bool,
+) -> SyncPlan {
+    let (src, dst) = if direction == "down" {
+        (remote, local)
+    } else {
+        (local, remote)
+    };
+    let mut entries = Vec::with_capacity(src.len());
+    let mut copy_files = 0u64;
+    let mut copy_bytes = 0u64;
+    let mut mkdirs = 0u64;
+    let mut conflicts = 0u64;
+    let mut same = 0u64;
+
+    for (rel, s) in src {
+        let d = dst.get(&rel);
+        let (status, dst_size, dst_modified) = match d {
+            None if s.is_dir => {
+                mkdirs += 1;
+                ("mkdir".to_string(), None, None)
+            }
+            None => {
+                copy_files += 1;
+                copy_bytes += s.size;
+                ("new".to_string(), None, None)
+            }
+            Some(d) if s.is_dir => {
+                if d.is_dir {
+                    same += 1;
+                    ("same".to_string(), Some(d.size), Some(d.modified))
+                } else {
+                    conflicts += 1;
+                    ("type-conflict".to_string(), Some(d.size), Some(d.modified))
+                }
+            }
+            Some(d) => {
+                if d.is_dir {
+                    conflicts += 1;
+                    ("type-conflict".to_string(), Some(d.size), Some(d.modified))
+                } else if s.size == d.size && (s.modified - d.modified).abs() <= 2 {
+                    same += 1;
+                    ("same".to_string(), Some(d.size), Some(d.modified))
+                } else if d.modified > s.modified + 2 {
+                    if overwrite {
+                        copy_files += 1;
+                        copy_bytes += s.size;
+                        ("overwrite".to_string(), Some(d.size), Some(d.modified))
+                    } else {
+                        conflicts += 1;
+                        ("conflict".to_string(), Some(d.size), Some(d.modified))
+                    }
+                } else {
+                    copy_files += 1;
+                    copy_bytes += s.size;
+                    ("update".to_string(), Some(d.size), Some(d.modified))
+                }
+            }
+        };
+        entries.push(SyncEntry {
+            rel,
+            is_dir: s.is_dir,
+            size: s.size,
+            src_modified: s.modified,
+            dst_modified,
+            dst_size,
+            status,
+        });
+    }
+    SyncPlan {
+        direction: direction.to_string(),
+        local_root: local_root.to_string(),
+        remote_root: remote_root.to_string(),
+        entries,
+        copy_files,
+        copy_bytes,
+        mkdirs,
+        conflicts,
+        same,
+        overwrite,
+    }
+}
+
+/// 比一遍当前左右栏目录，只出计划，不动文件。`direction=up` 是本地 → 远端，`down` 反之。
+#[tauri::command]
+pub async fn sync_scan(
+    reg: State<'_, Registry>,
+    id: u32,
+    direction: String,
+    local_root: String,
+    remote_root: String,
+    overwrite: Option<bool>,
+) -> Result<SyncPlan, String> {
+    if direction != "up" && direction != "down" {
+        return Err(format!("未知同步方向：{direction}"));
+    }
+    let local = local_scan(std::path::Path::new(&local_root))?;
+    let handle = files_of(&reg, id)?;
+    let guard = handle.lock().await;
+    let tree = remote_tree(&guard, &remote_root).await?;
+    let mut remote = BTreeMap::new();
+    for e in tree {
+        remote.insert(
+            e.rel,
+            SyncNode { is_dir: e.is_dir, size: e.size, modified: e.modified },
+        );
+    }
+    Ok(build_sync_plan(
+        &direction,
+        &local_root,
+        &remote_root,
+        local,
+        remote,
+        overwrite.unwrap_or(false),
+    ))
+}
+
+/// 让正在跑的同步在当前文件传完后停下。
+#[tauri::command]
+pub fn sync_cancel(reg: State<'_, Registry>, id: u32) -> Result<(), String> {
+    cancel_of(&reg, id).store(true, Ordering::Relaxed);
+    Ok(())
+}
+
+/// 执行同步。前后各扫一次，真正拷的是运行那一刻的计划；
+/// 目标端比源端新的文件默认不碰，除非用户勾了覆盖。
+#[tauri::command]
+pub async fn sync_apply(
+    app: AppHandle,
+    reg: State<'_, Registry>,
+    id: u32,
+    direction: String,
+    local_root: String,
+    remote_root: String,
+    overwrite: Option<bool>,
+) -> Result<SyncResult, String> {
+    if direction != "up" && direction != "down" {
+        return Err(format!("未知同步方向：{direction}"));
+    }
+    let overwrite = overwrite.unwrap_or(false);
+    let local = local_scan(std::path::Path::new(&local_root))?;
+    let cancel = cancel_of(&reg, id);
+    cancel.store(false, Ordering::Relaxed);
+    let handle = files_of(&reg, id)?;
+    let guard = handle.lock().await;
+    let rate = rate_of(&reg, id)?;
+    let tree = remote_tree(&guard, &remote_root).await?;
+    let mut remote = BTreeMap::new();
+    for e in tree {
+        remote.insert(
+            e.rel,
+            SyncNode { is_dir: e.is_dir, size: e.size, modified: e.modified },
+        );
+    }
+    let plan = build_sync_plan(
+        &direction,
+        &local_root,
+        &remote_root,
+        local,
+        remote,
+        overwrite,
+    );
+    let mut actions: Vec<&SyncEntry> = plan
+        .entries
+        .iter()
+        .filter(|e| matches!(e.status.as_str(), "new" | "update" | "overwrite" | "mkdir"))
+        .collect();
+    // 目录按层级浅的先建；文件顺序不敏感，保持扫描顺序。
+    actions.sort_by_key(|e| e.rel.matches('/').count());
+    let total = actions.len() as u64;
+    let total_bytes = plan.copy_bytes;
+    if total == 0 {
+        return Ok(SyncResult {
+            copied: 0,
+            dirs: 0,
+            bytes: 0,
+            skipped_conflicts: plan.conflicts,
+        });
+    }
+
+    if direction == "up" {
+        let _ = remote_mkdir(&guard, remote_root.trim_end_matches('/')).await;
+    }
+    let mut copied = 0u64;
+    let mut dirs = 0u64;
+    let mut bytes = 0u64;
+    for (idx, e) in actions.into_iter().enumerate() {
+        let done = idx as u64;
+        if cancel.load(Ordering::Relaxed) {
+            return Err("已取消".into());
+        }
+        let name = e.rel.clone();
+        let _ = app.emit(
+            "sync-progress",
+            SyncProgress {
+                id,
+                done,
+                total,
+                bytes,
+                total_bytes,
+                name: name.clone(),
+            },
+        );
+        if e.is_dir {
+            if direction == "up" {
+                remote_mkdir(&guard, &remote_join(&remote_root, &e.rel)).await?;
+            } else {
+                let p = local_root_path(&local_root, &e.rel);
+                std::fs::create_dir_all(&p)
+                    .map_err(|err| format!("建本地目录失败 {}：{err}", p.display()))?;
+            }
+            dirs += 1;
+        } else if direction == "up" {
+            let src = local_root_path(&local_root, &e.rel);
+            let target = remote_join(&remote_root, &e.rel);
+            let parent = remote_parent(&target);
+            let _ = remote_mkdir(&guard, &parent).await;
+            let size = e.size;
+            let base = bytes;
+            let mut last = bytes;
+            let mut cb = |d: u64, _t: u64| {
+                let shown = base + d.min(size);
+                if shown == total_bytes || shown.saturating_sub(last) >= 64 * 1024 {
+                    last = shown;
+                    let _ = app.emit(
+                        "sync-progress",
+                        SyncProgress {
+                            id,
+                            done,
+                            total,
+                            bytes: shown,
+                            total_bytes,
+                            name: name.clone(),
+                        },
+                    );
+                }
+            };
+            match &*guard {
+                Files::Sftp(sftp) => {
+                    sftp.upload(&src, &target, &mut cb, Some(&rate)).await
+                }
+                Files::Scp { session, .. } => {
+                    session.scp_upload(&src, &target, &mut cb).await
+                }
+            }
+            .map_err(|err| err.to_string())?;
+            bytes += e.size;
+            copied += 1;
+        } else {
+            let src = remote_join(&remote_root, &e.rel);
+            let target = local_root_path(&local_root, &e.rel);
+            if let Some(parent) = target.parent() {
+                std::fs::create_dir_all(parent)
+                    .map_err(|err| format!("建本地目录失败 {}：{err}", parent.display()))?;
+            }
+            let size = e.size;
+            let base = bytes;
+            let mut last = bytes;
+            let mut cb = |d: u64, _t: u64| {
+                let shown = base + d.min(size);
+                if shown == total_bytes || shown.saturating_sub(last) >= 64 * 1024 {
+                    last = shown;
+                    let _ = app.emit(
+                        "sync-progress",
+                        SyncProgress {
+                            id,
+                            done,
+                            total,
+                            bytes: shown,
+                            total_bytes,
+                            name: name.clone(),
+                        },
+                    );
+                }
+            };
+            match &*guard {
+                Files::Sftp(sftp) => {
+                    sftp.download(&src, &target, &mut cb, Some(&rate)).await
+                }
+                Files::Scp { session, .. } => {
+                    session.scp_download(&src, &target, &mut cb).await
+                }
+            }
+            .map_err(|err| err.to_string())?;
+            bytes += e.size;
+            copied += 1;
+        }
+        let _ = app.emit(
+            "sync-progress",
+            SyncProgress {
+                id,
+                done: idx as u64 + 1,
+                total,
+                bytes,
+                total_bytes,
+                name,
+            },
+        );
+    }
+    Ok(SyncResult {
+        copied,
+        dirs,
+        bytes,
+        skipped_conflicts: plan.conflicts,
+    })
+}
+
+fn local_root_path(root: &str, rel: &str) -> PathBuf {
+    let mut p = PathBuf::from(root);
+    for seg in rel.split('/') {
+        if !seg.is_empty() {
+            p.push(seg);
+        }
+    }
+    p
 }
 
 /// 远端文本文件的内容。编辑器打开它、改完再写回去，就是 WinSCP 那条"编辑即回传"的路。
@@ -1387,5 +1851,72 @@ mod tests {
         assert!(items[2].path.ends_with("会话记录 中文.txt"));
 
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    fn sniff(is_dir: bool, size: u64, modified: i64) -> SyncNode {
+        SyncNode { is_dir, size, modified }
+    }
+
+    /// 单向同步先比再动：只列新增/更新，目标端更新的文件默认进冲突，不静默盖。
+    #[test]
+    fn sync_plan_separates_new_update_and_conflict() {
+        let mut local = BTreeMap::new();
+        local.insert("same.conf".into(), sniff(false, 100, 100));
+        local.insert("new.conf".into(), sniff(false, 30, 120));
+        local.insert("older.conf".into(), sniff(false, 50, 90));
+        local.insert("newer.conf".into(), sniff(false, 40, 200));
+        local.insert("logs".into(), sniff(true, 0, 100));
+
+        let mut remote = BTreeMap::new();
+        remote.insert("same.conf".into(), sniff(false, 100, 100));
+        remote.insert("older.conf".into(), sniff(false, 50, 140));
+        remote.insert("newer.conf".into(), sniff(false, 40, 150));
+
+        let plan = build_sync_plan("up", "/l", "/r", local.clone(), remote.clone(), false);
+        assert_eq!(plan.copy_files, 2, "new.conf + newer.conf 要传");
+        assert_eq!(plan.mkdirs, 1, "logs 目录要先建");
+        assert_eq!(plan.conflicts, 1, "older.conf 目标端更新，默认跳过");
+        assert_eq!(plan.same, 1, "same.conf 两边一致");
+        assert_eq!(plan.copy_bytes, 70);
+        let st = |rel: &str| {
+            plan.entries
+                .iter()
+                .find(|e| e.rel == rel)
+                .map(|e| e.status.as_str())
+                .unwrap_or("missing")
+        };
+        assert_eq!(st("new.conf"), "new");
+        assert_eq!(st("newer.conf"), "update");
+        assert_eq!(st("older.conf"), "conflict");
+        assert_eq!(st("logs"), "mkdir");
+
+        // 勾了覆盖，冲突才进入要传的集合，状态单独标成 overwrite。
+        let plan = build_sync_plan("up", "/l", "/r", local.clone(), remote, true);
+        assert_eq!(plan.copy_files, 3);
+        assert_eq!(plan.conflicts, 0);
+        assert_eq!(plan.copy_bytes, 120);
+        assert_eq!(
+            plan.entries
+                .iter()
+                .find(|e| e.rel == "older.conf")
+                .unwrap()
+                .status,
+            "overwrite"
+        );
+    }
+
+    /// 方向反过来，源和目标就对调；远端目录的路径拼接要照顾根目录 `/`。
+    #[test]
+    fn sync_plan_down_swaps_source_and_remote_join_handles_root() {
+        let mut local = BTreeMap::new();
+        local.insert("a.txt".into(), sniff(false, 10, 50));
+        let mut remote = BTreeMap::new();
+        remote.insert("a.txt".into(), sniff(false, 20, 80));
+        let plan = build_sync_plan("down", "/l", "/r", local, remote, false);
+        assert_eq!(plan.copy_files, 1);
+        assert_eq!(plan.copy_bytes, 20);
+        assert_eq!(plan.entries[0].status, "update");
+        assert_eq!(remote_join("/", "a/b.txt"), "/a/b.txt");
+        assert_eq!(remote_join("/srv/app/", "a.txt"), "/srv/app/a.txt");
     }
 }
