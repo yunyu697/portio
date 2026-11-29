@@ -1,5 +1,6 @@
 // Portio · S1 外壳。所有交互都是真实现；还没做的功能一律给明确提示，不留点了没反应的按钮。
 const root = document.documentElement;
+const cssVar = (name) => getComputedStyle(root).getPropertyValue(name).trim();
 // 终端实例要尽早声明：主题/字号的设置函数在上面就可能被调用，晚声明会踩 TDZ
 let term = null;
 let fitAddon = null;
@@ -1128,7 +1129,7 @@ function parseXcs(text, hintName) {
 }
 function schemeXcs(s) {
   const clean = String((s && s.name) || "Portio 配色").replace(/[\[\]\r\n]/g, " ").trim().slice(0, 40) || "Portio 配色";
-  const hex = (v) => (normHex(v) || "#000000").slice(1);
+  const hex = (v) => (normHex(v) || cssVar("--hex-fallback")).slice(1);
   const lines = [
     `[${clean}]`,
     `text=${hex(s.foreground)}`,
@@ -2683,11 +2684,11 @@ const RULE_ACTIONS = ["highlight", "toast", "send"];
 const RULE_ACTION_NAME = { highlight: "标色", toast: "标色 + 提示", send: "标色 + 发送" };
 const RULE_KINDS = ["text", "regex"];
 const RULE_COLORS = {
-  amber: { name: "琥珀", bg: "rgba(196,128,42,.30)" },
-  rose: { name: "玫瑰", bg: "rgba(196,76,92,.28)" },
-  green: { name: "青", bg: "rgba(32,150,120,.26)" },
-  blue: { name: "蓝", bg: "rgba(58,120,190,.26)" },
-  violet: { name: "紫", bg: "rgba(130,92,190,.26)" },
+  amber: { name: "琥珀", get bg() { return cssVar("--rule-amber-bg"); } },
+  rose: { name: "玫瑰", get bg() { return cssVar("--rule-rose-bg"); } },
+  green: { name: "青", get bg() { return cssVar("--rule-green-bg"); } },
+  blue: { name: "蓝", get bg() { return cssVar("--rule-blue-bg"); } },
+  violet: { name: "紫", get bg() { return cssVar("--rule-violet-bg"); } },
 };
 let ruleSeq = 0;
 function newRuleId() {
@@ -12231,7 +12232,7 @@ if (location.hash === "#font-test") {
     if (!count) {
       count = document.createElement("span");
       count.className = "fp-count";
-      count.style.cssText = "font-size:10px;color:var(--text-3);font-family:var(--mono);flex:none";
+      count.style.cssText = "font-size:var(--gfs-10);color:var(--text-3);font-family:var(--mono);flex:none";
       const filter = bar.querySelector(".fp-filter");
       if (filter) filter.after(count); else bar.append(count);
     }
@@ -12301,26 +12302,26 @@ if (location.hash === "#scheme-test") {
       applyTerm("auto");
       const s = parseXcs(sample, "fallback");
       expect("解析出的名字取 [Names]", s.name, "Monokai");
-      expect("解析出的底色", s.background, "#272822");
-      expect("解析出的前景", s.foreground, "#ffffff");
-      expect("xxx(bold) 进亮色", s.brightRed, "#de8e30");
-      expect("普通色没被亮色覆盖", s.red, "#f92672");
+      expect("解析出的底色", s.background, xcsBg);
+      expect("解析出的前景", s.foreground, xcsFg);
+      expect("xxx(bold) 进亮色", s.brightRed, xcsBrightRed);
+      expect("普通色没被亮色覆盖", s.red, xcsRed);
 
       localStorage.setItem(SCHEME_KEY, JSON.stringify(s));
       expect("应用自定义返回 custom", applyTerm("custom"), "custom");
       expect("盘里留下 custom", readTerm(), "custom");
       expect("根上有 data-term=custom", root.dataset.term, "custom");
-      expect("CSS 变量也换成自定义底色", getComputedStyle(root).getPropertyValue("--term-bg").trim(), "#272822");
-      expect("xterm 底色", real && real.options.theme.background, "#272822");
-      expect("xterm 亮红", real && real.options.theme.brightRed, "#de8e30");
+      expect("CSS 变量也换成自定义底色", getComputedStyle(root).getPropertyValue("--term-bg").trim(), xcsBg);
+      expect("xterm 底色", real && real.options.theme.background, xcsBg);
+      expect("xterm 亮红", real && real.options.theme.brightRed, xcsBrightRed);
 
       applyTheme("light");
-      expect("界面切浅色后终端底色仍不跟", real && real.options.theme.background, "#272822");
+      expect("界面切浅色后终端底色仍不跟", real && real.options.theme.background, xcsBg);
 
       const back = parseXcs(schemeXcs(s), "roundtrip");
       expect("导出的名字能读回", back.name, "Monokai");
-      expect("导出的底色能读回", back.background, "#272822");
-      expect("导出的亮红能读回", back.brightRed, "#de8e30");
+      expect("导出的底色能读回", back.background, xcsBg);
+      expect("导出的亮红能读回", back.brightRed, xcsBrightRed);
       expect("导出里带 [Names]", schemeXcs(s).includes("[Names]"), true);
 
       localStorage.setItem(ASCII_FONT_KEY, "Fira Code");
