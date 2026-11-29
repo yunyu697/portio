@@ -3969,6 +3969,11 @@ function rowMenu(ev, it, side, el) {
       },
       { sep: true },
       { label: "重命名", run: () => renameRemote(it) },
+      {
+        label: many ? `权限 · 选中的 ${sel[side].size} 项` : "权限",
+        hint: "chmod",
+        run: () => openChmod(it, many),
+      },
       { label: "新建文件夹", run: () => newRemoteDir() },
       {
         label: many ? `删除选中的 ${sel[side].size} 项` : "删除",
@@ -3998,6 +4003,135 @@ function rowMenu(ev, it, side, el) {
       { label: "刷新列表", run: () => loadLocal(localPath) },
     ]);
   }
+}
+
+// ---------- 远端权限（chmod） ----------
+// 权限串只用来回显/预填；真正落盘的是 000–777 三位八进制。
+// 特殊位不在这个面板里改，后端也会按原值保留。
+const chmodModal = document.getElementById("chmod-modal");
+const chmodOctal = document.getElementById("chmod-octal");
+const chmodPreview = document.getElementById("chmod-preview");
+const chmodChecks = [...document.querySelectorAll("#chmod-grid input[data-bit]")];
+let chmodPaths = [];
+let chmodApplying = false;
+
+function modeFromPerm(perm, isDir) {
+  const s = String(perm || "");
+  if (!/^[d-][rwx-]{9}$/.test(s)) return isDir ? 0o755 : 0o644;
+  let mode = 0;
+  const bits = [0o400, 0o200, 0o100, 0o040, 0o020, 0o010, 0o004, 0o002, 0o001];
+  for (let i = 0; i < 9; i++) {
+    if (s[i + 1] !== "-") mode |= bits[i];
+  }
+  return mode;
+}
+
+function permFromMode(mode) {
+  const bits = [0o400, 0o200, 0o100, 0o040, 0o020, 0o010, 0o004, 0o002, 0o001];
+  const chars = ["r", "w", "x", "r", "w", "x", "r", "w", "x"];
+  return bits.map((b, i) => ((mode & b) !== 0 ? chars[i] : "-")).join("");
+}
+
+function chmodModeFromChecks() {
+  return chmodChecks.reduce(
+    (m, cb) => (cb.checked ? m | parseInt(cb.dataset.bit, 8) : m),
+    0,
+  );
+}
+
+// 从勾选矩阵写八进制/预览；fromOctal=true 时不回写输入框，避免打断用户输第三位。
+function paintChmod(mode, fromOctal = false) {
+  mode &= 0o777;
+  for (const cb of chmodChecks) cb.checked = (mode & parseInt(cb.dataset.bit, 8)) !== 0;
+  if (!fromOctal) chmodOctal.value = mode.toString(8).padStart(3, "0");
+  chmodPreview.textContent = permFromMode(mode);
+}
+
+function closeChmod() {
+  chmodModal.classList.remove("open");
+  chmodPaths = [];
+}
+
+function openChmod(it, many) {
+  if (sessionId === null) {
+    toast("先连接会话，再改远端权限");
+    return;
+  }
+  const paths = many ? [...sel.remote] : [it.path];
+  if (!paths.length) return;
+  chmodPaths = paths;
+  document.getElementById("chmod-target").textContent = many
+    ? `${paths.length} 项 · 统一设置`
+    : it.name;
+  const mode = modeFromPerm(it.perm, it.is_dir);
+  paintChmod(mode);
+  chmodModal.classList.add("open");
+  chmodOctal.focus();
+  chmodOctal.select();
+}
+
+async function applyChmod() {
+  if (chmodApplying || !chmodPaths.length) return;
+  if (sessionId === null) {
+    toast("会话已断开，权限没有写回");
+    closeChmod();
+    return;
+  }
+  const mode = chmodModeFromChecks();
+  const targetCount = chmodPaths.length;
+  const paths = chmodPaths.slice();
+  const btn = document.getElementById("chmod-apply");
+  chmodApplying = true;
+  btn.disabled = true;
+  btn.textContent = "应用…";
+  const r = await invokeResult("sftp_chmod", { id: sessionId, paths, mode });
+  chmodApplying = false;
+  btn.disabled = false;
+  btn.textContent = "应用";
+  if (!r.ok) {
+    toast(r.err ? explainError("sftp_chmod", r.err) : "当前页面没有后端，改不了远端权限");
+    return;
+  }
+  toast(`已改 ${r.val ?? targetCount} 项权限为 ${mode.toString(8).padStart(3, "0")}`);
+  closeChmod();
+  loadRemote(remotePath);
+}
+
+for (const cb of chmodChecks) {
+  cb.addEventListener("change", () => paintChmod(chmodModeFromChecks()));
+}
+chmodOctal.addEventListener("input", () => {
+  const clean = chmodOctal.value.replace(/[^0-7]/g, "").slice(0, 3);
+  if (clean !== chmodOctal.value) chmodOctal.value = clean;
+  paintChmod(clean ? parseInt(clean, 8) : 0, true);
+});
+document.getElementById("chmod-cancel").addEventListener("click", closeChmod);
+document.getElementById("chmod-apply").addEventListener("click", applyChmod);
+chmodModal.addEventListener("click", (ev) => {
+  if (ev.target === chmodModal) closeChmod();
+});
+chmodModal.addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape") {
+    ev.preventDefault();
+    closeChmod();
+  } else if (ev.key === "Enter" && ev.target.type !== "checkbox") {
+    ev.preventDefault();
+    applyChmod();
+  }
+});
+
+if (location.hash === "#chmod-demo" || location.hash === "#chmod-demo-light") {
+  sessionId = 1;
+  const item = {
+    path: "/srv/portio/release.sh",
+    name: "release.sh",
+    is_dir: false,
+    perm: "-rw-r--r--",
+  };
+  sel.remote.clear();
+  sel.remote.add(item.path);
+  openChmod(item, false);
+  if (location.hash === "#chmod-demo-light") applyTheme("light");
 }
 
 async function loadRemote(path) {
@@ -5192,6 +5326,94 @@ if (location.hash === "#files-test") {
     document.title = fails.length
       ? `FILES-SELFTEST-FAIL ${JSON.stringify(fails)} ${JSON.stringify(seen)}`
       : `FILES-SELFTEST-OK ${JSON.stringify(seen)}`;
+  })();
+}
+
+// 带 #chmod-test 核权限面板：权限串→八进制、勾选互推、输入八进制回显、批量提交。
+if (location.hash === "#chmod-test") {
+  (async () => {
+    const fails = [];
+    const ok = (cond, msg) => { if (!cond) fails.push(msg); };
+    const seen = {};
+    const prevSid = sessionId;
+    const prevFake = fakeInvoke;
+    const prevPath = remotePath;
+    const prevSel = new Set(sel.remote);
+    const calls = [];
+    try {
+      fakeInvoke = async (cmd, args) => {
+        if (cmd === "sftp_chmod") {
+          calls.push({ cmd, args });
+          return args.paths.length;
+        }
+        if (cmd === "sftp_list") return [];
+        throw new Error(`未预期的命令 ${cmd}`);
+      };
+      sessionId = 7;
+      remotePath = "/upload";
+      const file = { path: "/upload/a.txt", name: "a.txt", is_dir: false, perm: "-rw-r--r--" };
+      const dir = { path: "/upload/dir", name: "dir", is_dir: true, perm: "drwxr-xr-x" };
+
+      ok(modeFromPerm(file.perm, false) === 0o644, `0644 解析错：${modeFromPerm(file.perm, false)}`);
+      ok(modeFromPerm(dir.perm, true) === 0o755, `0755 解析错：${modeFromPerm(dir.perm, true)}`);
+      ok(modeFromPerm("—", false) === 0o644, "缺权限串时文件应回 0644");
+      ok(modeFromPerm("—", true) === 0o755, "缺权限串时目录应回 0755");
+      ok(permFromMode(0o755) === "rwxr-xr-x", `rwx 串回显错：${permFromMode(0o755)}`);
+
+      sel.remote.clear();
+      sel.remote.add(file.path);
+      rowMenu({ preventDefault() {}, clientX: 40, clientY: 40 }, file, "remote", remoteListEl);
+      const labels = [...ctxMenu.querySelectorAll(".ctx-item")].map((x) => x.textContent.trim());
+      ok(labels.some((x) => x.startsWith("权限")), `远端右键应有「权限」：${labels.join(" / ")}`);
+      hideCtx(false);
+
+      openChmod(file, false);
+      ok(chmodModal.classList.contains("open"), "单选打开时面板应显示");
+      ok(chmodOctal.value === "644", `单选应预填 644：${chmodOctal.value}`);
+      ok(chmodPreview.textContent === "rw-r--r--", `预览应是 rw-r--r--：${chmodPreview.textContent}`);
+
+      const ownerX = chmodChecks.find((cb) => cb.dataset.bit === "100");
+      ownerX.click();
+      ok(chmodOctal.value === "744", `勾上所有者执行应变 744：${chmodOctal.value}`);
+      ok(chmodPreview.textContent === "rwxr--r--", `预览应同步：${chmodPreview.textContent}`);
+
+      chmodOctal.value = "755";
+      chmodOctal.dispatchEvent(new Event("input", { bubbles: true }));
+      ok(chmodModeFromChecks() === 0o755, `八进制输入应反推勾选：${chmodModeFromChecks()}`);
+      ok(chmodPreview.textContent === "rwxr-xr-x", `八进制输入应刷新预览：${chmodPreview.textContent}`);
+
+      await applyChmod();
+      ok(calls.length === 1, `应提交一次 sftp_chmod：${calls.length}`);
+      ok(calls[0]?.args?.mode === 0o755, `提交模式应是 0755：${calls[0]?.args?.mode}`);
+      ok(calls[0]?.args?.paths?.length === 1, "单条路径应原样提交");
+      ok(!chmodModal.classList.contains("open"), "提交后面板应关闭");
+
+      sel.remote.clear();
+      sel.remote.add(file.path);
+      sel.remote.add(dir.path);
+      openChmod(dir, true);
+      ok(document.getElementById("chmod-target").textContent === "2 项 · 统一设置",
+        `多选标题错：${document.getElementById("chmod-target").textContent}`);
+      chmodOctal.value = "750";
+      chmodOctal.dispatchEvent(new Event("input", { bubbles: true }));
+      await applyChmod();
+      ok(calls.length === 2, `批量应再提交一次：${calls.length}`);
+      ok(calls[1]?.args?.paths?.length === 2, `批量应带两条路径：${calls[1]?.args?.paths?.length}`);
+      ok(calls[1]?.args?.mode === 0o750, `批量模式应是 0750：${calls[1]?.args?.mode}`);
+      seen.single = calls[0].args.mode;
+      seen.multi = calls[1].args.paths.length;
+    } catch (err) {
+      fails.push(`核权限面板时抛了异常：${err && err.message ? err.message : err}`);
+    } finally {
+      fakeInvoke = prevFake;
+      sessionId = prevSid;
+      remotePath = prevPath;
+      sel.remote = prevSel;
+      closeChmod();
+    }
+    document.title = fails.length
+      ? `CHMOD-SELFTEST-FAIL ${JSON.stringify(fails)} ${JSON.stringify(seen)}`
+      : `CHMOD-SELFTEST-OK ${JSON.stringify(seen)}`;
   })();
 }
 

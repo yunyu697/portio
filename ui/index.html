@@ -415,6 +415,31 @@
           width:var(--sp-1);height:var(--sp-2);border:solid var(--on-accent);
           border-width:0 1px 1px 0;transform:rotate(45deg)}
   .field .remember:hover{color:var(--text-2)}
+  /* 权限矩阵：表头 + 三行 rwx，列宽固定，勾选格整块可点 */
+  .chmod-grid{display:grid;grid-template-columns:44px repeat(3,minmax(0,1fr));gap:6px 8px;
+          align-items:center}
+  .chmod-grid .hd{font-size:var(--fs-11);color:var(--text-3);text-align:center}
+  .chmod-grid .k{font-family:var(--mono);font-size:var(--fs-12);color:var(--text-3)}
+  .chk{display:flex;align-items:center;justify-content:center;gap:6px;height:var(--ctl);
+          border:1px solid var(--line);border-radius:var(--r-6);background:var(--surface-2);
+          color:var(--text-2);font-family:var(--mono);font-size:var(--fs-12);cursor:pointer;
+          transition:border-color var(--dur) var(--ease),background var(--dur) var(--ease)}
+  .chk:hover{border-color:var(--line-strong)}
+  .chk:has(input:checked){border-color:var(--accent-line);background:var(--accent-soft);color:var(--text)}
+  .chk input{appearance:none;position:relative;flex:none;width:var(--sp-3);height:var(--sp-3);
+          padding:0;margin:0;border:1px solid var(--line-strong);border-radius:var(--r-4);
+          background:var(--surface);cursor:pointer}
+  .chk input:checked{background:var(--accent);border-color:var(--accent)}
+  .chk input:focus-visible{box-shadow:0 0 0 3px var(--accent-ring)}
+  .chk input:checked::after{content:"";position:absolute;left:3px;top:1px;width:var(--sp-1);
+          height:var(--sp-2);border:solid var(--on-accent);border-width:0 1px 1px 0;
+          transform:rotate(45deg)}
+  .chmod-octal{display:grid;grid-template-columns:44px 88px minmax(0,1fr);gap:8px;align-items:center}
+  .chmod-octal label{font-size:var(--fs-11);color:var(--text-3)}
+  .chmod-octal input{height:var(--ctl);padding:0 12px;background:var(--surface-2);border:1px solid var(--line);
+          border-radius:var(--r-6);color:var(--text);font-family:var(--mono);font-size:var(--fs-12)}
+  .chmod-octal .preview{font-family:var(--mono);font-size:var(--fs-12);color:var(--text-3);
+          overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .row{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1.3fr);gap:12px}
   .sheet footer{display:flex;gap:8px;justify-content:flex-end;padding:0 18px 16px;background:transparent}
   .sheet footer .btn{min-width:64px}
@@ -1303,6 +1328,39 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
       <footer>
         <button class="btn" id="btn-group-cancel">取消</button>
         <button class="btn primary" id="btn-group-ok">确定</button>
+      </footer>
+    </div>
+  </div>
+
+  <div class="modal" id="chmod-modal">
+    <div class="sheet">
+      <header>文件权限 <span class="sub" id="chmod-target">—</span></header>
+      <div class="body">
+        <div class="chmod-grid" id="chmod-grid">
+          <span></span><span class="hd">所有者</span><span class="hd">组</span><span class="hd">其他</span>
+          <span class="k">读</span>
+          <label class="chk"><input type="checkbox" data-bit="400"><span>r</span></label>
+          <label class="chk"><input type="checkbox" data-bit="040"><span>r</span></label>
+          <label class="chk"><input type="checkbox" data-bit="004"><span>r</span></label>
+          <span class="k">写</span>
+          <label class="chk"><input type="checkbox" data-bit="200"><span>w</span></label>
+          <label class="chk"><input type="checkbox" data-bit="020"><span>w</span></label>
+          <label class="chk"><input type="checkbox" data-bit="002"><span>w</span></label>
+          <span class="k">执行</span>
+          <label class="chk"><input type="checkbox" data-bit="100"><span>x</span></label>
+          <label class="chk"><input type="checkbox" data-bit="010"><span>x</span></label>
+          <label class="chk"><input type="checkbox" data-bit="001"><span>x</span></label>
+        </div>
+        <div class="chmod-octal">
+          <label for="chmod-octal">八进制</label>
+          <input id="chmod-octal" inputmode="numeric" maxlength="3" autocomplete="off" spellcheck="false" aria-label="八进制权限">
+          <span class="preview" id="chmod-preview">—</span>
+        </div>
+        <p class="hint">只改 rwx 九位；setuid、setgid、sticky 保持原样。</p>
+      </div>
+      <footer>
+        <button class="btn" id="chmod-cancel">取消</button>
+        <button class="btn primary" id="chmod-apply">应用</button>
       </footer>
     </div>
   </div>

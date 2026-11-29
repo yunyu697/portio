@@ -195,6 +195,7 @@ pub fn run() {
             sessions::sftp_upload_dir,
             sessions::sftp_cancel,
             sessions::sftp_set_rate,
+            sessions::sftp_chmod,
             sessions::sftp_read_text,
             sessions::sftp_write_text,
             sessions::local_pick_dir,

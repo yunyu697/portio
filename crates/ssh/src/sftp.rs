@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use russh_sftp::client::error::Error as SftpError;
 use russh_sftp::client::SftpSession;
-use russh_sftp::protocol::OpenFlags;
+use russh_sftp::protocol::{FileAttributes, OpenFlags};
 use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
 use tokio::sync::Mutex as AsyncMutex;
 
@@ -88,6 +88,11 @@ pub fn perm_string(perm: Option<u32>, is_dir: bool) -> String {
         out.push(if mode & bit != 0 { ch } else { '-' });
     }
     out
+}
+
+/// 改权限时只动 rwx 九位：文件类型位和 setuid/setgid/sticky 都按原值留着。
+fn chmod_permissions(existing: u32, mode: u32) -> u32 {
+    (existing & !0o777) | (mode & 0o777)
 }
 
 pub struct Sftp {
@@ -390,6 +395,27 @@ impl Sftp {
             .await
             .map_err(|e| err("重命名远端文件", e))
     }
+
+    /// 只改 rwx 九位，setuid / setgid / sticky 原样保留。
+    /// 先读一次现有 attrs，再只替换低 9 位——直接拿 `mode` 覆盖会把文件类型位和特殊位一起抹掉。
+    pub async fn chmod(&self, path: &str, mode: u32) -> Result<(), SshError> {
+        let existing = self
+            .inner
+            .metadata(path.to_string())
+            .await
+            .map_err(|e| err("读远端权限", e))?;
+        let keep = chmod_permissions(existing.permissions.unwrap_or(0), mode);
+        // 只回写 permissions 一个字段，别把读到的 size/uid/gid/mtime 再塞回 setstat，
+        // 否则服务端可能因为无权改属主或时间而整条拒绝。
+        let attrs = FileAttributes {
+            permissions: Some(keep),
+            ..Default::default()
+        };
+        self.inner
+            .set_metadata(path.to_string(), attrs)
+            .await
+            .map_err(|e| err("改远端权限", e))
+    }
 }
 
 /// POSIX 拼路径。远端不认 Windows 反斜杠，这里统一用 `/`。
@@ -454,6 +480,18 @@ mod tests {
         // 服务器没给权限位时不留空列
         assert_eq!(perm_string(None, false), "—");
         assert_eq!(perm_string(None, true), "—");
+    }
+
+    #[test]
+    fn chmod_keeps_type_and_special_bits() {
+        // 普通文件 0644 → 0755：文件类型位 0100000 不能被抹掉
+        assert_eq!(chmod_permissions(0o100644, 0o755), 0o100755);
+        // 目录 0755 → 0700：目录类型位 040000 留着
+        assert_eq!(chmod_permissions(0o040755, 0o700), 0o040700);
+        // setuid 文件 4755 → 0644：setuid 位保留，只换 rwx
+        assert_eq!(chmod_permissions(0o104755, 0o644), 0o104644);
+        // 超过九位的输入只取低 9 位
+        assert_eq!(chmod_permissions(0o100644, 0o4755), 0o100755);
     }
 
     #[tokio::test]

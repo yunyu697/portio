@@ -596,6 +596,46 @@ pub fn sftp_set_rate(reg: State<'_, Registry>, id: u32, bps: u64) {
     }
 }
 
+/// 改一个或多个远端路径的 rwx 九位。`mode` 只收 000–777，
+/// 特殊位（setuid / setgid / sticky）在 SFTP 侧按原值保留，SCP 侧不碰。
+#[tauri::command]
+pub async fn sftp_chmod(
+    reg: State<'_, Registry>,
+    id: u32,
+    paths: Vec<String>,
+    mode: u32,
+) -> Result<u32, String> {
+    if paths.is_empty() {
+        return Ok(0);
+    }
+    if mode > 0o777 {
+        return Err("权限只收 000–777 三位八进制".into());
+    }
+    if is_sftp(&reg, id)? {
+        let session = session_of(&reg, id)?;
+        let sftp = session
+            .open_sftp()
+            .await
+            .map_err(|e| format!("开权限通道失败：{e}"))?;
+        for path in &paths {
+            sftp.chmod(path, mode).await.map_err(|e| e.to_string())?;
+        }
+    } else {
+        let handle = files_of(&reg, id)?;
+        let guard = handle.lock().await;
+        let Files::Scp { session, .. } = &*guard else {
+            return Err("文件面板当前不是 SCP 模式".into());
+        };
+        for path in &paths {
+            session
+                .scp_chmod(path, mode)
+                .await
+                .map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(paths.len() as u32)
+}
+
 /// 取消当前会话正在跑的整目录传输：把开关拨到 true。
 /// 正在传的那一个文件会传完（协议层没有中途 abort），下一个文件之前就停。
 #[tauri::command]

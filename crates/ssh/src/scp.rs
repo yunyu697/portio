@@ -432,6 +432,12 @@ impl SshSession {
             .await
     }
 
+    /// SCP 回退路径没有 setstat，用一条远端 chmod 改 rwx 九位。
+    pub async fn scp_chmod(&self, path: &str, mode: u32) -> Result<(), SshError> {
+        self.run_or_fail(format!("chmod {:03o} {}", mode & 0o777, sq(path)), "改权限")
+            .await
+    }
+
     async fn run_or_fail(&self, cmd: String, what: &str) -> Result<(), SshError> {
         let (_, err, code) = self.exec_collect(&cmd).await?;
         if code != 0 {
