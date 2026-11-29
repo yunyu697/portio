@@ -602,8 +602,8 @@
   .seg button:hover{color:var(--text)}
   .seg button:active{background:var(--line-soft)}
   .seg button:focus-visible{outline:none;box-shadow:inset 0 0 0 1px var(--accent),0 0 0 3px var(--accent-ring)}
-  .seg button.on{background:var(--accent-soft);color:var(--text);
-    box-shadow:inset 0 -2px 0 var(--accent)}
+  .seg button.on{background:color-mix(in srgb,var(--text) 10%,transparent);color:var(--text);font-weight:500;box-shadow:none}
+  .seg button.on:focus-visible{box-shadow:inset 0 0 0 1px var(--accent),0 0 0 3px var(--accent-ring)}
   .set input[type=range]{width:100%;height:var(--row);appearance:none;background:transparent;cursor:pointer}
   .set input[type=range]::-webkit-slider-runnable-track{height:4px;background:var(--surface-3);border-radius:var(--r-full)}
   .set input[type=range]::-webkit-slider-thumb{appearance:none;margin-top:-4px;width:12px;height:12px;
