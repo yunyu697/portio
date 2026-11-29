@@ -2588,6 +2588,105 @@ function cellBySid(sid) {
   return null;
 }
 
+// ---------- 终端当前目录 ----------
+// 不往 shell 里注入命令：优先吃 OSC 7，其次吃窗口标题（Ubuntu/CentOS 默认的
+// `user@host: /path` 就在标题里），最后看屏幕最后几行提示符。三条都是只读，
+// 不会把一条 `pwd` 打进出问题的终端里。
+function cwdFromOsc7(data) {
+  const s = String(data ?? "").trim();
+  const m = s.match(/^file:\/\/([^/]*)(\/.*)?$/);
+  if (!m) return null;
+  const path = m[2] || "/";
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return path;
+  }
+}
+
+function cwdFromTitle(title) {
+  const s = String(title ?? "").trim();
+  // 常见两种：user@host: /path 与 user@host /path；只认绝对路径或 ~ 开头，
+  // 只显示 basename 的提示符宁可不认，也不猜错目录。
+  const m = s.match(/^[^@\s]+@[^:\s]+:\s*(.+)$/) || s.match(/^[^@\s]+@[^:\s]+\s+(.+)$/);
+  if (!m) return null;
+  const p = m[1].trim();
+  if (p === "~" || p.startsWith("~/") || p.startsWith("/")) return p;
+  return null;
+}
+
+function cwdFromPromptText(text) {
+  const s = String(text ?? "").replace(/\s+$/, "");
+  if (!s) return null;
+  const path = "(?:~|~\\/[^\\s]*|\\/[^\\s]*)";
+  const pats = [
+    new RegExp(`^[^@\\s]+@[^:\\s]+:\\s*(${path})\\s*[#$%]\\s*$`),
+    new RegExp(`^\\[[^\\]]+\\s+(${path})\\]\\s*[#$%]\\s*$`),
+    new RegExp(`^[^@\\s]+@[^:\\s]+\\s+(${path})\\s*[#$%]\\s*$`),
+  ];
+  for (const re of pats) {
+    const m = s.match(re);
+    if (m) return m[1];
+  }
+  return null;
+}
+
+function resolveTermCwd(raw, home) {
+  const p = String(raw ?? "").trim();
+  if (!p) return null;
+  if (p === "~") return home || null;
+  if (p.startsWith("~/")) return home ? `${home.replace(/\/+$/, "")}${p.slice(1)}` : null;
+  return p;
+}
+
+function syncTermDirButton() {
+  const btn = document.getElementById("btn-term-dir");
+  if (!btn) return;
+  const cell = activeCell();
+  const cwd = cell ? resolveTermCwd(cell.cwdRaw, cell.home) : null;
+  btn.disabled = !cell || cell.sid === null;
+  const label = cwd ? `跳到终端当前目录：${cwd}` : "跳到终端当前目录";
+  btn.title = label;
+  btn.setAttribute("aria-label", label);
+}
+
+function setCellCwd(cell, raw) {
+  if (!cell || !raw) return;
+  const p = String(raw).trim();
+  if (!p) return;
+  cell.cwdRaw = p;
+  const resolved = resolveTermCwd(p, cell.home);
+  if (!resolved) return;
+  if (cell.cwd === resolved) return;
+  cell.cwd = resolved;
+  if (activeCell() === cell) syncTermDirButton();
+}
+
+function setCellHome(cell, home) {
+  if (!cell || !home) return;
+  cell.home = String(home);
+  cell.tab.home = cell.home;
+  if (cell.cwdRaw) {
+    const resolved = resolveTermCwd(cell.cwdRaw, cell.home);
+    if (resolved) cell.cwd = resolved;
+  }
+  if (activeCell() === cell) syncTermDirButton();
+}
+
+function readPromptCwd(cell) {
+  const t = cell?.term;
+  if (!t) return null;
+  const base = t.buffer.active.baseY;
+  const y = t.buffer.active.cursorY;
+  for (let i = 0; i < 4; i += 1) {
+    const line = t.buffer.active.getLine(base + y - i);
+    if (!line) continue;
+    const p = cwdFromPromptText(line.translateToString(true));
+    if (p) return p;
+  }
+  return null;
+}
+
 function renderTabs() {
   tabsBox.textContent = "";
   for (const t of tabs) {
@@ -2666,6 +2765,7 @@ function syncActiveCell(tab) {
   for (const c of tab.cells) c.el.classList.toggle("focus", c === cell);
   updateDims();
   syncForwardButton();
+  syncTermDirButton();
   if (document.getElementById("forward-modal")?.classList.contains("open")) refreshForwardList();
 }
 
@@ -2688,8 +2788,22 @@ function makeCell(tab, sid = null) {
   const fit = new FitAddon.FitAddon();
   t.loadAddon(fit);
   t.open(el);
-  const cell = { id: cellId, el, term: t, fit, sid, tab };
+  const cell = { id: cellId, el, term: t, fit, sid, tab, cwd: null, cwdRaw: null, home: tab.home ?? null };
   tab.cells.push(cell);
+  // 目录跟踪全部是旁路：OSC 7 与标题只更新 cell，不给 shell 发送任何字符。
+  try {
+    t.parser.registerOscHandler(7, (data) => {
+      const p = cwdFromOsc7(data);
+      if (p) setCellCwd(cell, p);
+      return true;
+    });
+  } catch {
+    // 旧版 xterm 没有 parser API 时退回标题 + 提示符
+  }
+  t.onTitleChange((title) => {
+    const p = cwdFromTitle(title);
+    if (p) setCellCwd(cell, p);
+  });
   // Ctrl+F 归查找条；复制 / 粘贴按键统一走 clipboardAction（纯函数，见文件末尾，供 #clip-test 自检）。
   // 注意：这个 handler 依赖 cell，必须等 cell 建好再挂。
   t.attachCustomKeyEventHandler((ev) => {
@@ -2729,7 +2843,11 @@ function makeCell(tab, sid = null) {
     scheduleRuleRefresh(cell, false);
   });
   // 高亮跟着真实输出走；滚动只重挂可见行，不重放触发动作
-  t.onWriteParsed(() => scheduleRuleRefresh(cell, true));
+  t.onWriteParsed(() => {
+    const p = readPromptCwd(cell);
+    if (p) setCellCwd(cell, p);
+    scheduleRuleRefresh(cell, true);
+  });
   t.onScroll(() => scheduleRuleRefresh(cell, false));
   // 点一下就把焦点挪到这格（多格的时候必须能看见自己正在敲哪一格）
   el.addEventListener("mousedown", () => setActiveCell(tab, cell));
@@ -2867,6 +2985,8 @@ async function openCellChannel(tab, cell) {
     });
     cell.sid = id;
     cell.term.write(`\r\n\x1b[2m—— 新的一格：${spec.user}@${spec.host}:${spec.port} ——\x1b[0m\r\n`);
+    const home = await call("sftp_home", { id });
+    if (home) setCellHome(cell, home);
     renderTabs();
     if (tab.id === activeId) sessionId = tab.cell.sid;
   } catch (err) {
@@ -4235,6 +4355,7 @@ async function connectWith(spec) {
     tab.cell.term.write(`\r\n\x1b[2m—— 已连接 ${user}@${host}:${port} ——\x1b[0m\r\n`);
     tab.cell.term.focus();
     const home = await call("sftp_home", { id });
+    if (home) setCellHome(tab.cell, home);
     // 先问清这一台走 SFTP 还是 SCP，再列目录：标签写错了，后面每一步都会被误解
     await refreshFilesMode();
     if (home) loadRemote(home);
@@ -5840,7 +5961,7 @@ async function loadRemote(path) {
     // 未连接就留空表，别让「未连接」占一行装成文件名。
     remoteListEl.innerHTML = "";
     syncBookmarkButton();
-    return;
+    return false;
   }
   // 这一处原来直连 bridge.invoke：路径打错、目录被删、权限不够时只剩一条没人看见的拒绝，
   // 面板还停在旧目录，一句话都没有。走 call() 才会把错因翻成人话。
@@ -5848,7 +5969,7 @@ async function loadRemote(path) {
   if (!res) {
     // 没有后端的预览页里 call() 也是 null——那种情况保持原样，别在物料截图上写「失败」
     if (hasBackend()) remoteListEl.innerHTML = `<span class="hint">${escapeHtml(filesNote || "列目录失败，原因见右下角提示。")}</span>`;
-    return;
+    return false;
   }
   remotePath = path;
   remotePathEl.value = path;
@@ -5860,13 +5981,14 @@ async function loadRemote(path) {
   renderList(remoteListEl, res, "remote");
   addRecentRemote(path);
   syncBookmarkButton();
+  return true;
 }
 
 async function loadLocal(path) {
   const res = await call("local_list", { path: path ?? null });
   if (!res) {
     if (hasBackend()) localListEl.innerHTML = '<span class="hint">列目录失败，原因见右下角提示。</span>';
-    return;
+    return false;
   }
   const [dir, items] = res;
   localPath = dir;
@@ -5876,7 +5998,266 @@ async function loadLocal(path) {
   sel.local.clear();
   anchor.local = null;
   renderList(localListEl, items, "local");
+  return true;
 }
+
+// ---------- 应用内目录选择器 ----------
+// 系统选文件夹对话框在 Windows 上要拉起 COM + Shell，慢、跟主题不一样，键盘也得重学。
+// 这里直接用现有 sftp_list / local_list 自绘一个：远端与本地共用一套壳，只换数据源。
+const dirPickModal = document.getElementById("dirpick-modal");
+const dirPickSub = document.getElementById("dp-sub");
+const dirPickPath = document.getElementById("dp-path");
+const dirPickList = document.getElementById("dp-list");
+const dirPickCount = document.getElementById("dp-count");
+const dirPickCurrent = document.getElementById("dp-current");
+const dirPickOk = document.getElementById("dp-ok");
+const dirPickHint = document.getElementById("dp-hint");
+const dirPick = {
+  open: false,
+  side: "remote",
+  path: "",
+  entries: [],
+  active: -1,
+  token: 0,
+  paths: { remote: null, local: null },
+  returnFocus: null,
+};
+
+function dirPickParent(side, path) {
+  if (side === "remote") {
+    const p = String(path || "/").replace(/\/+$/, "");
+    return p.replace(/\/[^/]*$/, "") || "/";
+  }
+  const p = String(path || "").replace(/[\\/]+$/, "");
+  if (/^[A-Za-z]:$/.test(p)) return `${p}\\`;
+  const up = p.replace(/[\\/][^\\/]*$/, "");
+  return up || path || "";
+}
+
+function setDirPickActive(i) {
+  const rows = [...dirPickList.querySelectorAll(".dp-row")];
+  if (!rows.length) {
+    dirPick.active = -1;
+    return;
+  }
+  dirPick.active = Math.max(0, Math.min(i, rows.length - 1));
+  rows.forEach((r, idx) => {
+    const on = idx === dirPick.active;
+    r.classList.toggle("on", on);
+    r.setAttribute("aria-selected", on ? "true" : "false");
+  });
+  rows[dirPick.active].scrollIntoView({ block: "nearest" });
+}
+
+function paintDirPick() {
+  const side = dirPick.side;
+  dirPickSub.textContent = side === "remote" ? "远端" : "本地";
+  dirPickPath.value = dirPick.path;
+  dirPickCurrent.textContent = dirPick.path || "—";
+  dirPickCurrent.title = dirPick.path || "";
+  dirPickCount.textContent = dirPick.entries.length ? `${dirPick.entries.length} 个目录` : "—";
+  dirPickOk.disabled = !dirPick.path || (side === "remote" && sessionId === null);
+  dirPickList.innerHTML = "";
+  if (!dirPick.entries.length) {
+    const empty = document.createElement("div");
+    empty.className = "dp-empty";
+    empty.textContent =
+      side === "remote" && sessionId === null
+        ? "远端还没连接。连上主机后，这里会列出远端目录。"
+        : "这个目录里没有子文件夹。可以直接选当前目录。";
+    dirPickList.append(empty);
+    dirPick.active = -1;
+    return;
+  }
+  dirPick.entries.forEach((entry, idx) => {
+    const row = document.createElement("button");
+    row.type = "button";
+    row.className = "dp-row";
+    row.tabIndex = -1;
+    row.dataset.path = entry.path;
+    row.setAttribute("role", "option");
+    row.innerHTML = `<span class="ico">${ICO_DIR}</span><span class="nm"></span>`;
+    row.querySelector(".nm").textContent = entry.name;
+    row.title = entry.path;
+    row.addEventListener("click", () => enterDirPick(entry.path));
+    row.addEventListener("mousemove", () => {
+      if (dirPick.active !== idx) setDirPickActive(idx);
+    });
+    row.addEventListener("mouseleave", () => {
+      const rows = [...dirPickList.querySelectorAll(".dp-row")];
+      rows.forEach((r, i) => r.classList.toggle("on", i === dirPick.active));
+    });
+    dirPickList.append(row);
+  });
+  setDirPickActive(dirPick.active >= 0 ? dirPick.active : 0);
+}
+
+async function loadDirPick(path) {
+  const side = dirPick.side;
+  const token = ++dirPick.token;
+  let p = String(path ?? "").trim();
+  if (side === "remote") {
+    p = p || "/";
+    p = p.replace(/\/{2,}/g, "/");
+    if (!p.startsWith("/")) p = `/${p}`;
+  }
+  dirPick.path = p;
+  dirPickPath.value = p;
+  dirPickCurrent.textContent = p || "—";
+  dirPickOk.disabled = true;
+  dirPickList.innerHTML = '<div class="dp-empty">正在列目录…</div>';
+  if (side === "remote" && sessionId === null) {
+    dirPick.entries = [];
+    dirPickCount.textContent = "—";
+    paintDirPick();
+    return;
+  }
+  let res = null;
+  try {
+    res =
+      side === "remote"
+        ? await call("sftp_list", { id: sessionId, path: p })
+        : await call("local_list", { path: p || null });
+  } catch (err) {
+    if (token !== dirPick.token) return;
+    dirPick.entries = [];
+    paintDirPick();
+    dirPickList.innerHTML = `<div class="dp-empty">列目录失败：${escapeHtml(String(err).replace(/^sftp_list 失败：/, ""))}</div>`;
+    return;
+  }
+  if (token !== dirPick.token) return;
+  if (!res) {
+    dirPick.entries = [];
+    paintDirPick();
+    dirPickList.innerHTML = '<div class="dp-empty">列目录失败；检查路径、权限或右下角提示。</div>';
+    return;
+  }
+  let dir = p;
+  let items = res;
+  if (side === "local") {
+    dir = res[0];
+    items = res[1] || [];
+  }
+  dirPick.path = dir;
+  dirPick.paths[side] = dir;
+  dirPick.entries = items
+    .filter((it) => it.is_dir && it.name !== "." && it.name !== "..")
+    .map((it) => ({ name: it.name, path: it.path }))
+    .sort((a, b) => a.name.localeCompare(b.name, "zh-Hans-CN"));
+  paintDirPick();
+  dirPickList.focus();
+}
+
+function setDirPickSide(side, initial = false) {
+  dirPick.side = side === "local" ? "local" : "remote";
+  for (const b of document.querySelectorAll("#seg-dirpick button")) {
+    const on = b.dataset.v === dirPick.side;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  }
+  const seed = initial
+    ? (dirPick.side === "remote" ? remotePath || "/" : localPath || "")
+    : dirPick.paths[dirPick.side] ?? (dirPick.side === "remote" ? remotePath || "/" : localPath || "");
+  dirPick.entries = [];
+  dirPick.active = -1;
+  loadDirPick(seed);
+}
+
+function openDirPick(side, onDone = null) {
+  dirPick.returnFocus = document.activeElement;
+  dirPick.open = true;
+  dirPick.onDone = onDone;
+  // 每次打开都回到当前文件栏的目录，不从上次停的地方接着走，免得选错机器/盘。
+  dirPick.paths[side] = side === "remote" ? remotePath || "/" : localPath || "";
+  setDirPickSide(side, true);
+  dirPickModal.classList.add("open");
+  setTimeout(() => dirPickPath.focus(), 0);
+}
+
+function closeDirPick() {
+  dirPick.open = false;
+  dirPickModal.classList.remove("open");
+  const back = dirPick.returnFocus;
+  dirPick.returnFocus = null;
+  if (back && document.contains(back) && typeof back.focus === "function") back.focus();
+}
+
+async function enterDirPick(path) {
+  dirPick.active = -1;
+  await loadDirPick(path);
+}
+
+async function chooseDirPick() {
+  const side = dirPick.side;
+  const path = dirPick.path;
+  if (!path) return;
+  const ok = side === "remote" ? await loadRemote(path) : await loadLocal(path);
+  if (!ok) return;
+  const done = dirPick.onDone;
+  dirPick.paths[side] = path;
+  closeDirPick();
+  if (typeof done === "function") done(side, path);
+  toast(side === "remote" ? `已切到远端目录 ${path}` : `已切到本地目录 ${path}`);
+}
+
+for (const b of document.querySelectorAll("#seg-dirpick button")) {
+  b.addEventListener("click", () => setDirPickSide(b.dataset.v, false));
+}
+document.getElementById("dp-up").addEventListener("click", () => loadDirPick(dirPickParent(dirPick.side, dirPick.path)));
+document.getElementById("dp-go").addEventListener("click", () => loadDirPick(dirPickPath.value));
+dirPickPath.addEventListener("keydown", (ev) => {
+  if (ev.key === "Enter") {
+    ev.preventDefault();
+    loadDirPick(dirPickPath.value);
+  } else if (ev.key === "ArrowDown") {
+    ev.preventDefault();
+    dirPickList.focus();
+    setDirPickActive(0);
+  }
+});
+dirPickList.addEventListener("keydown", (ev) => {
+  if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+    ev.preventDefault();
+    setDirPickActive(dirPick.active + (ev.key === "ArrowDown" ? 1 : -1));
+  } else if (ev.key === "Enter") {
+    const row = dirPickList.querySelectorAll(".dp-row")[dirPick.active];
+    if (row) {
+      ev.preventDefault();
+      enterDirPick(row.dataset.path);
+    }
+  } else if (ev.key === "Backspace") {
+    ev.preventDefault();
+    loadDirPick(dirPickParent(dirPick.side, dirPick.path));
+  } else if (ev.key === "Escape") {
+    ev.preventDefault();
+    closeDirPick();
+  }
+});
+dirPickModal.addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape") {
+    ev.preventDefault();
+    closeDirPick();
+    return;
+  }
+  if (ev.key !== "Tab") return;
+  const f = [...dirPickModal.querySelectorAll("button, input")]
+    .filter((el) => !el.hidden && !el.disabled && el.offsetParent !== null);
+  if (!f.length) return;
+  const first = f[0];
+  const last = f[f.length - 1];
+  if (ev.shiftKey && document.activeElement === first) {
+    ev.preventDefault();
+    last.focus();
+  } else if (!ev.shiftKey && document.activeElement === last) {
+    ev.preventDefault();
+    first.focus();
+  }
+});
+dirPickModal.addEventListener("click", (ev) => {
+  if (ev.target === dirPickModal) closeDirPick();
+});
+document.getElementById("dp-cancel").addEventListener("click", closeDirPick);
+dirPickOk.addEventListener("click", chooseDirPick);
 
 // 文件面板两块的刷新：右键菜单和刷新按钮都走这一条，省得两处各写一遍路径取值
 function refreshBothDirs() {
@@ -6655,11 +7036,36 @@ for (const side of ["remote", "local"]) {
     startPathEdit(side);
   });
 }
-// 本地栏的「浏览…」：调系统原生的选文件夹对话框，选完直接跳过去
-document.getElementById("local-browse").addEventListener("click", async () => {
-  const picked = await call("local_pick_dir", { default: localPath || null });
-  if (picked) loadLocal(picked);
-});
+// 文件栏的「跟随终端」：只读终端已经报告过的目录，点击后把远端栏切过去。
+async function jumpToTerminalCwd() {
+  const cell = activeCell();
+  if (!cell || cell.sid === null) {
+    toast("先连上一台主机，再跳到终端目录");
+    return;
+  }
+  let raw = cell.cwdRaw || readPromptCwd(cell);
+  if (!raw) {
+    toast("终端还没报告当前目录：让提示符显示完整路径，或让 shell 输出 OSC 7");
+    return;
+  }
+  if (!cell.home && (raw === "~" || raw.startsWith("~/")) && bridge) {
+    const home = await call("sftp_home", { id: cell.sid });
+    if (home) setCellHome(cell, home);
+  }
+  const cwd = resolveTermCwd(raw, cell.home);
+  if (!cwd) {
+    toast("当前只看到 ~，但还没拿到这台主机的主目录；在终端里执行一次 cd 后再试");
+    return;
+  }
+  await loadRemote(cwd);
+  if (remotePath === cwd) toast(`已跳到终端目录 ${cwd}`);
+}
+document.getElementById("btn-term-dir").addEventListener("click", jumpToTerminalCwd);
+
+// 本地栏的「浏览…」改为应用内目录选择器；系统对话框在 Windows 上起得慢，而且和
+// 主题、键盘都不一致。远端栏也走同一个弹窗，只是数据源换成 sftp_list。
+document.getElementById("local-browse").addEventListener("click", () => openDirPick("local"));
+document.getElementById("remote-browse").addEventListener("click", () => openDirPick("remote"));
 document.getElementById("transfer-stop").addEventListener("click", cancelQueue);
 document.getElementById("transfer-pause").addEventListener("click", toggleQueuePause);
 document.getElementById("remote-mkdir").addEventListener("click", () => newRemoteDir());
@@ -7225,11 +7631,15 @@ if (location.hash === "#files-test") {
       const lCrumbs = [...document.querySelectorAll("#local-crumbs .fp-crumb")];
       ok(lCrumbs.length === 2 && lCrumbs[1].textContent === "tmp", `本地面包屑应是 C: 与 tmp：${lCrumbs.map((c) => c.textContent)}`);
 
-      // ⑪ 浏览…：调系统对话框，选完跳过去
+      // ⑪ 浏览…：走应用内目录选择器，不再拉 Windows 原生对话框
       calls.length = 0;
       document.getElementById("local-browse").dispatchEvent(new MouseEvent("click", { bubbles: true }));
-      await new Promise((r) => setTimeout(r, 40));
-      ok(calls.some((c) => c.cmd === "local_pick_dir"), `浏览…应下发 local_pick_dir：${calls.map((c) => c.cmd)}`);
+      await new Promise((r) => setTimeout(r, 90));
+      ok(dirPickModal.classList.contains("open"), "浏览…应打开应用内目录选择器");
+      ok(dirPick.side === "local", `浏览…应落在本地一侧：${dirPick.side}`);
+      ok(dirPickList.querySelectorAll(".dp-row").length === 1, "本地选择器只列目录");
+      ok(!calls.some((c) => c.cmd === "local_pick_dir"), `不该再调原生对话框：${calls.map((c) => c.cmd)}`);
+      closeDirPick();
 
       // ⑫ 整目录完成文案说"几个文件"，不说成字节；取消钮在空闲时是禁用的
       transferRow("sub", "up", () => uploadEntries([{ local: "C:\\tmp\\sub", name: "sub", isDir: true }]));
@@ -11325,5 +11735,186 @@ if (location.hash === "#rule-test") {
     document.title = fails.length
       ? `RULE-SELFTEST-FAIL ${JSON.stringify(fails)} ${JSON.stringify(seen)}`
       : `RULE-SELFTEST-OK ${JSON.stringify(seen)}`;
+  })();
+}
+
+// ---------- 无头自检：#termdir-test（终端目录跟踪 + 文件栏跳转） ----------
+if (location.hash === "#termdir-test") {
+  (async () => {
+    const fails = [];
+    const ok = (cond, msg) => { if (!cond) fails.push(msg); };
+    const seen = {};
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const prevFake = fakeInvoke;
+    const cell = activeCell();
+    const prevSid = cell.sid;
+    const prevSession = sessionId;
+    const prevCwd = cell.cwd;
+    const prevRaw = cell.cwdRaw;
+    const prevHome = cell.home;
+    const prevRemotePath = remotePath;
+    const calls = [];
+    try {
+      // 纯解析器先各测一遍：OSC 7、标题、提示符三种来源。
+      ok(cwdFromOsc7("file://demo/home/tyler/work%20dir") === "/home/tyler/work dir", "OSC 7 要解码 %20");
+      ok(cwdFromOsc7("file://demo/var/log") === "/var/log", "OSC 7 普通绝对路径");
+      ok(cwdFromTitle("tyler@demo: /srv/app") === "/srv/app", "标题里的绝对路径要认");
+      ok(cwdFromTitle("tyler@demo: ~/src") === "~/src", "标题里的 ~ 路径要认");
+      ok(cwdFromTitle("tyler@demo: src") === null, "只有 basename 的标题不许猜");
+      ok(cwdFromPromptText("tyler@demo:~/src$") === "~/src", "提示符 ~ 路径要认");
+      ok(cwdFromPromptText("[root@demo /var/log]#") === "/var/log", "方括号提示符要认");
+      ok(cwdFromPromptText("root@demo:/etc#") === "/etc", "root 提示符要认");
+      ok(cwdFromPromptText("tyler@demo:src$") === null, "没有绝对路径的提示符不许猜");
+
+      fakeInvoke = async (cmd, args) => {
+        calls.push([cmd, args]);
+        if (cmd === "sftp_list") return [{ name: "app", path: `${args.path}/app`, is_dir: true, size: 0, modified: 0, perm: "drwxr-xr-x" }];
+        return null;
+      };
+      cell.sid = 88;
+      sessionId = 88;
+      cell.home = "/home/tyler";
+      cell.cwdRaw = null;
+      cell.cwd = null;
+      cell.term.reset();
+      syncTermDirButton();
+      await wait(80);
+      ok(!document.getElementById("btn-term-dir").disabled, "连上后跳转钮应可用");
+
+      // 真终端喂一条 OSC 7，确认旁路解析真的挂上了，而不是只测函数。
+      cell.term.write("\x1b]7;file://demo/home/tyler/work%20dir\x1b\\");
+      await wait(220);
+      ok(cell.cwd === "/home/tyler/work dir", `终端 OSC 7 后 cwd 应为 /home/tyler/work dir：${cell.cwd}`);
+      ok(document.getElementById("btn-term-dir").title.includes("work dir"), "按钮提示应写出当前目录");
+
+      // 再喂一条带 ~ 的提示符，home 展开。
+      cell.term.write("\r\ntyler@demo:~/src$\x20");
+      await wait(240);
+      ok(cell.cwd === "/home/tyler/src", `提示符 ~ 应展开成 /home/tyler/src：${cell.cwd}`);
+
+      // 点按钮：文件面板应真的切到终端目录。
+      document.getElementById("btn-term-dir").click();
+      await wait(120);
+      ok(remotePath === "/home/tyler/src", `点跳转后远端栏应在终端目录：${remotePath}`);
+      const last = calls[calls.length - 1];
+      ok(last && last[0] === "sftp_list" && last[1].path === "/home/tyler/src", `应只列终端目录：${JSON.stringify(last)}`);
+
+      // 没连接时按钮应禁用，别让人点了以为坏了。
+      cell.sid = null;
+      syncTermDirButton();
+      ok(document.getElementById("btn-term-dir").disabled, "未连接时跳转钮应禁用");
+      seen.cwd = cell.cwdRaw;
+      seen.jump = remotePath;
+    } catch (err) {
+      fails.push(`走终端目录的过程抛了异常：${err && err.message ? err.message : err}`);
+    } finally {
+      fakeInvoke = prevFake;
+      cell.sid = prevSid;
+      sessionId = prevSession;
+      cell.cwd = prevCwd;
+      cell.cwdRaw = prevRaw;
+      cell.home = prevHome;
+      remotePath = prevRemotePath;
+      syncTermDirButton();
+    }
+    document.title = fails.length
+      ? `TERMDIR-SELFTEST-FAIL ${JSON.stringify(fails)} ${JSON.stringify(seen)}`
+      : `TERMDIR-SELFTEST-OK ${JSON.stringify(seen)}`;
+  })();
+}
+
+// ---------- 无头自检：#dirpick-test（应用内远端/本地目录选择器） ----------
+if (location.hash === "#dirpick-test") {
+  (async () => {
+    const fails = [];
+    const ok = (cond, msg) => { if (!cond) fails.push(msg); };
+    const seen = {};
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const prevFake = fakeInvoke;
+    const prevSid = sessionId;
+    const prevRemotePath = remotePath;
+    const prevLocalPath = localPath;
+    const calls = [];
+    const remoteTree = {
+      "/": [
+        { name: "alpha", path: "/alpha", is_dir: true, size: 0, modified: 0, perm: "drwxr-xr-x" },
+        { name: "readme.txt", path: "/readme.txt", is_dir: false, size: 8, modified: 0, perm: "-rw-r--r--" },
+      ],
+      "/alpha": [{ name: "beta", path: "/alpha/beta", is_dir: true, size: 0, modified: 0, perm: "drwxr-xr-x" }],
+      "/alpha/beta": [],
+    };
+    const localItems = [
+      { name: "Documents", path: "C:\\Users\\Tyler\\Documents", is_dir: true, size: 0, modified: 0 },
+      { name: "notes.txt", path: "C:\\Users\\Tyler\\notes.txt", is_dir: false, size: 4, modified: 0 },
+    ];
+    try {
+      fakeInvoke = async (cmd, args) => {
+        calls.push([cmd, args]);
+        if (cmd === "sftp_list") return remoteTree[args.path] || [];
+        if (cmd === "local_list") return [args.path || "C:\\Users\\Tyler", localItems];
+        return null;
+      };
+      sessionId = 91;
+      remotePath = "/";
+      localPath = "C:\\Users\\Tyler";
+      openDirPick("remote");
+      await wait(160);
+      ok(dirPickModal.classList.contains("open"), "远端目录选择器应打开");
+      ok(dirPickSub.textContent === "远端", "默认应停在远端一侧");
+      ok(dirPickList.querySelectorAll(".dp-row").length === 1, "只列目录，不列 readme.txt");
+      ok(dirPickOk.disabled === false, "有路径时「选择此目录」应可用");
+      ok(document.activeElement === dirPickPath, "打开后焦点应在路径输入框");
+
+      // 切到本地：同一个弹窗换数据源，本地 home 由 local_list 回来。
+      document.querySelector('#seg-dirpick [data-v="local"]').click();
+      await wait(160);
+      ok(dirPickSub.textContent === "本地", "分段切到本地后标题要变");
+      ok(dirPick.path === "C:\\Users\\Tyler", `本地路径应回到 local_list 的 home：${dirPick.path}`);
+      ok(dirPickList.querySelectorAll(".dp-row").length === 1, "本地也只列目录，不列 notes.txt");
+
+      // 键盘：↓ 选中，Enter 进入 alpha；Backspace 回上一级。
+      document.querySelector('#seg-dirpick [data-v="remote"]').click();
+      await wait(160);
+      dirPickList.focus();
+      dirPickList.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+      dirPickList.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      await wait(180);
+      ok(dirPick.path === "/alpha", `Enter 应进入 alpha：${dirPick.path}`);
+      dirPickList.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true }));
+      await wait(180);
+      ok(dirPick.path === "/", `Backspace 应回上一级：${dirPick.path}`);
+
+      // 选当前目录：真的把文件栏切过去，弹窗收起。
+      dirPickList.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      await wait(180);
+      dirPickOk.click();
+      await wait(160);
+      ok(!dirPickModal.classList.contains("open"), "选择后弹窗应收起");
+      ok(remotePath === "/alpha", `文件栏应切到 /alpha：${remotePath}`);
+
+      // Esc 关，焦点回到打开它的按钮，键盘不丢。
+      document.getElementById("local-browse").focus();
+      openDirPick("local");
+      await wait(160);
+      dirPickModal.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      await wait(40);
+      ok(!dirPickModal.classList.contains("open"), "Esc 应关掉目录选择器");
+      ok(document.activeElement === document.getElementById("local-browse"), "关闭后焦点应回到本地浏览钮");
+      ok(!calls.some(([cmd]) => cmd === "local_pick_dir"), "不能再调 Windows 原生选目录框");
+      seen.rows = "1/1";
+      seen.enter = "alpha";
+      seen.pick = remotePath;
+    } catch (err) {
+      fails.push(`走目录选择器的过程抛了异常：${err && err.message ? err.message : err}`);
+    } finally {
+      fakeInvoke = prevFake;
+      sessionId = prevSid;
+      remotePath = prevRemotePath;
+      localPath = prevLocalPath;
+      closeDirPick();
+    }
+    document.title = fails.length
+      ? `DIRPICK-SELFTEST-FAIL ${JSON.stringify(fails)} ${JSON.stringify(seen)}`
+      : `DIRPICK-SELFTEST-OK ${JSON.stringify(seen)}`;
   })();
 }

@@ -746,6 +746,43 @@
   .set .field > label{display:flex;align-items:center;justify-content:space-between;
     color:var(--text-2);font-size:var(--fs-12)}
   .set .field > label b{color:var(--text);font-family:var(--mono);font-weight:400}
+  /* 应用内目录选择：上下两个目录共用一套壳，只有数据源不同（sftp_list / local_list）。 */
+  .sheet.dirpick{width:560px;height:min(520px,calc(100vh - 32px))}
+  .dirpick .body{flex:1;display:flex;flex-direction:column;gap:0;padding:0;overflow:hidden;min-height:0}
+  .dp-top{display:flex;align-items:center;gap:10px;padding:4px 16px 8px;border-bottom:1px solid var(--line)}
+  .dp-top .seg{width:148px}
+  .dp-count{margin-left:auto;color:var(--text-3);font-size:var(--fs-11);font-variant-numeric:tabular-nums}
+  .dp-bar{display:flex;align-items:center;gap:6px;padding:9px 16px 8px}
+  .dp-btn{display:grid;place-items:center;flex:none;width:28px;height:28px;border:1px solid var(--line);
+          border-radius:var(--r-6);background:var(--surface-2);color:var(--text-2);cursor:pointer}
+  .dp-btn:hover{background:var(--surface-3);color:var(--text)}
+  .dp-btn:focus-visible{outline:none;box-shadow:0 0 0 3px var(--accent-ring)}
+  .dp-btn svg{display:block;width:14px;height:14px;stroke:currentColor;fill:none;
+              stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+  .dp-path{flex:1;min-width:0;height:30px;padding:0 9px;border:1px solid var(--line);
+           border-radius:var(--r-6);background:var(--surface-2);color:var(--text);
+           font-family:var(--mono);font-size:var(--fs-11);outline:none}
+  .dp-path:focus{border-color:var(--accent-line);box-shadow:0 0 0 3px var(--accent-ring)}
+  .dp-list{flex:1;min-height:0;overflow:auto;border-top:1px solid var(--line);outline:none;
+           padding:5px 8px 8px}
+  .dp-list:focus-visible{box-shadow:inset 0 0 0 2px var(--accent-ring)}
+  .dp-row{display:flex;align-items:center;gap:9px;height:32px;padding:0 9px;border:0;
+          border-radius:var(--r-6);background:transparent;color:var(--text-2);cursor:pointer;
+          font:inherit;font-size:var(--fs-12);text-align:left;width:100%}
+  .dp-row:hover{background:color-mix(in srgb,var(--text) 4%,transparent);color:var(--text)}
+  .dp-row.on{background:var(--accent-soft);color:var(--text)}
+  .dp-row:focus-visible{outline:none;box-shadow:0 0 0 2px var(--accent-ring)}
+  .dp-row .ico{display:grid;place-items:center;width:16px;flex:none;color:var(--info)}
+  .dp-row .ico svg{display:block;width:15px;height:15px;stroke:currentColor;fill:none;
+                    stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+  .dp-row .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .dp-empty{display:grid;place-items:center;height:100%;min-height:160px;color:var(--text-3);
+            font-size:var(--fs-11);text-align:center;padding:20px;line-height:1.6}
+  .dp-hint{margin:0;padding:7px 16px 9px;border-top:1px solid var(--line);
+           color:var(--text-3);font-size:var(--fs-11);line-height:1.45}
+  .dp-foot-note{min-width:0;max-width:44%;margin-right:auto;overflow:hidden;text-overflow:ellipsis;
+                white-space:nowrap;color:var(--text-3);font-family:var(--mono);font-size:var(--fs-11)}
+  .dp-foot-note[hidden]{display:none}
   .set .hosts{display:grid;gap:var(--sp-2)}
   /* 强调色采样行：六颗色片一排，当前那颗加一圈主色描边（色值全在 tokens.css） */
   .set .acc-row{display:flex;align-items:center;gap:var(--sp-2)}
@@ -1179,6 +1216,8 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   /* 按设计稿：路径栏只有路径 + 过滤 + 计数，不放动作按钮。上一级 / 刷新 /
      新建目录 / 选目录 / 列表设置走右键菜单，不再占路径的宽度。 */
   .fp-bar > .fp-btn{display:none!important}
+  /* 目录选择是路径栏里唯一保留的动作：本地 / 远端都走应用内弹窗，不再拉系统对话框。 */
+  .fp-bar > .fp-btn.fp-keep{display:grid!important}
   @container (max-width:600px){
     .fp-btn{width:22px;height:22px}
     .fp-filter{flex:0 1 48px;min-width:0}
@@ -1350,7 +1389,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
         <div class="gutter-v" id="gutter-split" title="拖动调整终端与文件面板比例"><svg class="rail-arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 4l-4 4 4 4"/></svg></div>
         <article class="pane files">
           <div class="pane-head"><span class="label"><b>文件</b> · 远端与本机 <span id="files-mode">未连接</span></span><span class="path" id="files-path">—</span>
-            <span class="right"><button class="icon-btn" id="btn-files-sync" type="button" disabled title="同步当前左右目录（先比较，再动手）" aria-label="同步目录"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h12l-3-3M20 16H8l3 3"/></svg></button><button class="icon-btn" id="btn-remote-fav" type="button" disabled aria-haspopup="menu" aria-pressed="false" title="书签与最近目录" aria-label="书签与最近目录"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.8l2.5 5.1 5.6.8-4.1 4 .9 5.6-4.9-2.6-4.9 2.6.9-5.6-4.1-4 5.6-.8z"/></svg></button><button class="icon-btn" id="btn-files-fold" type="button" title="收起文件面板" aria-label="收起文件面板"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><button class="icon-btn" id="btn-files-refresh" type="button" title="刷新远端列表" aria-label="刷新远端列表"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v6h-6"/></svg></button></span></div>
+            <span class="right"><button class="icon-btn" id="btn-term-dir" type="button" disabled title="跳到终端当前目录" aria-label="跳到终端当前目录"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 10l2.3 1.8L7 13.6M12 14.2h4.2"/></svg></button><button class="icon-btn" id="btn-files-sync" type="button" disabled title="同步当前左右目录（先比较，再动手）" aria-label="同步目录"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h12l-3-3M20 16H8l3 3"/></svg></button><button class="icon-btn" id="btn-remote-fav" type="button" disabled aria-haspopup="menu" aria-pressed="false" title="书签与最近目录" aria-label="书签与最近目录"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.8l2.5 5.1 5.6.8-4.1 4 .9 5.6-4.9-2.6-4.9 2.6.9-5.6-4.1-4 5.6-.8z"/></svg></button><button class="icon-btn" id="btn-files-fold" type="button" title="收起文件面板" aria-label="收起文件面板"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><button class="icon-btn" id="btn-files-refresh" type="button" title="刷新远端列表" aria-label="刷新远端列表"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v6h-6"/></svg></button></span></div>
           <div class="fp" id="fp">
             <div class="fp-block" data-side="remote">
               <div class="fp-bar">
@@ -1363,6 +1402,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
                 <button class="fp-btn" id="remote-up" title="上一级" aria-label="上一级"><svg viewBox="0 0 16 16"><path d="M4 10l4-4 4 4"/></svg></button>
                 <button class="fp-btn" id="remote-refresh" title="刷新" aria-label="刷新"><svg viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5V6h-3.5"/></svg></button>
                 <button class="fp-btn" id="remote-mkdir" title="新建目录" aria-label="新建目录"><svg viewBox="0 0 16 16"><path d="M8 4v8M4 8h8"/></svg></button>
+                <button class="fp-btn fp-keep" id="remote-browse" title="选择远端目录（应用内）" aria-label="选择远端目录"><svg viewBox="0 0 16 16"><path d="M2.5 12.5V4.5h4l1.2 1.6h5.8v6.4z"/></svg></button>
                 <input class="fp-filter" id="remote-filter" placeholder="过滤" spellcheck="false" aria-label="过滤远端列表">
                 <button class="fp-btn" id="remote-opts" title="列表设置：排序 / 隐藏点文件" aria-label="列表设置"><svg viewBox="0 0 16 16"><path d="M3 5h10M5 8h6M7 11h2"/></svg></button>
               </div>
@@ -1391,7 +1431,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
                 <span class="fp-break" aria-hidden="true"></span>
                 <button class="fp-btn" id="local-up" title="上一级" aria-label="上一级"><svg viewBox="0 0 16 16"><path d="M4 10l4-4 4 4"/></svg></button>
                 <button class="fp-btn" id="local-refresh" title="刷新" aria-label="刷新"><svg viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5V6h-3.5"/></svg></button>
-                <button class="fp-btn" id="local-browse" title="选择本地目录（系统对话框）" aria-label="选择本地目录"><svg viewBox="0 0 16 16"><path d="M2.5 12.5V4.5h4l1.2 1.6h5.8v6.4z"/></svg></button>
+                <button class="fp-btn fp-keep" id="local-browse" title="选择本地目录（应用内）" aria-label="选择本地目录"><svg viewBox="0 0 16 16"><path d="M2.5 12.5V4.5h4l1.2 1.6h5.8v6.4z"/></svg></button>
                 <input class="fp-filter" id="local-filter" placeholder="过滤" spellcheck="false" aria-label="过滤本地列表">
                 <button class="fp-btn" id="local-mkdir" title="新建目录" aria-label="新建目录"><svg viewBox="0 0 16 16"><path d="M8 4v8M4 8h8"/></svg></button>
                 <button class="fp-btn" id="local-opts" title="列表设置：排序 / 隐藏点文件" aria-label="列表设置"><svg viewBox="0 0 16 16"><path d="M3 5h10M5 8h6M7 11h2"/></svg></button>
@@ -1954,6 +1994,33 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
       <footer>
         <span class="set-foot-note">设置只存本机</span>
         <button class="btn primary" id="btn-set-close">完成</button>
+      </footer>
+    </div>
+  </div>
+
+  <div class="modal" id="dirpick-modal" role="dialog" aria-modal="true" aria-labelledby="dp-title">
+    <div class="sheet dirpick">
+      <header id="dp-title">选择目录 <span class="sub" id="dp-sub">远端</span></header>
+      <div class="body">
+        <div class="dp-top">
+          <div class="seg" id="seg-dirpick" role="group" aria-label="目录位置">
+            <button type="button" data-v="remote" class="on" aria-pressed="true">远端</button>
+            <button type="button" data-v="local" aria-pressed="false">本地</button>
+          </div>
+          <span class="dp-count" id="dp-count">—</span>
+        </div>
+        <div class="dp-bar">
+          <button class="dp-btn" id="dp-up" type="button" title="上一级" aria-label="上一级"><svg viewBox="0 0 16 16"><path d="M4 10l4-4 4 4"/></svg></button>
+          <input class="dp-path" id="dp-path" spellcheck="false" autocomplete="off" aria-label="目录路径" value="/">
+          <button class="dp-btn" id="dp-go" type="button" title="前往这个路径" aria-label="前往"><svg viewBox="0 0 16 16"><path d="M4 8h8M9 4.5L12.5 8 9 11.5"/></svg></button>
+        </div>
+        <div class="dp-list" id="dp-list" tabindex="0" role="listbox" aria-label="子文件夹"></div>
+        <p class="dp-hint" id="dp-hint">单击目录进入；↑↓ 选择，Enter 进入，Backspace 上一级。</p>
+      </div>
+      <footer>
+        <span class="dp-foot-note" id="dp-current" title="">—</span>
+        <button class="btn" id="dp-cancel" type="button">取消</button>
+        <button class="btn primary" id="dp-ok" type="button">选择此目录</button>
       </footer>
     </div>
   </div>
