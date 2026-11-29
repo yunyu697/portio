@@ -4159,6 +4159,16 @@ function rowDragMove(ev) {
     }
   }
   ev.preventDefault();
+  // 本机文件拖到窗口边缘：提前交给系统拖源，等指针真出去时 DoDragDrop 已经接住鼠标。
+  if (
+    st.side === "local" &&
+    (ev.clientX <= 3 || ev.clientY <= 3 || ev.clientX >= window.innerWidth - 3 || ev.clientY >= window.innerHeight - 3)
+  ) {
+    const items = st.items;
+    endRowDrag(null, false);
+    startNativeDragOut(items);
+    return;
+  }
   const hit = paneDropHit(ev.clientX, ev.clientY, st.side);
   st.hit = hit;
   setPaneDrop(hit);
@@ -4171,6 +4181,21 @@ function rowDragMove(ev) {
   if (top + g.height > window.innerHeight - 8) top = ev.clientY - g.height - 12;
   ghost.style.left = `${Math.max(8, left)}px`;
   ghost.style.top = `${Math.max(8, top)}px`;
+}
+
+// 拖出窗口：本机文件交给 Rust 侧的 OLE 拖源，Explorer 拿到的是真实路径；
+// 远端文件没有本地实体，先拖到「本地」栏再往外拖。
+let nativeDragPaths = null;
+function startNativeDragOut(items) {
+  if (!hasBackend() || !items.length) return false;
+  const paths = items.filter((it) => it && it.path).map((it) => it.path);
+  if (!paths.length) return false;
+  nativeDragPaths = paths;
+  invokeResult("drag_out", { paths }).then((r) => {
+    if (nativeDragPaths === paths) nativeDragPaths = null;
+    if (!r.ok && r.err) toast(explainError("drag_out", r.err));
+  });
+  return true;
 }
 
 function endRowDrag(ev, commit) {
@@ -4197,6 +4222,22 @@ function endRowDrag(ev, commit) {
 window.addEventListener("pointermove", rowDragMove, { passive: false });
 window.addEventListener("pointerup", (ev) => endRowDrag(ev, true));
 window.addEventListener("pointercancel", (ev) => endRowDrag(ev, false));
+window.addEventListener("pointerout", (ev) => {
+  const st = rowDrag;
+  if (!st || !st.active || ev.relatedTarget) return;
+  // 只在真的把指针带出内容区时才交给系统拖源；标题条 / 边框上擦过不算。
+  if (
+    ev.clientX > 0 &&
+    ev.clientY > 0 &&
+    ev.clientX < window.innerWidth &&
+    ev.clientY < window.innerHeight
+  ) return;
+  const items = st.items;
+  const from = st.side;
+  endRowDrag(null, false);
+  if (from === "local") startNativeDragOut(items);
+  else toast("远端文件先拖到「本地」栏，再从本机拖出去");
+});
 window.addEventListener("blur", () => endRowDrag(null, false));
 window.addEventListener("keydown", (ev) => {
   if (ev.key === "Escape" && rowDrag) {
@@ -5201,8 +5242,26 @@ function downloadSelection() {
 // 从资源管理器拖进来的东西：逐条问后端是文件还是目录，目录先跳过（整目录传输还没做），
 // 是文件就排进上传队列。这条路径以前根本不存在——窗口里没有任何 drop 监听，
 // 拖进来的文件直接落到 WebView 手里，界面什么都不发生。
-async function handleDroppedPaths(paths) {
+// Tauri 给的落点是物理像素；换成 CSS 坐标后反查那一栏，决定该传远端还是原栏无动作。
+function dragDropSide(position) {
+  if (!position) return null;
+  const dpr = window.devicePixelRatio || 1;
+  const x = position.x / dpr;
+  const y = position.y / dpr;
+  const el = document.elementFromPoint(x, y);
+  return el?.closest?.(".fp-block")?.dataset.side ?? null;
+}
+
+async function handleDroppedPaths(paths, position) {
   if (!Array.isArray(paths) || !paths.length) return;
+  const side = dragDropSide(position);
+  const isSelfDrag =
+    nativeDragPaths &&
+    nativeDragPaths.length === paths.length &&
+    nativeDragPaths.every((p, i) => p.toLowerCase() === String(paths[i]).toLowerCase());
+  nativeDragPaths = null;
+  // 本机文件拖出窗口又拖回原栏：不重复上传，也别把它当成外来的文件。
+  if (isSelfDrag && side === "local") return;
   if (sessionId === null) {
     toast("先连一台主机，再把文件拖进来");
     return;
@@ -5221,9 +5280,10 @@ async function handleDroppedPaths(paths) {
   if (entries.length) await uploadEntries(entries);
 }
 
-function showDrop(on) {
-  remoteDropEl.hidden = !on;
-  if (on) document.getElementById("remote-drop-path").textContent = remotePath || "/";
+function showDrop(on, side) {
+  const remote = on && side !== "local";
+  remoteDropEl.hidden = !remote;
+  if (remote) document.getElementById("remote-drop-path").textContent = remotePath || "/";
 }
 
 function bindDrops() {
@@ -5236,10 +5296,11 @@ function bindDrops() {
     try {
       hook.onDragDropEvent((ev) => {
         const p = ev?.payload ?? {};
-        if (p.type === "enter" || p.type === "over") showDrop(true);
+        const side = dragDropSide(p.position);
+        if (p.type === "enter" || p.type === "over") showDrop(true, side);
         else if (p.type === "drop") {
-          showDrop(false);
-          handleDroppedPaths(p.paths ?? []);
+          showDrop(false, side);
+          handleDroppedPaths(p.paths ?? [], p.position);
         } else showDrop(false);
       });
       bound = true;
@@ -5250,11 +5311,13 @@ function bindDrops() {
   if (!bound && t?.event) {
     // Tauri 把系统拖拽抬成窗口事件，顺序是 enter → over → drop / leave。
     // 只认 drop 那一下：enter/over 负责把「松开传到这里」那块提示亮起来。
-    for (const name of ["tauri://drag-enter", "tauri://drag-over"]) t.event.listen(name, () => showDrop(true));
+    for (const name of ["tauri://drag-enter", "tauri://drag-over"])
+      t.event.listen(name, (e) => showDrop(true, dragDropSide(e.payload?.position)));
     t.event.listen("tauri://drag-leave", () => showDrop(false));
     t.event.listen("tauri://drag-drop", (e) => {
-      showDrop(false);
-      handleDroppedPaths(e.payload?.paths ?? []);
+      const pos = e.payload?.position;
+      showDrop(false, dragDropSide(pos));
+      handleDroppedPaths(e.payload?.paths ?? [], pos);
     });
   }
   // 兜底：别让 WebView 把拖进来的文件当成导航目标打开
@@ -6365,6 +6428,88 @@ if (location.hash === "#drag-test") {
     document.title = fails.length
       ? `DRAG-SELFTEST-FAIL ${JSON.stringify(fails)} ${JSON.stringify(seen)}`
       : `DRAG-SELFTEST-OK ${JSON.stringify(seen)}`;
+  })();
+}
+
+// 带 #dragout-test 核「本地栏拖到窗口边缘」交给原生拖源，以及拖回原栏时不重复上传。
+if (location.hash === "#dragout-test") {
+  (async () => {
+    const fails = [];
+    const ok = (cond, msg) => { if (!cond) fails.push(msg); };
+    const seen = {};
+    const prev = {
+      sid: sessionId,
+      remotePath,
+      localPath,
+      remoteItems: viewItems.remote,
+      localItems: viewItems.local,
+      localSel: new Set(sel.local),
+      up: uploadEntries,
+      fake: fakeInvoke,
+      inv: invokeResult,
+    };
+    try {
+      sessionId = 1;
+      remotePath = "/srv/app";
+      localPath = "C:\\work";
+      const localEl = document.getElementById("local-list");
+      renderList(localEl, [
+        { name: "notes.txt", path: "C:\\work\\notes.txt", is_dir: false, size: 120, modified: 1700000000 },
+      ], "local");
+      sel.local.add("C:\\work\\notes.txt");
+      paintSel(localEl, "local");
+      fakeInvoke = async (cmd) => (cmd === "local_stat" ? { is_dir: false } : null);
+      let outArgs = null;
+      invokeResult = (cmd, args) => {
+        if (cmd === "drag_out") outArgs = args;
+        return new Promise(() => {});
+      };
+      let upCount = 0;
+      uploadEntries = async (entries) => { upCount = entries.length; };
+      const row = localEl.querySelector(".fp-row");
+      const a = row.getBoundingClientRect();
+      const p = (type, x, y, buttons) =>
+        new PointerEvent(type, {
+          bubbles: true, cancelable: true, pointerId: 1, pointerType: "mouse",
+          button: type === "pointermove" ? -1 : 0, buttons, clientX: x, clientY: y,
+        });
+      row.dispatchEvent(p("pointerdown", a.left + 40, a.top + a.height / 2, 1));
+      window.dispatchEvent(p("pointermove", a.left + 60, a.top + a.height / 2 + 20, 1));
+      window.dispatchEvent(p("pointermove", 2, 80, 1));
+      await new Promise((r) => setTimeout(r, 0));
+      ok(outArgs && outArgs.paths.length === 1 && outArgs.paths[0] === "C:\\work\\notes.txt", "到边缘应调 drag_out，且带走选中路径");
+      ok(document.getElementById("drag-ghost").style.display === "none", "交给原生拖源后自绘角标应收起");
+      seen.native = "drag_out";
+
+      const dpr = window.devicePixelRatio || 1;
+      const lb = document.querySelector('.fp-block[data-side="local"]').getBoundingClientRect();
+      const rb = document.querySelector('.fp-block[data-side="remote"]').getBoundingClientRect();
+      await handleDroppedPaths(["C:\\work\\notes.txt"], { x: (lb.left + 8) * dpr, y: (lb.top + 40) * dpr });
+      ok(upCount === 0, "拖回本地原栏不应再上传");
+      seen.selfLocal = "skip";
+      await handleDroppedPaths(["C:\\work\\notes.txt"], { x: (rb.left + 8) * dpr, y: (rb.top + 40) * dpr });
+      ok(upCount === 1, "拖回远端栏应照常上传");
+      seen.selfRemote = "upload";
+    } catch (err) {
+      fails.push(`核拖出时抛了异常：${err && err.message ? err.message : err}`);
+    } finally {
+      sessionId = prev.sid;
+      remotePath = prev.remotePath;
+      localPath = prev.localPath;
+      viewItems.remote = prev.remoteItems;
+      viewItems.local = prev.localItems;
+      sel.local = prev.localSel;
+      uploadEntries = prev.up;
+      fakeInvoke = prev.fake;
+      invokeResult = prev.inv;
+      nativeDragPaths = null;
+      endRowDrag(null, false);
+      renderList(document.getElementById("local-list"), prev.localItems, "local");
+      renderList(document.getElementById("remote-list"), prev.remoteItems, "remote");
+    }
+    document.title = fails.length
+      ? `DRAGOUT-SELFTEST-FAIL ${JSON.stringify(fails)} ${JSON.stringify(seen)}`
+      : `DRAGOUT-SELFTEST-OK ${JSON.stringify(seen)}`;
   })();
 }
 

@@ -4,6 +4,7 @@ use tauri::{Manager, Window};
 
 mod credentials;
 mod diag;
+mod dragout;
 mod session_store;
 mod sessions;
 mod updater;
@@ -208,6 +209,7 @@ pub fn run() {
             sessions::local_rename,
             sessions::local_mkdir,
             sessions::local_remove,
+            dragout::drag_out,
             updater::open_external
         ])
         .setup(|app| {
