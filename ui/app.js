@@ -3679,8 +3679,10 @@ const edName = document.getElementById("ed-name");
 const edMeta = document.getElementById("ed-meta");
 const edState = document.getElementById("ed-state");
 const edInfo = document.getElementById("ed-info");
+const edTip = document.getElementById("ed-tip");
 const edSave = document.getElementById("ed-save");
-const editor = { path: null, original: "", busy: false };
+const edEdit = document.getElementById("ed-edit");
+const editor = { path: null, original: "", busy: false, preview: false, item: null };
 
 function isEditable(it) {
   if (!it || it.is_dir) return false;
@@ -3694,17 +3696,23 @@ function edDirty() {
 }
 
 function paintEditor() {
+  const val = edText.value;
+  const line = val.slice(0, edText.selectionStart || 0).split("\n").length;
+  edInfo.textContent = `${val.split("\n").length} 行 · ${fmtSize(new Blob([val]).size)} · 第 ${line} 行`;
+  if (editor.preview) {
+    edState.textContent = "只读预览";
+    edState.classList.remove("dirty");
+    edSave.disabled = true;
+    return;
+  }
   const dirty = edDirty();
   edState.textContent = editor.busy ? "传输中…" : dirty ? "未保存" : "已保存";
   edState.classList.toggle("dirty", dirty && !editor.busy);
   edSave.disabled = editor.busy || !dirty;
-  const val = edText.value;
-  const line = val.slice(0, edText.selectionStart || 0).split("\n").length;
-  edInfo.textContent = `${val.split("\n").length} 行 · ${fmtSize(new Blob([val]).size)} · 第 ${line} 行`;
 }
 
-async function openEditor(it) {
-  if (sessionId === null) return toast("先连一台主机，才能编辑远端文件");
+async function openEditor(it, preview = false) {
+  if (sessionId === null) return toast("先连一台主机，才能预览/编辑远端文件");
   const r = await invokeResult("sftp_read_text", { id: sessionId, path: it.path });
   if (!r.ok) {
     toast(explainError("sftp_read_text", r.err));
@@ -3712,11 +3720,18 @@ async function openEditor(it) {
   }
   editor.path = it.path;
   editor.original = r.val.text;
+  editor.item = it;
   editor.busy = false;
+  editor.preview = !!preview;
   edText.value = r.val.text;
+  edText.readOnly = editor.preview;
+  edSave.hidden = editor.preview;
+  edEdit.hidden = !editor.preview;
+  edEl.classList.toggle("readonly", editor.preview);
   edName.textContent = it.name;
   edName.title = it.path;
-  edMeta.textContent = `${fmtSize(r.val.size)} · ${filesModeLabel()}`;
+  edMeta.textContent = `${fmtSize(r.val.size)} · ${preview ? "UTF-8" : filesModeLabel()}`;
+  edTip.textContent = preview ? "只读预览 · Esc 关闭" : "Ctrl+S 保存 · Esc 关闭";
   edEl.hidden = false;
   edText.focus();
   edText.setSelectionRange(0, 0);
@@ -3724,8 +3739,17 @@ async function openEditor(it) {
   return true;
 }
 
+function openPreview(it) {
+  return openEditor(it, true);
+}
+
+function editFromPreview() {
+  if (!editor.item) return;
+  return openEditor(editor.item, false);
+}
+
 async function saveEditor() {
-  if (editor.path === null || editor.busy) return;
+  if (editor.path === null || editor.busy || editor.preview) return;
   const text = edText.value;
   editor.busy = true;
   paintEditor();
@@ -3745,10 +3769,17 @@ async function saveEditor() {
 
 function closeEditor() {
   if (editor.busy) return toast("正在回传，等这一下写完再关");
-  if (edDirty() && !window.confirm("还有未保存的修改，关掉就丢了，确定关？")) return;
+  if (!editor.preview && edDirty() && !window.confirm("还有未保存的修改，关掉就丢了，确定关？")) return;
   edEl.hidden = true;
+  edEl.classList.remove("readonly");
+  edText.readOnly = false;
+  edSave.hidden = false;
+  edEdit.hidden = true;
+  edTip.textContent = "Ctrl+S 保存 · Esc 关闭";
   editor.path = null;
   editor.original = "";
+  editor.preview = false;
+  editor.item = null;
   edText.value = "";
 }
 
@@ -3759,7 +3790,8 @@ edText.addEventListener("keydown", (ev) => {
   if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "s") {
     ev.preventDefault();
     ev.stopPropagation();
-    saveEditor();
+    if (editor.preview) toast("这是只读预览；要改请从右键菜单选「编辑」");
+    else saveEditor();
   } else if (ev.key === "Escape") {
     ev.preventDefault();
     ev.stopPropagation();
@@ -3767,6 +3799,7 @@ edText.addEventListener("keydown", (ev) => {
   }
 });
 edSave.addEventListener("click", saveEditor);
+edEdit.addEventListener("click", editFromPreview);
 document.getElementById("ed-close").addEventListener("click", closeEditor);
 
 
@@ -4319,6 +4352,12 @@ function rowMenu(ev, it, side, el) {
             },
           ]
         : []),
+      {
+        label: "预览（只读）",
+        disabled: !isEditable(it),
+        hint: it.is_dir ? "目录" : isEditable(it) ? "文本 · ≤4 MB" : "二进制或太大",
+        run: () => openPreview(it),
+      },
       {
         label: "编辑（改完直接回传）",
         disabled: !isEditable(it),
@@ -6602,6 +6641,65 @@ if (location.hash === "#dragout-test") {
       ? `DRAGOUT-SELFTEST-FAIL ${JSON.stringify(fails)} ${JSON.stringify(seen)}`
       : `DRAGOUT-SELFTEST-OK ${JSON.stringify(seen)}`;
   })();
+}
+
+// 带 #preview-test 核只读预览：不改远端、不弹保存，切回编辑后照常可改可存。
+if (location.hash === "#preview-test") {
+  (async () => {
+    const fails = [];
+    const ok = (cond, msg) => { if (!cond) fails.push(msg); };
+    const seen = {};
+    const prev = { sid: sessionId, fake: fakeInvoke, path: editor.path, preview: editor.preview };
+    try {
+      sessionId = 1;
+      fakeInvoke = async (cmd) =>
+        cmd === "sftp_read_text" ? { text: "line one\nline two\n", size: 18 } : null;
+      const item = { name: "app.conf", path: "/srv/app/app.conf", is_dir: false, size: 18 };
+      await openPreview(item);
+      ok(edEl.hidden === false, "预览应打开编辑器浮层");
+      ok(edText.readOnly === true, "预览必须是只读");
+      ok(edSave.hidden === true, "预览不应显示保存按钮");
+      ok(edEdit.hidden === false, "预览应给一个切到编辑的入口");
+      ok(edState.textContent === "只读预览", `预览状态应写只读预览：${edState.textContent}`);
+      ok(edTip.textContent.includes("只读预览"), "预览页脚应说明只读");
+      ok(edText.value === "line one\nline two\n", "预览应显示远端文本");
+      seen.preview = "readonly";
+      closeEditor();
+      ok(edEl.hidden === true, "关掉预览应收起浮层");
+      await openEditor(item);
+      ok(edText.readOnly === false, "编辑模式应可改");
+      ok(edSave.hidden === false, "编辑模式应显示保存按钮");
+      ok(edEdit.hidden === true, "编辑模式应收起预览入口");
+      ok(edState.textContent === "已保存", `刚打开的编辑器应为已保存：${edState.textContent}`);
+      seen.edit = "editable";
+      closeEditor();
+    } catch (err) {
+      fails.push(`核预览时抛了异常：${err && err.message ? err.message : err}`);
+    } finally {
+      sessionId = prev.sid;
+      fakeInvoke = prev.fake;
+      editor.path = prev.path;
+      editor.preview = prev.preview;
+      closeEditor();
+    }
+    document.title = fails.length
+      ? `PREVIEW-SELFTEST-FAIL ${JSON.stringify(fails)} ${JSON.stringify(seen)}`
+      : `PREVIEW-SELFTEST-OK ${JSON.stringify(seen)}`;
+  })();
+}
+
+// 带 #preview-demo / #preview-demo-light 摆一个只读预览定格，供截图核对。
+if (location.hash.startsWith("#preview-demo")) {
+  applyTheme(location.hash === "#preview-demo-light" ? "light" : "dark");
+  sessionId = 1;
+  fakeInvoke = async (cmd) =>
+    cmd === "sftp_read_text"
+      ? {
+          text: "# Portio 预览\nPort 22\nPermitRootLogin no\nPasswordAuthentication yes\n\n# 这份文件只读打开，改要走「编辑」\n",
+          size: 180,
+        }
+      : null;
+  openPreview({ name: "sshd_config", path: "/etc/ssh/sshd_config", is_dir: false, size: 180 });
 }
 
 // 带 #drag-demo / #drag-demo-light 摆一个拖拽中的定格：本地两行选中，角标停在远端栏上方。
