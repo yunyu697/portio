@@ -242,6 +242,79 @@ function toast(text, kind) {
 // ---------- 更新检查（轻量通道：只提示 + 跳 Release 页，不下载、不原位安装） ----------
 const UPDATE_DISMISS_KEY = "portio.updateDismissed";
 const UPDATE_API = "https://api.github.com/repos/yunyu697/portio";
+const UPDATE_RELEASES_URL = "https://github.com/yunyu697/portio/releases";
+
+let updateChecking = false;
+// 设置页要把「这条通道到底通没通」说清楚：当前版本、公开最新、上次检查时间、失败原因。
+// 只放内存，不落盘：它是诊断态，不是用户偏好。
+const updateInfo = {
+  state: "idle", // idle | checking | ok | newer | older | unknown | error
+  current: "",
+  channel: "",
+  latest: "",
+  checkedAt: null,
+  error: "",
+};
+
+function currentVersionText() {
+  return document.querySelector(".titlebar .brand .ver")?.textContent.trim() || "";
+}
+
+function updateChannelOf(versionText) {
+  return /-RC/i.test(versionText) ? "rc" : "stable";
+}
+
+function updateClockText(ts) {
+  if (!ts) return "";
+  const d = new Date(ts);
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+function paintUpdateStatus() {
+  const verEl = document.getElementById("update-ver");
+  const statusEl = document.getElementById("update-status");
+  if (!verEl || !statusEl) return;
+  if (!updateInfo.current) updateInfo.current = currentVersionText();
+  if (!updateInfo.channel && updateInfo.current) updateInfo.channel = updateChannelOf(updateInfo.current);
+  verEl.textContent = updateInfo.current || "—";
+  const channelText = updateInfo.channel === "stable" ? "正式版" : "RC 预发布";
+  if (!updateInfo.current) {
+    statusEl.textContent = "版本串读不到，更新检查不会启动";
+    return;
+  }
+  if (updateInfo.state === "checking") {
+    statusEl.textContent = `正在查询 GitHub Release（${channelText}）…`;
+    return;
+  }
+  if (updateInfo.state === "idle") {
+    statusEl.textContent = `尚未检查 · ${channelText}渠道`;
+    return;
+  }
+  if (updateInfo.state === "error") {
+    statusEl.textContent = `检查失败：${updateInfo.error}${updateInfo.checkedAt ? ` · ${updateClockText(updateInfo.checkedAt)}` : ""}`;
+    return;
+  }
+  const at = updateInfo.checkedAt ? ` · ${updateClockText(updateInfo.checkedAt)}` : "";
+  if (updateInfo.state === "newer") {
+    statusEl.textContent = `公开最新 ${updateInfo.latest}，比本机新 · 可前往下载${at}`;
+  } else if (updateInfo.state === "ok") {
+    statusEl.textContent = `公开最新 ${updateInfo.latest}，已是最新${at}`;
+  } else if (updateInfo.state === "older") {
+    statusEl.textContent = `公开最新 ${updateInfo.latest}，比本机旧；本机 ${updateInfo.current} 不在公开渠道${at}`;
+  } else {
+    statusEl.textContent = `公开最新标签无法识别：${updateInfo.latest || "—"}${at}`;
+  }
+}
+
+function updateErrorText(err) {
+  const raw = String((err && err.message) || err || "");
+  if (/HTTP 403/.test(raw)) return "GitHub API 限流或拒绝访问（HTTP 403）";
+  if (/HTTP 404/.test(raw)) return "Release 接口不存在（HTTP 404）";
+  if (/HTTP 5\d\d/.test(raw)) return `GitHub 服务异常（${raw}）`;
+  if (/abort/i.test(raw)) return "查询超时";
+  if (/Failed to fetch|NetworkError|Load failed/i.test(raw)) return "网络不可达或 DNS 解析失败";
+  return raw || "未知错误";
+}
 
 // 版本号解析：1.1.1-RC2 → { major, minor, patch, rc: 2 }；正式版 rc 为 null。
 function parseVer(v) {
@@ -265,24 +338,30 @@ function cmpVer(a, b) {
 
 async function fetchLatestRelease(channel) {
   const headers = { Accept: "application/vnd.github+json", "User-Agent": "Portio" };
-  if (channel === "stable") {
-    const res = await fetch(`${UPDATE_API}/releases/latest`, { headers });
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 12000);
+  try {
+    if (channel === "stable") {
+      const res = await fetch(`${UPDATE_API}/releases/latest`, { headers, signal: ctrl.signal, cache: "no-store" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    }
+    // RC 渠道：列出最近 20 条（含预发布），按版本号取最新；草稿不算。
+    const res = await fetch(`${UPDATE_API}/releases?per_page=20`, { headers, signal: ctrl.signal, cache: "no-store" });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return res.json();
+    const body = await res.json();
+    const list = Array.isArray(body) ? body : [];
+    const parsed = [];
+    for (const rel of list) {
+      if (rel.draft) continue;
+      const v = parseVer(rel.tag_name);
+      if (v) parsed.push({ rel, v });
+    }
+    parsed.sort((x, y) => cmpVer(x.v, y.v));
+    return parsed.length ? parsed[parsed.length - 1].rel : null;
+  } finally {
+    clearTimeout(timer);
   }
-  // RC 渠道：列出最近 20 条（含预发布），按版本号取最新；草稿不算。
-  const res = await fetch(`${UPDATE_API}/releases?per_page=20`, { headers });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const body = await res.json();
-  const list = Array.isArray(body) ? body : [];
-  const parsed = [];
-  for (const rel of list) {
-    if (rel.draft) continue;
-    const v = parseVer(rel.tag_name);
-    if (v) parsed.push({ rel, v });
-  }
-  parsed.sort((x, y) => cmpVer(x.v, y.v));
-  return parsed.length ? parsed[parsed.length - 1].rel : null;
 }
 
 let updateRel = null;
@@ -300,28 +379,66 @@ function hideUpdateBanner() {
 }
 
 async function checkUpdate({ manual = false } = {}) {
-  if (!bridge) return; // 浏览器预览没有后端，也不走检查
-  const curText = document.querySelector(".titlebar .brand .ver")?.textContent.trim() || "";
+  if (!hasBackend()) {
+    if (manual) toast("浏览器预览没有后端，不检查更新");
+    return;
+  }
+  if (updateChecking) return;
+  const curText = currentVersionText();
   const cur = parseVer(curText);
-  if (!cur) return;
+  if (!cur) {
+    updateInfo.state = "error";
+    updateInfo.current = curText;
+    updateInfo.error = `版本串无法解析：${curText || "空"}`;
+    paintUpdateStatus();
+    if (manual) toast("当前版本号无法解析，更新检查未启动");
+    return;
+  }
   // 当前是 RC 包就进 RC 渠道（能看到更新的预发布）；正式包只看正式版。
-  const channel = /-RC/i.test(curText) ? "rc" : "stable";
-  let rel = null;
+  const channel = updateChannelOf(curText);
+  updateInfo.current = curText;
+  updateInfo.channel = channel;
+  updateInfo.state = "checking";
+  updateChecking = true;
+  const btn = document.getElementById("btn-update-check");
+  if (btn) btn.disabled = true;
+  paintUpdateStatus();
   try {
-    rel = await fetchLatestRelease(channel);
+    const rel = await fetchLatestRelease(channel);
+    if (!rel || !rel.tag_name) throw new Error("公开渠道没有可识别的 Release");
+    const remote = parseVer(rel.tag_name);
+    updateInfo.latest = rel.tag_name;
+    updateInfo.checkedAt = Date.now();
+    if (!remote) {
+      updateInfo.state = "unknown";
+      if (manual) toast(`最新 Release 版本号无法识别：${rel.tag_name}`);
+      return;
+    }
+    const order = cmpVer(remote, cur);
+    if (order > 0) {
+      updateInfo.state = "newer";
+      // 「稍后」按这个版本记住一次：同一版不再每次启动都弹；手动检查不受这条限制。
+      if (!manual && localStorage.getItem(UPDATE_DISMISS_KEY) === rel.tag_name) return;
+      showUpdateBanner(rel);
+    } else if (order === 0) {
+      updateInfo.state = "ok";
+      if (manual) toast(`已是最新版本（${rel.tag_name}）`);
+    } else {
+      updateInfo.state = "older";
+      if (manual) toast(`本机 ${curText} 比公开最新 ${rel.tag_name} 新，没有可更新版本`);
+    }
   } catch (err) {
-    diagLog("warn", "update", `检查更新失败：${(err && err.message) || err}`);
-    if (manual) toast("检查更新失败：网络不可用");
-    return;
+    const reason = updateErrorText(err);
+    updateInfo.state = "error";
+    updateInfo.error = reason;
+    updateInfo.checkedAt = Date.now();
+    diagLog("warn", "update", `检查更新失败：${reason}（${(err && err.message) || err}）`);
+    if (manual) toast(`检查更新失败：${reason}`);
+  } finally {
+    updateChecking = false;
+    if (btn) btn.disabled = false;
+    paintUpdateStatus();
   }
-  const remote = parseVer(rel.tag_name);
-  if (!remote || cmpVer(remote, cur) <= 0) {
-    if (manual) toast("已是最新版本");
-    return;
-  }
-  // 「稍后」按这个版本记住一次：同一版不再每次启动都弹。
-  if (!manual && localStorage.getItem(UPDATE_DISMISS_KEY) === rel.tag_name) return;
-  showUpdateBanner(rel);
 }
 
 document.getElementById("update-open").addEventListener("click", async () => {
@@ -338,6 +455,10 @@ document.getElementById("update-later").addEventListener("click", () => {
 document.getElementById("btn-update-check").addEventListener("click", () =>
   checkUpdate({ manual: true })
 );
+document.getElementById("btn-update-open").addEventListener("click", () =>
+  call("open_external", { url: UPDATE_RELEASES_URL })
+);
+paintUpdateStatus();
 
 // 启动后缓一拍再查：别跟首屏绘制抢资源；离线 / 查不到都静默，不打扰。
 setTimeout(() => checkUpdate(), 1500);
@@ -11507,7 +11628,8 @@ if (location.hash === "#settings-test") {
       const ids = ["seg-skin", "seg-theme", "acc-row", "seg-ui-font", "seg-density", "seg-term",
         "set-font", "seg-mono", "set-ascii-font", "set-cjk-font", "seg-boot-side", "seg-boot-files",
         "seg-layout", "seg-defw", "seg-perm", "seg-xfer-conc", "seg-xfer-rate", "seg-panes",
-        "seg-scroll", "hosts-count", "log-path", "btn-set-close"];
+        "seg-scroll", "hosts-count", "log-path", "update-ver", "update-status",
+        "btn-update-check", "btn-update-open", "btn-set-close"];
       const missing = ids.filter((id) => !document.getElementById(id));
       ok(missing.length === 0, `设置字段丢了：${missing.join(",")}`);
       const outside = ids.filter((id) => {
@@ -11916,5 +12038,143 @@ if (location.hash === "#dirpick-test") {
     document.title = fails.length
       ? `DIRPICK-SELFTEST-FAIL ${JSON.stringify(fails)} ${JSON.stringify(seen)}`
       : `DIRPICK-SELFTEST-OK ${JSON.stringify(seen)}`;
+  })();
+}
+
+// ---------- 无头自检：#update-test（版本解析、渠道、提示条、失败态、发布页入口） ----------
+if (location.hash === "#update-test") {
+  (async () => {
+    const fails = [], seen = {};
+    const ok = (cond, msg) => { if (!cond) fails.push(msg); };
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const realFetch = window.fetch;
+    const prevFake = fakeInvoke;
+    const verEl = document.querySelector(".titlebar .brand .ver");
+    const prevVer = verEl.textContent;
+    const prevDismiss = localStorage.getItem(UPDATE_DISMISS_KEY);
+    const opened = [];
+    const release = (tag, extra = {}) => ({
+      tag_name: tag,
+      html_url: `https://github.com/yunyu697/portio/releases/tag/${tag}`,
+      prerelease: tag.includes("RC"),
+      draft: false,
+      ...extra,
+    });
+    let nextBody = [];
+    let nextError = null;
+    let seenUrl = "";
+    fakeInvoke = async (cmd, args) => { if (cmd === "open_external") opened.push(args.url); return null; };
+    window.fetch = async (url) => {
+      seenUrl = String(url);
+      if (nextError) throw nextError;
+      if (/\/releases\/latest$/.test(seenUrl)) {
+        return { ok: true, json: async () => (Array.isArray(nextBody) ? nextBody[0] : nextBody) };
+      }
+      return { ok: true, json: async () => nextBody };
+    };
+    try {
+      // 纯函数：RC 编号、正式版高于同基数 RC、前缀 v 可省。
+      ok(JSON.stringify(parseVer("v1.1.2-RC8")) === JSON.stringify({ major: 1, minor: 1, patch: 2, rc: 8 }), "应能解析 v1.1.2-RC8");
+      ok(parseVer("1.1.2")?.rc === null, "正式版 rc 应为 null");
+      ok(parseVer("1.1.2-RC8").rc === 8, "RC 编号应取到 8");
+      ok(cmpVer(parseVer("1.1.2-RC9"), parseVer("1.1.2-RC8")) === 1, "RC9 应高于 RC8");
+      ok(cmpVer(parseVer("1.1.2"), parseVer("1.1.2-RC8")) === 1, "正式版应高于同基数 RC8");
+      ok(cmpVer(parseVer("1.1.2-RC8"), parseVer("1.1.1-RC7")) === 1, "主版本高的应更大");
+
+      // 有新版：提示条出现，状态写清公开最新。
+      verEl.textContent = "1.1.2-RC8";
+      nextBody = [release("v1.1.1-RC7"), release("v1.1.2-RC9")];
+      await checkUpdate({ manual: false });
+      ok(updateInfo.state === "newer", `应判定有新版：${updateInfo.state}`);
+      ok(updateInfo.latest === "v1.1.2-RC9", `最新应取 RC9：${updateInfo.latest}`);
+      ok(!document.getElementById("update-banner").hidden, "有新版时提示条应出现");
+      ok(document.getElementById("update-text").textContent.includes("RC9"), "提示条应写出新版本");
+      ok(document.getElementById("update-status").textContent.includes("比本机新"), "设置页状态应说明有新版本");
+
+      // 「前往下载」只走 open_external，URL 用 Release 的 html_url。
+      fakeInvoke = async (cmd, args) => { if (cmd === "open_external") opened.push(args.url); return null; };
+      document.getElementById("update-open").click();
+      await wait(20);
+      ok(opened[0] === "https://github.com/yunyu697/portio/releases/tag/v1.1.2-RC9", `应打开该 Release：${opened[0]}`);
+      ok(document.getElementById("update-banner").hidden, "点过后提示条应收起");
+
+      // 同一版记住「稍后」后，启动检查不再弹；手动检查仍然要弹。
+      localStorage.setItem(UPDATE_DISMISS_KEY, "v1.1.2-RC9");
+      await checkUpdate({ manual: false });
+      ok(document.getElementById("update-banner").hidden, "记住的版本启动时不应再弹");
+      await checkUpdate({ manual: true });
+      ok(!document.getElementById("update-banner").hidden, "手动检查不受「稍后」限制");
+
+      // 等版本：状态 ok，手动给「已是最新」。
+      localStorage.removeItem(UPDATE_DISMISS_KEY);
+      nextBody = [release("v1.1.2-RC8")];
+      await checkUpdate({ manual: true });
+      ok(updateInfo.state === "ok", `同版本应为 ok：${updateInfo.state}`);
+      ok(document.getElementById("update-status").textContent.includes("已是最新"), "设置页应写已是最新");
+
+      // 本地领先：公开最新更旧时不能谎报「有新版本」。
+      nextBody = [release("v1.1.1-RC7")];
+      await checkUpdate({ manual: true });
+      ok(updateInfo.state === "older", `公开更旧应为 older：${updateInfo.state}`);
+      ok(document.getElementById("update-status").textContent.includes("比本机旧"), "设置页应写本机领先");
+
+      // 标签格式不认识：不能假装已是最新。正式版通道直读 /releases/latest，这里能拿到未知标签。
+      verEl.textContent = "1.1.2";
+      nextBody = release("nightly-20261129");
+      await checkUpdate({ manual: true });
+      ok(updateInfo.state === "unknown", `标签不认识应为 unknown：${updateInfo.state}`);
+
+      // 网络失败：状态写原因，不把「查不到」说成「最新」。
+      nextError = new TypeError("Failed to fetch");
+      await checkUpdate({ manual: true });
+      ok(updateInfo.state === "error", `网络失败应为 error：${updateInfo.state}`);
+      ok(document.getElementById("update-status").textContent.includes("网络不可达"), `状态应写网络不可达：${document.getElementById("update-status").textContent}`);
+      nextError = null;
+
+      // 正式版渠道只看 /releases/latest，不列预发布。
+      nextBody = release("v1.1.2");
+      await checkUpdate({ manual: true });
+      ok(seenUrl.endsWith("/releases/latest"), `正式版应打 /releases/latest：${seenUrl}`);
+      ok(updateInfo.channel === "stable", `渠道应为 stable：${updateInfo.channel}`);
+
+      // 设置页「打开发布页」不依赖有没有新版。
+      opened.length = 0;
+      fakeInvoke = async (cmd, args) => { if (cmd === "open_external") opened.push(args.url); return null; };
+      document.getElementById("btn-update-open").click();
+      await wait(20);
+      ok(opened[0] === UPDATE_RELEASES_URL, `发布页按钮应打开 releases：${opened[0]}`);
+
+      // 版本读不到：检查不启动，状态直说。
+      verEl.textContent = "";
+      updateInfo.state = "idle";
+      updateInfo.current = "";
+      paintUpdateStatus();
+      ok(document.getElementById("update-status").textContent.includes("版本串读不到"), "空版本号应直接提示");
+      seen.parse = "6";
+      seen.newer = "RC9";
+      seen.equal = "ok";
+      seen.older = "RC7";
+      seen.error = "net";
+      seen.stable = "latest";
+      seen.open = "releases";
+    } catch (err) {
+      fails.push(`走更新通道的过程抛了异常：${err && err.message ? err.message : err}`);
+    } finally {
+      window.fetch = realFetch;
+      fakeInvoke = prevFake;
+      verEl.textContent = prevVer;
+      if (prevDismiss === null) localStorage.removeItem(UPDATE_DISMISS_KEY);
+      else localStorage.setItem(UPDATE_DISMISS_KEY, prevDismiss);
+      updateChecking = false;
+      updateInfo.state = "idle";
+      updateInfo.current = prevVer;
+      updateInfo.latest = "";
+      updateInfo.error = "";
+      hideUpdateBanner();
+      paintUpdateStatus();
+    }
+    document.title = fails.length
+      ? `UPDATE-SELFTEST-FAIL ${JSON.stringify(fails)} ${JSON.stringify(seen)}`
+      : `UPDATE-SELFTEST-OK ${JSON.stringify(seen)}`;
   })();
 }

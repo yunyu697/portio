@@ -1984,9 +1984,17 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
           <div class="acts">
             <button class="btn" id="btn-log-open">打开日志位置</button>
             <button class="btn" id="btn-log-copy">复制诊断信息</button>
-            <button class="btn" id="btn-update-check">检查更新</button>
           </div>
           <p class="hint">崩了、卡住、连不上，都在这里留痕。日志只写本机，不出网；满 1 MB 自动轮转，只留一份旧的。</p>
+        </div>
+        <div class="field">
+          <label>更新通道 <b id="update-ver">—</b></label>
+          <p class="logpath" id="update-status" title="">尚未检查</p>
+          <div class="acts">
+            <button class="btn" id="btn-update-check">检查更新</button>
+            <button class="btn" id="btn-update-open">打开发布页</button>
+          </div>
+          <p class="hint">只查 GitHub Release：RC 包看预发布，正式包看正式版；发现新版给提示条、用默认浏览器打开 Release 页，不自动下载、不原位安装。</p>
         </div>
         </section>
         </div>
