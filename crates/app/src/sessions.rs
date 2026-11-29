@@ -256,7 +256,10 @@ pub async fn ssh_connect(
             if juser.is_empty() {
                 return Err("跳板机用户名是空的".into());
             }
-            let jauth = match (j.password.filter(|p| !p.is_empty()), j.keyfile.filter(|k| !k.is_empty())) {
+            let jauth = match (
+                j.password.filter(|p| !p.is_empty()),
+                j.keyfile.filter(|k| !k.is_empty()),
+            ) {
                 (Some(password), _) => AuthMethod::Password { password },
                 (None, Some(keyfile)) => AuthMethod::PrivateKeyFile { path: keyfile },
                 _ => return Err("跳板机缺少认证方式：密码或私钥路径".into()),
@@ -453,7 +456,9 @@ async fn stop_forwards(reg: &Registry, session_id: u32) {
             .filter(|(_, e)| e.session_id == session_id)
             .map(|(id, _)| *id)
             .collect();
-        ids.into_iter().filter_map(|id| map.remove(&id)).collect::<Vec<_>>()
+        ids.into_iter()
+            .filter_map(|id| map.remove(&id))
+            .collect::<Vec<_>>()
     };
     for entry in entries {
         entry.runtime.stop().await;
@@ -469,18 +474,17 @@ pub async fn forward_start(
     let session = session_of(&reg, id)?;
     let spec = parse_forward(spec)?;
     let fid = next_forward_id(&reg)?;
-    let runtime = start_forward(session, spec).await.map_err(|e| e.to_string())?;
+    let runtime = start_forward(session, spec)
+        .await
+        .map_err(|e| e.to_string())?;
     let view = forward_view(fid, id, &runtime.info);
-    reg.forwards
-        .lock()
-        .map_err(|_| "内部锁出错")?
-        .insert(
-            fid,
-            ForwardEntry {
-                session_id: id,
-                runtime,
-            },
-        );
+    reg.forwards.lock().map_err(|_| "内部锁出错")?.insert(
+        fid,
+        ForwardEntry {
+            session_id: id,
+            runtime,
+        },
+    );
     Ok(view)
 }
 
@@ -1150,9 +1154,7 @@ pub async fn sftp_download_dir(
         };
         match &*guard {
             Files::Sftp(sftp) => sftp.download(&e.path, &target, &mut cb, Some(&rate)).await,
-            Files::Scp { session, .. } => {
-                session.scp_download(&e.path, &target, &mut cb).await
-            }
+            Files::Scp { session, .. } => session.scp_download(&e.path, &target, &mut cb).await,
         }
         .map_err(|e| e.to_string())?;
         done += size;
@@ -1259,13 +1261,21 @@ fn local_scan(root: &std::path::Path) -> Result<BTreeMap<String, SyncNode>, Stri
             if ft.is_dir() {
                 out.insert(
                     child.clone(),
-                    SyncNode { is_dir: true, size: 0, modified },
+                    SyncNode {
+                        is_dir: true,
+                        size: 0,
+                        modified,
+                    },
                 );
                 stack.push((ent.path(), child));
             } else {
                 out.insert(
                     child,
-                    SyncNode { is_dir: false, size: meta.len(), modified },
+                    SyncNode {
+                        is_dir: false,
+                        size: meta.len(),
+                        modified,
+                    },
                 );
             }
         }
@@ -1293,9 +1303,7 @@ fn remote_parent(path: &str) -> String {
 async fn remote_mkdir(files: &Files, path: &str) -> Result<(), String> {
     match files {
         Files::Sftp(sftp) => sftp.mkdir(path).await.map_err(|e| e.to_string()),
-        Files::Scp { session, .. } => {
-            session.scp_mkdir(path).await.map_err(|e| e.to_string())
-        }
+        Files::Scp { session, .. } => session.scp_mkdir(path).await.map_err(|e| e.to_string()),
     }
 }
 
@@ -1408,7 +1416,11 @@ pub async fn sync_scan(
     for e in tree {
         remote.insert(
             e.rel,
-            SyncNode { is_dir: e.is_dir, size: e.size, modified: e.modified },
+            SyncNode {
+                is_dir: e.is_dir,
+                size: e.size,
+                modified: e.modified,
+            },
         );
     }
     Ok(build_sync_plan(
@@ -1455,7 +1467,11 @@ pub async fn sync_apply(
     for e in tree {
         remote.insert(
             e.rel,
-            SyncNode { is_dir: e.is_dir, size: e.size, modified: e.modified },
+            SyncNode {
+                is_dir: e.is_dir,
+                size: e.size,
+                modified: e.modified,
+            },
         );
     }
     let plan = build_sync_plan(
@@ -1542,12 +1558,8 @@ pub async fn sync_apply(
                 }
             };
             match &*guard {
-                Files::Sftp(sftp) => {
-                    sftp.upload(&src, &target, &mut cb, Some(&rate)).await
-                }
-                Files::Scp { session, .. } => {
-                    session.scp_upload(&src, &target, &mut cb).await
-                }
+                Files::Sftp(sftp) => sftp.upload(&src, &target, &mut cb, Some(&rate)).await,
+                Files::Scp { session, .. } => session.scp_upload(&src, &target, &mut cb).await,
             }
             .map_err(|err| err.to_string())?;
             bytes += e.size;
@@ -1580,12 +1592,8 @@ pub async fn sync_apply(
                 }
             };
             match &*guard {
-                Files::Sftp(sftp) => {
-                    sftp.download(&src, &target, &mut cb, Some(&rate)).await
-                }
-                Files::Scp { session, .. } => {
-                    session.scp_download(&src, &target, &mut cb).await
-                }
+                Files::Sftp(sftp) => sftp.download(&src, &target, &mut cb, Some(&rate)).await,
+                Files::Scp { session, .. } => session.scp_download(&src, &target, &mut cb).await,
             }
             .map_err(|err| err.to_string())?;
             bytes += e.size;
@@ -1778,7 +1786,9 @@ pub async fn scheme_pick() -> Result<Option<SchemeFile>, String> {
 #[tauri::command]
 pub async fn scheme_save(default_name: String, text: String) -> Result<Option<String>, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let mut safe = default_name.trim().replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], "-");
+        let mut safe = default_name
+            .trim()
+            .replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], "-");
         if safe.is_empty() {
             safe = "Portio 配色".into();
         }
@@ -1789,7 +1799,9 @@ pub async fn scheme_save(default_name: String, text: String) -> Result<Option<St
             .add_filter("Xshell 配色方案", &["xcs"])
             .set_file_name(safe)
             .save_file();
-        let Some(mut path) = path else { return Ok(None) };
+        let Some(mut path) = path else {
+            return Ok(None);
+        };
         if path.extension().is_none() {
             path.set_extension("xcs");
         }
@@ -1937,7 +1949,11 @@ mod tests {
     }
 
     fn sniff(is_dir: bool, size: u64, modified: i64) -> SyncNode {
-        SyncNode { is_dir, size, modified }
+        SyncNode {
+            is_dir,
+            size,
+            modified,
+        }
     }
 
     /// 单向同步先比再动：只列新增/更新，目标端更新的文件默认进冲突，不静默盖。

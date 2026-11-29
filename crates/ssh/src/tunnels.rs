@@ -115,8 +115,15 @@ pub async fn start_forward(
             if spec.target_port == 0 {
                 return Err(SshError::Protocol("本地转发的目标端口不能是 0".into()));
             }
-            start_listener(session, bind_host, spec.bind_port, target_host, spec.target_port, false)
-                .await
+            start_listener(
+                session,
+                bind_host,
+                spec.bind_port,
+                target_host,
+                spec.target_port,
+                false,
+            )
+            .await
         }
         ForwardKind::Dynamic => {
             start_listener(session, bind_host, spec.bind_port, String::new(), 0, true).await
@@ -130,8 +137,14 @@ pub async fn start_forward(
                     "远程转发缺少本机目标（主机和端口都要）".into(),
                 ));
             }
-            start_remote(session, bind_host, spec.bind_port, target_host, spec.target_port)
-                .await
+            start_remote(
+                session,
+                bind_host,
+                spec.bind_port,
+                target_host,
+                spec.target_port,
+            )
+            .await
         }
     }
 }
@@ -399,10 +412,7 @@ fn parse_socks_request(buf: &[u8]) -> Result<SocksRequest, u8> {
             if buf.len() < 10 {
                 return Err(SOCKS_GENERAL_FAILURE);
             }
-            (
-                format!("{}.{}.{}.{}", buf[4], buf[5], buf[6], buf[7]),
-                8,
-            )
+            (format!("{}.{}.{}.{}", buf[4], buf[5], buf[6], buf[7]), 8)
         }
         3 => {
             let len = buf.get(4).copied().ok_or(SOCKS_GENERAL_FAILURE)? as usize;
@@ -477,9 +487,15 @@ mod tests {
 
     #[test]
     fn socks_bad_command_and_address_type_keep_their_reply_codes() {
-        assert_eq!(parse_socks_request(&[5, 2, 0, 1, 1, 2, 3, 4, 0, 80]), Err(7));
+        assert_eq!(
+            parse_socks_request(&[5, 2, 0, 1, 1, 2, 3, 4, 0, 80]),
+            Err(7)
+        );
         assert_eq!(parse_socks_request(&[5, 1, 0, 9, 0, 0, 80]), Err(8));
-        assert_eq!(parse_socks_request(&[4, 1, 0, 1, 1, 2, 3, 4, 0, 80]), Err(1));
+        assert_eq!(
+            parse_socks_request(&[4, 1, 0, 1, 1, 2, 3, 4, 0, 80]),
+            Err(1)
+        );
     }
 
     #[test]

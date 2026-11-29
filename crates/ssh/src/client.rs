@@ -110,7 +110,8 @@ impl client::Handler for Handler {
             return Ok(());
         };
         tokio::spawn(async move {
-            let Ok(mut local) = TcpStream::connect((route.target_host.as_str(), route.target_port)).await
+            let Ok(mut local) =
+                TcpStream::connect((route.target_host.as_str(), route.target_port)).await
             else {
                 return;
             };
@@ -179,10 +180,7 @@ async fn authenticate(handle: &mut Handle<Handler>, opts: &ConnectOptions) -> Re
                 .map_err(|e| SshError::AuthFailed(e.to_string()))?
                 .flatten();
             let res = handle
-                .authenticate_publickey(
-                    &opts.user,
-                    PrivateKeyWithHashAlg::new(Arc::new(key), hash),
-                )
+                .authenticate_publickey(&opts.user, PrivateKeyWithHashAlg::new(Arc::new(key), hash))
                 .await
                 .map_err(|e| SshError::AuthFailed(e.to_string()))?;
             if !res.success() {
@@ -265,14 +263,15 @@ impl SshSession {
         jump_expected: Option<String>,
         timeout: Duration,
     ) -> Result<(Self, String, String), SshError> {
-        let (bastion, jump_fp) = Self::connect(jump, jump_expected, timeout)
-            .await
-            .map_err(|e| match e {
-                SshError::HostKeyMismatch { expected, actual } => {
-                    SshError::JumpHostKeyMismatch { expected, actual }
-                }
-                other => other,
-            })?;
+        let (bastion, jump_fp) =
+            Self::connect(jump, jump_expected, timeout)
+                .await
+                .map_err(|e| match e {
+                    SshError::HostKeyMismatch { expected, actual } => {
+                        SshError::JumpHostKeyMismatch { expected, actual }
+                    }
+                    other => other,
+                })?;
 
         let channel = tokio::time::timeout(
             timeout,
@@ -362,9 +361,7 @@ impl SshSession {
             .tcpip_forward(bind_host.to_string(), bind_port as u32)
             .await
             .map_err(|e| {
-                SshError::Protocol(format!(
-                    "让远端监听 {bind_host}:{bind_port} 失败：{e}"
-                ))
+                SshError::Protocol(format!("让远端监听 {bind_host}:{bind_port} 失败：{e}"))
             })
     }
 
