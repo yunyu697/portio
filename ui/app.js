@@ -4817,6 +4817,11 @@ syncCancelEl.addEventListener("click", async () => {
   await invokeResult("sync_cancel", { id: sessionId });
   toast("已请求停止；当前文件传完后停");
 });
+document.addEventListener("keydown", (ev) => {
+  if (ev.key !== "Escape" || !syncModal.classList.contains("open")) return;
+  ev.preventDefault();
+  closeSync();
+});
 syncOverwriteEl.addEventListener("change", () => {
   if (syncState.plan && !syncState.running) syncScan();
 });
