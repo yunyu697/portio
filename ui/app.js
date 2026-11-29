@@ -484,23 +484,189 @@ document.getElementById("btn-density").addEventListener("click", () => {
 // 选了预设就把这九个令牌整体换成那一家，界面切深浅不再带动它（值全在 tokens.css 末段）。
 // 光标不在预设里——它永远跟主色（--term-cursor 归强调色管）。
 const TERM_KEY = "portio.termTheme";
-const TERMS = ["auto", "dracula", "solarized", "nord"];
-const TERM_NAME = { auto: "跟界面", dracula: "Dracula", solarized: "Solarized", nord: "Nord" };
+const TERMS = ["auto", "dracula", "solarized", "nord", "custom"];
+const TERM_NAME = { auto: "跟界面", dracula: "Dracula", solarized: "Solarized", nord: "Nord", custom: "自定义" };
+
+// ---------- 自定义终端配色（.xcs） ----------
+// 只存一份：导入即替换。Xshell 的 .xcs 是 ini 风格，键名大小写和空格都不稳定，
+// 所以解析只认语义：text→前景、background→背景、xxx(bold)→亮色。
+const SCHEME_KEY = "portio.termScheme";
+const SCHEME_ANSI = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"];
+const SCHEME_STATUS = [...SCHEME_ANSI, ...SCHEME_ANSI.map((k) => "bright" + k[0].toUpperCase() + k.slice(1))];
+function normHex(v) {
+  const m = String(v ?? "").trim().match(/^#?([0-9a-f]{6})(?:[0-9a-f]{2})?$/i);
+  return m ? "#" + m[1].toLowerCase() : null;
+}
+function readScheme() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SCHEME_KEY) || "null");
+    if (!s || !normHex(s.background) || !normHex(s.foreground)) return null;
+    for (const k of SCHEME_STATUS) s[k] = normHex(s[k]);
+    s.background = normHex(s.background);
+    s.foreground = normHex(s.foreground);
+    s.selectionBackground = normHex(s.selectionBackground);
+    s.cursor = normHex(s.cursor);
+    s.name = String(s.name || "导入的配色").slice(0, 40);
+    return s;
+  } catch {
+    return null;
+  }
+}
+function baseScheme() {
+  const s = {
+    name: "当前配色",
+    background: cssToken("--term-bg"),
+    foreground: cssToken("--term-fg"),
+    selectionBackground: cssToken("--term-selection"),
+  };
+  for (const k of SCHEME_ANSI) s[k] = cssToken("--ansi-" + k);
+  for (const k of SCHEME_ANSI) s["bright" + k[0].toUpperCase() + k.slice(1)] = s[k];
+  return s;
+}
+// 解析 .xcs：同名键后写覆盖前写；优先选带 background 的那一节，别把 [Names] 当配色。
+function parseXcs(text, hintName) {
+  const sections = new Map();
+  let cur = "";
+  for (const raw of String(text || "").replace(/^\uFEFF/, "").split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith(";") || line.startsWith("#")) continue;
+    const sec = line.match(/^\[(.+)\]$/);
+    if (sec) {
+      cur = sec[1].trim();
+      if (!sections.has(cur)) sections.set(cur, {});
+      continue;
+    }
+    const eq = line.indexOf("=");
+    if (eq < 0 || !cur) continue;
+    const key = line.slice(0, eq).toLowerCase().replace(/\s+/g, "");
+    const val = line.slice(eq + 1).trim();
+    if (val) sections.get(cur)[key] = val;
+  }
+  const colors = [...sections.entries()].filter(([name]) => name.toLowerCase() !== "names");
+  const pick = colors.find(([, m]) => m.background) || colors[0];
+  if (!pick) throw new Error("文件里没有配色节（缺 [名称]）");
+  const [sectionName, m] = pick;
+  const aliases = {
+    text: "foreground", foreground: "foreground", background: "background",
+    cursor: "cursor", cursorcolor: "cursor",
+    selection: "selectionBackground", selectionbackground: "selectionBackground",
+  };
+  for (const k of SCHEME_ANSI) {
+    aliases[k] = k;
+    aliases[`${k}(bold)`] = "bright" + k[0].toUpperCase() + k.slice(1);
+    aliases["bright" + k] = "bright" + k[0].toUpperCase() + k.slice(1);
+  }
+  const out = baseScheme();
+  let sawFg = false;
+  let sawBg = false;
+  for (const [key, val] of Object.entries(m)) {
+    const field = aliases[key];
+    if (!field || !normHex(val)) continue;
+    out[field] = normHex(val);
+    if (field === "foreground") sawFg = true;
+    if (field === "background") sawBg = true;
+  }
+  if (!sawBg || !sawFg) throw new Error("配色缺少 background 或 text");
+  const names = [...sections.entries()].find(([name]) => name.toLowerCase() === "names")?.[1] || {};
+  const named = names.name0 || names.Name0 || sectionName;
+  out.name = String(named || hintName || "导入的配色").slice(0, 40);
+  return out;
+}
+function schemeXcs(s) {
+  const clean = String((s && s.name) || "Portio 配色").replace(/[\[\]\r\n]/g, " ").trim().slice(0, 40) || "Portio 配色";
+  const hex = (v) => (normHex(v) || "#000000").slice(1);
+  const lines = [
+    `[${clean}]`,
+    `text=${hex(s.foreground)}`,
+    `text(bold)=${hex(s.foreground)}`,
+    `background=${hex(s.background)}`,
+  ];
+  for (const k of SCHEME_ANSI) {
+    const bright = "bright" + k[0].toUpperCase() + k.slice(1);
+    lines.push(`${k}=${hex(s[k])}`);
+    lines.push(`${k}(bold)=${hex(s[bright] || s[k])}`);
+  }
+  lines.push("[Names]", "count=1", `name0=${clean}`);
+  return lines.join("\r\n") + "\r\n";
+}
+function syncSchemeName() {
+  const el = document.getElementById("scheme-name");
+  if (!el) return;
+  const cur = readTerm();
+  const s = readScheme();
+  el.textContent = cur === "custom" && s
+    ? `${s.name} · 自定义`
+    : cur === "auto"
+      ? "跟界面 · 未导入时点「导入 .xcs」"
+      : `${TERM_NAME[cur] ?? TERM_NAME.auto} · 导出即存成 .xcs`;
+}
+async function schemeImport() {
+  if (!hasBackend()) return toast("浏览器预览开不了系统文件框；请在桌面端点「导入 .xcs」");
+  const r = await invokeResult("scheme_pick", {});
+  if (!r.ok) return toast(explainError("scheme_pick", r.err));
+  if (!r.val) return; // 用户取消
+  try {
+    const s = parseXcs(r.val.text, r.val.name);
+    localStorage.setItem(SCHEME_KEY, JSON.stringify(s));
+    applyTerm("custom");
+    toast(`已导入配色：${s.name}`);
+  } catch (err) {
+    toast(`配色没读成：${err && err.message ? err.message : err}`);
+  }
+}
+async function schemeExport() {
+  const cur = readTerm();
+  const s = cur === "custom" ? readScheme() : null;
+  const pal = s || { ...baseScheme(), ...terminalTheme() };
+  const name = s ? s.name : (TERM_NAME[cur] ?? "Portio");
+  const text = schemeXcs({ ...pal, name });
+  if (!hasBackend()) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+    a.download = `${String(name).replace(/[/\\:*?"<>|]/g, "-") || "Portio 配色"}.xcs`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    return toast("浏览器里已按下载处理；桌面端会开保存框");
+  }
+  const r = await invokeResult("scheme_save", { defaultName: name, text });
+  if (!r.ok) return toast(explainError("scheme_save", r.err));
+  if (r.val) toast(`已导出：${r.val}`);
+}
+
 function readTerm() {
   const v = localStorage.getItem(TERM_KEY);
+  if (v === "custom" && !readScheme()) return "auto";
   return TERMS.includes(v) ? v : "auto";
 }
 function applyTerm(id) {
-  const want = TERMS.includes(id) ? id : "auto"; // 认不出的值回"跟界面"，别让终端留一套没人认得的色
+  const want = TERMS.includes(id) ? id : "auto";
+  if (want === "custom" && !readScheme()) {
+    // 没有 .xcs 就还是「跟界面」，别把终端切到一套空色上
+    applyTerm("auto");
+    toast("还没有自定义配色；先点「导入 .xcs」");
+    return "auto";
+  }
   localStorage.setItem(TERM_KEY, want);
+  // 自定义配色用内联变量压住界面那套；退回预设时把内联值清掉，否则会一直盖着。
+  for (const k of ["--term-bg", "--term-fg", "--term-selection", ...SCHEME_ANSI.map((x) => "--ansi-" + x)]) {
+    root.style.removeProperty(k);
+  }
   if (want === "auto") {
     delete root.dataset.term; // 去掉属性才回到界面那套，写成 data-term="auto" 会一直压着浅色档
   } else {
     root.dataset.term = want;
   }
+  if (want === "custom") {
+    const s = readScheme();
+    root.style.setProperty("--term-bg", s.background);
+    root.style.setProperty("--term-fg", s.foreground);
+    if (s.selectionBackground) root.style.setProperty("--term-selection", s.selectionBackground);
+    for (const k of SCHEME_ANSI) root.style.setProperty("--ansi-" + k, s[k]);
+  }
   // xterm 不跟 CSS 变量活，换完令牌必须把主题重挂一遍
   eachTerm((t) => { t.options.theme = terminalTheme(); });
   syncSegs();
+  return want;
 }
 // ---------- 字号 / 字体 / 密度 ----------
 // 三件事分属两套尺度，别搅在一起：
@@ -537,9 +703,35 @@ function readMono() {
 }
 // xterm 的 fontFamily 要的是真族名串，不是 "var(--mono)"：直接把令牌解析出来给它。
 // 令牌末尾一律带 monospace，装不上时仍然落在等宽字体上——比例字体会让终端每一列错位。
-function termFont() {
+// ASCII 与非 ASCII 分设：ASCII 字体在前，缺字时由浏览器同族回退到后一项中文；留空则沿用旧行为。
+const ASCII_FONT_KEY = "portio.asciiFont";
+const CJK_FONT_KEY = "portio.cjkFont";
+function readAsciiFont() {
+  return String(localStorage.getItem(ASCII_FONT_KEY) || "").trim().slice(0, 80);
+}
+function readCjkFont() {
+  return String(localStorage.getItem(CJK_FONT_KEY) || "").trim().slice(0, 80);
+}
+function fontList(raw) {
+  return String(raw || "").split(",").map((s) => s.trim().replace(/^["']|["']$/g, "")).filter(Boolean)
+    .map((s) => `"${s.replace(/["\\]/g, "")}"`);
+}
+function baseAsciiFont() {
   const stack = cssToken("--mono").trim();
-  return stack || "ui-monospace, Consolas, monospace";
+  return stack.replace(/,\s*monospace\s*$/i, "") || '"JetBrains Mono"';
+}
+function termFont() {
+  const ascii = readAsciiFont() ? fontList(readAsciiFont()) : baseAsciiFont();
+  const cjk = readCjkFont() ? fontList(readCjkFont())
+    : '"Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC"';
+  return [ascii, cjk, "monospace"].filter(Boolean).join(", ");
+}
+function applyFontSplit() {
+  localStorage.setItem(ASCII_FONT_KEY, readAsciiFont());
+  localStorage.setItem(CJK_FONT_KEY, readCjkFont());
+  eachTerm((t) => { t.options.fontFamily = termFont(); });
+  if (term) fitQuietly();
+  syncSegs();
 }
 function applyMono(id) {
   const want = MONOS.includes(id) ? id : "auto";
@@ -725,6 +917,11 @@ function syncSegs() {
   if (font) font.value = String(readFontSize());
   const out = document.getElementById("font-val");
   if (out) out.textContent = String(readFontSize());
+  const ascii = document.getElementById("set-ascii-font");
+  if (ascii && document.activeElement !== ascii) ascii.value = readAsciiFont();
+  const cjk = document.getElementById("set-cjk-font");
+  if (cjk && document.activeElement !== cjk) cjk.value = readCjkFont();
+  syncSchemeName();
   const skinNote = document.getElementById("skin-note");
   if (skinNote) skinNote.textContent = SKIN_NAME[readSkin()] ?? SKIN_NAME.hig;
   const note = document.getElementById("theme-note");
@@ -822,6 +1019,31 @@ if (location.hash === "#font-demo" || location.hash === "#font-demo-light") {
   if (location.hash === "#font-demo-light") applyTheme("light");
   toggleSettings(true);
 }
+// 截图用：自定义 .xcs（Monokai）+ ASCII / 非 ASCII 分设字体，滚到终端配色这一节
+// （#scheme-demo / #scheme-demo-light）
+if (location.hash === "#scheme-demo" || location.hash === "#scheme-demo-light") {
+  const demo = parseXcs([
+    "[Monokai]", "text=ffffff", "background=272822",
+    "black=000000", "red=f92672", "green=80ff80", "yellow=66d9ef",
+    "blue=ae81ff", "magenta=f92672", "cyan=a6e22e", "white=c0c0c0",
+    "black(bold)=000000", "red(bold)=de8e30", "green(bold)=80ff80",
+    "yellow(bold)=66d9ef", "blue(bold)=ae81ff", "magenta(bold)=f92672",
+    "cyan(bold)=a6e22e", "white(bold)=ffffff",
+    "[Names]", "name0=Monokai",
+  ].join("\r\n"), "Monokai");
+  localStorage.setItem(SCHEME_KEY, JSON.stringify(demo));
+  localStorage.setItem(ASCII_FONT_KEY, "Fira Code");
+  localStorage.setItem(CJK_FONT_KEY, "Microsoft YaHei UI");
+  applyTerm("custom");
+  applyFontSplit();
+  applyTheme(location.hash === "#scheme-demo-light" ? "light" : "dark");
+  toggleSettings(true);
+  setTimeout(() => {
+    const body = document.querySelector("#settings-modal .sheet .body");
+    const field = document.getElementById("seg-term")?.closest(".field");
+    if (body && field) body.scrollTop = field.offsetTop - 125;
+  }, 200);
+}
 document.getElementById("btn-settings").addEventListener("click", () => toggleSettings());
 document.getElementById("btn-settings-top")?.addEventListener("click", () => toggleSettings());
 document.getElementById("btn-set-close").addEventListener("click", () => toggleSettings(false));
@@ -915,12 +1137,20 @@ document.getElementById("seg-scroll").addEventListener("click", (e) => {
   const btn = e.target.closest("button");
   if (btn) setScrollback(Number(btn.dataset.v));
 });
-document.getElementById("seg-term").addEventListener("click", (e) => {
+document.getElementById("seg-term").addEventListener("click", async (e) => {
   const btn = e.target.closest("button");
   if (!btn) return;
-  applyTerm(btn.dataset.v);
-  toast(`终端配色：${TERM_NAME[btn.dataset.v] ?? TERM_NAME.auto}`);
+  if (btn.dataset.v === "custom" && !readScheme()) {
+    await schemeImport();
+    return;
+  }
+  const got = applyTerm(btn.dataset.v);
+  toast(`终端配色：${TERM_NAME[got] ?? TERM_NAME.auto}${got === "custom" ? `（${readScheme().name}）` : ""}`);
 });
+document.getElementById("scheme-import").addEventListener("click", schemeImport);
+document.getElementById("scheme-export").addEventListener("click", schemeExport);
+document.getElementById("set-ascii-font").addEventListener("change", applyFontSplit);
+document.getElementById("set-cjk-font").addEventListener("change", applyFontSplit);
 document.getElementById("set-font").addEventListener("input", (e) => setFontSize(Number(e.target.value)));
 document.getElementById("hosts-list").addEventListener("click", async (e) => {
   const btn = e.target.closest(".hz-del");
@@ -1655,7 +1885,7 @@ function cssToken(name) {
   return v;
 }
 function terminalTheme() {
-  return {
+  const base = {
     background: cssToken("--term-bg"),
     foreground: cssToken("--term-fg"),
     cursor: cssToken("--term-cursor"),
@@ -1668,6 +1898,21 @@ function terminalTheme() {
     magenta: cssToken("--ansi-magenta"),
     cyan: cssToken("--ansi-cyan"),
     white: cssToken("--ansi-white"),
+  };
+  if (readTerm() !== "custom") return base;
+  const s = readScheme();
+  if (!s) return base;
+  return {
+    ...base,
+    background: s.background,
+    foreground: s.foreground,
+    selectionBackground: s.selectionBackground || base.selectionBackground,
+    cursor: s.cursor || base.cursor,
+    black: s.black, red: s.red, green: s.green, yellow: s.yellow,
+    blue: s.blue, magenta: s.magenta, cyan: s.cyan, white: s.white,
+    brightBlack: s.brightBlack, brightRed: s.brightRed, brightGreen: s.brightGreen,
+    brightYellow: s.brightYellow, brightBlue: s.brightBlue,
+    brightMagenta: s.brightMagenta, brightCyan: s.brightCyan, brightWhite: s.brightWhite,
   };
 }
 
@@ -9868,7 +10113,9 @@ if (location.hash === "#font-test") {
       const ff = String(real.options.fontFamily);
       if (!ff.startsWith("Consolas")) bad.push(`真终端的族名没以 Consolas 打头：${JSON.stringify(ff)}`);
       if (!ff.endsWith("monospace")) bad.push(`族名末尾没有 monospace 兜底，可能落到比例字体：${JSON.stringify(ff)}`);
-      expect("界面小号等宽的令牌也跟着换了", tok("--mono"), termFont());
+      if (!termFont().includes(tok("--mono").replace(/,\s*monospace\s*$/i, ""))) {
+        bad.push(`界面小号等宽的令牌没进终端族名：${JSON.stringify(termFont())}`);
+      }
 
       // ⑥ Cascadia 与 Consolas 不是同一串；认不出的名字不留痕
       applyMono("cascadia");
@@ -10049,3 +10296,110 @@ if (location.hash === "#font-test") {
   addCount("local");
 })();
 
+
+// ---------- 无头自检：#scheme-test（自定义 .xcs + ASCII/非 ASCII 分设字体） ----------
+// 判据围着四件事转，不看“按钮点了会变色”：
+//   ① .xcs 解析认 text/background/xxx(bold)，[Names] 只取名字不参与配色；
+//   ② 自定义真挂到 xterm 上，切界面深浅也不再带动它；
+//   ③ 导出的 .xcs 能再读回来，底色 / 亮红 / 名字都不丢；
+//   ④ ASCII 字体在前、非 ASCII 在后，末尾仍落 monospace。
+if (location.hash === "#scheme-test") {
+  (function schemeTest() {
+    const bad = [];
+    const seen = {};
+    let real = null;
+    eachTerm((t) => { if (!real) real = t; });
+    function expect(what, got, want) {
+      if (JSON.stringify(got) !== JSON.stringify(want)) {
+        bad.push(`${what}：${JSON.stringify(got)} ≠ ${JSON.stringify(want)}`);
+      }
+    }
+    const prev = {
+      scheme: localStorage.getItem(SCHEME_KEY),
+      term: localStorage.getItem(TERM_KEY),
+      theme: localStorage.getItem("portio.theme"),
+      ascii: localStorage.getItem(ASCII_FONT_KEY),
+      cjk: localStorage.getItem(CJK_FONT_KEY),
+    };
+    const sample = [
+      "[Monokai]",
+      "Text=ffffff",
+      "Text(Bold)=ffffff",
+      "Background=272822",
+      "Black=000000",
+      "Red=f92672",
+      "Green=80ff80",
+      "Yellow=66d9ef",
+      "Blue=ae81ff",
+      "Magenta=f92672",
+      "Cyan=a6e22e",
+      "White=c0c0c0",
+      "Black (Bold)=000000",
+      "Red (Bold)=de8e30",
+      "Green (Bold)=80ff80",
+      "Yellow (Bold)=66d9ef",
+      "Blue (Bold)=ae81ff",
+      "Magenta (Bold)=f92672",
+      "Cyan (Bold)=a6e22e",
+      "White (Bold)=ffffff",
+      "[NAMES]",
+      "count=1",
+      "name0=Monokai",
+    ].join("\r\n");
+    try {
+      localStorage.removeItem(SCHEME_KEY);
+      applyTerm("auto");
+      const s = parseXcs(sample, "fallback");
+      expect("解析出的名字取 [Names]", s.name, "Monokai");
+      expect("解析出的底色", s.background, "#272822");
+      expect("解析出的前景", s.foreground, "#ffffff");
+      expect("xxx(bold) 进亮色", s.brightRed, "#de8e30");
+      expect("普通色没被亮色覆盖", s.red, "#f92672");
+
+      localStorage.setItem(SCHEME_KEY, JSON.stringify(s));
+      expect("应用自定义返回 custom", applyTerm("custom"), "custom");
+      expect("盘里留下 custom", readTerm(), "custom");
+      expect("根上有 data-term=custom", root.dataset.term, "custom");
+      expect("CSS 变量也换成自定义底色", getComputedStyle(root).getPropertyValue("--term-bg").trim(), "#272822");
+      expect("xterm 底色", real && real.options.theme.background, "#272822");
+      expect("xterm 亮红", real && real.options.theme.brightRed, "#de8e30");
+
+      applyTheme("light");
+      expect("界面切浅色后终端底色仍不跟", real && real.options.theme.background, "#272822");
+
+      const back = parseXcs(schemeXcs(s), "roundtrip");
+      expect("导出的名字能读回", back.name, "Monokai");
+      expect("导出的底色能读回", back.background, "#272822");
+      expect("导出的亮红能读回", back.brightRed, "#de8e30");
+      expect("导出里带 [Names]", schemeXcs(s).includes("[Names]"), true);
+
+      localStorage.setItem(ASCII_FONT_KEY, "Fira Code");
+      localStorage.setItem(CJK_FONT_KEY, "Microsoft YaHei UI");
+      applyFontSplit();
+      const ff = String(real && real.options.fontFamily);
+      expect("ASCII 字体排在前面", ff.includes('"Fira Code"'), true);
+      expect("非 ASCII 字体跟在后面", ff.indexOf("Microsoft YaHei UI") > ff.indexOf("Fira Code"), true);
+      expect("末尾仍落 monospace", ff.endsWith("monospace"), true);
+      localStorage.removeItem(ASCII_FONT_KEY);
+      localStorage.removeItem(CJK_FONT_KEY);
+      applyFontSplit();
+      expect("留空时中文仍回退到系统中文", String(real.options.fontFamily).includes("Microsoft YaHei UI"), true);
+      seen.ff = ff;
+      seen.scheme = s.name;
+    } catch (err) {
+      bad.push(`走配色 / 字体分设的过程抛了异常：${err && err.message ? err.message : err}`);
+    } finally {
+      for (const [k, v] of [[SCHEME_KEY, prev.scheme], [ASCII_FONT_KEY, prev.ascii], [CJK_FONT_KEY, prev.cjk]]) {
+        if (v === null) localStorage.removeItem(k);
+        else localStorage.setItem(k, v);
+      }
+      applyTheme(prev.theme || "dark");
+      applyTerm(prev.term || "auto");
+      applyFontSplit();
+      syncSegs();
+    }
+    document.title = bad.length
+      ? `SCHEME-SELFTEST-FAIL ${JSON.stringify(bad)} ${JSON.stringify(seen)}`
+      : `SCHEME-SELFTEST-OK ${JSON.stringify(seen)}`;
+  })();
+}

@@ -717,6 +717,12 @@
   .set .acts{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
   .set .acts .btn{flex:0 0 auto}
   .set .hint{color:var(--text-3);font-size:var(--fs-11);line-height:1.5}
+  /* 终端配色的文件入口：名字吃剩余宽度，两个按钮固定宽；不跟分段控件抢行 */
+  .scheme-io{display:flex;align-items:center;gap:6px;min-width:0;margin-top:2px}
+  .scheme-io .btn{flex:none;height:26px;min-height:26px;padding:0 8px;font-size:var(--fs-11)}
+  .scheme-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+              color:var(--text-3);font-size:var(--fs-11)}
+  .font-custom{margin-top:4px}
   .seg{display:flex;padding:2px;border:0;border-radius:7px;
     background:color-mix(in srgb,var(--text) 5%,transparent);overflow:visible;justify-self:start}
   .seg button{appearance:none;height:24px;padding:0 10px;border:0;border-radius:5px;
@@ -1612,8 +1618,14 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
             <button data-v="dracula">Dracula</button>
             <button data-v="solarized">Solarized</button>
             <button data-v="nord">Nord</button>
+            <button data-v="custom">自定义</button>
           </div>
-          <p class="hint">选了预设之后，界面切深浅都不再带动终端——终端那套色自己站住。光标始终跟主色走。</p>
+          <div class="scheme-io">
+            <span class="scheme-name" id="scheme-name">未导入 .xcs</span>
+            <button class="btn" id="scheme-import" title="从 Xshell 配色文件导入">导入 .xcs</button>
+            <button class="btn" id="scheme-export" title="把当前生效的终端配色存成 .xcs">导出</button>
+          </div>
+          <p class="hint">选了预设之后，界面切深浅都不再带动终端——终端那套色自己站住。光标始终跟主色走；自定义可导入 Xshell 的 .xcs。</p>
         </div>
         <div class="field">
           <label>终端字号 <b id="font-val">11.5</b></label>
@@ -1628,6 +1640,15 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
             <button data-v="consolas">Consolas</button>
           </div>
           <p class="hint">机器上没装这一家时，按次序回落到别的等宽字体；绝不会回落到比例字体（那会让终端每一列都错位）。</p>
+          <label class="font-sub" for="set-ascii-font">ASCII 字体</label>
+          <input class="font-custom" id="set-ascii-font" type="text" spellcheck="false"
+                 placeholder="自定义，如 Fira Code（留空用上面的预设）">
+        </div>
+        <div class="field">
+          <label>非 ASCII 字体</label>
+          <input id="set-cjk-font" type="text" spellcheck="false"
+                 placeholder="自动 · 系统中文（留空即可）">
+          <p class="hint">ASCII 字体优先；它没有的字形再回退到这一项。留空就用系统中文，不影响等宽列宽。</p>
         </div>
         <div class="field">
           <label>会话栏 · 启动时</label>

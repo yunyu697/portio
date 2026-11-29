@@ -1717,6 +1717,89 @@ pub async fn local_pick_dir(default: Option<String>) -> Option<String> {
     .flatten()
 }
 
+/// 配色方案文件：路径、显示名、正文。前端只负责解析和落盘到 localStorage。
+#[derive(Serialize)]
+pub struct SchemeFile {
+    pub path: String,
+    pub name: String,
+    pub text: String,
+}
+
+/// 导入 .xcs：系统原生选文件，读成 UTF-8 文本。返回 None 表示用户取消。
+#[tauri::command]
+pub async fn scheme_pick() -> Result<Option<SchemeFile>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let path = rfd::FileDialog::new()
+            .add_filter("Xshell 配色方案", &["xcs"])
+            .pick_file();
+        let Some(path) = path else { return Ok(None) };
+        // 老版 Xshell 的 .xcs 可能不是 UTF-8：UTF-16 带 BOM 的按宽字符解，
+        // 其余按 UTF-8 宽松解——颜色键和 hex 都是 ASCII，中文名字坏掉也不该拖垮整份配色。
+        let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
+        let text = if bytes.starts_with(&[0xff, 0xfe]) {
+            std::char::decode_utf16(
+                bytes[2..]
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|c| u16::from_le_bytes(*c)),
+            )
+            .map(|r| r.unwrap_or('\u{fffd}'))
+            .collect::<String>()
+        } else if bytes.starts_with(&[0xfe, 0xff]) {
+            std::char::decode_utf16(
+                bytes[2..]
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|c| u16::from_be_bytes(*c)),
+            )
+            .map(|r| r.unwrap_or('\u{fffd}'))
+            .collect::<String>()
+        } else {
+            String::from_utf8_lossy(&bytes).into_owned()
+        };
+        let name = path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("导入的配色")
+            .to_string();
+        Ok(Some(SchemeFile {
+            path: path.display().to_string(),
+            name,
+            text,
+        }))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// 导出 .xcs：系统原生保存框。用户取消返回 None。
+#[tauri::command]
+pub async fn scheme_save(default_name: String, text: String) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut safe = default_name.trim().replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], "-");
+        if safe.is_empty() {
+            safe = "Portio 配色".into();
+        }
+        if !safe.to_ascii_lowercase().ends_with(".xcs") {
+            safe.push_str(".xcs");
+        }
+        let path = rfd::FileDialog::new()
+            .add_filter("Xshell 配色方案", &["xcs"])
+            .set_file_name(safe)
+            .save_file();
+        let Some(mut path) = path else { return Ok(None) };
+        if path.extension().is_none() {
+            path.set_extension("xcs");
+        }
+        std::fs::write(&path, text).map_err(|e| e.to_string())?;
+        Ok(Some(path.display().to_string()))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 pub async fn sftp_mkdir(reg: State<'_, Registry>, id: u32, path: String) -> Result<(), String> {
     let handle = files_of(&reg, id)?;

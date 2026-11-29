@@ -207,6 +207,8 @@ pub fn run() {
             sessions::sftp_read_text,
             sessions::sftp_write_text,
             sessions::local_pick_dir,
+            sessions::scheme_pick,
+            sessions::scheme_save,
             sessions::sftp_mkdir,
             sessions::sftp_remove,
             sessions::sftp_rename,
