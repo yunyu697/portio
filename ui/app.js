@@ -139,6 +139,13 @@ function showCtx(x, y, items) {
   }
   ctxMenu.innerHTML = "";
   for (const it of items) {
+    if (it.head) {
+      const h = document.createElement("div");
+      h.className = "ctx-head";
+      h.textContent = it.head;
+      ctxMenu.appendChild(h);
+      continue;
+    }
     if (it.sep) {
       const s = document.createElement("div");
       s.className = "ctx-sep";
@@ -149,6 +156,7 @@ function showCtx(x, y, items) {
     row.className = "ctx-item" + (it.disabled ? " dis" : "") + (it.danger ? " danger" : "");
     row.setAttribute("role", "menuitem");
     row.tabIndex = -1;
+    if (it.title) row.title = it.title;
     if (it.icon) {
       const ico = document.createElement("span");
       ico.className = "ico";
@@ -1756,6 +1764,7 @@ function activateTab(id) {
   setTimeout(() => {
     fitQuietly();
     if (tab.cell) tab.cell.term.focus();
+    syncBookmarkButton();
   }, 0);
 }
 
@@ -3961,6 +3970,15 @@ function rowMenu(ev, it, side, el) {
         run: () => (many ? downloadSelection() : downloadFile(it)),
       },
       { label: "进入目录", disabled: !it.is_dir, run: () => loadRemote(it.path) },
+      ...(it.is_dir && !many
+        ? [
+            {
+              label: isBookmarked(it.path) ? "取消收藏此目录" : "收藏此目录",
+              hint: "书签",
+              run: () => toggleBookmark(it.path),
+            },
+          ]
+        : []),
       {
         label: "编辑（改完直接回传）",
         disabled: !isEditable(it),
@@ -4134,10 +4152,203 @@ if (location.hash === "#chmod-demo" || location.hash === "#chmod-demo-light") {
   if (location.hash === "#chmod-demo-light") applyTheme("light");
 }
 
+// ---------- 远端书签 / 最近目录 ----------
+// 存储按站点分：user@host:port 一把钥匙，同一台机器的书签不会串到另一台；
+// 只存绝对路径，不存列表快照，目录被删时点开由 loadRemote 正常报错。
+const BOOKMARK_STORE_KEY = "portio.bookmarks";
+const BOOKMARK_MAX = 6;
+const RECENT_MAX = 5;
+
+function readBookmarkStore() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(BOOKMARK_STORE_KEY) || "{}");
+    return raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  } catch {
+    return {};
+  }
+}
+
+function bookmarkSiteKey() {
+  const spec = activeTab()?.spec;
+  if (!spec || !spec.host) return null;
+  return `${spec.user || ""}@${spec.host}:${spec.port || 22}`;
+}
+
+function cleanPathList(value, max) {
+  if (!Array.isArray(value)) return [];
+  const out = [];
+  for (const p of value) {
+    if (typeof p !== "string" || !p.startsWith("/") || out.includes(p)) continue;
+    out.push(p);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+function siteBookmarks(key) {
+  const rec = readBookmarkStore()[key] || {};
+  return {
+    fav: cleanPathList(rec.fav, BOOKMARK_MAX),
+    recent: cleanPathList(rec.recent, RECENT_MAX),
+  };
+}
+
+function writeSiteBookmarks(key, rec) {
+  const all = readBookmarkStore();
+  const fav = cleanPathList(rec.fav, BOOKMARK_MAX);
+  const recent = cleanPathList(rec.recent, RECENT_MAX);
+  if (fav.length || recent.length) all[key] = { fav, recent };
+  else delete all[key];
+  try {
+    localStorage.setItem(BOOKMARK_STORE_KEY, JSON.stringify(all));
+  } catch {
+    /* 存储写满时别让界面动作跟着失败，下一次还能再写 */
+  }
+}
+
+function bookmarkLabel(path) {
+  if (path === "/") return "/";
+  const p = path.replace(/\/+$/, "");
+  return p.slice(p.lastIndexOf("/") + 1) || p;
+}
+
+function isBookmarked(path, key = bookmarkSiteKey()) {
+  if (!key || !path) return false;
+  return siteBookmarks(key).fav.includes(path);
+}
+
+// 每次成功列目录都把路径挪到最近目录队头；重复访问不会把同一路径堆成好几条。
+function addRecentRemote(path) {
+  const key = bookmarkSiteKey();
+  if (!key || typeof path !== "string" || !path.startsWith("/")) return;
+  const rec = siteBookmarks(key);
+  rec.recent = [path, ...rec.recent.filter((p) => p !== path)].slice(0, RECENT_MAX);
+  writeSiteBookmarks(key, rec);
+}
+
+function syncBookmarkButton() {
+  const btn = document.getElementById("btn-remote-fav");
+  if (!btn) return;
+  const key = bookmarkSiteKey();
+  const can = sessionId !== null && !!key;
+  btn.disabled = !can;
+  const on = can && !!remotePath && isBookmarked(remotePath, key);
+  btn.classList.toggle("on", on);
+  btn.setAttribute("aria-pressed", on ? "true" : "false");
+  btn.title = can
+    ? on
+      ? "已收藏当前目录 · 书签与最近目录"
+      : "书签与最近目录"
+    : "连接后才能收藏远端目录";
+}
+
+function toggleBookmark(path) {
+  const key = bookmarkSiteKey();
+  if (!key) {
+    toast("先连接一台主机，再收藏目录");
+    return;
+  }
+  if (typeof path !== "string" || !path.startsWith("/")) return;
+  const rec = siteBookmarks(key);
+  const at = rec.fav.indexOf(path);
+  if (at >= 0) {
+    rec.fav.splice(at, 1);
+    toast(`已取消收藏 ${path}`);
+  } else {
+    rec.fav.unshift(path);
+    rec.fav = rec.fav.slice(0, BOOKMARK_MAX);
+    toast(`已收藏 ${path}`);
+  }
+  writeSiteBookmarks(key, rec);
+  syncBookmarkButton();
+}
+
+function clearRecentBookmarks() {
+  const key = bookmarkSiteKey();
+  if (!key) return;
+  const rec = siteBookmarks(key);
+  rec.recent = [];
+  writeSiteBookmarks(key, rec);
+  toast("已清空最近目录");
+}
+
+// 书签菜单：当前目录的收藏开关在第一条，下面按书签、最近目录分区。
+// 书签 6 条、最近目录 5 条，菜单高度固定在窗口内；更早的路径不再留，避免越积越长。
+function openBookmarkMenu(anchor) {
+  const key = bookmarkSiteKey();
+  if (!key) {
+    toast("先连接一台主机，再收藏目录");
+    return;
+  }
+  const here = remotePath || "/";
+  const rec = siteBookmarks(key);
+  const items = [
+    {
+      label: isBookmarked(here, key) ? "取消收藏当前目录" : "收藏当前目录",
+      hint: here,
+      title: here,
+      run: () => toggleBookmark(here),
+    },
+    { sep: true },
+    { head: "书签" },
+  ];
+  if (rec.fav.length) {
+    for (const path of rec.fav) {
+      items.push({
+        label: bookmarkLabel(path),
+        hint: path,
+        title: path,
+        run: () => loadRemote(path),
+      });
+    }
+  } else {
+    items.push({ label: "还没有书签", hint: "用上面一条收藏", disabled: true });
+  }
+  items.push({ sep: true }, { head: "最近目录" });
+  if (rec.recent.length) {
+    for (const path of rec.recent) {
+      items.push({
+        label: bookmarkLabel(path),
+        hint: path,
+        title: path,
+        run: () => loadRemote(path),
+      });
+    }
+    items.push({ sep: true }, { label: "清空最近目录", run: clearRecentBookmarks });
+  } else {
+    items.push({ label: "还没有记录", hint: "列目录后自动记", disabled: true });
+  }
+  const r = anchor.getBoundingClientRect();
+  showCtx(r.right - 184, r.bottom + 4, items);
+}
+
+document.getElementById("btn-remote-fav").addEventListener("click", (ev) => {
+  ev.stopPropagation();
+  openBookmarkMenu(ev.currentTarget);
+});
+
+if (location.hash === "#bookmark-demo" || location.hash === "#bookmark-demo-light") {
+  sessionId = 1;
+  const tab = activeTab();
+  if (tab) tab.spec = { host: "10.0.0.2", port: 22, user: "root", auth: "password", keyfile: null };
+  remotePath = "/srv/portio/releases";
+  const key = bookmarkSiteKey();
+  if (key) {
+    writeSiteBookmarks(key, {
+      fav: ["/srv/portio/releases", "/etc/nginx", "/var/log"],
+      recent: ["/srv/portio/releases", "/home/root", "/tmp"],
+    });
+  }
+  syncBookmarkButton();
+  openBookmarkMenu(document.getElementById("btn-remote-fav"));
+  if (location.hash === "#bookmark-demo-light") applyTheme("light");
+}
+
 async function loadRemote(path) {
   if (sessionId === null) {
     // 未连接就留空表，别让「未连接」占一行装成文件名。
     remoteListEl.innerHTML = "";
+    syncBookmarkButton();
     return;
   }
   // 这一处原来直连 bridge.invoke：路径打错、目录被删、权限不够时只剩一条没人看见的拒绝，
@@ -4156,6 +4367,8 @@ async function loadRemote(path) {
   sel.remote.clear();
   anchor.remote = null;
   renderList(remoteListEl, res, "remote");
+  addRecentRemote(path);
+  syncBookmarkButton();
 }
 
 async function loadLocal(path) {
@@ -5414,6 +5627,98 @@ if (location.hash === "#chmod-test") {
     document.title = fails.length
       ? `CHMOD-SELFTEST-FAIL ${JSON.stringify(fails)} ${JSON.stringify(seen)}`
       : `CHMOD-SELFTEST-OK ${JSON.stringify(seen)}`;
+  })();
+}
+
+// 带 #bookmark-test 核站点书签与最近目录：按 host:port 分桶、去重、上限、菜单与星标状态。
+if (location.hash === "#bookmark-test") {
+  (async () => {
+    const fails = [];
+    const ok = (cond, msg) => { if (!cond) fails.push(msg); };
+    const seen = {};
+    const tab = activeTab();
+    const prevSid = sessionId;
+    const prevFake = fakeInvoke;
+    const prevPath = remotePath;
+    const prevSpec = tab?.spec;
+    const prevStore = localStorage.getItem(BOOKMARK_STORE_KEY);
+    try {
+      fakeInvoke = async (cmd, args) => {
+        if (cmd === "sftp_list") return [];
+        throw new Error(`未预期的命令 ${cmd}`);
+      };
+      if (tab) tab.spec = { host: "10.0.0.2", port: 2222, user: "root", auth: "password", keyfile: null };
+      sessionId = 7;
+      remotePath = null;
+      localStorage.removeItem(BOOKMARK_STORE_KEY);
+      const key = bookmarkSiteKey();
+      ok(key === "root@10.0.0.2:2222", `站点钥匙应带端口：${key}`);
+
+      await loadRemote("/srv/portio");
+      ok(remotePath === "/srv/portio", `loadRemote 应落到 /srv/portio：${remotePath}`);
+      ok(siteBookmarks(key).recent[0] === "/srv/portio", "首次列目录应进最近目录");
+      const star = document.getElementById("btn-remote-fav");
+      ok(star.disabled === false, "连上后星标应可用");
+      ok(!star.classList.contains("on"), "未收藏时星标不应点亮");
+
+      toggleBookmark("/srv/portio");
+      ok(isBookmarked("/srv/portio", key), "收藏后应能在本站点查回");
+      ok(star.classList.contains("on"), "收藏当前目录后星标应点亮");
+      ok(star.getAttribute("aria-pressed") === "true", "星标 aria-pressed 应同步");
+
+      await loadRemote("/etc/nginx");
+      const rec = siteBookmarks(key);
+      ok(rec.recent[0] === "/etc/nginx" && rec.recent[1] === "/srv/portio", `最近目录应按最近在前：${JSON.stringify(rec.recent)}`);
+      ok(!star.classList.contains("on"), "切到未收藏目录后星标应熄灭");
+      toggleBookmark("/etc/nginx");
+      toggleBookmark("/etc/nginx");
+      ok(!isBookmarked("/etc/nginx", key), "再点一次应取消收藏");
+
+      for (let i = 0; i < 8; i++) toggleBookmark(`/bulk/${i}`);
+      ok(siteBookmarks(key).fav.length === BOOKMARK_MAX, `收藏应封顶 ${BOOKMARK_MAX}：${siteBookmarks(key).fav.length}`);
+
+      openBookmarkMenu(star);
+      const heads = [...ctxMenu.querySelectorAll(".ctx-head")].map((x) => x.textContent);
+      const rows = [...ctxMenu.querySelectorAll(".ctx-item")].map((x) => x.textContent.trim());
+      ok(ctxMenu.classList.contains("open"), "书签菜单应打开");
+      ok(heads.includes("书签") && heads.includes("最近目录"), `菜单应有两个分区：${heads.join(" / ")}`);
+      ok(rows.some((x) => x.startsWith("收藏当前目录")), `当前目录未收藏时应显示收藏项：${rows.join(" / ")}`);
+      ok(rows.some((x) => x.includes("/bulk/7")), "收藏项应带路径提示");
+      hideCtx(false);
+      seen.fav = siteBookmarks(key).fav.length;
+      seen.recent = siteBookmarks(key).recent.length;
+
+      clearRecentBookmarks();
+      ok(siteBookmarks(key).recent.length === 0, "清空后最近目录应为空");
+
+      sel.remote.clear();
+      sel.remote.add("/srv/portio");
+      rowMenu({ preventDefault() {}, clientX: 60, clientY: 60 }, {
+        path: "/srv/portio", name: "portio", is_dir: true, perm: "drwxr-xr-x",
+      }, "remote", remoteListEl);
+      const dirRows = [...ctxMenu.querySelectorAll(".ctx-item")].map((x) => x.textContent.trim());
+      ok(dirRows.some((x) => x.startsWith("收藏此目录") || x.startsWith("取消收藏此目录")), `目录右键应有收藏项：${dirRows.join(" / ")}`);
+      hideCtx(false);
+
+      sessionId = null;
+      syncBookmarkButton();
+      ok(star.disabled === true, "未连接时星标应禁用");
+      seen.disabled = true;
+    } catch (err) {
+      fails.push(`核书签时抛了异常：${err && err.message ? err.message : err}`);
+    } finally {
+      fakeInvoke = prevFake;
+      sessionId = prevSid;
+      remotePath = prevPath;
+      if (tab) tab.spec = prevSpec;
+      if (prevStore === null) localStorage.removeItem(BOOKMARK_STORE_KEY);
+      else localStorage.setItem(BOOKMARK_STORE_KEY, prevStore);
+      hideCtx(false);
+      syncBookmarkButton();
+    }
+    document.title = fails.length
+      ? `BOOKMARK-SELFTEST-FAIL ${JSON.stringify(fails)} ${JSON.stringify(seen)}`
+      : `BOOKMARK-SELFTEST-OK ${JSON.stringify(seen)}`;
   })();
 }
 

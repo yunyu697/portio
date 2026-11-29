@@ -547,7 +547,10 @@
   .ctx-item .ico svg{width:12px;height:12px;display:block;stroke:currentColor;fill:none;
     stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
   .ctx-item.dis:hover{background:transparent;color:var(--text-3)}
-  .ctx-item .hint{margin-left:auto;color:var(--text-3);font-size:var(--fs-11)}
+  .ctx-item .hint{margin-left:auto;max-width:210px;overflow:hidden;text-overflow:ellipsis;
+    white-space:nowrap;color:var(--text-3);font-size:var(--fs-11)}
+  .ctx-head{padding:6px 8px 3px;color:var(--text-3);font-size:10px;
+    letter-spacing:.04em}
   .ctx-sep{height:1px;margin:4px 8px;background:var(--ctx-sep)}
   /* 分组标题：可折叠，caret 用 12ms 级的旋转，折叠时图标朝右 */
   .sess-group{display:flex;align-items:center;gap:8px;margin:12px 12px 4px;color:var(--text-3);
@@ -942,6 +945,9 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   .pane-head .icon-btn{width:24px;height:24px;flex:none;display:grid;place-items:center;
     border:1px solid transparent;border-radius:5px;background:transparent;color:var(--text-2);cursor:pointer}
   .pane-head .icon-btn:hover{background:var(--surface-2);border-color:var(--line);color:var(--text)}
+  .pane-head .icon-btn.on{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent)}
+  .pane-head .icon-btn.on svg{fill:currentColor}
+  .pane-head .icon-btn:disabled{opacity:.35;cursor:default;background:transparent;border-color:transparent;color:var(--text-2)}
   .pane-head .icon-btn svg{width:13px;height:13px;display:block;stroke:currentColor;fill:none;
     stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   .pane.term{background:var(--term-bg)}
@@ -1132,7 +1138,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
         <div class="gutter-v" id="gutter-split" title="拖动调整终端与文件面板比例"><svg class="rail-arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 4l-4 4 4 4"/></svg></div>
         <article class="pane files">
           <div class="pane-head"><span class="label"><b>文件</b> · 远端与本机 <span id="files-mode">未连接</span></span><span class="path" id="files-path">—</span>
-            <span class="right"><button class="icon-btn" id="btn-files-fold" type="button" title="收起文件面板" aria-label="收起文件面板"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><button class="icon-btn" id="btn-files-refresh" type="button" title="刷新远端列表" aria-label="刷新远端列表"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v6h-6"/></svg></button></span></div>
+            <span class="right"><button class="icon-btn" id="btn-remote-fav" type="button" disabled aria-haspopup="menu" aria-pressed="false" title="书签与最近目录" aria-label="书签与最近目录"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.8l2.5 5.1 5.6.8-4.1 4 .9 5.6-4.9-2.6-4.9 2.6.9-5.6-4.1-4 5.6-.8z"/></svg></button><button class="icon-btn" id="btn-files-fold" type="button" title="收起文件面板" aria-label="收起文件面板"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><button class="icon-btn" id="btn-files-refresh" type="button" title="刷新远端列表" aria-label="刷新远端列表"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v6h-6"/></svg></button></span></div>
           <div class="fp" id="fp">
             <div class="fp-block" data-side="remote">
               <div class="fp-bar">
