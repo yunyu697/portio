@@ -3975,6 +3975,8 @@ function paintSel(el, side) {
 }
 
 function rowClick(ev, it, side, el) {
+  // 拖完松手浏览器还会补一个 click；这一下不能再把选中改回去。
+  if (performance.now() < rowDragSuppressUntil) return;
   const rows = [...el.querySelectorAll(".fp-row")];
   const at = rows.findIndex((r) => r.dataset.path === it.path);
   if (ev.shiftKey && anchor[side]) {
@@ -4051,6 +4053,7 @@ function renderList(el, items, side) {
     row.title = it.path;
     row.addEventListener("click", (ev) => rowClick(ev, it, side, el));
     row.addEventListener("dblclick", () => openEntry(it, side));
+    row.addEventListener("pointerdown", (ev) => rowDragDown(ev, it, side, row, el));
     // 文件行右键：远端是"下载 / 新建 / 删除"，本地是"上传 / 复制路径"。
     // 右键落在没选中的行上时先把它变成唯一选中，后面的动作才对得上用户点的那一行。
     row.addEventListener("contextmenu", (ev) => rowMenu(ev, it, side, el));
@@ -4059,6 +4062,148 @@ function renderList(el, items, side) {
   el.appendChild(frag);
   paintSel(el, side);
 }
+
+// ---------- 栏间拖拽 ----------
+// Tauri 在 Windows 上会接管系统拖放，HTML5 的 dragstart 到不了页面；
+// 所以栏间这一步自己用 pointer 事件走：按下记候选，越过 6px 才算拖，
+// 松手时按坐标找对面的 .fp-block。整段不碰 Tauri 的系统拖放，拖文件进窗口照旧可用。
+let rowDrag = null;
+let rowDragSuppressUntil = 0;
+let rowDragGhost = null;
+
+function paneDropEl(side) {
+  return document.getElementById(`${side}-drop`);
+}
+
+function paneDropPathEl(side) {
+  return document.getElementById(`${side}-drop-path`);
+}
+
+function rowDragGhostEl() {
+  if (!rowDragGhost) {
+    rowDragGhost = document.createElement("div");
+    rowDragGhost.id = "drag-ghost";
+    document.body.appendChild(rowDragGhost);
+  }
+  return rowDragGhost;
+}
+
+function rowDragDown(ev, it, side, row, el) {
+  if (ev.button !== 0 || ev.pointerType === "touch" || ev.pointerType === "pen") return;
+  // 没有修饰键、又拖的是一行没选中的：先把它变成唯一选中，跟资源管理器一致。
+  if (!sel[side].has(it.path) && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey) {
+    sel[side].clear();
+    sel[side].add(it.path);
+    anchor[side] = it.path;
+    paintSel(el, side);
+  }
+  const picks = sel[side].has(it.path) ? pickedItems(side) : [];
+  const items = picks.length ? picks : [it];
+  rowDrag = {
+    side,
+    items,
+    paths: new Set(items.map((x) => x.path)),
+    startX: ev.clientX,
+    startY: ev.clientY,
+    active: false,
+    source: row,
+    el,
+    pointerId: ev.pointerId,
+  };
+}
+
+function paneDropHit(x, y, fromSide) {
+  const under = document.elementFromPoint(x, y);
+  const block = under && under.closest ? under.closest(".fp-block[data-side]") : null;
+  if (!block || block.dataset.side === fromSide) return null;
+  if (!block.offsetWidth || !block.offsetHeight) return null;
+  return { side: block.dataset.side, block };
+}
+
+function setPaneDrop(hit) {
+  for (const side of ["remote", "local"]) {
+    const block = document.querySelector(`.fp-block[data-side="${side}"]`);
+    const drop = paneDropEl(side);
+    const on = !!hit && hit.side === side;
+    if (block) block.classList.toggle("drop-live", on);
+    if (drop) drop.hidden = !on;
+    if (drop) drop.classList.toggle("row-drop", on);
+    if (on) {
+      const pathEl = paneDropPathEl(side);
+      if (pathEl) pathEl.textContent = side === "remote" ? remotePath : localPath;
+    }
+  }
+}
+
+function paintRowDragGhost(st, hit) {
+  const ghost = rowDragGhostEl();
+  const n = st.items.length;
+  const from = st.side === "local" ? "本地" : "远端";
+  const to = st.side === "local" ? "远端" : "本地";
+  ghost.innerHTML = hit
+    ? `<b>${n}</b> 项 · ${from} → ${to}`
+    : `<b>${n}</b> 项 · 拖到${to}栏`;
+  ghost.style.display = "block";
+}
+
+function rowDragMove(ev) {
+  const st = rowDrag;
+  if (!st || ev.pointerId !== st.pointerId) return;
+  if (ev.buttons === 0) return endRowDrag(ev, false);
+  if (!st.active) {
+    if (Math.hypot(ev.clientX - st.startX, ev.clientY - st.startY) < 6) return;
+    st.active = true;
+    document.body.classList.add("row-dragging");
+    for (const r of st.el.querySelectorAll(".fp-row")) {
+      if (st.paths.has(r.dataset.path)) r.classList.add("drag-src");
+    }
+  }
+  ev.preventDefault();
+  const hit = paneDropHit(ev.clientX, ev.clientY, st.side);
+  st.hit = hit;
+  setPaneDrop(hit);
+  const ghost = rowDragGhostEl();
+  paintRowDragGhost(st, hit);
+  const g = ghost.getBoundingClientRect();
+  let left = ev.clientX + 14;
+  let top = ev.clientY + 12;
+  if (left + g.width > window.innerWidth - 8) left = ev.clientX - g.width - 14;
+  if (top + g.height > window.innerHeight - 8) top = ev.clientY - g.height - 12;
+  ghost.style.left = `${Math.max(8, left)}px`;
+  ghost.style.top = `${Math.max(8, top)}px`;
+}
+
+function endRowDrag(ev, commit) {
+  const st = rowDrag;
+  if (!st) return;
+  if (ev && ev.pointerId !== undefined && ev.pointerId !== st.pointerId) return;
+  const hit = st.active && commit ? paneDropHit(ev.clientX, ev.clientY, st.side) : null;
+  rowDrag = null;
+  document.body.classList.remove("row-dragging");
+  for (const r of st.el.querySelectorAll(".fp-row.drag-src")) r.classList.remove("drag-src");
+  setPaneDrop(null);
+  if (rowDragGhost) rowDragGhost.style.display = "none";
+  if (!st.active) return;
+  // 拖完那一下补发的 click 不该再改选中；给它 250ms 的静默窗口。
+  rowDragSuppressUntil = performance.now() + 250;
+  if (!commit || !hit) return;
+  if (st.side === "local") {
+    uploadEntries(st.items.map((it) => ({ local: it.path, name: it.name, isDir: it.is_dir })));
+  } else {
+    downloadEntries(st.items);
+  }
+}
+
+window.addEventListener("pointermove", rowDragMove, { passive: false });
+window.addEventListener("pointerup", (ev) => endRowDrag(ev, true));
+window.addEventListener("pointercancel", (ev) => endRowDrag(ev, false));
+window.addEventListener("blur", () => endRowDrag(null, false));
+window.addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape" && rowDrag) {
+    ev.preventDefault();
+    endRowDrag(null, false);
+  }
+});
 
 function rowMenu(ev, it, side, el) {
   ev.preventDefault();
@@ -6109,6 +6254,158 @@ if (location.hash === "#forward-test") {
       : `FORWARD-SELFTEST-OK ${JSON.stringify(seen)}`;
   })();
 }
+
+// 带 #drag-test 核栏间拖拽：越过阈值才起拖、对面整块亮起、松手把选中的条目交给对应传输函数。
+ // 不连后端；只把 uploadEntries / downloadEntries 换成记录器，验界面到动作这一层。
+if (location.hash === "#drag-test") {
+  (async () => {
+    const fails = [];
+    const ok = (cond, msg) => { if (!cond) fails.push(msg); };
+    const seen = {};
+    const prev = {
+      sid: sessionId,
+      remotePath,
+      localPath,
+      remoteItems: viewItems.remote,
+      localItems: viewItems.local,
+      remoteSel: new Set(sel.remote),
+      localSel: new Set(sel.local),
+      up: uploadEntries,
+      down: downloadEntries,
+    };
+    const pointer = (type, x, y, buttons) =>
+      new PointerEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        pointerId: 1,
+        pointerType: "mouse",
+        button: type === "pointermove" ? -1 : 0,
+        buttons,
+        clientX: x,
+        clientY: y,
+      });
+    const at = (row) => {
+      const r = row.getBoundingClientRect();
+      return { x: r.left + Math.min(90, r.width / 2), y: r.top + r.height / 2 };
+    };
+    const drag = async (fromRow, toBlock, side, box, count) => {
+      const a = at(fromRow);
+      fromRow.dispatchEvent(pointer("pointerdown", a.x, a.y, 1));
+      window.dispatchEvent(pointer("pointermove", a.x + 10, a.y + 10, 1));
+      const b = at(toBlock.querySelector(".fp-row") || toBlock);
+      window.dispatchEvent(pointer("pointermove", b.x, b.y, 1));
+      ok(document.getElementById("drag-ghost").style.display === "block", "起拖后应显示跟随角标");
+      const drop = document.getElementById(`${side}-drop`);
+      ok(drop.hidden === false, `拖到 ${side} 栏应显示落点提示`);
+      ok(toBlock.classList.contains("drop-live"), `拖到 ${side} 栏应亮起整块`);
+      ok(document.getElementById(`${side}-drop-path`).textContent === (side === "remote" ? remotePath : localPath), "落点提示应写目标目录");
+      window.dispatchEvent(pointer("pointerup", b.x, b.y, 0));
+      fromRow.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: a.x, clientY: a.y }));
+      ok(sel[side].size === count, `拖完补的 click 不应改选中：${sel[side].size}`);
+      await new Promise((r) => setTimeout(r, 0));
+      ok(box.entry === (side === "remote" ? "up" : "down"), `松手应调用 ${side === "remote" ? "上传" : "下载"}`);
+      ok(box.count === count, `应带走 ${count} 项：${box.count}`);
+      ok(document.getElementById(`${side}-drop`).hidden === true, "松手后落点提示应收起");
+      ok(toBlock.classList.contains("drop-live") === false, "松手后高亮应撤掉");
+      ok(document.getElementById("drag-ghost").style.display === "none", "松手后角标应隐藏");
+    };
+    const collected = { entry: null, count: 0 };
+    try {
+      sessionId = 1;
+      remotePath = "/srv/app";
+      localPath = "C:\\work";
+      const localEl = document.getElementById("local-list");
+      const remoteEl = document.getElementById("remote-list");
+      const remoteBlock = document.querySelector('.fp-block[data-side="remote"]');
+      const localBlock = document.querySelector('.fp-block[data-side="local"]');
+      renderList(localEl, [
+        { name: "notes.txt", path: "C:\\work\\notes.txt", is_dir: false, size: 120, modified: 1700000000 },
+        { name: "src", path: "C:\\work\\src", is_dir: true, size: 0, modified: 1700000000 },
+      ], "local");
+      renderList(remoteEl, [
+        { name: "app.log", path: "/srv/app/app.log", is_dir: false, size: 900, modified: 1700000000, perm: "-rw-r--r--" },
+        { name: "conf", path: "/srv/app/conf", is_dir: true, size: 0, modified: 1700000000, perm: "drwxr-xr-x" },
+      ], "remote");
+      sel.local.add("C:\\work\\notes.txt");
+      sel.local.add("C:\\work\\src");
+      paintSel(localEl, "local");
+      sel.remote.add("/srv/app/app.log");
+      sel.remote.add("/srv/app/conf");
+      paintSel(remoteEl, "remote");
+
+      uploadEntries = async (entries) => {
+        collected.entry = "up";
+        collected.count = entries.length;
+      };
+      await drag(localEl.querySelectorAll(".fp-row")[0], remoteBlock, "remote", collected, 2);
+
+      downloadEntries = async (items) => {
+        collected.entry = "down";
+        collected.count = items.length;
+      };
+      await drag(remoteEl.querySelectorAll(".fp-row")[0], localBlock, "local", collected, 2);
+
+      seen.drop = "pane";
+    } catch (err) {
+      fails.push(`核拖拽时抛了异常：${err && err.message ? err.message : err}`);
+    } finally {
+      sessionId = prev.sid;
+      remotePath = prev.remotePath;
+      localPath = prev.localPath;
+      viewItems.remote = prev.remoteItems;
+      viewItems.local = prev.localItems;
+      sel.remote = prev.remoteSel;
+      sel.local = prev.localSel;
+      uploadEntries = prev.up;
+      downloadEntries = prev.down;
+      endRowDrag(null, false);
+      renderList(document.getElementById("local-list"), prev.localItems, "local");
+      renderList(document.getElementById("remote-list"), prev.remoteItems, "remote");
+    }
+    document.title = fails.length
+      ? `DRAG-SELFTEST-FAIL ${JSON.stringify(fails)} ${JSON.stringify(seen)}`
+      : `DRAG-SELFTEST-OK ${JSON.stringify(seen)}`;
+  })();
+}
+
+// 带 #drag-demo / #drag-demo-light 摆一个拖拽中的定格：本地两行选中，角标停在远端栏上方。
+if (location.hash.startsWith("#drag-demo")) {
+  applyTheme(location.hash === "#drag-demo-light" ? "light" : "dark");
+  sessionId = 1;
+  remotePath = "/srv/app";
+  localPath = "C:\\work";
+  const localEl = document.getElementById("local-list");
+  const remoteEl = document.getElementById("remote-list");
+  renderList(localEl, [
+    { name: "deploy.sh", path: "C:\\work\\deploy.sh", is_dir: false, size: 2140, modified: 1700000000 },
+    { name: "app.conf", path: "C:\\work\\app.conf", is_dir: false, size: 880, modified: 1700000000 },
+    { name: "logs", path: "C:\\work\\logs", is_dir: true, size: 0, modified: 1700000000 },
+    { name: "README.md", path: "C:\\work\\README.md", is_dir: false, size: 4200, modified: 1700000000 },
+  ], "local");
+  renderList(remoteEl, [
+    { name: "bin", path: "/srv/app/bin", is_dir: true, size: 0, modified: 1700000000, perm: "drwxr-xr-x" },
+    { name: "conf", path: "/srv/app/conf", is_dir: true, size: 0, modified: 1700000000, perm: "drwxr-xr-x" },
+    { name: "app.log", path: "/srv/app/app.log", is_dir: false, size: 920000, modified: 1700000000, perm: "-rw-r--r--" },
+    { name: "release.toml", path: "/srv/app/release.toml", is_dir: false, size: 1640, modified: 1700000000, perm: "-rw-r--r--" },
+  ], "remote");
+  sel.local.clear();
+  sel.local.add("C:\\work\\deploy.sh");
+  sel.local.add("C:\\work\\app.conf");
+  paintSel(localEl, "local");
+  setTimeout(() => {
+    const row = [...localEl.querySelectorAll(".fp-row")].find((r) => r.dataset.path === "C:\\work\\deploy.sh");
+    const remoteBlock = document.querySelector('.fp-block[data-side="remote"]');
+    if (!row || !remoteBlock) return;
+    const a = row.getBoundingClientRect();
+    const b = remoteBlock.getBoundingClientRect();
+    const px = b.left + b.width / 2;
+    const py = b.top + b.height / 2;
+    row.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 1, pointerType: "mouse", button: 0, buttons: 1, clientX: a.left + 60, clientY: a.top + a.height / 2 }));
+    window.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, cancelable: true, pointerId: 1, pointerType: "mouse", buttons: 1, clientX: a.left + 90, clientY: a.top + a.height / 2 }));
+    window.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, cancelable: true, pointerId: 1, pointerType: "mouse", buttons: 1, clientX: px, clientY: py }));
+  }, 220);
+}
+
 
 // 带 #queue-pool-test 核并发池：4 条同时开跑、暂停时一条都不新开、放开后补齐。
 // 不碰后端，只喂假任务，专盯调度这一层的槽位与暂停开关。
