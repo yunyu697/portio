@@ -9,7 +9,9 @@ use std::time::Duration;
 use russh::client::{self, Handle};
 use russh::keys::ssh_key::{HashAlg, PublicKey};
 use russh::keys::{load_secret_key, PrivateKeyWithHashAlg};
-use russh::{ChannelMsg, Disconnect};
+use russh::{Channel, ChannelMsg, Disconnect};
+use tokio::io::copy_bidirectional;
+use tokio::net::TcpStream;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
 use portio_core::HostId;
@@ -46,11 +48,26 @@ pub enum ShellEvent {
     Error(String),
 }
 
+/// 远程转发的一条路由。服务器接受一条 `forwarded-tcpip` 通道时，
+/// 按连接端口找到这里对应的本机目标。
+#[derive(Debug, Clone)]
+pub struct RemoteRoute {
+    pub bind_host: String,
+    pub bind_port: u32,
+    pub target_host: String,
+    pub target_port: u16,
+}
+
+pub(crate) type SeenFingerprint = Arc<Mutex<Option<String>>>;
+pub(crate) type RemoteRoutes = Arc<Mutex<Vec<RemoteRoute>>>;
+
 pub(crate) struct Handler {
     /// 之前记录过的指纹。None 表示首次连接，走 TOFU。
     expected: Option<String>,
     /// 握手过程中看到的指纹，无论成功失败都记下来，好让上层落盘或报"密钥变了"。
-    seen: Arc<Mutex<Option<String>>>,
+    seen: SeenFingerprint,
+    /// 远程转发的路由表。连接建立后还能增删，所以用共享锁而不是拷一份进 Handler。
+    remote_routes: RemoteRoutes,
 }
 
 impl client::Handler for Handler {
@@ -64,18 +81,136 @@ impl client::Handler for Handler {
             None => true,
         })
     }
+
+    /// 服务器替远程监听端口接受了一个连接：连本机目标，把通道和 TCP 对接起来。
+    async fn server_channel_open_forwarded_tcpip(
+        &mut self,
+        channel: Channel<client::Msg>,
+        connected_address: &str,
+        connected_port: u32,
+        _originator_address: &str,
+        _originator_port: u32,
+        _session: &mut client::Session,
+    ) -> Result<(), Self::Error> {
+        let route = {
+            let routes = self.remote_routes.lock().expect("remote_routes 锁中毒");
+            routes
+                .iter()
+                .find(|r| {
+                    r.bind_port == connected_port
+                        && (r.bind_host == connected_address
+                            || r.bind_host == "0.0.0.0"
+                            || r.bind_host == "::")
+                })
+                .or_else(|| routes.iter().find(|r| r.bind_port == connected_port))
+                .cloned()
+        };
+        let Some(route) = route else {
+            // 没有对应路由就让它自然关闭，别把一条来路不明的通道接到本机。
+            return Ok(());
+        };
+        tokio::spawn(async move {
+            let Ok(mut local) = TcpStream::connect((route.target_host.as_str(), route.target_port)).await
+            else {
+                return;
+            };
+            let mut remote = channel.into_stream();
+            let _ = copy_bidirectional(&mut local, &mut remote).await;
+        });
+        Ok(())
+    }
 }
 
 pub struct SshSession {
     /// SFTP 走同一条连接、另开一条 channel——所以句柄要给同 crate 的 `sftp` 模块用。
     pub(crate) handle: Handle<Handler>,
+    /// 远程转发的路由表，和 Handler 里是同一份。
+    pub(crate) remote_routes: RemoteRoutes,
+    /// 走跳板机时，这里抓着跳板机那条会话。通道是建在它上面的，
+    /// 它一旦被 drop，最终主机的连接也会跟着断。
+    _jump: Option<Box<SshSession>>,
 }
 
-fn fp_now(seen: &Arc<Mutex<Option<String>>>) -> String {
+fn fp_now(seen: &SeenFingerprint) -> String {
     seen.lock()
         .expect("seen 锁中毒")
         .clone()
         .unwrap_or_else(|| "未知".into())
+}
+
+fn ssh_config() -> Arc<client::Config> {
+    Arc::new(client::Config {
+        inactivity_timeout: Some(Duration::from_secs(30)),
+        ..<_>::default()
+    })
+}
+
+fn new_handler(expected: Option<String>) -> (Handler, SeenFingerprint, RemoteRoutes) {
+    let seen = Arc::new(Mutex::new(None));
+    let routes = Arc::new(Mutex::new(Vec::new()));
+    (
+        Handler {
+            expected,
+            seen: seen.clone(),
+            remote_routes: routes.clone(),
+        },
+        seen,
+        routes,
+    )
+}
+
+async fn authenticate(handle: &mut Handle<Handler>, opts: &ConnectOptions) -> Result<(), SshError> {
+    match &opts.auth {
+        AuthMethod::Password { password } => {
+            let res = handle
+                .authenticate_password(&opts.user, password.as_str())
+                .await
+                .map_err(|e| SshError::AuthFailed(e.to_string()))?;
+            if !res.success() {
+                return Err(SshError::AuthFailed("密码被拒绝".into()));
+            }
+        }
+        AuthMethod::PrivateKeyFile { path } => {
+            let key = load_secret_key(path, None)
+                .map_err(|e| SshError::AuthFailed(format!("读取私钥失败：{e}")))?;
+            let hash = handle
+                .best_supported_rsa_hash()
+                .await
+                .map_err(|e| SshError::AuthFailed(e.to_string()))?
+                .flatten();
+            let res = handle
+                .authenticate_publickey(
+                    &opts.user,
+                    PrivateKeyWithHashAlg::new(Arc::new(key), hash),
+                )
+                .await
+                .map_err(|e| SshError::AuthFailed(e.to_string()))?;
+            if !res.success() {
+                return Err(SshError::AuthFailed("私钥被拒绝".into()));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn handshake_error(
+    expected: Option<&String>,
+    seen: &Arc<Mutex<Option<String>>>,
+    err: russh::Error,
+    addr: &str,
+    prefix: &str,
+) -> SshError {
+    // 主机密钥被拒时，russh 只会给一个笼统的错误，这里翻译成人话。
+    if let Some(expected) = expected {
+        let actual = fp_now(seen);
+        if &actual != expected {
+            return SshError::HostKeyMismatch {
+                expected: expected.clone(),
+                actual,
+            };
+        }
+    }
+    SshError::Protocol(format!("{prefix}{addr}：{err}"))
 }
 
 impl SshSession {
@@ -85,18 +220,9 @@ impl SshSession {
         expected_fingerprint: Option<String>,
         timeout: Duration,
     ) -> Result<(Self, String), SshError> {
-        let seen = Arc::new(Mutex::new(None));
-        let handler = Handler {
-            expected: expected_fingerprint.clone(),
-            seen: seen.clone(),
-        };
-        let config = Arc::new(client::Config {
-            inactivity_timeout: Some(Duration::from_secs(30)),
-            ..<_>::default()
-        });
-
+        let (handler, seen, routes) = new_handler(expected_fingerprint.clone());
         let addr = (opts.host.host.clone(), opts.host.port);
-        let connected = tokio::time::timeout(timeout, client::connect(config, addr, handler))
+        let connected = tokio::time::timeout(timeout, client::connect(ssh_config(), addr, handler))
             .await
             .map_err(|_| {
                 SshError::ConnectTimeout(format!("{}:{}", opts.host.host, opts.host.port))
@@ -105,54 +231,166 @@ impl SshSession {
         let mut session = match connected {
             Ok(h) => h,
             Err(err) => {
-                // 主机密钥被拒时，russh 只会给一个笼统的错误，这里翻译成人话
-                if let Some(expected) = &expected_fingerprint {
-                    let actual = fp_now(&seen);
-                    if &actual != expected {
-                        return Err(SshError::HostKeyMismatch {
-                            expected: expected.clone(),
-                            actual,
-                        });
-                    }
-                }
-                return Err(SshError::Protocol(err.to_string()));
+                return Err(handshake_error(
+                    expected_fingerprint.as_ref(),
+                    &seen,
+                    err,
+                    &format!("{}:{}", opts.host.host, opts.host.port),
+                    "连接",
+                ))
             }
         };
 
         let fingerprint = fp_now(&seen);
+        authenticate(&mut session, opts).await?;
 
-        match &opts.auth {
-            AuthMethod::Password { password } => {
-                let res = session
-                    .authenticate_password(&opts.user, password.as_str())
-                    .await
-                    .map_err(|e| SshError::AuthFailed(e.to_string()))?;
-                if !res.success() {
-                    return Err(SshError::AuthFailed("密码被拒绝".into()));
-                }
-            }
-            AuthMethod::PrivateKeyFile { path } => {
-                let key = load_secret_key(path, None)
-                    .map_err(|e| SshError::AuthFailed(format!("读取私钥失败：{e}")))?;
-                let hash = session
-                    .best_supported_rsa_hash()
-                    .await
-                    .map_err(|e| SshError::AuthFailed(e.to_string()))?
-                    .flatten();
-                let res = session
-                    .authenticate_publickey(
-                        &opts.user,
-                        PrivateKeyWithHashAlg::new(Arc::new(key), hash),
-                    )
-                    .await
-                    .map_err(|e| SshError::AuthFailed(e.to_string()))?;
-                if !res.success() {
-                    return Err(SshError::AuthFailed("私钥被拒绝".into()));
-                }
-            }
-        }
+        Ok((
+            Self {
+                handle: session,
+                remote_routes: routes,
+                _jump: None,
+            },
+            fingerprint,
+        ))
+    }
 
-        Ok((Self { handle: session }, fingerprint))
+    /// 经跳板机建连：先登录跳板机，再从它开一条 direct-tcpip 通道，
+    /// 在这条通道上跑最终主机的 SSH 握手。
+    ///
+    /// 返回 `(最终会话, 最终主机指纹, 跳板机指纹)`。跳板机会被会话持有到断开为止。
+    pub async fn connect_via_jump(
+        opts: &ConnectOptions,
+        expected_fingerprint: Option<String>,
+        jump: &ConnectOptions,
+        jump_expected: Option<String>,
+        timeout: Duration,
+    ) -> Result<(Self, String, String), SshError> {
+        let (bastion, jump_fp) = Self::connect(jump, jump_expected, timeout)
+            .await
+            .map_err(|e| match e {
+                SshError::HostKeyMismatch { expected, actual } => {
+                    SshError::JumpHostKeyMismatch { expected, actual }
+                }
+                other => other,
+            })?;
+
+        let channel = tokio::time::timeout(
+            timeout,
+            bastion.handle.channel_open_direct_tcpip(
+                opts.host.host.clone(),
+                opts.host.port as u32,
+                "127.0.0.1",
+                0,
+            ),
+        )
+        .await
+        .map_err(|_| {
+            SshError::ConnectTimeout(format!(
+                "经跳板连 {}:{} 时开通道超时",
+                opts.host.host, opts.host.port
+            ))
+        })?
+        .map_err(|e| {
+            SshError::Protocol(format!(
+                "跳板机无法连到 {}:{}：{e}",
+                opts.host.host, opts.host.port
+            ))
+        })?;
+        let stream = channel.into_stream();
+
+        let (handler, seen, routes) = new_handler(expected_fingerprint.clone());
+        let connected = tokio::time::timeout(
+            timeout,
+            client::connect_stream(ssh_config(), stream, handler),
+        )
+        .await
+        .map_err(|_| {
+            SshError::ConnectTimeout(format!("经跳板连 {}:{}", opts.host.host, opts.host.port))
+        })?;
+
+        let mut session = match connected {
+            Ok(h) => h,
+            Err(err) => {
+                return Err(handshake_error(
+                    expected_fingerprint.as_ref(),
+                    &seen,
+                    err,
+                    &format!("{}:{}", opts.host.host, opts.host.port),
+                    "经跳板连接",
+                ))
+            }
+        };
+        let fingerprint = fp_now(&seen);
+        authenticate(&mut session, opts).await?;
+
+        Ok((
+            Self {
+                handle: session,
+                remote_routes: routes,
+                _jump: Some(Box::new(bastion)),
+            },
+            fingerprint,
+            jump_fp,
+        ))
+    }
+
+    /// 开一条 direct-tcpip 通道。本地/动态转发都靠它把 TCP 流接到远端目标。
+    pub(crate) async fn open_direct_tcpip(
+        &self,
+        host: &str,
+        port: u16,
+        originator_address: &str,
+        originator_port: u16,
+    ) -> Result<Channel<client::Msg>, SshError> {
+        self.handle
+            .channel_open_direct_tcpip(
+                host.to_string(),
+                port as u32,
+                originator_address.to_string(),
+                originator_port as u32,
+            )
+            .await
+            .map_err(|e| SshError::Protocol(format!("打开到 {host}:{port} 的通道失败：{e}")))
+    }
+
+    pub(crate) async fn request_remote_forward(
+        &self,
+        bind_host: &str,
+        bind_port: u16,
+    ) -> Result<u32, SshError> {
+        self.handle
+            .tcpip_forward(bind_host.to_string(), bind_port as u32)
+            .await
+            .map_err(|e| {
+                SshError::Protocol(format!(
+                    "让远端监听 {bind_host}:{bind_port} 失败：{e}"
+                ))
+            })
+    }
+
+    pub(crate) async fn cancel_remote_forward(
+        &self,
+        bind_host: &str,
+        bind_port: u32,
+    ) -> Result<(), SshError> {
+        self.handle
+            .cancel_tcpip_forward(bind_host.to_string(), bind_port)
+            .await
+            .map_err(|e| SshError::Protocol(format!("撤销远端监听失败：{e}")))
+    }
+
+    pub(crate) fn add_remote_route(&self, route: RemoteRoute) {
+        self.remote_routes
+            .lock()
+            .expect("remote_routes 锁中毒")
+            .push(route);
+    }
+
+    pub(crate) fn remove_remote_route(&self, bind_port: u32) {
+        self.remote_routes
+            .lock()
+            .expect("remote_routes 锁中毒")
+            .retain(|r| r.bind_port != bind_port);
     }
 
     /// 开一个 PTY 会话，之后由后台任务负责双向搬运。

@@ -10,10 +10,11 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use portio_ssh::{
-    options, perm_string, AuthMethod, HostKeyVerdict, KnownHosts, PtySize, RateGate, RemoteEntry,
-    Sftp, ShellCommand, ShellEvent, SshSession,
+    options, perm_string, start_forward, AuthMethod, ForwardInfo, ForwardKind, ForwardRuntime,
+    ForwardSpec, HostKeyVerdict, KnownHosts, PtySize, RateGate, RemoteEntry, Sftp, ShellCommand,
+    ShellEvent, SshError, SshSession,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::sync::mpsc::{unbounded_channel, UnboundedSender};
@@ -57,9 +58,80 @@ impl Files {
 pub struct Registry {
     next_id: Mutex<u32>,
     entries: Mutex<HashMap<u32, Entry>>,
-    /// 每个会话一个"要不要停"的开关。整目录传输是长动作，用户点取消就得真的停；
+    /// 每会话一个"要不要停"的开关。整目录传输是长动作，用户点取消就得真的停；
     /// 单文件传到一半没法中断（协议层没有 abort），所以这个开关只在文件与文件之间生效。
     cancels: Mutex<HashMap<u32, Arc<AtomicBool>>>,
+    /// 端口转发。按转发 id 存，条目里记住属于哪条会话，断开时一起撤。
+    forwards: Mutex<HashMap<u32, ForwardEntry>>,
+    next_forward_id: Mutex<u32>,
+}
+
+struct ForwardEntry {
+    session_id: u32,
+    runtime: ForwardRuntime,
+}
+
+#[derive(Deserialize)]
+pub struct JumpInput {
+    host: String,
+    port: u16,
+    user: String,
+    password: Option<String>,
+    keyfile: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub struct ForwardSpecInput {
+    kind: String,
+    bind_host: String,
+    bind_port: u16,
+    target_host: Option<String>,
+    target_port: Option<u16>,
+}
+
+#[derive(Serialize, Clone)]
+pub struct ForwardView {
+    id: u32,
+    session_id: u32,
+    kind: String,
+    bind_host: String,
+    bind_port: u16,
+    target_host: String,
+    target_port: u16,
+}
+
+fn forward_view(id: u32, session_id: u32, info: &ForwardInfo) -> ForwardView {
+    ForwardView {
+        id,
+        session_id,
+        kind: info.kind.as_str().to_string(),
+        bind_host: info.bind_host.clone(),
+        bind_port: info.bind_port,
+        target_host: info.target_host.clone(),
+        target_port: info.target_port,
+    }
+}
+
+fn parse_forward(input: ForwardSpecInput) -> Result<ForwardSpec, String> {
+    let kind = match input.kind.as_str() {
+        "local" => ForwardKind::Local,
+        "remote" => ForwardKind::Remote,
+        "dynamic" => ForwardKind::Dynamic,
+        _ => return Err(format!("未知的转发类型：{}", input.kind)),
+    };
+    Ok(ForwardSpec {
+        kind,
+        bind_host: input.bind_host,
+        bind_port: input.bind_port,
+        target_host: input.target_host.unwrap_or_default(),
+        target_port: input.target_port.unwrap_or(0),
+    })
+}
+
+fn next_forward_id(reg: &Registry) -> Result<u32, String> {
+    let mut n = reg.next_forward_id.lock().map_err(|_| "内部锁出错")?;
+    *n += 1;
+    Ok(*n)
 }
 
 fn cancel_of(reg: &Registry, id: u32) -> Arc<AtomicBool> {
@@ -162,6 +234,7 @@ pub async fn ssh_connect(
     keyfile: Option<String>,
     cols: u32,
     rows: u32,
+    jump: Option<JumpInput>,
     on_handshake: Channel<String>,
 ) -> Result<u32, String> {
     let auth = match (password, keyfile) {
@@ -172,15 +245,68 @@ pub async fn ssh_connect(
 
     let opts = options(host, Some(port), user, auth);
 
+    let jump_opts = match jump {
+        None => None,
+        Some(j) => {
+            let jhost = j.host.trim().to_string();
+            if jhost.is_empty() {
+                return Err("跳板机地址是空的".into());
+            }
+            let juser = j.user.trim().to_string();
+            if juser.is_empty() {
+                return Err("跳板机用户名是空的".into());
+            }
+            let jauth = match (j.password.filter(|p| !p.is_empty()), j.keyfile.filter(|k| !k.is_empty())) {
+                (Some(password), _) => AuthMethod::Password { password },
+                (None, Some(keyfile)) => AuthMethod::PrivateKeyFile { path: keyfile },
+                _ => return Err("跳板机缺少认证方式：密码或私钥路径".into()),
+            };
+            Some(options(
+                jhost,
+                Some(if j.port == 0 { 22 } else { j.port }),
+                juser,
+                jauth,
+            ))
+        }
+    };
+
     let kh_path = known_hosts_path(&app)?;
     let mut kh = KnownHosts::load(kh_path);
     let expected = kh.fingerprint_of(&opts.host.host, opts.host.port);
+    let jump_expected = jump_opts
+        .as_ref()
+        .and_then(|j| kh.fingerprint_of(&j.host.host, j.host.port));
 
-    let (session, fingerprint) = SshSession::connect(&opts, expected, Duration::from_secs(12))
-        .await
-        // 指纹对不上时，protocol 层已经拒了握手。这里把它转成前端认得的前缀，
-        // 否则"去设置里删掉记录再连"这句提示永远到不了人眼前。
-        .map_err(connect_error_text)?;
+    let (session, fingerprint, jump_fingerprint): (SshSession, String, Option<String>) =
+        match jump_opts.as_ref() {
+            Some(j) => {
+                let (session, fingerprint, jump_fingerprint) = SshSession::connect_via_jump(
+                    &opts,
+                    expected,
+                    j,
+                    jump_expected,
+                    Duration::from_secs(12),
+                )
+                .await
+                .map_err(|e| match e {
+                    SshError::JumpHostKeyMismatch { expected, actual } => {
+                        format!(
+                            "JUMPHOSTKEY_CHANGED|{}|{}|{expected}|{actual}",
+                            j.host.host, j.host.port
+                        )
+                    }
+                    other => connect_error_text(other),
+                })?;
+                (session, fingerprint, Some(jump_fingerprint))
+            }
+            None => {
+                let (session, fingerprint) =
+                    SshSession::connect(&opts, expected, Duration::from_secs(12))
+                        .await
+                        .map_err(connect_error_text)?;
+                (session, fingerprint, None)
+            }
+        };
 
     match kh
         .verify(&opts.host.host, opts.host.port, &fingerprint)
@@ -195,6 +321,20 @@ pub async fn ssh_connect(
         verdict => {
             let first = verdict == HostKeyVerdict::FirstSeen;
             let _ = on_handshake.send(format!("{fingerprint}|{first}"));
+        }
+    }
+
+    if let (Some(j), Some(jfp)) = (jump_opts.as_ref(), jump_fingerprint.as_ref()) {
+        // 跳板机指纹也进 known_hosts：下次再走同一台，就不该再问一遍。
+        if let HostKeyVerdict::Changed { previous } = kh
+            .verify(&j.host.host, j.host.port, jfp)
+            .map_err(|e| e.to_string())?
+        {
+            let _ = session.disconnect().await;
+            return Err(format!(
+                "JUMPHOSTKEY_CHANGED|{}|{}|{previous}|{jfp}",
+                j.host.host, j.host.port
+            ));
         }
     }
 
@@ -285,6 +425,9 @@ pub fn ssh_resize(reg: State<'_, Registry>, id: u32, cols: u32, rows: u32) -> Re
 
 #[tauri::command]
 pub async fn ssh_disconnect(reg: State<'_, Registry>, id: u32) -> Result<(), String> {
+    // 断会话前先撤掉它名下的转发：远端监听是挂在 SSH 连接上的，
+    // 连接断了之后再发 cancel 只会报错，条目还会永远留成「运行中」。
+    stop_forwards(&reg, id).await;
     let entry = reg
         .entries
         .lock()
@@ -296,6 +439,74 @@ pub async fn ssh_disconnect(reg: State<'_, Registry>, id: u32) -> Result<(), Str
         let _ = session.disconnect().await;
     }
     Ok(())
+}
+
+// ---------- 端口转发 ----------
+
+async fn stop_forwards(reg: &Registry, session_id: u32) {
+    let entries = {
+        let Ok(mut map) = reg.forwards.lock() else {
+            return;
+        };
+        let ids: Vec<u32> = map
+            .iter()
+            .filter(|(_, e)| e.session_id == session_id)
+            .map(|(id, _)| *id)
+            .collect();
+        ids.into_iter().filter_map(|id| map.remove(&id)).collect::<Vec<_>>()
+    };
+    for entry in entries {
+        entry.runtime.stop().await;
+    }
+}
+
+#[tauri::command]
+pub async fn forward_start(
+    reg: State<'_, Registry>,
+    id: u32,
+    spec: ForwardSpecInput,
+) -> Result<ForwardView, String> {
+    let session = session_of(&reg, id)?;
+    let spec = parse_forward(spec)?;
+    let fid = next_forward_id(&reg)?;
+    let runtime = start_forward(session, spec).await.map_err(|e| e.to_string())?;
+    let view = forward_view(fid, id, &runtime.info);
+    reg.forwards
+        .lock()
+        .map_err(|_| "内部锁出错")?
+        .insert(
+            fid,
+            ForwardEntry {
+                session_id: id,
+                runtime,
+            },
+        );
+    Ok(view)
+}
+
+#[tauri::command]
+pub async fn forward_stop(reg: State<'_, Registry>, fid: u32) -> Result<(), String> {
+    let entry = reg
+        .forwards
+        .lock()
+        .map_err(|_| "内部锁出错")?
+        .remove(&fid)
+        .ok_or("转发不存在")?;
+    entry.runtime.stop().await;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn forward_list(reg: State<'_, Registry>, id: u32) -> Result<Vec<ForwardView>, String> {
+    let map = reg.forwards.lock().map_err(|_| "内部锁出错")?;
+    let mut rows: Vec<ForwardView> = map
+        .iter()
+        .filter(|(_, e)| e.session_id == id)
+        .map(|(fid, e)| forward_view(*fid, e.session_id, &e.runtime.info))
+        .collect();
+    // HashMap 的遍历顺序每次都可能不同，按 id 排一下，列表别在刷新时换位置。
+    rows.sort_by_key(|v| v.id);
+    Ok(rows)
 }
 
 // ---------- 文件双栏 ----------

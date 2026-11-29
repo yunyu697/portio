@@ -12,4 +12,4 @@ portio-core = { workspace = true }
 russh-sftp = "2"
 russh = { version = "0.60.3", default-features = false, features = ["ring", "rsa", "flate2"] }
 thiserror = { workspace = true }
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "io-util", "fs"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "io-util", "fs", "net"] }

@@ -440,6 +440,40 @@
           border-radius:var(--r-6);color:var(--text);font-family:var(--mono);font-size:var(--fs-12)}
   .chmod-octal .preview{font-family:var(--mono);font-size:var(--fs-12);color:var(--text-3);
           overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  /* 连接弹窗里的跳板机折叠区：一条 28 高的触发行，展开后一组字段装在浅槽里 */
+  .disc{display:flex;align-items:center;gap:7px;height:28px;margin-top:2px;padding:0 2px;
+          border:0;background:none;color:var(--text-3);font-family:var(--ui);font-size:var(--fs-12);
+          cursor:pointer;text-align:left;border-radius:var(--r-4)}
+  .disc:hover{color:var(--text-2)}
+  .disc:focus-visible{outline:none;color:var(--text);box-shadow:0 0 0 3px var(--accent-ring)}
+  .disc svg{width:14px;height:14px;flex:none;stroke:currentColor;fill:none;stroke-width:1.5;
+          stroke-linecap:round;stroke-linejoin:round;transition:transform var(--dur) var(--ease)}
+  .disc[aria-expanded="true"] svg{transform:rotate(180deg)}
+  .jump-box{display:grid;gap:6px;padding:8px;background:var(--surface-2);border:1px solid var(--line);
+          border-radius:var(--r-8)}
+  .jump-box .row{gap:8px}
+  .jump-box[hidden]{display:none}
+  /* 端口转发：宽面板 520，列表在上、新建表单在下 */
+  .sheet.wide{width:520px}
+  .fwd-list{display:grid;gap:6px}
+  .fwd-list:empty{display:none}
+  .fwd-empty{padding:18px 10px;border:1px dashed var(--line);border-radius:var(--r-8);
+          color:var(--text-3);font-size:var(--fs-12);text-align:center}
+  .fwd-empty[hidden]{display:none}
+  .fwd-item{display:grid;grid-template-columns:52px minmax(0,1fr) 44px;gap:10px;align-items:center;
+          min-height:38px;padding:0 10px;background:var(--surface-2);border:1px solid var(--line);
+          border-radius:var(--r-6)}
+  .fwd-kind{font-family:var(--mono);font-size:10px;letter-spacing:.3px;color:var(--accent);
+          text-transform:uppercase}
+  .fwd-desc{font-family:var(--mono);font-size:var(--fs-11);color:var(--text-2);
+          overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .fwd-desc b{color:var(--text);font-weight:500}
+  .fwd-stop{height:24px;padding:0 6px;border:0;border-radius:var(--r-4);background:none;
+          color:var(--text-3);font-size:var(--fs-11);cursor:pointer}
+  .fwd-stop:hover{background:var(--surface-3);color:var(--danger)}
+  .fwd-form{display:grid;gap:10px;padding-top:12px;border-top:1px solid var(--line)}
+  .fwd-form .seg{justify-self:start;width:216px}
+  .fwd-form .row[hidden]{display:none}
   .row{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1.3fr);gap:12px}
   .sheet footer{display:flex;gap:8px;justify-content:flex-end;padding:0 18px 16px;background:transparent}
   .sheet footer .btn{min-width:64px}
@@ -905,6 +939,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   .ghost svg{width:13px;height:13px;display:block;stroke:currentColor;fill:none;
     stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   .ghost[hidden]{display:none!important}
+  .ghost:disabled{opacity:.42;cursor:default;background:none;color:var(--text-3)}
 
   .split{display:grid;grid-template-columns:minmax(300px,calc(var(--split,50%) - 5px)) 10px minmax(300px,1fr);
     grid-template-rows:minmax(0,1fr);min-height:0;gap:0}
@@ -1106,6 +1141,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
           <button class="ghost tool-toggle" id="btn-sync" type="button" aria-pressed="false" title="同步输入：键盘同时发给所有已连接的会话（Ctrl+Shift+B）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h9M9 5l4 4-4 4M20 15h-9M15 11l-4 4 4 4"/></svg><span class="lbl">同步输入</span></button>
           <button class="ghost tool-toggle" id="btn-cmdbar" type="button" aria-pressed="false" title="快捷命令栏：常敲的命令存成芯片，点一下就发（Ctrl+Shift+K）"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 10h4M15 10h2M7 14h8"/></svg><span class="lbl">命令栏</span></button>
           <button class="ghost" id="btn-history" type="button" title="命令历史（Ctrl+R）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 1 2.3 5.6"/><path d="M4 5v7h7"/></svg><span class="lbl">历史</span></button>
+          <button class="ghost" id="btn-forward" type="button" disabled title="端口转发：本地 / 远程 / 动态 SOCKS"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7V4M15 7V4M7 7h10v4a5 5 0 0 1-10 0z"/><path d="M12 16v5"/></svg><span class="lbl">转发</span></button>
         </div>
       </div>
       <div class="split" id="split">
@@ -1316,6 +1352,27 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
             <span>记住口令（本机加密保存）</span></label></div>
         <div class="field" id="field-key" hidden><label for="f-key">私钥路径</label>
           <input id="f-key" placeholder="C:\Users\you\.ssh\id_ed25519"></div>
+        <button class="disc" id="jump-toggle" type="button" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.2l6 6 6-6"/></svg>
+          <span>通过跳板机连接</span>
+        </button>
+        <div class="jump-box" id="jump-box" hidden>
+          <p class="hint">跳板机信息只在本次连接里用，不写进会话清单；密码优先于私钥。</p>
+          <div class="row">
+            <div class="field"><label for="j-host">跳板机地址</label>
+              <input id="j-host" placeholder="跳板机 IP 或域名" autocomplete="off"></div>
+            <div class="field"><label for="j-port">端口</label>
+              <input id="j-port" value="22" inputmode="numeric"></div>
+          </div>
+          <div class="row">
+            <div class="field"><label for="j-user">跳板机用户名</label>
+              <input id="j-user" placeholder="root" autocomplete="off"></div>
+            <div class="field"><label for="j-password">跳板机密码</label>
+              <input id="j-password" type="password" autocomplete="off" placeholder="与私钥二选一"></div>
+          </div>
+          <div class="field"><label for="j-key">跳板机私钥路径</label>
+            <input id="j-key" placeholder="与密码二选一"></div>
+        </div>
       </div>
       <footer>
         <button class="btn" id="btn-cancel">取消</button>
@@ -1367,6 +1424,40 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
       <footer>
         <button class="btn" id="chmod-cancel">取消</button>
         <button class="btn primary" id="chmod-apply">应用</button>
+      </footer>
+    </div>
+  </div>
+
+  <div class="modal" id="forward-modal">
+    <div class="sheet wide">
+      <header>端口转发 <span class="sub" id="forward-sub">—</span></header>
+      <div class="body">
+        <div class="fwd-list" id="forward-list"></div>
+        <div class="fwd-empty" id="forward-empty">还没有转发规则。选一种类型，填好端口再启动。</div>
+        <div class="fwd-form">
+          <div class="seg" id="seg-forward-kind" role="group" aria-label="转发类型">
+            <button data-v="local" class="on" aria-pressed="true">本地</button>
+            <button data-v="remote" aria-pressed="false">远程</button>
+            <button data-v="dynamic" aria-pressed="false">动态</button>
+          </div>
+          <p class="hint" id="forward-hint">把本机端口经 SSH 接到远端服务。</p>
+          <div class="row" id="fwd-listen-row">
+            <div class="field"><label for="fwd-bind" id="fwd-bind-label">本地监听地址</label>
+              <input id="fwd-bind" value="127.0.0.1" autocomplete="off" spellcheck="false"></div>
+            <div class="field"><label for="fwd-port">端口</label>
+              <input id="fwd-port" value="8080" inputmode="numeric" autocomplete="off"></div>
+          </div>
+          <div class="row" id="fwd-target-row">
+            <div class="field"><label for="fwd-target">目标主机</label>
+              <input id="fwd-target" placeholder="db-01 或 10.0.0.8" autocomplete="off" spellcheck="false"></div>
+            <div class="field"><label for="fwd-tport">目标端口</label>
+              <input id="fwd-tport" value="5432" inputmode="numeric" autocomplete="off"></div>
+          </div>
+        </div>
+      </div>
+      <footer>
+        <button class="btn" id="fwd-close">关闭</button>
+        <button class="btn primary" id="fwd-start">启动转发</button>
       </footer>
     </div>
   </div>

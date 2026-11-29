@@ -65,6 +65,8 @@ function explainError(cmd, err) {
   const raw = String(err ?? "");
   const low = raw.toLowerCase();
   const rules = [
+    [/administratively prohibited|allowtcpforwarding|tcpip_forward|remote forwarding/, "服务器不允许转发", "sshd 的 AllowTcpForwarding 可能被关掉了；让管理员开启后再试"],
+    [/address already in use|端口.*占用|os error 10048/, "监听端口已被占用", "换一个本地端口，或先找出占用它的进程"],
     [/authentication|auth failed|userauth|密码|私钥/, "认证被拒绝", "用户名、密码或私钥不对；确认登录方式与凭据后重试"],
     [/econnrefused|connection refused|actively refused/, "连接被拒绝", "端口没开或被防火墙拦了；先用 telnet 探一下 22 端口"],
     [/timed out|timeout|超时/, "连接超时", "网络不可达或服务端限流；检查网络与允许列表"],
@@ -1783,6 +1785,8 @@ function syncActiveCell(tab) {
   sessionId = cell.sid;
   for (const c of tab.cells) c.el.classList.toggle("focus", c === cell);
   updateDims();
+  syncForwardButton();
+  if (document.getElementById("forward-modal")?.classList.contains("open")) refreshForwardList();
 }
 
 // 一格里放一套终端：自己一个 xterm 实例、自己的 fit、自己的会话 id
@@ -1967,6 +1971,7 @@ async function openCellChannel(tab, cell) {
       user: spec.user,
       password,
       keyfile: spec.auth === "key" ? String(spec.keyfile ?? "") : null,
+      jump: spec.jump ?? null,
       cols: cell.term.cols,
       rows: cell.term.rows,
       onHandshake: handoff,
@@ -2798,6 +2803,14 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !authMenu.hidden) setAuthOpen(false);
 });
 syncAuthUI();
+
+// 跳板机折叠区：默认收起，避免每次新建连接都先看到四行用不上的字段。
+const jumpToggle = document.getElementById("jump-toggle");
+function setJumpOpen(open) {
+  document.getElementById("jump-box").hidden = !open;
+  jumpToggle.setAttribute("aria-expanded", open ? "true" : "false");
+}
+jumpToggle.addEventListener("click", () => setJumpOpen(jumpToggle.getAttribute("aria-expanded") !== "true"));
 // ---------- 记住口令 ----------
 // 口令不落会话清单，走 portio-core 的加密层单独存 credentials.json；
 // 键与会话清单同一个（user@host:port）——换账号就是另一条，不会串。
@@ -2836,6 +2849,13 @@ function openConnect(prefill = null) {
   el("f-password").value = "";
   el("field-key").hidden = auth !== "key";
   el("field-password").hidden = auth === "key";
+  const jump = prefill?.jump ?? null;
+  el("j-host").value = jump?.host ?? "";
+  el("j-port").value = String(jump?.port ?? 22);
+  el("j-user").value = jump?.user ?? "";
+  el("j-password").value = jump?.password ?? "";
+  el("j-key").value = jump?.keyfile ?? "";
+  setJumpOpen(Boolean(jump?.host));
   modal.classList.add("open");
   (auth === "key" ? el("f-host") : el("f-password")).focus();
   refreshRemember();
@@ -3281,6 +3301,18 @@ async function connectWith(spec) {
   const keyfile = auth === "key" ? String(spec.keyfile ?? "").trim() : null;
   if (auth === "key" && !keyfile) return toast("私钥路径没填");
 
+  let jump = null;
+  if (spec.jump && String(spec.jump.host ?? "").trim()) {
+    const jhost = String(spec.jump.host).trim();
+    const jport = Number(spec.jump.port ?? 22) || 22;
+    const juser = String(spec.jump.user ?? "").trim();
+    const jpassword = String(spec.jump.password ?? "");
+    const jkey = String(spec.jump.keyfile ?? "").trim();
+    if (!juser) return toast("跳板机用户名没填");
+    if (!jpassword && !jkey) return toast("跳板机要给密码或私钥路径");
+    jump = { host: jhost, port: jport, user: juser, password: jpassword || null, keyfile: jkey || null };
+  }
+
   const btn = document.getElementById("btn-connect");
   btn.disabled = true;
   btn.textContent = "连接中…";
@@ -3295,7 +3327,7 @@ async function connectWith(spec) {
         : "";
     };
     const id = await bridge.invoke("ssh_connect", {
-      host, port, user, password, keyfile,
+      host, port, user, password, keyfile, jump,
       cols: term.cols, rows: term.rows,
       onHandshake: channel,
     });
@@ -3310,7 +3342,7 @@ async function connectWith(spec) {
     // 连接成功后开一个新标签，标题就是 user@host；旧本地标签留着不动
     const tab = createTab(`${user}@${host}`, id);
     // 记下"怎么连的"：这个标签分屏时要用同一套参数再建一条通道
-    tab.spec = { host, port, user, auth, keyfile };
+    tab.spec = { host, port, user, auth, keyfile, jump };
     tab.cell.term.write(`\r\n\x1b[2m—— 已连接 ${user}@${host}:${port} ——\x1b[0m\r\n`);
     tab.cell.term.focus();
     const home = await call("sftp_home", { id });
@@ -3319,7 +3351,23 @@ async function connectWith(spec) {
     if (home) loadRemote(home);
   } catch (err) {
     const raw = String(err);
-    if (raw.includes("HOSTKEY_CHANGED")) {
+    if (raw.includes("JUMPHOSTKEY_CHANGED")) {
+      const [, jhost, jport, previous, current] = raw.split("|");
+      const hostText = jhost.includes(":") ? `[${jhost}]` : jhost;
+      const where = `${hostText}:${jport}`;
+      setStatus("跳板机主机密钥变了，已停手", "bad");
+      toast("跳板机的指纹与上次记录不一致，连接已中止");
+      term.write(
+        `\r\n\x1b[31m跳板机主机密钥变了！\x1b[0m\r\n` +
+          `  跳板机：${where}\r\n  记录：${previous}\r\n  本次：${current}\r\n` +
+          `这是跳板机自己的指纹，不是目标主机的。确认跳板机没被替换后再继续。\r\n`
+      );
+      showHostkeyPrompt(`跳板机 ${where}`, previous, current, async () => {
+        if (!(await trustHostKey(jhost, Number(jport) || 22, current))) return;
+        const again = document.getElementById("btn-connect");
+        if (again && !again.disabled) again.click();
+      });
+    } else if (raw.includes("HOSTKEY_CHANGED")) {
       const [, previous, current] = raw.split("|");
       setStatus("主机密钥变了，已停手", "bad");
       toast("主机密钥与上次记录不一致，连接已中止");
@@ -3414,8 +3462,67 @@ document.getElementById("btn-connect").addEventListener("click", async () => {
     password: document.getElementById("f-password").value,
     keyfile: document.getElementById("f-key").value,
     remember: document.getElementById("f-remember").checked,
+    jump: document.getElementById("j-host").value.trim()
+      ? {
+          host: document.getElementById("j-host").value.trim(),
+          port: Number(document.getElementById("j-port").value || 22),
+          user: document.getElementById("j-user").value.trim(),
+          password: document.getElementById("j-password").value,
+          keyfile: document.getElementById("j-key").value,
+        }
+      : null,
   });
 });
+
+if (location.hash.startsWith("#jump-demo")) {
+  openConnect({
+    host: "10.0.0.12",
+    port: 22,
+    user: "deploy",
+    auth: "password",
+    jump: { host: "10.0.0.2", port: 22, user: "root", password: "demo-pass", keyfile: "" },
+  });
+  applyTheme(location.hash === "#jump-demo-light" ? "light" : "dark");
+}
+
+if (location.hash === "#jump-test") {
+  const fails = [];
+  const ok = (cond, msg) => { if (!cond) fails.push(msg); };
+  const seen = {};
+  try {
+    openConnect({
+      host: "10.0.0.12",
+      port: 22,
+      user: "deploy",
+      auth: "password",
+      jump: { host: "10.0.0.2", port: 2222, user: "root", password: "pw", keyfile: "" },
+    });
+    ok(document.getElementById("jump-box").hidden === false, "带跳板机预填时应展开");
+    ok(document.getElementById("jump-toggle").getAttribute("aria-expanded") === "true", "展开时 aria 应为 true");
+    ok(document.getElementById("j-host").value === "10.0.0.2", "跳板机地址应回填");
+    ok(document.getElementById("j-port").value === "2222", "跳板机端口应回填");
+    ok(document.getElementById("j-password").value === "pw", "跳板机口令应回填到密码框");
+    setJumpOpen(false);
+    ok(document.getElementById("jump-box").hidden === true, "收起后字段应隐藏");
+    setJumpOpen(true);
+    ok(document.getElementById("jump-box").hidden === false, "再次展开应恢复");
+
+    openConnect({ host: "10.0.0.13", port: 22, user: "deploy", auth: "password" });
+    ok(document.getElementById("jump-box").hidden === true, "无跳板机的预填应收起");
+    ok(document.getElementById("j-host").value === "", "无跳板机时应清空地址");
+    ok(document.getElementById("j-port").value === "22", "无跳板机时端口回到 22");
+    seen.jump = true;
+    seen.reset = true;
+  } catch (err) {
+    fails.push(`核跳板机面板时抛了异常：${err && err.message ? err.message : err}`);
+  } finally {
+    modal.classList.remove("open");
+  }
+  document.title = fails.length
+    ? `JUMP-SELFTEST-FAIL ${JSON.stringify(fails)} ${JSON.stringify(seen)}`
+    : `JUMP-SELFTEST-OK ${JSON.stringify(seen)}`;
+}
+
 
 // 分组的核验入口：两台生产、一台测试（已折叠）、一台未分组
 if (location.hash.startsWith("#groups-demo")) {
@@ -4439,7 +4546,213 @@ async function refreshFilesMode() {
   return st;
 }
 
-// 传输行：先占位，进度事件里按 key 找回来更新；失败的条点一下就能再传一次。
+// ---------- 端口转发 ----------
+const forwardModal = document.getElementById("forward-modal");
+const FORWARD_KIND_NAME = { local: "本地", remote: "远程", dynamic: "动态" };
+let forwardKind = "local";
+let forwardRules = [];
+let forwardStarting = false;
+
+function syncForwardButton() {
+  const btn = document.getElementById("btn-forward");
+  if (btn) btn.disabled = sessionId === null;
+}
+
+function setForwardKind(kind) {
+  forwardKind = FORWARD_KIND_NAME[kind] ? kind : "local";
+  for (const b of document.querySelectorAll("#seg-forward-kind button")) {
+    const on = b.dataset.v === forwardKind;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  }
+  const targetRow = document.getElementById("fwd-target-row");
+  targetRow.hidden = forwardKind === "dynamic";
+  document.getElementById("fwd-bind-label").textContent =
+    forwardKind === "remote" ? "远端监听地址" : "本地监听地址";
+  const bind = document.getElementById("fwd-bind");
+  const port = document.getElementById("fwd-port");
+  const hint = document.getElementById("forward-hint");
+  if (forwardKind === "local") {
+    hint.textContent = "把本机端口经 SSH 接到远端服务。";
+    bind.value = bind.value === "0.0.0.0" ? "127.0.0.1" : bind.value || "127.0.0.1";
+    if (port.value === "1080") port.value = "8080";
+  } else if (forwardKind === "remote") {
+    hint.textContent = "让远端开一个监听端口，把连接转回本机服务。0.0.0.0 表示远端所有网卡。";
+    bind.value = "0.0.0.0";
+    if (port.value === "1080") port.value = "8080";
+  } else {
+    hint.textContent = "在本机开一个 SOCKS5 端口，由客户端决定远端目标。";
+    bind.value = "127.0.0.1";
+    port.value = "1080";
+  }
+}
+
+function forwardDesc(rule) {
+  const bind = `${rule.bind_host}:${rule.bind_port}`;
+  if (rule.kind === "dynamic") return `SOCKS5 ${bind}`;
+  const target = `${rule.target_host}:${rule.target_port}`;
+  return rule.kind === "remote" ? `远端 ${bind} → 本机 ${target}` : `${bind} → ${target}`;
+}
+
+function renderForwardList() {
+  const list = document.getElementById("forward-list");
+  const empty = document.getElementById("forward-empty");
+  list.replaceChildren();
+  empty.hidden = forwardRules.length > 0;
+  for (const rule of forwardRules) {
+    const row = document.createElement("div");
+    row.className = "fwd-item";
+    row.dataset.fid = String(rule.id);
+    const kind = document.createElement("span");
+    kind.className = "fwd-kind";
+    kind.textContent = FORWARD_KIND_NAME[rule.kind] ?? rule.kind;
+    const desc = document.createElement("span");
+    desc.className = "fwd-desc";
+    desc.textContent = forwardDesc(rule);
+    desc.title = forwardDesc(rule);
+    const stop = document.createElement("button");
+    stop.type = "button";
+    stop.className = "fwd-stop";
+    stop.textContent = "停止";
+    stop.title = "撤掉这条转发";
+    stop.addEventListener("click", () => stopForward(rule.id, stop));
+    row.append(kind, desc, stop);
+    list.append(row);
+  }
+  const sub = document.getElementById("forward-sub");
+  if (sub) sub.textContent = sessionId === null ? "未连接" : `${forwardRules.length} 条运行中`;
+}
+
+async function refreshForwardList() {
+  forwardRules = [];
+  if (sessionId !== null && bridge) {
+    const r = await invokeResult("forward_list", { id: sessionId });
+    if (r.ok) forwardRules = Array.isArray(r.val) ? r.val : [];
+  }
+  renderForwardList();
+}
+
+function openForward(reload = true) {
+  if (sessionId === null) {
+    toast("先连一台主机，再开端口转发");
+    return;
+  }
+  setForwardKind("local");
+  forwardModal.classList.add("open");
+  document.getElementById("fwd-port").focus();
+  document.getElementById("fwd-port").select();
+  if (reload) refreshForwardList();
+  else renderForwardList();
+}
+
+function closeForward() {
+  forwardModal.classList.remove("open");
+}
+
+function forwardSpecFromForm() {
+  const host = document.getElementById("fwd-bind").value.trim();
+  const port = Number(document.getElementById("fwd-port").value);
+  const target = document.getElementById("fwd-target").value.trim();
+  const tport = Number(document.getElementById("fwd-tport").value);
+  if (!host) return { err: "监听地址不能为空" };
+  if (!Number.isInteger(port) || port < 0 || port > 65535) return { err: "监听端口要在 0–65535 之间" };
+  if (forwardKind !== "dynamic") {
+    if (!target) return { err: "目标主机不能为空" };
+    if (!Number.isInteger(tport) || tport < 1 || tport > 65535) return { err: "目标端口要在 1–65535 之间" };
+  }
+  return {
+    spec: {
+      kind: forwardKind,
+      bind_host: host,
+      bind_port: port,
+      target_host: forwardKind === "dynamic" ? "" : target,
+      target_port: forwardKind === "dynamic" ? 0 : tport,
+    },
+  };
+}
+
+async function startForward() {
+  if (forwardStarting) return;
+  if (sessionId === null) {
+    toast("会话已断开，没法启动转发");
+    closeForward();
+    return;
+  }
+  const parsed = forwardSpecFromForm();
+  if (parsed.err) {
+    toast(parsed.err);
+    return;
+  }
+  const btn = document.getElementById("fwd-start");
+  forwardStarting = true;
+  btn.disabled = true;
+  btn.textContent = "启动中…";
+  const r = await invokeResult("forward_start", { id: sessionId, spec: parsed.spec });
+  forwardStarting = false;
+  btn.disabled = false;
+  btn.textContent = "启动转发";
+  if (!r.ok) {
+    toast(r.err ? explainError("forward_start", r.err) : "当前页面没有后端，转发没起来");
+    return;
+  }
+  forwardRules.push(r.val);
+  renderForwardList();
+  toast(`已启动${FORWARD_KIND_NAME[r.val.kind] ?? ""}转发：${forwardDesc(r.val)}`);
+}
+
+async function stopForward(fid, btn) {
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "停止中…";
+  }
+  const r = await invokeResult("forward_stop", { fid });
+  if (!r.ok) {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "停止";
+    }
+    toast(r.err ? `没停掉：${r.err}` : "当前页面没有后端，停不了转发");
+    return;
+  }
+  forwardRules = forwardRules.filter((x) => x.id !== fid);
+  renderForwardList();
+  toast("转发已停止");
+}
+
+document.getElementById("btn-forward").addEventListener("click", () => openForward());
+document.getElementById("fwd-close").addEventListener("click", closeForward);
+document.getElementById("fwd-start").addEventListener("click", startForward);
+for (const b of document.querySelectorAll("#seg-forward-kind button")) {
+  b.addEventListener("click", () => setForwardKind(b.dataset.v));
+}
+forwardModal.addEventListener("click", (ev) => {
+  if (ev.target === forwardModal) closeForward();
+});
+forwardModal.addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape") {
+    ev.preventDefault();
+    closeForward();
+  } else if (ev.key === "Enter") {
+    // 只在表单里回车才启动；焦点落在「关闭/停止」上时交给按钮自己处理。
+    if (!ev.target.closest(".fwd-form")) return;
+    ev.preventDefault();
+    startForward();
+  }
+});
+
+if (location.hash.startsWith("#forward-demo")) {
+  sessionId = 1;
+  syncForwardButton();
+  forwardRules = [
+    { id: 1, session_id: 1, kind: "local", bind_host: "127.0.0.1", bind_port: 8080, target_host: "db-01", target_port: 5432 },
+    { id: 2, session_id: 1, kind: "remote", bind_host: "0.0.0.0", bind_port: 9000, target_host: "127.0.0.1", target_port: 3000 },
+    { id: 3, session_id: 1, kind: "dynamic", bind_host: "127.0.0.1", bind_port: 1080, target_host: "", target_port: 0 },
+  ];
+  openForward(false);
+  applyTheme(location.hash === "#forward-demo-light" ? "light" : "dark");
+}
+
+
 // 标题条那个计数原来只在 finishTransfer 里改一次，于是传输刚开始跑的时候数字还是旧的
 // （开始三条、结束一条，标题条从 0 跳到 1）。计数只跟着 transferRows 走，改一处就够。
 function syncTransferCount() {
@@ -5719,6 +6032,81 @@ if (location.hash === "#bookmark-test") {
     document.title = fails.length
       ? `BOOKMARK-SELFTEST-FAIL ${JSON.stringify(fails)} ${JSON.stringify(seen)}`
       : `BOOKMARK-SELFTEST-OK ${JSON.stringify(seen)}`;
+  })();
+}
+
+// 带 #forward-test 核端口转发的表单/列表：三种类型的字段显隐、端口校验、未连接禁用。
+// 不碰后端，只验界面这一层；真实隧道由 Rust 单测覆盖。
+if (location.hash === "#forward-test") {
+  (async () => {
+    const fails = [];
+    const ok = (cond, msg) => { if (!cond) fails.push(msg); };
+    const seen = {};
+    const prevSid = sessionId;
+    const prevRules = forwardRules;
+    try {
+      sessionId = 1;
+      syncForwardButton();
+      forwardRules = [
+        { id: 11, session_id: 1, kind: "local", bind_host: "127.0.0.1", bind_port: 8080, target_host: "db-01", target_port: 5432 },
+        { id: 12, session_id: 1, kind: "remote", bind_host: "0.0.0.0", bind_port: 9000, target_host: "127.0.0.1", target_port: 3000 },
+        { id: 13, session_id: 1, kind: "dynamic", bind_host: "127.0.0.1", bind_port: 1080, target_host: "", target_port: 0 },
+      ];
+      openForward(false);
+      ok(forwardModal.classList.contains("open"), "转发面板应打开");
+      ok(document.querySelectorAll(".fwd-item").length === 3, "应画出三条规则");
+      ok(document.getElementById("forward-sub").textContent === "3 条运行中", "副标题应报运行条数");
+      const descs = [...document.querySelectorAll(".fwd-desc")].map((x) => x.textContent);
+      ok(descs.some((x) => x.includes("127.0.0.1:8080 → db-01:5432")), `本地转发描述不对：${descs.join(" / ")}`);
+      ok(descs.some((x) => x.includes("远端 0.0.0.0:9000 → 本机 127.0.0.1:3000")), `远程转发描述不对：${descs.join(" / ")}`);
+      ok(descs.some((x) => x.startsWith("SOCKS5 127.0.0.1:1080")), `动态转发描述不对：${descs.join(" / ")}`);
+
+      setForwardKind("remote");
+      ok(document.getElementById("fwd-bind-label").textContent === "远端监听地址", "远程类型应改监听标签");
+      ok(document.getElementById("fwd-bind").value === "0.0.0.0", "远程类型默认监听 0.0.0.0");
+      ok(document.getElementById("fwd-target-row").hidden === false, "远程类型仍要填目标");
+
+      setForwardKind("dynamic");
+      ok(document.getElementById("fwd-target-row").hidden === true, "动态类型应隐藏目标行");
+      ok(document.getElementById("fwd-port").value === "1080", "动态类型默认 1080");
+      ok(document.getElementById("fwd-bind-label").textContent === "本地监听地址", "动态类型监听在本机");
+
+      setForwardKind("local");
+      document.getElementById("fwd-bind").value = "127.0.0.1";
+      document.getElementById("fwd-port").value = "8080";
+      document.getElementById("fwd-target").value = "";
+      document.getElementById("fwd-tport").value = "5432";
+      ok(Boolean(forwardSpecFromForm().err), "目标为空应报错");
+      document.getElementById("fwd-target").value = "db-01";
+      const parsed = forwardSpecFromForm();
+      ok(parsed.spec?.kind === "local" && parsed.spec?.target_port === 5432, "合法本地规则应能解析");
+      document.getElementById("fwd-port").value = "70000";
+      ok(Boolean(forwardSpecFromForm().err), "超范围监听端口应报错");
+
+      const beforeEnter = forwardRules.length;
+      document.getElementById("fwd-close").dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
+      );
+      ok(forwardRules.length === beforeEnter, "焦点在「关闭」上回车不应启动转发");
+
+      ok(document.getElementById("btn-forward").disabled === false, "已连接时转发按钮应可用");
+      sessionId = null;
+      syncForwardButton();
+      ok(document.getElementById("btn-forward").disabled === true, "未连接时转发按钮应禁用");
+      seen.rules = document.querySelectorAll(".fwd-item").length;
+      seen.kind = forwardKind;
+      seen.disabled = true;
+    } catch (err) {
+      fails.push(`核转发时抛了异常：${err && err.message ? err.message : err}`);
+    } finally {
+      sessionId = prevSid;
+      forwardRules = prevRules;
+      closeForward();
+      syncForwardButton();
+    }
+    document.title = fails.length
+      ? `FORWARD-SELFTEST-FAIL ${JSON.stringify(fails)} ${JSON.stringify(seen)}`
+      : `FORWARD-SELFTEST-OK ${JSON.stringify(seen)}`;
   })();
 }
 

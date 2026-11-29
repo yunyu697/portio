@@ -8,13 +8,15 @@ pub mod known_hosts;
 pub mod resume;
 pub mod scp;
 pub mod sftp;
+pub mod tunnels;
 
 use portio_core::HostId;
 
-pub use client::{options, PtySize, ShellCommand, ShellEvent, SshSession};
+pub use client::{options, PtySize, RemoteRoute, ShellCommand, ShellEvent, SshSession};
 pub use known_hosts::{HostKeyVerdict, KnownHostRecord, KnownHosts};
 pub use resume::{part_path, resume_offset};
 pub use sftp::{join, parent_of, perm_string, RateGate, RemoteEntry, Sftp};
+pub use tunnels::{start_forward, ForwardInfo, ForwardKind, ForwardRuntime, ForwardSpec};
 
 /// 连接参数。
 #[derive(Debug, Clone)]
@@ -53,6 +55,9 @@ pub enum SshError {
     /// 才谈得上让人决定要不要重新信任。
     #[error("主机密钥校验失败：记录的是 {expected}，服务器给的是 {actual}")]
     HostKeyMismatch { expected: String, actual: String },
+    /// 跳板机自己的指纹对不上。和最终主机分开报，界面才知道该让人确认哪一台。
+    #[error("跳板机主机密钥校验失败：记录的是 {expected}，服务器给的是 {actual}")]
+    JumpHostKeyMismatch { expected: String, actual: String },
     #[error("认证失败：{0}")]
     AuthFailed(String),
     #[error("通道已断开")]
