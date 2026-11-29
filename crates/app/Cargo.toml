@@ -19,7 +19,7 @@ serde_json = "1"
 rfd = { version = "0.15", default-features = false, features = ["xdg-portal"] }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Ole", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Ole", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
 
 # 原生拖出（拖到资源管理器）：WebView2 自己发不出文件拖源，桌面端借 OLE 的 DoDragDrop。
 [target.'cfg(any(target_os = "windows", target_os = "macos"))'.dependencies]

@@ -4169,6 +4169,15 @@ function rowDragMove(ev) {
     startNativeDragOut(items);
     return;
   }
+  if (
+    st.side === "remote" &&
+    (ev.clientX <= 3 || ev.clientY <= 3 || ev.clientX >= window.innerWidth - 3 || ev.clientY >= window.innerHeight - 3)
+  ) {
+    const items = st.items;
+    endRowDrag(null, false);
+    startRemoteNativeDragOut(items);
+    return;
+  }
   const hit = paneDropHit(ev.clientX, ev.clientY, st.side);
   st.hit = hit;
   setPaneDrop(hit);
@@ -4196,6 +4205,44 @@ function startNativeDragOut(items) {
     if (!r.ok && r.err) toast(explainError("drag_out", r.err));
   });
   return true;
+}
+
+// 远端文件没有本地实体：拖到窗口边缘时先落到临时目录，再交给原生拖源。
+// 目录和大文件不直接拖，避免用户握着鼠标等一次没谱的下载。
+const REMOTE_DRAG_MAX = 8 * 1024 * 1024;
+let remoteDragStaging = false;
+async function startRemoteNativeDragOut(items) {
+  if (!hasBackend() || sessionId === null || !items.length) return false;
+  if (items.some((it) => it.is_dir)) {
+    toast("远端目录先拖到「本地」栏，再从本机拖出去");
+    return false;
+  }
+  const total = items.reduce((n, it) => n + (Number(it.size) || 0), 0);
+  if (total > REMOTE_DRAG_MAX) {
+    toast("远端文件超过 8 MB，先拖到「本地」栏再往外拖");
+    return false;
+  }
+  if (remoteDragStaging) return false;
+  remoteDragStaging = true;
+  toast(`正在准备 ${items.length} 个远端文件…`);
+  try {
+    const r = await invokeResult("stage_remote_drag", {
+      id: sessionId,
+      remotes: items.map((it) => it.path),
+    });
+    if (!r.ok) {
+      if (r.err) toast(explainError("stage_remote_drag", r.err));
+      return false;
+    }
+    const paths = Array.isArray(r.val) ? r.val : [];
+    if (!paths.length) {
+      toast("没有可拖出的远端文件");
+      return false;
+    }
+    return startNativeDragOut(paths.map((p) => ({ path: p })));
+  } finally {
+    remoteDragStaging = false;
+  }
 }
 
 function endRowDrag(ev, commit) {
@@ -4236,7 +4283,7 @@ window.addEventListener("pointerout", (ev) => {
   const from = st.side;
   endRowDrag(null, false);
   if (from === "local") startNativeDragOut(items);
-  else toast("远端文件先拖到「本地」栏，再从本机拖出去");
+  else startRemoteNativeDragOut(items);
 });
 window.addEventListener("blur", () => endRowDrag(null, false));
 window.addEventListener("keydown", (ev) => {
@@ -6444,6 +6491,7 @@ if (location.hash === "#dragout-test") {
       remoteItems: viewItems.remote,
       localItems: viewItems.local,
       localSel: new Set(sel.local),
+      remoteSel: new Set(sel.remote),
       up: uploadEntries,
       fake: fakeInvoke,
       inv: invokeResult,
@@ -6453,14 +6501,27 @@ if (location.hash === "#dragout-test") {
       remotePath = "/srv/app";
       localPath = "C:\\work";
       const localEl = document.getElementById("local-list");
+      const remoteEl = document.getElementById("remote-list");
       renderList(localEl, [
         { name: "notes.txt", path: "C:\\work\\notes.txt", is_dir: false, size: 120, modified: 1700000000 },
       ], "local");
+      renderList(remoteEl, [
+        { name: "app.log", path: "/srv/app/app.log", is_dir: false, size: 900, modified: 1700000000, perm: "-rw-r--r--" },
+        { name: "conf", path: "/srv/app/conf", is_dir: true, size: 0, modified: 1700000000, perm: "drwxr-xr-x" },
+      ], "remote");
       sel.local.add("C:\\work\\notes.txt");
       paintSel(localEl, "local");
+      sel.remote.add("/srv/app/app.log");
+      sel.remote.add("/srv/app/conf");
+      paintSel(remoteEl, "remote");
       fakeInvoke = async (cmd) => (cmd === "local_stat" ? { is_dir: false } : null);
       let outArgs = null;
+      let stageArgs = null;
       invokeResult = (cmd, args) => {
+        if (cmd === "stage_remote_drag") {
+          stageArgs = args;
+          return Promise.resolve({ ok: true, val: ["C:\\Temp\\portio-drag-out\\0-app.log"] });
+        }
         if (cmd === "drag_out") outArgs = args;
         return new Promise(() => {});
       };
@@ -6481,9 +6542,38 @@ if (location.hash === "#dragout-test") {
       ok(document.getElementById("drag-ghost").style.display === "none", "交给原生拖源后自绘角标应收起");
       seen.native = "drag_out";
 
+      // 远端目录不直接拖出，先在本地层拦掉。
+      stageArgs = null;
+      sel.remote.clear();
+      sel.remote.add("/srv/app/conf");
+      paintSel(remoteEl, "remote");
+      const rrow = [...remoteEl.querySelectorAll(".fp-row")].find((r) => r.dataset.path === "/srv/app/conf");
+      const ra = rrow.getBoundingClientRect();
+      rrow.dispatchEvent(p("pointerdown", ra.left + 40, ra.top + ra.height / 2, 1));
+      window.dispatchEvent(p("pointermove", ra.left + 60, ra.top + ra.height / 2 + 20, 1));
+      window.dispatchEvent(p("pointermove", 2, 80, 1));
+      await new Promise((r) => setTimeout(r, 0));
+      ok(stageArgs === null, "远端目录不应进暂存拖出");
+      seen.remoteDir = "skip";
+
+      // 远端文件：先 stage_remote_drag 落临时目录，再交给原生命令。
+      sel.remote.clear();
+      sel.remote.add("/srv/app/app.log");
+      paintSel(remoteEl, "remote");
+      const frow = [...remoteEl.querySelectorAll(".fp-row")].find((r) => r.dataset.path === "/srv/app/app.log");
+      const fa = frow.getBoundingClientRect();
+      frow.dispatchEvent(p("pointerdown", fa.left + 40, fa.top + fa.height / 2, 1));
+      window.dispatchEvent(p("pointermove", fa.left + 60, fa.top + fa.height / 2 + 20, 1));
+      window.dispatchEvent(p("pointermove", 2, 80, 1));
+      await new Promise((r) => setTimeout(r, 0));
+      ok(stageArgs && stageArgs.id === 1 && stageArgs.remotes.length === 1, "远端文件应先调 stage_remote_drag");
+      ok(outArgs && outArgs.paths[0] === "C:\\Temp\\portio-drag-out\\0-app.log", "暂存后应把临时路径交给 drag_out");
+      seen.remoteFile = "stage+out";
+
       const dpr = window.devicePixelRatio || 1;
       const lb = document.querySelector('.fp-block[data-side="local"]').getBoundingClientRect();
       const rb = document.querySelector('.fp-block[data-side="remote"]').getBoundingClientRect();
+      nativeDragPaths = ["C:\\work\\notes.txt"];
       await handleDroppedPaths(["C:\\work\\notes.txt"], { x: (lb.left + 8) * dpr, y: (lb.top + 40) * dpr });
       ok(upCount === 0, "拖回本地原栏不应再上传");
       seen.selfLocal = "skip";
@@ -6499,6 +6589,7 @@ if (location.hash === "#dragout-test") {
       viewItems.remote = prev.remoteItems;
       viewItems.local = prev.localItems;
       sel.local = prev.localSel;
+      sel.remote = prev.remoteSel;
       uploadEntries = prev.up;
       fakeInvoke = prev.fake;
       invokeResult = prev.inv;

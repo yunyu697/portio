@@ -32,6 +32,14 @@ pub async fn drag_out(window: tauri::Window, paths: Vec<String>) -> Result<Strin
             // spawn_blocking 每次可能换线程，所以这里每次都补一次。
             #[cfg(windows)]
             unsafe {
+                use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+                    GetAsyncKeyState, VK_LBUTTON,
+                };
+                // 远端文件要先把临时文件落盘，用户可能已经松手；这时不能再起拖源，
+                // 否则 DoDragDrop 会立刻在光标处当作一次投放。
+                if (GetAsyncKeyState(VK_LBUTTON as i32) as u16 & 0x8000) == 0 {
+                    return Err("鼠标已松开，已取消拖出".into());
+                }
                 windows_sys::Win32::System::Ole::OleInitialize(std::ptr::null_mut());
             }
             let (tx, rx) = mpsc::channel();

@@ -194,6 +194,7 @@ pub fn run() {
             sessions::sftp_list,
             sessions::local_list,
             sessions::sftp_download,
+            sessions::stage_remote_drag,
             sessions::sftp_upload,
             sessions::sftp_download_dir,
             sessions::sftp_upload_dir,

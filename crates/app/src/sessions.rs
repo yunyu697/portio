@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use portio_ssh::{
     options, perm_string, start_forward, AuthMethod, ForwardInfo, ForwardKind, ForwardRuntime,
@@ -744,6 +744,81 @@ pub async fn sftp_download(
         }
     }
     .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn stage_remote_drag(
+    reg: State<'_, Registry>,
+    id: u32,
+    remotes: Vec<String>,
+) -> Result<Vec<String>, String> {
+    if remotes.is_empty() {
+        return Err("没有要拖出的远端文件".into());
+    }
+    let stamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    let root = std::env::temp_dir()
+        .join("portio-drag-out")
+        .join(format!("{id}-{stamp}"));
+    std::fs::create_dir_all(&root).map_err(|e| format!("建临时目录失败：{e}"))?;
+
+    let sftp_mode = is_sftp(&reg, id)?;
+    let rate = rate_of(&reg, id)?;
+    let mut staged = Vec::with_capacity(remotes.len());
+
+    if sftp_mode {
+        let session = session_of(&reg, id)?;
+        let sftp = session
+            .open_sftp()
+            .await
+            .map_err(|e| format!("开传输通道失败：{e}"))?;
+        for (idx, remote) in remotes.iter().enumerate() {
+            let local = root.join(staged_name(remote, idx));
+            sftp.download(remote, &local, &mut |_: u64, _: u64| {}, Some(&rate))
+                .await
+                .map_err(|e| format!("{e}"))?;
+            staged.push(local.to_string_lossy().into_owned());
+        }
+    } else {
+        let handle = files_of(&reg, id)?;
+        let guard = handle.lock().await;
+        match &*guard {
+            Files::Scp { session, .. } => {
+                for (idx, remote) in remotes.iter().enumerate() {
+                    let local = root.join(staged_name(remote, idx));
+                    session
+                        .scp_download(remote, &local, &mut |_: u64, _: u64| {})
+                        .await
+                        .map_err(|e| format!("{e}"))?;
+                    staged.push(local.to_string_lossy().into_owned());
+                }
+            }
+            Files::Sftp(_) => unreachable!(),
+        }
+    }
+    Ok(staged)
+}
+
+fn staged_name(remote: &str, idx: usize) -> String {
+    let base = remote.rsplit('/').next().unwrap_or("file");
+    let clean: String = base
+        .chars()
+        .map(|c| {
+            if c == '\\' || c == '/' || c == ':' {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+    let name = if clean.is_empty() {
+        "file".to_string()
+    } else {
+        clean
+    };
+    format!("{idx}-{name}")
 }
 
 #[tauri::command]
