@@ -4569,6 +4569,9 @@ function caret() {
   return el;
 }
 
+let sessDragKey = "";
+let sessDragClickLock = false;
+
 function renderSessions() {
   const sidebar = document.querySelector(".sidebar");
   const all = readSessions();
@@ -4637,6 +4640,26 @@ function renderSessions() {
       head.append(count);
       head.title = folded ? "展开这组" : "收起这组";
       head.addEventListener("click", () => toggleFold(g.label));
+      // 会话行拖到组头上就换组；拖回「未分组」或虚拟的最近/更早组等于清标签
+      head.addEventListener("dragover", (ev) => {
+        if (!sessDragKey) return;
+        ev.preventDefault();
+        ev.dataTransfer.dropEffect = "move";
+        head.classList.add("drop");
+      });
+      head.addEventListener("dragleave", () => head.classList.remove("drop"));
+      head.addEventListener("drop", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        head.classList.remove("drop");
+        const key = sessDragKey || ev.dataTransfer.getData("text/plain");
+        if (!key) return;
+        const next = g.tag && g.label !== "未分组" ? g.tag : "";
+        if (groupsOf(key) === next) return;
+        setGroups(key, next);
+        renderSessions();
+        toast(next ? `已移到「${next}」` : "已移回未分组");
+      });
       if (g.tag && g.label !== "未分组") {
         head.addEventListener("contextmenu", (ev) => {
           ev.preventDefault();
@@ -4663,6 +4686,22 @@ function renderSessions() {
     for (const s of g.items) {
     const row = document.createElement("div");
     row.className = "sess-row";
+    row.dataset.key = sessionKey(s);
+    row.draggable = true;
+    row.addEventListener("dragstart", (ev) => {
+      sessDragKey = sessionKey(s);
+      sessDragClickLock = true;
+      ev.dataTransfer.effectAllowed = "move";
+      ev.dataTransfer.setData("text/plain", sessDragKey);
+      row.classList.add("dragging");
+    });
+    row.addEventListener("dragend", () => {
+      sessDragKey = "";
+      row.classList.remove("dragging");
+    });
+    row.addEventListener("pointerdown", () => {
+      sessDragClickLock = false;
+    });
     row.title = `${sessionKey(s)} · 双击连上，单击编辑`;
     row.dataset.short = (s.name || `${s.user}@${s.host}`).trim().slice(0, 1).toUpperCase();
     const dot = document.createElement("span");
@@ -4683,9 +4722,13 @@ function renderSessions() {
     });
     row.append(dot, name, meta, del);
     // 单击：把参数填进对话框，人工确认后再连（密码类必须这样）
-    row.addEventListener("click", () => openConnect(s));
+    row.addEventListener("click", () => {
+      if (sessDragClickLock) return;
+      openConnect(s);
+    });
     // 双击：密钥认证可直接重连；密码认证没有密码，只能把光标停在密码框
     row.addEventListener("dblclick", () => {
+      if (sessDragClickLock) return;
       if (s.auth === "key") connectWith({ ...s, keyfile: s.keyfile });
       else openConnect(s);
     });
@@ -9718,7 +9761,53 @@ titlebarEl.addEventListener("contextmenu", (ev) => {
   ]);
 });
 
-// #fold-test：文件面板折叠的回归门禁。量真实栅格（终端宽、文件面板宽、把手宽），结果写 <title>。
+// #drag-test：会话行拖拽分组的回归门禁。造三条临时会话，拖进组 / 拖回未分组，跑完原样收回。
+if (location.hash.includes("drag-test")) {
+  const t = [];
+  const ok = (name, cond) => t.push([name, !!cond]);
+  const oldRecords = sessionStore.records.slice();
+  const oldGroups = localStorage.getItem(GROUPS_KEY);
+  try {
+    document.getElementById("sess-search").value = "";
+    sessionStore.records = [
+      { user: "a", host: "d1", port: 22, auth: "key", last_used: Date.now() },
+      { user: "b", host: "d2", port: 22, auth: "key", last_used: Date.now() - 1000 },
+      { user: "c", host: "d3", port: 22, auth: "key", last_used: 0 },
+    ];
+    localStorage.setItem(GROUPS_KEY, JSON.stringify({ "a@d1:22": "A组", "b@d2:22": "A组" }));
+    renderSessions();
+    const rowC = document.querySelector('.sess-row[data-key="c@d3:22"]');
+    const headA = [...document.querySelectorAll(".sess-group")].find((el) => el.dataset.group === "A组");
+    const headRest = [...document.querySelectorAll(".sess-group")].find((el) => el.dataset.group === "未分组");
+    ok("三条临时会话都渲染出来", document.querySelectorAll(".sess-row").length === 3);
+    ok("会话行可拖", rowC && rowC.draggable);
+    const dt = new DataTransfer();
+    rowC.dispatchEvent(new DragEvent("dragstart", { bubbles: true, dataTransfer: dt }));
+    headA.dispatchEvent(new DragEvent("dragover", { bubbles: true, cancelable: true, dataTransfer: dt }));
+    ok("组头接住 dragover 并高亮", headA.classList.contains("drop"));
+    headA.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: dt }));
+    ok("拖进 A 组后标签写入", groupsOf("c@d3:22") === "A组");
+    const rowA = document.querySelector('.sess-row[data-key="a@d1:22"]');
+    const dt2 = new DataTransfer();
+    rowA.dispatchEvent(new DragEvent("dragstart", { bubbles: true, dataTransfer: dt2 }));
+    headRest.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: dt2 }));
+    ok("拖回未分组后标签清空", groupsOf("a@d1:22") === "");
+    ok("落点后列表已重渲染", document.querySelector('.sess-row[data-key="a@d1:22"]') && document.querySelector('.sess-row[data-key="c@d3:22"]'));
+  } catch (e) {
+    t.push(["拖拽过程没抛异常", false]);
+  } finally {
+    sessionStore.records = oldRecords;
+    if (oldGroups === null) localStorage.removeItem(GROUPS_KEY);
+    else localStorage.setItem(GROUPS_KEY, oldGroups);
+    renderSessions();
+  }
+  const bad = t.filter(([, good]) => !good);
+  document.title = bad.length
+    ? `DRAG-SELFTEST-FAIL ${JSON.stringify(t)}`
+    : `DRAG-SELFTEST-OK ${t.length}`;
+}
+
+
 // 折叠要求：文件面板宽度归 0、终端吃满整列、把手正好 10px 且内联 SVG 箭头在位。
 if (location.hash.includes("fold-test")) {
   document.body.classList.add("dragging"); // 关过渡，只量终态

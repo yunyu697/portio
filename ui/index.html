@@ -1130,6 +1130,8 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   .main.collapsed .rail-head{justify-content:center;padding:var(--gsp-2) 0 var(--gsp-8)}
   .main.collapsed .rail-head h2,
   .main.collapsed .rail-group,.main.collapsed .rail-foot,.main.collapsed .rail-sep,
+  .sess-row.dragging{opacity:.55}
+  .sess-group.drop{color:var(--accent);background:var(--accent-soft);border-radius:var(--r-4)}
   .main.collapsed .sess-group,.main.collapsed .empty{display:none}
   .main.collapsed .rail-new-main{width:var(--gw-38);height:var(--gh-38);min-height:var(--gh-38);margin:0 auto var(--gsp-6);padding:0;gap:0}
   .main.collapsed .rail-new-main .lbl{display:none}
@@ -1289,7 +1291,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
       </svg>
       <b data-tauri-drag-region>Portio</b>
       <!-- 版本串只留给构建验收与截图清单读，标题栏按设计稿不显示。 -->
-      <span class="ver" style="display:none">1.1.7-RC1</span>
+      <span class="ver" style="display:none">1.1.8-RC1</span>
     </div>
     <!-- 标签条本身就是标题栏里最大的一片空白，之前没挂 drag 区域，
          于是整条中间地段都点不动窗口。挂上后：空白处可拖、可双击最大化，标签项照常点击。 -->
