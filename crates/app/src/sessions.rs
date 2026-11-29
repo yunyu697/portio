@@ -3,7 +3,7 @@
 //! 这里是 `app` 层唯一的"业务编排"位置：取配置路径、写 known_hosts、把协议层的事件
 //! 翻译成前端事件。协议细节一律在 `portio-ssh` 里，不在这里重复。
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -1304,6 +1304,8 @@ pub struct SyncEntry {
     dst_modified: Option<i64>,
     dst_size: Option<u64>,
     status: String,
+    /// 这一项要往哪边动：up=本地→远端，down=远端→本地；冲突 / 一致为空。
+    action: String,
 }
 
 #[derive(Serialize)]
@@ -1326,6 +1328,8 @@ pub struct SyncResult {
     dirs: u64,
     bytes: u64,
     skipped_conflicts: u64,
+    uploaded: u64,
+    downloaded: u64,
 }
 
 #[derive(Serialize, Clone)]
@@ -1421,6 +1425,193 @@ async fn remote_mkdir(files: &Files, path: &str) -> Result<(), String> {
     }
 }
 
+fn build_both_sync_plan(
+    local_root: &str,
+    remote_root: &str,
+    local: BTreeMap<String, SyncNode>,
+    remote: BTreeMap<String, SyncNode>,
+    prefer_local: bool,
+) -> SyncPlan {
+    let mut keys = BTreeSet::new();
+    keys.extend(local.keys().cloned());
+    keys.extend(remote.keys().cloned());
+    let mut entries = Vec::with_capacity(keys.len());
+    let mut copy_files = 0u64;
+    let mut copy_bytes = 0u64;
+    let mut mkdirs = 0u64;
+    let mut conflicts = 0u64;
+    let mut same = 0u64;
+
+    for rel in keys {
+        let l = local.get(&rel);
+        let r = remote.get(&rel);
+        let (status, action, is_dir, size, src_modified, dst_modified, dst_size) = match (l, r) {
+            (Some(l), None) => {
+                if l.is_dir {
+                    mkdirs += 1;
+                    (
+                        "mkdir".to_string(),
+                        "up".to_string(),
+                        true,
+                        0,
+                        l.modified,
+                        None,
+                        None,
+                    )
+                } else {
+                    copy_files += 1;
+                    copy_bytes += l.size;
+                    (
+                        "new".to_string(),
+                        "up".to_string(),
+                        false,
+                        l.size,
+                        l.modified,
+                        None,
+                        None,
+                    )
+                }
+            }
+            (None, Some(r)) => {
+                if r.is_dir {
+                    mkdirs += 1;
+                    (
+                        "mkdir".to_string(),
+                        "down".to_string(),
+                        true,
+                        0,
+                        r.modified,
+                        None,
+                        None,
+                    )
+                } else {
+                    copy_files += 1;
+                    copy_bytes += r.size;
+                    (
+                        "new".to_string(),
+                        "down".to_string(),
+                        false,
+                        r.size,
+                        r.modified,
+                        None,
+                        None,
+                    )
+                }
+            }
+            (Some(l), Some(r)) if l.is_dir && r.is_dir => {
+                same += 1;
+                (
+                    "same".to_string(),
+                    String::new(),
+                    true,
+                    0,
+                    l.modified,
+                    Some(r.modified),
+                    Some(0),
+                )
+            }
+            (Some(l), Some(r)) if l.is_dir != r.is_dir => {
+                conflicts += 1;
+                (
+                    "type-conflict".to_string(),
+                    String::new(),
+                    l.is_dir,
+                    l.size,
+                    l.modified,
+                    Some(r.modified),
+                    Some(r.size),
+                )
+            }
+            (Some(l), Some(r)) => {
+                if l.size == r.size && (l.modified - r.modified).abs() <= 2 {
+                    same += 1;
+                    (
+                        "same".to_string(),
+                        String::new(),
+                        false,
+                        l.size,
+                        l.modified,
+                        Some(r.modified),
+                        Some(r.size),
+                    )
+                } else if l.modified > r.modified + 2 {
+                    copy_files += 1;
+                    copy_bytes += l.size;
+                    (
+                        "update".to_string(),
+                        "up".to_string(),
+                        false,
+                        l.size,
+                        l.modified,
+                        Some(r.modified),
+                        Some(r.size),
+                    )
+                } else if r.modified > l.modified + 2 {
+                    copy_files += 1;
+                    copy_bytes += r.size;
+                    (
+                        "update".to_string(),
+                        "down".to_string(),
+                        false,
+                        r.size,
+                        r.modified,
+                        Some(l.modified),
+                        Some(l.size),
+                    )
+                } else if prefer_local {
+                    // 两边修改时间接近又对不上大小：没有可靠基线，只有用户明确勾了
+                    // 「冲突时本地优先」才按本地覆盖，否则留在冲突里让人自己看。
+                    copy_files += 1;
+                    copy_bytes += l.size;
+                    (
+                        "overwrite".to_string(),
+                        "up".to_string(),
+                        false,
+                        l.size,
+                        l.modified,
+                        Some(r.modified),
+                        Some(r.size),
+                    )
+                } else {
+                    conflicts += 1;
+                    (
+                        "conflict".to_string(),
+                        String::new(),
+                        false,
+                        l.size,
+                        l.modified,
+                        Some(r.modified),
+                        Some(r.size),
+                    )
+                }
+            }
+            (None, None) => unreachable!("rel 来自两边键的并集，不会两边都没有"),
+        };
+        entries.push(SyncEntry {
+            rel,
+            is_dir,
+            size,
+            src_modified,
+            dst_modified,
+            dst_size,
+            status,
+            action,
+        });
+    }
+    SyncPlan {
+        direction: "both".to_string(),
+        local_root: local_root.to_string(),
+        remote_root: remote_root.to_string(),
+        entries,
+        copy_files,
+        copy_bytes,
+        mkdirs,
+        conflicts,
+        same,
+        overwrite: prefer_local,
+    }
+}
+
 fn build_sync_plan(
     direction: &str,
     local_root: &str,
@@ -1429,6 +1620,9 @@ fn build_sync_plan(
     remote: BTreeMap<String, SyncNode>,
     overwrite: bool,
 ) -> SyncPlan {
+    if direction == "both" {
+        return build_both_sync_plan(local_root, remote_root, local, remote, overwrite);
+    }
     let (src, dst) = if direction == "down" {
         (remote, local)
     } else {
@@ -1485,6 +1679,11 @@ fn build_sync_plan(
                 }
             }
         };
+        let action = if matches!(status.as_str(), "new" | "update" | "overwrite" | "mkdir") {
+            direction.to_string()
+        } else {
+            String::new()
+        };
         entries.push(SyncEntry {
             rel,
             is_dir: s.is_dir,
@@ -1493,6 +1692,7 @@ fn build_sync_plan(
             dst_modified,
             dst_size,
             status,
+            action,
         });
     }
     SyncPlan {
@@ -1509,7 +1709,8 @@ fn build_sync_plan(
     }
 }
 
-/// 比一遍当前左右栏目录，只出计划，不动文件。`direction=up` 是本地 → 远端，`down` 反之。
+/// 比一遍当前左右栏目录，只出计划，不动文件。`direction=up` 是本地 → 远端，`down` 反之，
+/// `both` 双向合并：只在一边有的各走一边，两边都改过的按较新修改时间走。
 #[tauri::command]
 pub async fn sync_scan(
     reg: State<'_, Registry>,
@@ -1519,7 +1720,7 @@ pub async fn sync_scan(
     remote_root: String,
     overwrite: Option<bool>,
 ) -> Result<SyncPlan, String> {
-    if direction != "up" && direction != "down" {
+    if !matches!(direction.as_str(), "up" | "down" | "both") {
         return Err(format!("未知同步方向：{direction}"));
     }
     let local = local_scan(std::path::Path::new(&local_root))?;
@@ -1555,7 +1756,7 @@ pub fn sync_cancel(reg: State<'_, Registry>, id: u32) -> Result<(), String> {
 }
 
 /// 执行同步。前后各扫一次，真正拷的是运行那一刻的计划；
-/// 目标端比源端新的文件默认不碰，除非用户勾了覆盖。
+/// 单向时目标端比源端新的文件默认不碰，除非用户勾了覆盖；双向时按每项的 action 走。
 #[tauri::command]
 pub async fn sync_apply(
     app: AppHandle,
@@ -1566,7 +1767,7 @@ pub async fn sync_apply(
     remote_root: String,
     overwrite: Option<bool>,
 ) -> Result<SyncResult, String> {
-    if direction != "up" && direction != "down" {
+    if !matches!(direction.as_str(), "up" | "down" | "both") {
         return Err(format!("未知同步方向：{direction}"));
     }
     let overwrite = overwrite.unwrap_or(false);
@@ -1599,7 +1800,10 @@ pub async fn sync_apply(
     let mut actions: Vec<&SyncEntry> = plan
         .entries
         .iter()
-        .filter(|e| matches!(e.status.as_str(), "new" | "update" | "overwrite" | "mkdir"))
+        .filter(|e| {
+            !e.action.is_empty()
+                && matches!(e.status.as_str(), "new" | "update" | "overwrite" | "mkdir")
+        })
         .collect();
     // 目录按层级浅的先建；文件顺序不敏感，保持扫描顺序。
     actions.sort_by_key(|e| e.rel.matches('/').count());
@@ -1611,15 +1815,19 @@ pub async fn sync_apply(
             dirs: 0,
             bytes: 0,
             skipped_conflicts: plan.conflicts,
+            uploaded: 0,
+            downloaded: 0,
         });
     }
 
-    if direction == "up" {
+    if actions.iter().any(|e| e.action == "up") {
         let _ = remote_mkdir(&guard, remote_root.trim_end_matches('/')).await;
     }
     let mut copied = 0u64;
     let mut dirs = 0u64;
     let mut bytes = 0u64;
+    let mut uploaded = 0u64;
+    let mut downloaded = 0u64;
     for (idx, e) in actions.into_iter().enumerate() {
         let done = idx as u64;
         if cancel.load(Ordering::Relaxed) {
@@ -1638,7 +1846,7 @@ pub async fn sync_apply(
             },
         );
         if e.is_dir {
-            if direction == "up" {
+            if e.action == "up" {
                 remote_mkdir(&guard, &remote_join(&remote_root, &e.rel)).await?;
             } else {
                 let p = local_root_path(&local_root, &e.rel);
@@ -1646,7 +1854,7 @@ pub async fn sync_apply(
                     .map_err(|err| format!("建本地目录失败 {}：{err}", p.display()))?;
             }
             dirs += 1;
-        } else if direction == "up" {
+        } else if e.action == "up" {
             let src = local_root_path(&local_root, &e.rel);
             let target = remote_join(&remote_root, &e.rel);
             let parent = remote_parent(&target);
@@ -1678,6 +1886,7 @@ pub async fn sync_apply(
             .map_err(|err| err.to_string())?;
             bytes += e.size;
             copied += 1;
+            uploaded += 1;
         } else {
             let src = remote_join(&remote_root, &e.rel);
             let target = local_root_path(&local_root, &e.rel);
@@ -1712,6 +1921,7 @@ pub async fn sync_apply(
             .map_err(|err| err.to_string())?;
             bytes += e.size;
             copied += 1;
+            downloaded += 1;
         }
         let _ = app.emit(
             "sync-progress",
@@ -1730,6 +1940,8 @@ pub async fn sync_apply(
         dirs,
         bytes,
         skipped_conflicts: plan.conflicts,
+        uploaded,
+        downloaded,
     })
 }
 
@@ -2153,5 +2365,57 @@ mod tests {
         assert_eq!(plan.entries[0].status, "update");
         assert_eq!(remote_join("/", "a/b.txt"), "/a/b.txt");
         assert_eq!(remote_join("/srv/app/", "a.txt"), "/srv/app/a.txt");
+    }
+
+    /// 双向合并：只在一侧的各自单向补；两侧都有且时间差明显时较新者胜；
+    /// 时间窗口内大小对不上先列冲突，勾了「本地优先」才按本地覆盖。
+    #[test]
+    fn sync_plan_both_merges_newer_and_keeps_ties_visible() {
+        let mut local = BTreeMap::new();
+        local.insert("same.conf".into(), sniff(false, 100, 100));
+        local.insert("local-only.conf".into(), sniff(false, 10, 120));
+        local.insert("local-newer.conf".into(), sniff(false, 30, 200));
+        local.insert("remote-newer.conf".into(), sniff(false, 40, 100));
+        local.insert("tie.conf".into(), sniff(false, 50, 150));
+        local.insert("localdir".into(), sniff(true, 0, 100));
+        local.insert("clash".into(), sniff(true, 0, 100));
+        local.insert("shared-dir".into(), sniff(true, 0, 100));
+
+        let mut remote = BTreeMap::new();
+        remote.insert("same.conf".into(), sniff(false, 100, 100));
+        remote.insert("remote-only.conf".into(), sniff(false, 20, 130));
+        remote.insert("local-newer.conf".into(), sniff(false, 30, 100));
+        remote.insert("remote-newer.conf".into(), sniff(false, 40, 200));
+        remote.insert("tie.conf".into(), sniff(false, 60, 150));
+        remote.insert("remotedir".into(), sniff(true, 0, 130));
+        remote.insert("clash".into(), sniff(false, 800, 100));
+        remote.insert("shared-dir".into(), sniff(true, 0, 100));
+
+        let plan = build_sync_plan("both", "/l", "/r", local.clone(), remote.clone(), false);
+        assert_eq!(plan.direction, "both");
+        assert_eq!(plan.copy_files, 4, "两个单边新增 + 两个较新覆盖");
+        assert_eq!(plan.copy_bytes, 100, "10+20+30+40");
+        assert_eq!(plan.mkdirs, 2, "两个单边目录各建一次");
+        assert_eq!(plan.conflicts, 2, "平手且大小不同 + 文件/目录类型冲突");
+        assert_eq!(plan.same, 2, "同内容文件 + 两边同目录");
+        fn pick<'a>(p: &'a SyncPlan, rel: &str) -> &'a SyncEntry {
+            p.entries.iter().find(|e| e.rel == rel).unwrap()
+        }
+        assert_eq!(pick(&plan, "local-only.conf").action, "up");
+        assert_eq!(pick(&plan, "remote-only.conf").action, "down");
+        assert_eq!(pick(&plan, "local-newer.conf").action, "up");
+        assert_eq!(pick(&plan, "remote-newer.conf").action, "down");
+        assert_eq!(pick(&plan, "localdir").action, "up");
+        assert_eq!(pick(&plan, "remotedir").action, "down");
+        assert_eq!(pick(&plan, "tie.conf").status, "conflict");
+        assert_eq!(pick(&plan, "tie.conf").action, "");
+        assert_eq!(pick(&plan, "clash").status, "type-conflict");
+
+        let plan = build_sync_plan("both", "/l", "/r", local, remote, true);
+        assert_eq!(plan.copy_files, 5);
+        assert_eq!(plan.copy_bytes, 150);
+        assert_eq!(plan.conflicts, 1, "只剩类型冲突");
+        assert_eq!(pick(&plan, "tie.conf").status, "overwrite");
+        assert_eq!(pick(&plan, "tie.conf").action, "up");
     }
 }

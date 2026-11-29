@@ -3,7 +3,22 @@
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
-## [Unreleased]
+## [1.1.4-RC1] - 2026-11-29
+
+### Added
+
+- 同步面板新增「双向合并」：只在一边存在的文件/目录各走一边；两边都有且修改时间差超过 2 秒时，较新的一侧覆盖另一侧；修改时间相近又对不上大小时默认标冲突并跳过，勾「冲突时本地优先」才按本地覆盖远端。计划行用 `↑` / `↓` 标出每项方向，统计分别给出上行与下行文件数；执行时按每项自己的方向走。
+- `#sync-test` 增加双向计划与方向箭头断言；`#sync-demo` 改成双向合并定格，供截图核对。
+
+### 验证方式
+
+- Rust 单测 `sync_plan_both_merges_newer_and_keeps_ties_visible` 覆盖单边新增、双向较新覆盖、平手冲突、类型冲突、目录创建与「本地优先」覆盖；`cargo test -p portio-app` 38 passed / 1 ignored，`cargo clippy -p portio-app --all-targets -- -D warnings` 干净。
+- 无头 `#sync-test` 返回 `SYNC-SELFTEST-OK`：双向计划带 `direction=both`，统计分开写 `↑ 2 · ↓ 1 个文件`，远端独有项标 `↓ 新增`，本地较新项标 `↑ 更新`，切双向时冲突选项改为「冲突时本地优先」。
+- 1180×760 无头截图核对「双向合并」三段方向、上下行箭头、冲突提示与底部按钮无横向溢出。
+
+### Known limitations
+
+- 守护上传（本地保存后自动上传 / 变更监听）仍未做；双向合并不删除目标端多余项。
 
 ## [1.1.3-RC1] - 2026-11-29
 

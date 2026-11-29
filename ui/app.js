@@ -6258,6 +6258,8 @@ const syncBarEl = document.getElementById("sync-bar");
 const syncPctEl = document.getElementById("sync-pct");
 const syncSubEl = document.getElementById("sync-sub");
 const syncState = { dir: "up", plan: null, scanning: false, running: false };
+const syncOverwriteTitleEl = document.getElementById("sync-overwrite-title");
+const syncOverwriteNoteEl = document.getElementById("sync-overwrite-note");
 
 const SYNC_STATUS = {
   new: "新增",
@@ -6270,7 +6272,25 @@ const SYNC_STATUS = {
 };
 
 function syncDirectionName(dir = syncState.dir) {
-  return dir === "down" ? "远端 → 本地" : "本地 → 远端";
+  if (dir === "down") return "远端 → 本地";
+  if (dir === "both") return "双向合并";
+  return "本地 → 远端";
+}
+
+function syncPaintOverwriteLabel() {
+  if (!syncOverwriteTitleEl || !syncOverwriteNoteEl) return;
+  const both = syncState.dir === "both";
+  syncOverwriteTitleEl.textContent = both ? "冲突时本地优先" : "覆盖目标端较新的文件";
+  syncOverwriteNoteEl.textContent = both
+    ? "修改时间相近又对不上大小时默认跳过；勾上才按本地覆盖远端"
+    : "默认跳过并标成冲突；勾上才按源端覆盖";
+}
+
+function syncStatusLabel(entry) {
+  const label = SYNC_STATUS[entry.status] || entry.status;
+  if (entry.action === "up") return `↑ ${label}`;
+  if (entry.action === "down") return `↓ ${label}`;
+  return label;
 }
 
 function syncEsc(value) {
@@ -6299,9 +6319,14 @@ function syncResetList(message = "点「比较」列出会新增 / 更新 / 冲�
 function syncPaintPlan(plan) {
   syncState.plan = plan;
   const actions = plan.copy_files + plan.mkdirs;
-  const bits = [`${actions} 个动作`, `${fmtSize(plan.copy_bytes)}`];
+  const upFiles = plan.entries.filter((e) => e.action === "up" && !e.is_dir).length;
+  const downFiles = plan.entries.filter((e) => e.action === "down" && !e.is_dir).length;
+  const bits =
+    plan.direction === "both"
+      ? [`↑ ${upFiles} · ↓ ${downFiles} 个文件`, `${fmtSize(plan.copy_bytes)}`]
+      : [`${actions} 个动作`, `${fmtSize(plan.copy_bytes)}`];
   if (plan.mkdirs) bits.push(`${plan.mkdirs} 个目录`);
-  if (plan.conflicts) bits.push(`${plan.conflicts} 个冲突${plan.overwrite ? "" : "（已跳过）"}`);
+  if (plan.conflicts) bits.push(`${plan.conflicts} 个冲突${plan.overwrite ? "（仍跳过）" : "（已跳过）"}`);
   if (plan.same) bits.push(`${plan.same} 个一致`);
   syncStatsEl.innerHTML = bits
     .map((s, i) => (i === 0 ? `<b>${s}</b>` : s))
@@ -6315,11 +6340,12 @@ function syncPaintPlan(plan) {
   }
   syncListEl.innerHTML = rows
     .map((e) => {
-      const st = SYNC_STATUS[e.status] || e.status;
+      const st = syncStatusLabel(e);
       const rel = e.rel + (e.is_dir ? "/" : "");
       const size = e.is_dir ? "—" : fmtSize(e.size);
       const title = e.is_dir ? rel : `${rel} · ${size}`;
-      return `<div class="sync-row" title="${syncEsc(title)}"><span class="st ${syncEsc(e.status)}">${syncEsc(st)}</span><span class="rel">${syncEsc(rel)}</span><span class="sz">${syncEsc(size)}</span></div>`;
+      const cls = e.action ? `${e.status} ${e.action}` : e.status;
+      return `<div class="sync-row" title="${syncEsc(title)}"><span class="st ${syncEsc(cls)}">${syncEsc(st)}</span><span class="rel">${syncEsc(rel)}</span><span class="sz">${syncEsc(size)}</span></div>`;
     })
     .join("");
 }
@@ -6398,8 +6424,12 @@ async function syncRun() {
     return;
   }
   const res = r.val;
+  const split =
+    typeof res.uploaded === "number" || typeof res.downloaded === "number"
+      ? `（↑ ${res.uploaded || 0} · ↓ ${res.downloaded || 0}）`
+      : "";
   toast(
-    `同步完成：${res.copied} 个文件${res.dirs ? `、${res.dirs} 个目录` : ""}，${fmtSize(res.bytes)}`,
+    `同步完成${split}：${res.copied} 个文件${res.dirs ? `、${res.dirs} 个目录` : ""}，${fmtSize(res.bytes)}`,
   );
   syncProgressEl.hidden = true;
   await loadRemote(remotePath);
@@ -6423,11 +6453,13 @@ if (syncDirEl) {
       b.setAttribute("aria-pressed", b === btn ? "true" : "false");
     }
     syncSubEl.textContent = syncDirectionName();
+    syncPaintOverwriteLabel();
     syncResetList(`方向已切到「${syncDirectionName()}」，点「比较」`);
   });
 }
 document.getElementById("btn-files-sync").addEventListener("click", openSync);
 syncFilesButton();
+syncPaintOverwriteLabel();
 syncScanEl.addEventListener("click", syncScan);
 syncStartEl.addEventListener("click", syncRun);
 syncCloseEl.addEventListener("click", closeSync);
@@ -8825,16 +8857,36 @@ if (location.hash === "#sync-test") {
       fakeInvoke = async (cmd, args) => {
         if (cmd !== "sync_scan") return null;
         seen.args = args;
+        if (args.direction === "both") {
+          return {
+            direction: "both",
+            local_root: args.local_root,
+            remote_root: args.remote_root,
+            entries: [
+              { rel: "local-new.conf", is_dir: false, size: 10, src_modified: 300, dst_modified: null, dst_size: null, status: "new", action: "up" },
+              { rel: "remote-new.conf", is_dir: false, size: 20, src_modified: 310, dst_modified: null, dst_size: null, status: "new", action: "down" },
+              { rel: "both-newer.conf", is_dir: false, size: 30, src_modified: 400, dst_modified: 100, dst_size: 30, status: "update", action: "up" },
+              { rel: "tie.conf", is_dir: false, size: 40, src_modified: 200, dst_modified: 200, dst_size: 50, status: "conflict", action: "" },
+              { rel: "same.txt", is_dir: false, size: 10, src_modified: 100, dst_modified: 100, dst_size: 10, status: "same", action: "" },
+            ],
+            copy_files: 3,
+            copy_bytes: 60,
+            mkdirs: 0,
+            conflicts: 1,
+            same: 1,
+            overwrite: false,
+          };
+        }
         return {
           direction: args.direction,
           local_root: args.local_root,
           remote_root: args.remote_root,
           entries: [
-            { rel: "app.conf", is_dir: false, size: 2048, src_modified: 200, dst_modified: 100, dst_size: 1024, status: "update" },
-            { rel: "new.log", is_dir: false, size: 512, src_modified: 300, dst_modified: null, dst_size: null, status: "new" },
-            { rel: "old.conf", is_dir: false, size: 900, src_modified: 100, dst_modified: 500, dst_size: 900, status: "conflict" },
-            { rel: "logs", is_dir: true, size: 0, src_modified: 100, dst_modified: null, dst_size: null, status: "mkdir" },
-            { rel: "same.txt", is_dir: false, size: 10, src_modified: 100, dst_modified: 100, dst_size: 10, status: "same" },
+            { rel: "app.conf", is_dir: false, size: 2048, src_modified: 200, dst_modified: 100, dst_size: 1024, status: "update", action: "up" },
+            { rel: "new.log", is_dir: false, size: 512, src_modified: 300, dst_modified: null, dst_size: null, status: "new", action: "up" },
+            { rel: "old.conf", is_dir: false, size: 900, src_modified: 100, dst_modified: 500, dst_size: 900, status: "conflict", action: "" },
+            { rel: "logs", is_dir: true, size: 0, src_modified: 100, dst_modified: null, dst_size: null, status: "mkdir", action: "up" },
+            { rel: "same.txt", is_dir: false, size: 10, src_modified: 100, dst_modified: 100, dst_size: 10, status: "same", action: "" },
           ],
           copy_files: 2,
           copy_bytes: 2560,
@@ -8860,7 +8912,18 @@ if (location.hash === "#sync-test") {
       ok(syncState.dir === "down", "点方向按钮应切到远端到本地");
       ok(syncStartEl.disabled === true, "切方向后旧计划应清空，开始按钮禁用");
       ok(syncStatsEl.textContent.includes("方向已切到"), "切方向后应提示重新比较");
-      seen.ui = "ok";
+      const both = syncDirEl.querySelector('button[data-dir="both"]');
+      both.click();
+      ok(syncState.dir === "both", "点双向按钮应切到双向合并");
+      ok(syncOverwriteTitleEl.textContent === "冲突时本地优先", "双向时冲突选项应改为本地优先");
+      await syncScan();
+      ok(seen.args && seen.args.direction === "both", "双向比较应带 direction=both");
+      ok(syncStatsEl.textContent.includes("↑ 2 · ↓ 1 个文件"), `双向统计应分列出上下行：${syncStatsEl.textContent}`);
+      const downRow = [...syncListEl.querySelectorAll(".sync-row")].find((r) => r.textContent.includes("remote-new.conf"));
+      ok(downRow && downRow.querySelector(".st").textContent.includes("↓ 新增"), "远端独有项应标下行新增");
+      const upRow = [...syncListEl.querySelectorAll(".sync-row")].find((r) => r.textContent.includes("both-newer.conf"));
+      ok(upRow && upRow.querySelector(".st").textContent.includes("↑ 更新"), "本地较新项应标上行更新");
+      seen.ui = "both-ok";
       closeSync();
       ok(!syncModal.classList.contains("open"), "关闭应收起同步面板");
     } catch (err) {
@@ -8884,22 +8947,29 @@ if (location.hash.startsWith("#sync-demo")) {
   sessionId = 1;
   localPath = "C:\\Users\\Tyler\\Deploy";
   remotePath = "/srv/app";
+  syncState.dir = "both";
+  for (const b of syncDirEl.querySelectorAll("button[data-dir]")) {
+    b.setAttribute("aria-pressed", b.dataset.dir === "both" ? "true" : "false");
+  }
+  syncPaintOverwriteLabel();
   fakeInvoke = async (cmd) =>
     cmd === "sync_scan"
       ? {
-          direction: "up",
+          direction: "both",
           local_root: localPath,
           remote_root: remotePath,
           entries: [
-            { rel: "app.conf", is_dir: false, size: 4096, src_modified: 200, dst_modified: 100, dst_size: 2048, status: "update" },
-            { rel: "dist/app.js", is_dir: false, size: 812345, src_modified: 300, dst_modified: null, dst_size: null, status: "new" },
-            { rel: "dist/index.html", is_dir: false, size: 10240, src_modified: 310, dst_modified: null, dst_size: null, status: "new" },
-            { rel: "logs", is_dir: true, size: 0, src_modified: 100, dst_modified: null, dst_size: null, status: "mkdir" },
-            { rel: "logs/app.log", is_dir: false, size: 92000, src_modified: 90, dst_modified: 900, dst_size: 92000, status: "conflict" },
-            { rel: "README.md", is_dir: false, size: 1200, src_modified: 100, dst_modified: 100, dst_size: 1200, status: "same" },
+            { rel: "app.conf", is_dir: false, size: 4096, src_modified: 200, dst_modified: 100, dst_size: 2048, status: "update", action: "up" },
+            { rel: "dist/app.js", is_dir: false, size: 812345, src_modified: 300, dst_modified: null, dst_size: null, status: "new", action: "up" },
+            { rel: "dist/index.html", is_dir: false, size: 10240, src_modified: 310, dst_modified: null, dst_size: null, status: "new", action: "up" },
+            { rel: "remote-only.conf", is_dir: false, size: 5120, src_modified: 320, dst_modified: null, dst_size: null, status: "new", action: "down" },
+            { rel: "remote-newer.md", is_dir: false, size: 2048, src_modified: 330, dst_modified: 150, dst_size: 2048, status: "update", action: "down" },
+            { rel: "logs", is_dir: true, size: 0, src_modified: 100, dst_modified: null, dst_size: null, status: "mkdir", action: "up" },
+            { rel: "logs/app.log", is_dir: false, size: 92000, src_modified: 90, dst_modified: 900, dst_size: 92000, status: "conflict", action: "" },
+            { rel: "README.md", is_dir: false, size: 1200, src_modified: 100, dst_modified: 100, dst_size: 1200, status: "same", action: "" },
           ],
-          copy_files: 3,
-          copy_bytes: 823041,
+          copy_files: 5,
+          copy_bytes: 833849,
           mkdirs: 1,
           conflicts: 1,
           same: 1,

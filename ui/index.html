@@ -471,6 +471,7 @@
   .sheet.sync{width:760px;max-height:calc(100vh - 32px)}
   .sheet.sync .body{gap:12px;max-height:min(64vh,520px)}
   .sync-dir{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .sync-dir button[data-dir="both"]{grid-column:1/-1}
   .sync-dir button{display:grid;gap:2px;justify-items:start;text-align:left;padding:9px 12px;
           border:1px solid var(--line);border-radius:var(--r-8);background:var(--surface-2);
           color:var(--text-2);cursor:pointer}
@@ -1275,7 +1276,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
       </svg>
       <b data-tauri-drag-region>Portio</b>
       <!-- 版本串只留给构建验收与截图清单读，标题栏按设计稿不显示。 -->
-      <span class="ver" style="display:none">1.1.3-RC1</span>
+      <span class="ver" style="display:none">1.1.4-RC1</span>
     </div>
     <!-- 标签条本身就是标题栏里最大的一片空白，之前没挂 drag 区域，
          于是整条中间地段都点不动窗口。挂上后：空白处可拖、可双击最大化，标签项照常点击。 -->
@@ -1670,6 +1671,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
         <div class="sync-dir" id="sync-dir" role="group" aria-label="同步方向">
           <button type="button" data-dir="up" aria-pressed="true"><b>本地 → 远端</b><span>把本地新增和较新的文件传上去</span></button>
           <button type="button" data-dir="down" aria-pressed="false"><b>远端 → 本地</b><span>把远端新增和较新的文件拉下来</span></button>
+          <button type="button" data-dir="both" aria-pressed="false"><b>双向合并</b><span>单边新增各走一边，两边都改按较新修改时间走</span></button>
         </div>
         <div class="sync-paths">
           <div><span class="k">本地</span><code id="sync-local-path">—</code></div>
@@ -1677,7 +1679,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
         </div>
         <label class="sync-opt">
           <input type="checkbox" id="sync-overwrite">
-          <span><b>覆盖目标端较新的文件</b><small>默认跳过并标成冲突；勾上才按源端覆盖</small></span>
+          <span><b id="sync-overwrite-title">覆盖目标端较新的文件</b><small id="sync-overwrite-note">默认跳过并标成冲突；勾上才按源端覆盖</small></span>
         </label>
         <div class="sync-stats" id="sync-stats">点「比较」列出会新增 / 更新 / 冲突的项，不会先动文件。</div>
         <div class="sync-list" id="sync-list">
