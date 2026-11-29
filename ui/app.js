@@ -5630,11 +5630,25 @@ function paintHeads() {
   }
 }
 
+// 过滤词里带 * / ? 就按文件名掩码匹配，否则按名字子串匹配：
+// `*.log` 找日志，`deploy-??.sh` 找两位编号，普通单词仍是"名字里包含"。
+function filterHit(name, q) {
+  const s = String(name).toLowerCase();
+  if (!/[?*]/.test(q)) return s.includes(q);
+  const escaped = q.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+  const pattern = escaped.replace(/\*/g, "[^/]*").replace(/\?/g, "[^/]");
+  try {
+    return new RegExp(`^${pattern}$`, "i").test(s);
+  } catch {
+    return s.includes(q);
+  }
+}
+
 function renderList(el, items, side) {
   viewItems[side] = items;
   const q = (filterQ[side] || "").trim().toLowerCase();
   let rows = arrange(items);
-  if (q) rows = rows.filter((it) => it.name.toLowerCase().includes(q));
+  if (q) rows = rows.filter((it) => filterHit(it.name, q));
   // 列头住在滚动容器里，重画时先摘下来再挂回去——它跟行同一套网格，位置才不会被滚动条挤歪
   const head = el.querySelector(".fp-head");
   el.innerHTML = "";
@@ -8356,6 +8370,10 @@ if (location.hash === "#files-test") {
       filterBox.dispatchEvent(new Event("input", { bubbles: true }));
       const narrowed = remoteListEl.querySelectorAll(".fp-row").length;
       ok(narrowed > 0 && narrowed < beforeCount, `过滤「a.t」应收窄列表：${beforeCount} → ${narrowed}`);
+      filterBox.value = "*.txt";
+      filterBox.dispatchEvent(new Event("input", { bubbles: true }));
+      const masked = remoteListEl.querySelectorAll(".fp-row").length;
+      ok(masked === 1, `掩码「*.txt」应只留 a.txt：${masked} 行`);
       filterBox.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       ok(
         remoteListEl.querySelectorAll(".fp-row").length === beforeCount && filterBox.value === "",
