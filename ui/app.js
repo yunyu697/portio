@@ -1541,7 +1541,7 @@ if (location.hash === "#perm-demo" || location.hash === "#perm-demo-light" || lo
       const row = document.createElement("div");
       row.className = `fp-row${r[1] ? " " + r[1] : ""}${perm ? " has-perm" : ""}`;
       row.innerHTML =
-        `<span class="ico">${r[0] === "dir" ? ICO_DIR : ""}</span><span class="nm">${r[2]}</span>` +
+        `<span class="n"><span class="ico">${r[0] === "dir" ? ICO_DIR : ""}</span><span class="nm">${r[2]}</span></span>` +
         (perm ? `<span class="pm">${r[3]}</span>` : "") +
         `<span class="sz">${perm ? r[4] : r[3]}</span><span class="tm">${perm ? r[5] : r[4]}</span>`;
       host.append(row);
@@ -3880,8 +3880,8 @@ function renderList(el, items, side) {
     row.className = `fp-row${it.is_dir ? " dir" : ""}${side === "remote" ? " has-perm" : ""}`;
     row.dataset.path = it.path;
     row.innerHTML =
-      `<span class="ico">${it.is_dir ? ICO_DIR : ICO_FILE}</span>` +
-      `<span class="nm">${escapeHtml(it.name)}</span>` +
+      `<span class="n"><span class="ico">${it.is_dir ? ICO_DIR : ICO_FILE}</span>` +
+      `<span class="nm">${escapeHtml(it.name)}</span></span>` +
       (side === "remote" ? `<span class="pm">${escapeHtml(it.perm || "—")}</span>` : "") +
       `<span class="sz">${it.is_dir ? "—" : fmtSize(it.size)}</span>` +
       `<span class="tm">${fmtTime(it.modified)}</span>`;
@@ -6557,13 +6557,13 @@ if (location.hash === "#density-test") {
     const remoteRow = injectRow(
       document.getElementById("remote-list"),
       "fp-row has-perm",
-      `<span class="ico">${ICO_DIR}</span><span class="nm">etc</span><span class="pm">drwxr-xr-x</span>` +
+      `<span class="n"><span class="ico">${ICO_DIR}</span><span class="nm">etc</span></span><span class="pm">drwxr-xr-x</span>` +
         '<span class="sz">—</span><span class="tm">2026-11-19 10:24</span>',
     );
     const localRow = injectRow(
       document.getElementById("local-list"),
       "fp-row",
-      '<span class="ico"></span><span class="nm">notes.md</span><span class="sz">1.2 KB</span>' +
+      '<span class="n"><span class="ico"></span><span class="nm">notes.md</span></span><span class="sz">1.2 KB</span>' +
         '<span class="tm">2026-11-19 10:24</span>',
     );
     const trHost = document.querySelector(".drawer-body");
@@ -7563,10 +7563,10 @@ if (location.hash === "#boot-test") {
 // 这一列最容易做错成"把单元格 display:none，轨道还留着 68px 空位"——
 // 看着像藏了，文件名其实一点没变宽。判据围着这件事转：
 //   ① 出厂态：没有 data-perm、seg 选「显示」、盘里没有这个键；
-//   ② 关掉之后整条轨道收走（grid 从 5 列变 4 列），权限单元格真看不见；
-//   ③ 名字列吃掉那 68px（多出来的宽度就在 68 上下），而大小 / 时间两列的右缘**一点不动**（右对齐不许挪）；
+//   ② 关掉之后整条轨道收走（grid 从 4 列变 3 列），权限单元格真看不见；
+//   ③ 名字列吃掉权限列那 34px（多出来的宽度就在 39 上下），而大小 / 时间两列的右缘**一点不动**（右对齐不许挪）；
 //   ④ 行高一点不动（等于 --row）、行宽一点不动；
-//   ⑤ 本地行本来就 4 列，不受影响；
+//   ⑤ 本地行本来就 3 列，不受影响；
 //   ⑥ 认不出的值读成「显示」，且不回写垃圾；
 //   ⑦ 落盘与 seg 选中。
 if (location.hash === "#perm-test") {
@@ -7574,6 +7574,15 @@ if (location.hash === "#perm-test") {
     const bad = [];
     const seen = {};
     const byId = (id) => document.getElementById(id);
+    // 文件面板在单终端模式下是隐藏的，宽度为 0，量不出列轨道；先把布局切到单文件，
+    // 量完再还原，避免把"隐藏"误判成"列宽塌了"。
+    const splitEl = document.querySelector(".split");
+    const prevMode = splitEl.className;
+    const prevTrans = splitEl.style.transition;
+    splitEl.style.transition = "none";
+    splitEl.classList.remove("mode-term", "files-folded");
+    splitEl.classList.add("mode-files");
+    void splitEl.offsetWidth;
     const tok = (name) => getComputedStyle(root).getPropertyValue(name).trim();
     const px = (v) => Math.round(parseFloat(v) * 2) / 2;
     function expect(what, got, want) {
@@ -7605,13 +7614,13 @@ if (location.hash === "#perm-test") {
     const remoteRow = injectRow(
       byId("remote-list"),
       "fp-row has-perm",
-      `<span class="ico">${ICO_DIR}</span><span class="nm">release-notes-v0.4-draft.md</span>` +
+      `<span class="n"><span class="ico">${ICO_DIR}</span><span class="nm">release-notes-v0.4-draft.md</span></span>` +
         '<span class="pm">drwxr-xr-x</span><span class="sz">—</span><span class="tm">2026-11-20 09:12</span>',
     );
     const localRow = injectRow(
       byId("local-list"),
       "fp-row",
-      '<span class="ico"></span><span class="nm">notes.md</span><span class="sz">6.2 KB</span>' +
+      '<span class="n"><span class="ico"></span><span class="nm">notes.md</span></span><span class="sz">6.2 KB</span>' +
         '<span class="tm">2026-11-20 09:12</span>',
     );
 
@@ -7625,7 +7634,7 @@ if (location.hash === "#perm-test") {
       expect("没选过时不留 data-perm", root.dataset.perm ?? null, null);
       expect("没选过时 seg 选显示", onSeg("seg-perm"), ["show"]);
       expect("没选过时读到的也是显示", readPerm(), "show");
-      expect("远端行出厂态是 5 列", cols(remoteRow), 5);
+      expect("远端行出厂态是 4 列", cols(remoteRow), 4);
 
       const pmEl = remoteRow.querySelector(".pm");
       const nmEl = remoteRow.querySelector(".nm");
@@ -7637,28 +7646,28 @@ if (location.hash === "#perm-test") {
         rowW: px(remoteRow.getBoundingClientRect().width),
         rowH: px(remoteRow.getBoundingClientRect().height),
       };
-      expect("权限列真的占着宽度", before.pmW > 60, true);
+      expect("权限列真的占着宽度", before.pmW > 30, true);
 
       // ② 关掉
       applyPerm("hide");
       void document.body.offsetHeight; // 强制重排，量终态
       expect("关掉后 data-perm 落盘在根上", root.dataset.perm, "hide");
       expect("关掉后权限单元格看不见", getComputedStyle(pmEl).display, "none");
-      expect("关掉后远端行只剩 4 列", cols(remoteRow), 4);
+      expect("关掉后 remote 行只剩 3 列", cols(remoteRow), 3);
       const hid = {
         nmW: px(nmEl.getBoundingClientRect().width),
         szRight: px(szEl.getBoundingClientRect().right),
         rowW: px(remoteRow.getBoundingClientRect().width),
         rowH: px(remoteRow.getBoundingClientRect().height),
       };
-      // ③ 名字列吃掉那 68px（还有 4px 的 gap），右对齐两列一动不动
-      near("关掉后名字列多出来的宽度", px(hid.nmW - before.nmW), 68 + 4, 2);
+      // ③ 名字列吃掉权限列那 34px（还有 5px 的 gap），右对齐两列一动不动
+      near("关掉后名字列多出来的宽度", px(hid.nmW - before.nmW), 34 + 5, 2);
       near("关掉后大小列的右缘不许挪", hid.szRight, before.szRight, 0.5);
-      // ④ 行高与行宽不许跟着变
+      // ④ 行高与行宽不许跟着变（HIG 固定 26px，不再跟密度的 --row 走）
       near("关掉后行宽不许变", hid.rowW, before.rowW, 0.5);
-      near("关掉后行高等于 --row", hid.rowH, px(tok("--row")), 0.5);
+      expect("关掉后行高保持 26px", hid.rowH, 26);
       // ⑤ 本地行不受影响（它本来就没有这一列）
-      expect("本地行一直是 4 列", cols(localRow), 4);
+      expect("本地行一直是 3 列", cols(localRow), 3);
       seen.perm = { pmW: before.pmW, nmGain: px(hid.nmW - before.nmW), rowH: hid.rowH };
 
       // ⑥ 认不出的值
@@ -7673,7 +7682,7 @@ if (location.hash === "#perm-test") {
       expect("seg 选中的只有隐藏", onSeg("seg-perm"), ["hide"]);
       applyPerm("show");
       void document.body.offsetHeight;
-      expect("开回来又是 5 列", cols(remoteRow), 5);
+      expect("开回来又是 4 列", cols(remoteRow), 4);
       near("开回来名字列宽度回到原值", px(nmEl.getBoundingClientRect().width), before.nmW, 0.5);
       expect("开回来 seg 选中的只有显示", onSeg("seg-perm"), ["show"]);
     } catch (err) {
@@ -7692,6 +7701,8 @@ if (location.hash === "#perm-test") {
       else localStorage.setItem(PERM_KEY, prev);
       applyPerm(prev ?? "show");
       syncSegs();
+      splitEl.className = prevMode;
+      splitEl.style.transition = prevTrans;
     }
 
     document.title = bad.length
