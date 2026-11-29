@@ -720,8 +720,28 @@
   .keys kbd{font-family:var(--mono);font-size:var(--fs-11);color:var(--text-2);background:var(--surface-2);
     border:1px solid var(--line);border-radius:var(--r-6);padding:1px 4px;line-height:1.6}
   .keys .row .d{color:var(--text-2)}
-  .modal .set{width:440px}
-  .set .body{display:grid;gap:10px;padding:8px 18px 14px}
+  .modal .set{width:720px;height:min(600px,calc(100vh - 32px))}
+  /* 设置改成左侧分类、右侧内容：左边只当目录，右边单独滚，底部「完成」始终在。 */
+  .set .body{flex:1;display:grid;grid-template-columns:168px minmax(0,1fr);gap:0;
+              padding:0;overflow:hidden;min-height:0}
+  .set-nav{display:flex;flex-direction:column;gap:2px;padding:8px 8px 10px;
+           border-right:1px solid var(--line);background:var(--surface-2)}
+  .set-nav-item{appearance:none;display:flex;align-items:center;gap:8px;height:32px;padding:0 10px;
+                border:0;border-radius:var(--r-6);background:transparent;color:var(--text-2);
+                font:inherit;font-size:var(--fs-12);text-align:left;cursor:pointer}
+  .set-nav-item svg{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.6;
+                    stroke-linecap:round;stroke-linejoin:round;opacity:.72}
+  .set-nav-item:hover{background:color-mix(in srgb,var(--text) 5%,transparent);color:var(--text)}
+  .set-nav-item.on{background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--text)}
+  .set-nav-item.on svg{opacity:1;stroke:var(--accent)}
+  .set-nav-item:focus-visible{outline:none;box-shadow:0 0 0 3px var(--accent-ring)}
+  .set-page{min-width:0;min-height:0;overflow:auto;padding:12px 18px 16px;scrollbar-gutter:stable}
+  .set-pane{display:none;gap:14px}
+  .set-pane.on{display:grid}
+  .set-group{display:flex;align-items:center;gap:8px;margin:2px 0 -2px;
+             color:var(--text-3);font-size:var(--fs-11);font-weight:600}
+  .set-group::after{content:"";height:1px;flex:1;background:var(--line)}
+  .set-foot-note{align-self:center;margin-right:auto;color:var(--text-3);font-size:var(--fs-11)}
   .set .field{display:grid;gap:8px}
   .set .field > label{display:flex;align-items:center;justify-content:space-between;
     color:var(--text-2);font-size:var(--fs-12)}
@@ -880,6 +900,36 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
 .cmdbar .act{flex:none;height:calc(var(--row) - 8px);padding:0 8px;border:1px solid var(--line);border-radius:var(--r-4);
 background:transparent;color:var(--text-2);font:inherit;font-size:var(--fs-12);cursor:pointer}
 .cmdbar .act:hover{color:var(--text);background:var(--surface-3)}
+/* 撰写窗格：终端下沿的一张三行草稿纸，不抢占口令行；录制键只在真正按键时亮 */
+.compose{flex:none;display:grid;gap:6px;padding:8px 10px 10px;
+  background:var(--surface-2);border-top:1px solid var(--line)}
+.compose-head{display:flex;align-items:center;gap:8px;min-width:0;height:24px}
+.compose-lbl{flex:none;color:var(--text-2);font-size:var(--fs-12);font-weight:600}
+.compose-hint{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  color:var(--text-3);font-size:var(--fs-11)}
+.compose-rec{flex:none;display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 8px;
+  border:1px solid var(--line);border-radius:var(--r-4);background:transparent;color:var(--text-2);
+  font:inherit;font-size:var(--fs-11);cursor:pointer}
+.compose-rec:hover{color:var(--text);background:var(--surface-3)}
+.compose-rec:focus-visible{outline:none;box-shadow:0 0 0 3px var(--accent-ring)}
+.compose-rec .dot{width:6px;height:6px;border-radius:50%;background:var(--text-3)}
+.compose-rec.on{color:var(--text);border-color:color-mix(in srgb,var(--danger) 45%,var(--line));
+  background:color-mix(in srgb,var(--danger) 10%,transparent)}
+.compose-rec.on .dot{background:var(--danger);box-shadow:0 0 0 3px color-mix(in srgb,var(--danger) 18%,transparent)}
+.compose .icon-btn{width:24px;height:24px;flex:none;display:grid;place-items:center;padding:0;
+  appearance:none;border:0;border-radius:var(--r-4);background:transparent;color:var(--text-3);cursor:pointer}
+.compose .icon-btn:hover{color:var(--text);background:var(--surface-3)}
+.compose .icon-btn:focus-visible{outline:none;box-shadow:0 0 0 3px var(--accent-ring)}
+.compose .icon-btn svg{width:12px;height:12px;display:block;stroke:currentColor;fill:none;
+  stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.compose textarea{width:100%;height:64px;min-height:64px;resize:none;padding:6px 8px;
+  border:1px solid var(--line);border-radius:var(--r-6);background:var(--surface);
+  color:var(--text);font-family:var(--mono);font-size:var(--fs-12);line-height:1.5;outline:none}
+.compose textarea::placeholder{color:var(--text-3)}
+.compose textarea:focus{border-color:var(--accent)}
+.compose-foot{display:flex;align-items:center;gap:6px}
+.compose-count{margin-right:auto;color:var(--text-3);font-size:var(--fs-11);font-family:var(--mono)}
+.compose-foot .btn{height:26px;min-height:26px;padding:0 10px;font-size:var(--fs-11)}
 .hist{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-start;justify-content:center;background:var(--overlay)}
 .hist-card{margin-top:10vh;width:min(640px,88vw);max-height:62vh;display:flex;flex-direction:column;
 background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-8);box-shadow:var(--shadow-2);overflow:hidden}
@@ -1257,7 +1307,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
       <div class="split" id="split">
         <article class="pane term">
           <div class="pane-head"><span class="label"><b>终端</b> · <span id="term-dims">80×24</span></span>
-            <span class="right"><button class="icon-btn" id="btn-rules" type="button" title="高亮 / 触发规则" aria-label="高亮 / 触发规则"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21h16"/><path d="M6 17l1-4L16 5l3 3L10 17z"/><path d="M6 17h4"/></svg></button><button class="icon-btn" id="btn-term-clear" type="button" title="清屏（Ctrl+L）" aria-label="清屏"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M9 7V5h6v2M7 7l1 12h8l1-12"/></svg></button><button class="icon-btn" id="btn-term-log" type="button" title="打开运行日志" aria-label="运行日志"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"/><path d="M9 9h6M9 12h6M9 15h4"/></svg></button></span></div>
+            <span class="right"><button class="icon-btn" id="btn-compose" type="button" aria-pressed="false" title="撰写：多行草稿，改完一起发（Ctrl+Shift+M）" aria-label="撰写多行草稿"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L18 10l-4-4L4 16z"/><path d="M14 6l4 4"/></svg></button><button class="icon-btn" id="btn-rules" type="button" title="高亮 / 触发规则" aria-label="高亮 / 触发规则"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21h16"/><path d="M6 17l1-4L16 5l3 3L10 17z"/><path d="M6 17h4"/></svg></button><button class="icon-btn" id="btn-term-clear" type="button" title="清屏（Ctrl+L）" aria-label="清屏"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M9 7V5h6v2M7 7l1 12h8l1-12"/></svg></button><button class="icon-btn" id="btn-term-log" type="button" title="打开运行日志" aria-label="运行日志"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"/><path d="M9 9h6M9 12h6M9 15h4"/></svg></button></span></div>
           <div class="cmdbar" id="cmdbar" hidden>
             <span class="lbl">快捷命令</span>
             <div class="chips" id="cmd-chips"></div>
@@ -1278,6 +1328,22 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
               <button class="find-btn" id="find-x" type="button" title="关闭（Esc）" aria-label="关闭查找">
                 <svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg>
               </button>
+            </div>
+          </div>
+          <div class="compose" id="compose" hidden>
+            <div class="compose-head">
+              <span class="compose-lbl">撰写</span>
+              <span class="compose-hint" id="compose-hint">多行草稿 · Ctrl+Enter 发送 · Esc 关闭</span>
+              <button class="compose-rec" id="compose-rec" type="button" aria-pressed="false" title="录制终端输入，停止后生成可编辑脚本">
+                <span class="dot" aria-hidden="true"></span><span id="compose-rec-lbl">录制</span>
+              </button>
+              <button class="icon-btn" id="compose-close" type="button" title="关闭撰写窗格（Esc）" aria-label="关闭撰写窗格"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+            </div>
+            <textarea id="compose-text" spellcheck="false" autocomplete="off" placeholder="在这里写多行命令；回车不会直接发出去，Ctrl+Enter 一次性发送。" aria-label="多行草稿"></textarea>
+            <div class="compose-foot">
+              <span class="compose-count" id="compose-count">0 字</span>
+              <button class="btn" id="compose-clear" type="button">清空</button>
+              <button class="btn primary" id="compose-send" type="button">发送</button>
             </div>
           </div>
         </article>
@@ -1672,10 +1738,26 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
     </div>
   </div>
 
-  <div class="modal" id="settings-modal">
+  <div class="modal" id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="set-title">
     <div class="sheet set">
-      <header>设置 <span class="sub">改动即时生效，关掉也记得</span></header>
+      <header id="set-title">设置 <span class="sub">4 个分类 · 改动即时生效</span></header>
       <div class="body">
+        <nav class="set-nav" id="set-nav" aria-label="设置分类">
+          <button class="set-nav-item on" type="button" data-cat="appearance" aria-current="page">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17"/></svg><span>外观</span>
+          </button>
+          <button class="set-nav-item" type="button" data-cat="terminal">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg><span>终端</span>
+          </button>
+          <button class="set-nav-item" type="button" data-cat="transfer">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h7l2 2h9v9H3z"/><path d="M8 13h8M13 10l3 3-3 3"/></svg><span>文件与传输</span>
+          </button>
+          <button class="set-nav-item" type="button" data-cat="system">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8" cy="7" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>系统</span>
+          </button>
+        </nav>
+        <div class="set-page" id="set-page">
+        <section class="set-pane on" data-pane="appearance">
         <div class="field">
           <label>外观 <b id="skin-note">HIG</b></label>
           <div class="seg" id="seg-skin">
@@ -1720,6 +1802,9 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
             <button data-v="comfortable">宽松</button>
           </div>
         </div>
+        </section>
+        <section class="set-pane" data-pane="terminal">
+        <div class="set-group">配色与字体</div>
         <div class="field">
           <label>终端配色</label>
           <div class="seg" id="seg-term">
@@ -1759,6 +1844,9 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
                  placeholder="自动 · 系统中文（留空即可）">
           <p class="hint">ASCII 字体优先；它没有的字形再回退到这一项。留空就用系统中文，不影响等宽列宽。</p>
         </div>
+        </section>
+        <section class="set-pane" data-pane="transfer">
+        <div class="set-group">启动布局</div>
         <div class="field">
           <label>会话栏 · 启动时</label>
           <div class="seg" id="seg-boot-side">
@@ -1792,6 +1880,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
             <button data-v="328">宽</button>
           </div>
         </div>
+        <div class="set-group">文件列表</div>
         <div class="field">
           <label>文件面板 · 权限列</label>
           <div class="seg" id="seg-perm">
@@ -1801,6 +1890,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
           <p class="hint">远端行上那串 <code>drwxr-xr-x</code>。嫌它挤就藏起来——那 68 像素会还给文件名，行高不动。本地行本来就没有这一列。</p>
         </div>
 
+        <div class="set-group">传输</div>
         <div class="field">
           <label>传输 · 并发</label>
           <div class="seg" id="seg-xfer-conc">
@@ -1821,6 +1911,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
           <p class="hint">这台会话所有 SFTP 传输加起来的总带宽，不是每条各限一遍。SCP 降级路径不受此限。</p>
         </div>
 
+        <div class="set-group">终端行为</div>
         <div class="field">
           <label>终端 · 开局格数</label>
           <div class="seg" id="seg-panes">
@@ -1838,11 +1929,15 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
             <button data-v="20000">20000 行</button>
           </div>
         </div>
+        </section>
+        <section class="set-pane" data-pane="system">
+        <div class="set-group">安全</div>
         <div class="field">
           <label>已知主机 <b id="hosts-count">—</b></label>
           <div class="hosts" id="hosts-list"></div>
           <p class="hint">指纹变了会拦下连接。删掉一条只是让这台主机下次重新走首次信任，不是关掉校验。</p>
         </div>
+        <div class="set-group">诊断</div>
         <div class="field">
           <label>运行日志 <b id="log-bytes">—</b></label>
           <p class="logpath" id="log-path" title="">—</p>
@@ -1853,8 +1948,11 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
           </div>
           <p class="hint">崩了、卡住、连不上，都在这里留痕。日志只写本机，不出网；满 1 MB 自动轮转，只留一份旧的。</p>
         </div>
+        </section>
+        </div>
       </div>
       <footer>
+        <span class="set-foot-note">设置只存本机</span>
         <button class="btn primary" id="btn-set-close">完成</button>
       </footer>
     </div>
@@ -1876,6 +1974,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
         <div class="row"><span class="k"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>C</kbd></span><span class="d">复制选中（也可 Ctrl+Insert、右键「复制选中」）</span></div>
         <div class="row"><span class="k"><kbd>Ctrl</kbd><kbd>V</kbd></span><span class="d">粘贴剪贴板内容（也可 Ctrl+Shift+V、Shift+Insert）</span></div>
         <div class="row"><span class="k"><kbd>选中</kbd></span><span class="d">拖选只是高亮，复制要点 Ctrl+Shift+C 或右键「复制选中」</span></div>
+        <div class="row"><span class="k"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>M</kbd></span><span class="d">打开 / 关闭撰写窗格（多行草稿，Ctrl+Enter 发送）</span></div>
         <div class="row"><span class="k"><kbd>F5</kbd></span><span class="d">刷新终端显示与尺寸</span></div>
         <div class="row"><span class="k"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>H</kbd></span><span class="d">切换窗口全屏</span></div>
         <div class="row"><span class="k"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>B</kbd></span><span class="d">收起 / 展开左侧会话栏（也可双击分隔把手）</span></div>

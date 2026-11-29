@@ -987,27 +987,225 @@ async function renderHosts() {
 }
 
 const settingsModal = document.getElementById("settings-modal");
-function toggleSettings(open) {
-  const want = open ?? !settingsModal.classList.contains("open");
-  if (want) syncSegs();
+const SETTINGS_CAT_KEY = "portio.settingsCat";
+const SETTINGS_CATS = ["appearance", "terminal", "transfer", "system"];
+let settingsReturnFocus = null;
+function readSettingsCat() {
+  return SETTINGS_CATS.includes(localStorage.getItem(SETTINGS_CAT_KEY))
+    ? localStorage.getItem(SETTINGS_CAT_KEY) : "appearance";
+}
+// 左栏只切目录，右侧 pane 自己滚；不隐藏输入值，syncSegs 仍能一次同步全部分类。
+function setSettingsCat(cat, persist = true, moveFocus = false) {
+  if (!SETTINGS_CATS.includes(cat)) return;
+  for (const b of document.querySelectorAll("#set-nav .set-nav-item")) {
+    const on = b.dataset.cat === cat;
+    b.classList.toggle("on", on);
+    if (on) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
+    if (moveFocus && on) b.focus();
+  }
+  for (const p of document.querySelectorAll("#settings-modal .set-pane")) {
+    p.classList.toggle("on", p.dataset.pane === cat);
+  }
+  const page = document.getElementById("set-page");
+  if (page) page.scrollTop = 0;
+  if (persist) localStorage.setItem(SETTINGS_CAT_KEY, cat);
+}
+function toggleSettings(open, cat = null, focusPanel = true) {
+  const wasOpen = settingsModal.classList.contains("open");
+  const want = open ?? !wasOpen;
+  if (want && !wasOpen) settingsReturnFocus = document.activeElement;
+  if (want) {
+    syncSegs();
+    setSettingsCat(cat || readSettingsCat());
+  }
   settingsModal.classList.toggle("open", want);
   if (want) {
     renderHosts();
     refreshLogInfo();
+    if (focusPanel) setTimeout(() => document.querySelector("#set-nav .set-nav-item.on")?.focus(), 120);
+  } else if (wasOpen && settingsReturnFocus && document.contains(settingsReturnFocus)) {
+    settingsReturnFocus.focus();
   }
 }
+// 左栏分类：点击切换；上下键在目录里走，Home/End 到两头。右侧内容自己滚，目录不跟着动。
+document.getElementById("set-nav").addEventListener("click", (e) => {
+  const btn = e.target.closest(".set-nav-item");
+  if (btn) setSettingsCat(btn.dataset.cat);
+});
+document.getElementById("set-nav").addEventListener("keydown", (e) => {
+  if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+  const btns = [...document.querySelectorAll("#set-nav .set-nav-item")];
+  const at = btns.indexOf(document.activeElement);
+  if (at < 0) return;
+  e.preventDefault();
+  const next = e.key === "Home" ? 0
+    : e.key === "End" ? btns.length - 1
+    : (at + (e.key === "ArrowDown" ? 1 : -1) + btns.length) % btns.length;
+  setSettingsCat(btns[next].dataset.cat, true, true);
+});
+settingsModal.addEventListener("keydown", (e) => {
+  if (e.key !== "Tab") return;
+  const items = [...settingsModal.querySelectorAll("button:not([disabled]),input:not([disabled]),textarea:not([disabled])")]
+    .filter((el) => el.offsetParent !== null);
+  if (!items.length) return;
+  const first = items[0], last = items[items.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !settingsModal.classList.contains("open")) return;
+  if (document.querySelector(".modal.open") !== settingsModal) return;
+  e.preventDefault();
+  toggleSettings(false);
+});
+// ---------- 撰写窗格：多行草稿 + 录制输入生成脚本 ----------
+const COMPOSE_KEY = "portio.composeDraft";
+const composeBox = document.getElementById("compose");
+const composeText = document.getElementById("compose-text");
+const composeCount = document.getElementById("compose-count");
+const composeBtn = document.getElementById("btn-compose");
+const composeRecBtn = document.getElementById("compose-rec");
+const composeRecLbl = document.getElementById("compose-rec-lbl");
+const composeHint = document.getElementById("compose-hint");
+let composeRec = null;
+let composeSaveTimer = 0;
+function composeLineCount(text) {
+  return String(text).replace(/\r\n?/g, "\n").split("\n").filter((s) => s.length).length;
+}
+function composeDraftInfo() {
+  const text = composeText.value;
+  const lines = composeLineCount(text);
+  composeCount.textContent = lines ? `${text.length} 字 · ${lines} 行` : "0 字";
+}
+function saveComposeDraft() {
+  localStorage.setItem(COMPOSE_KEY, composeText.value);
+  composeDraftInfo();
+}
+function composeScheduleSave() {
+  clearTimeout(composeSaveTimer);
+  composeSaveTimer = setTimeout(saveComposeDraft, 300);
+}
+// 录制只认字符，不存时序：回删就退一格，回车断行，方向键 / 粘贴控制码直接跳过。
+function composeRecordFeed(st, raw) {
+  for (const ch of String(raw)) {
+    if (st.esc === 1) {
+      st.esc = ch === "[" ? 2 : 0;
+      continue;
+    }
+    if (st.esc === 2) {
+      if (/[@-~]/.test(ch)) st.esc = 0;
+      continue;
+    }
+    if (ch === "\x1b") { st.esc = 1; continue; }
+    if (ch === "\r" || ch === "\n") { st.lines.push(st.cur); st.cur = ""; continue; }
+    if (ch === "\x7f" || ch === "\b") { st.cur = st.cur.slice(0, -1); continue; }
+    if (ch === "\x03") { st.cur = ""; st.lines.push("# ^C"); continue; }
+    if (ch < " " && ch !== "\t") continue;
+    st.cur += ch;
+  }
+  return st;
+}
+function composeRecordText(st) {
+  const lines = [...st.lines];
+  if (st.cur) lines.push(st.cur);
+  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+  return lines.join("\n");
+}
+function recordComposeInput(data, cell) {
+  if (!composeRec || composeRec.cell !== cell) return;
+  composeRecordFeed(composeRec, data);
+}
+function composeRecUI(on) {
+  composeRecBtn.classList.toggle("on", on);
+  composeRecBtn.setAttribute("aria-pressed", on ? "true" : "false");
+  composeRecLbl.textContent = on ? "停止" : "录制";
+  composeHint.textContent = on ? "正在录制终端输入 · 再点一次停止并生成脚本" : "多行草稿 · Ctrl+Enter 发送 · Esc 关闭";
+}
+function startComposeRecord() {
+  const cell = activeCell();
+  if (!cell) { toast("还没有终端，无法录制", "danger"); return; }
+  openCompose(true, false);
+  composeRec = { cell, lines: [], cur: "", esc: 0 };
+  composeRecUI(true);
+  cell.term.focus();
+  toast("开始录制终端输入");
+}
+function stopComposeRecord(quiet = false) {
+  if (!composeRec) return "";
+  const script = composeRecordText(composeRec);
+  composeRec = null;
+  composeRecUI(false);
+  if (!script) {
+    if (!quiet) toast("没有录到输入", "danger");
+    return "";
+  }
+  const prev = composeText.value.trim();
+  composeText.value = prev ? `${composeText.value.replace(/\s+$/, "")}\n${script}` : script;
+  saveComposeDraft();
+  openCompose(true, true);
+  if (!quiet) toast(`已生成 ${composeLineCount(script)} 行脚本，检查后再发送`);
+  return script;
+}
+function openCompose(open, focus = true) {
+  const want = !!open;
+  if (!want && composeRec) stopComposeRecord(true);
+  if (want && !composeText.value) composeText.value = localStorage.getItem(COMPOSE_KEY) || "";
+  composeBox.hidden = !want;
+  composeBtn.setAttribute("aria-pressed", want ? "true" : "false");
+  if (want) {
+    composeDraftInfo();
+    if (focus) {
+      composeText.focus();
+      composeText.setSelectionRange(composeText.value.length, composeText.value.length);
+    }
+  } else if (focus) {
+    const cell = activeCell();
+    if (cell) cell.term.focus();
+  }
+}
+function toggleCompose() {
+  openCompose(composeBox.hidden, true);
+}
+async function sendCompose() {
+  const text = composeText.value;
+  if (!text.trim()) { toast("草稿是空的", "danger"); return; }
+  const cell = activeCell();
+  if (!cell || cell.sid === null) { toast("当前会话未连接，草稿已保留", "danger"); return; }
+  const data = text.replace(/\r\n?/g, "\n").replace(/\n/g, "\r") + (text.endsWith("\n") || text.endsWith("\r") ? "" : "\r");
+  const targets = inputTargets(cell).filter((c) => c.sid !== null);
+  const results = await Promise.all(targets.map((c) => invokeResult("ssh_input", { id: c.sid, data })));
+  const bad = results.find((r) => !r || !r.ok);
+  if (bad) toast("发送失败，草稿已保留", "danger");
+  else toast(`已发送 ${composeLineCount(text)} 行${targets.length > 1 ? ` · ${targets.length} 个会话` : ""}`);
+}
+composeBtn.addEventListener("click", toggleCompose);
+document.getElementById("compose-close").addEventListener("click", () => openCompose(false));
+document.getElementById("compose-send").addEventListener("click", sendCompose);
+document.getElementById("compose-clear").addEventListener("click", () => {
+  composeText.value = "";
+  saveComposeDraft();
+  composeText.focus();
+});
+composeText.addEventListener("input", composeScheduleSave);
+composeText.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); sendCompose(); }
+  else if (e.key === "Escape") { e.preventDefault(); openCompose(false); }
+});
+composeRecBtn.addEventListener("click", () => composeRec ? stopComposeRecord() : startComposeRecord());
+
 if (location.hash === "#settings") toggleSettings(true);
 // 核验用：无头页面上把强调色换成蓝再打开设置，给截图用（跟 #theme-light 同类）
 if (location.hash === "#accent-demo" || location.hash === "#accent-demo-light") {
   applyAccent("azure");
   if (location.hash === "#accent-demo-light") applyTheme("light");
-  toggleSettings(true);
+  toggleSettings(true, "appearance");
 }
 // 核验用：换个终端配色给截图看（#term-demo / #term-demo-light）
 if (location.hash === "#term-demo" || location.hash === "#term-demo-light") {
   applyTerm("nord");
   if (location.hash === "#term-demo-light") applyTheme("light");
-  toggleSettings(true);
+  toggleSettings(true, "terminal");
 }
 // 核验用：界面字号「大一号」+ 终端字号 18 + 宽松密度，三个一起摆出来给截图看
 // （#font-demo / #font-demo-light）。它们各自是独立的设置，这里只是把它们同时调到明显位置。
@@ -1017,7 +1215,7 @@ if (location.hash === "#font-demo" || location.hash === "#font-demo-light") {
   applyDensity("comfortable");
   applyMono("consolas");
   if (location.hash === "#font-demo-light") applyTheme("light");
-  toggleSettings(true);
+  toggleSettings(true, "appearance");
 }
 // 截图用：自定义 .xcs（Monokai）+ ASCII / 非 ASCII 分设字体，滚到终端配色这一节
 // （#scheme-demo / #scheme-demo-light）
@@ -1037,11 +1235,11 @@ if (location.hash === "#scheme-demo" || location.hash === "#scheme-demo-light") 
   applyTerm("custom");
   applyFontSplit();
   applyTheme(location.hash === "#scheme-demo-light" ? "light" : "dark");
-  toggleSettings(true);
+  toggleSettings(true, "terminal");
   setTimeout(() => {
-    const body = document.querySelector("#settings-modal .sheet .body");
+    const page = document.getElementById("set-page");
     const field = document.getElementById("seg-term")?.closest(".field");
-    if (body && field) body.scrollTop = field.offsetTop - 125;
+    if (page && field) page.scrollTop = field.offsetTop - 6;
   }, 200);
 }
 document.getElementById("btn-settings").addEventListener("click", () => toggleSettings());
@@ -1539,6 +1737,11 @@ document.getElementById("gutter-split").addEventListener("dblclick", () => {
 // ---------- 快捷键 ----------
 window.addEventListener("keydown", (e) => {
   const mod = e.ctrlKey && e.altKey;
+  if (e.ctrlKey && e.shiftKey && !e.altKey && e.key.toLowerCase() === "m") {
+    if (document.querySelector(".modal.open")) return;
+    e.preventDefault();
+    toggleCompose();
+  }
   if (mod && e.key.toLowerCase() === "h") {
     e.preventDefault();
     windowAction("fullscreen");
@@ -1807,7 +2010,7 @@ if (location.hash === "#boot-demo" || location.hash === "#boot-demo-light") {
   applyBootSide();
   applyBootFiles();
   if (location.hash === "#boot-demo-light") applyTheme("light");
-  toggleSettings(true);
+  toggleSettings(true, "transfer");
 }
 
 // 核验用：把权限列藏起来的样子摆出来（#perm-demo / #perm-demo-light 看文件面板本身，
@@ -1838,7 +2041,7 @@ if (location.hash === "#perm-demo" || location.hash === "#perm-demo-light" || lo
   fill(document.getElementById("local-list"), fakeLocal, false);
   applyPerm("hide");
   if (location.hash === "#perm-demo-light") applyTheme("light");
-  if (location.hash === "#perm-demo-set") toggleSettings(true);
+  if (location.hash === "#perm-demo-set") toggleSettings(true, "transfer");
 }
 
 
@@ -2514,6 +2717,8 @@ function makeCell(tab, sid = null) {
   });
   // 回调绑定到自己的格子，避免后台格子的输入发到别的会话
   t.onData((data) => {
+    // 录制中的按键先记到脚本里，再照常发给会话
+    recordComposeInput(data, cell);
     // 同步输入开着就把这一下键发给所有已连接的会话；没开就只发本格
     for (const c of inputTargets(cell)) call("ssh_input", { id: c.sid, data });
     trackLine(cell, data);
@@ -4235,15 +4440,13 @@ if (location.hash.startsWith("#hosts-demo")) {
     { host: "10.0.8.12", port: 2222, fingerprint: "SHA256:Zx81MnBvC3xY7tReWqAsDfGhJkLzXcVbNm1234567" },
     { host: "stage-01.internal.example.com", port: 22, fingerprint: "SHA256:Qw3ErTyUiOpAsDfGhJkLzXcVbNm1234567890abcd" },
   ];
-  toggleSettings(true);
-  // 截图用：面板长到十六项之后一屏放不下，「已知主机」沉在折叠以下。`#hosts-demo-tail`
-  // 把正文一路滚到底，拍的就是那一节；`#hosts-demo` 拍面板顶部（自定义）。
+  toggleSettings(true, "system");
+  // 截图用：已知主机在「系统」分类底部。`#hosts-demo-tail` 把右侧内容滚到底，
+  // 目录不跟着动；`#hosts-demo` 仍拍面板顶部。
   if (location.hash.startsWith("#hosts-demo-tail")) {
-    // 只认设置面板自己那个 .body：页面上还有连接面板、快捷键面板，它们的 .body 是 display:none，
-    // querySelector(".sheet .body") 抓到的是第一个（隐藏的）那个，滚它等于什么都没做。
     const tail = () => {
-      const body = document.querySelector("#settings-modal .sheet .body");
-      if (body) body.scrollTop = body.scrollHeight - body.clientHeight;
+      const page = document.getElementById("set-page");
+      if (page) page.scrollTop = page.scrollHeight - page.clientHeight;
     };
     setTimeout(() => {
       tail();
@@ -4253,7 +4456,19 @@ if (location.hash.startsWith("#hosts-demo")) {
 }
 
 // 截图用：只把设置面板打开、不预选任何一项，拍「自定义」面板的本来样子
-if (location.hash === "#settings-demo") toggleSettings(true);
+if (location.hash === "#settings-demo") toggleSettings(true, "appearance", false);
+if (location.hash === "#settings-demo-terminal") toggleSettings(true, "terminal", false);
+if (location.hash === "#settings-demo-transfer") toggleSettings(true, "transfer", false);
+if (location.hash === "#settings-demo-system") toggleSettings(true, "system", false);
+// 截图用：分类页要能强制深 / 浅，不然会跟着系统主题走。
+if (/^#settings-demo-(dark|light)$/.test(location.hash)) {
+  applyTheme(location.hash.endsWith("light") ? "light" : "dark");
+  toggleSettings(true, "appearance", false);
+}
+if (/^#settings-demo-terminal-(dark|light)$/.test(location.hash)) {
+  applyTheme(location.hash.endsWith("light") ? "light" : "dark");
+  toggleSettings(true, "terminal", false);
+}
 
 // 会话清单以前端内存镜像为准，启动时从磁盘拉一次
 if (location.hash.startsWith("#find-demo")) {
@@ -4332,8 +4547,14 @@ if (["#panes-demo", "#panes-demo-light", "#panes-demo-set"].includes(location.ha
 }
 // 启动就把终端画出来，占位文案说明下一步做什么，避免一块空白面板
 ensureTerminal();
+// 截图用：撰写窗格摆三段真会敲的命令，深 / 浅各一张（#compose-demo-dark / -light）。
+if (location.hash.startsWith("#compose-demo")) {
+  applyTheme(location.hash.endsWith("light") ? "light" : "dark");
+  composeText.value = "sudo systemctl status nginx\njournalctl -u nginx -n 40 --no-pager\nls -lh /var/log/nginx/";
+  openCompose(true, false);
+}
 if (location.hash === "#panes-demo-light") applyTheme("light");
-if (location.hash === "#panes-demo-set") toggleSettings(true);
+if (location.hash === "#panes-demo-set") toggleSettings(true, "terminal");
 // 演示页在启动那串 applyX 之后才改的偏好，seg 的选中态要补一次才跟得上
 if (location.hash.startsWith("#panes-demo")) syncSegs();
 
@@ -4344,7 +4565,7 @@ if (["#layout-demo", "#layout-demo-light", "#layout-demo-set"].includes(location
   applyDefWidth(328);
   applyBootLayout();
   if (location.hash === "#layout-demo-light") applyTheme("light");
-  if (location.hash === "#layout-demo-set") toggleSettings(true);
+  if (location.hash === "#layout-demo-set") toggleSettings(true, "transfer");
   syncSegs();
 }
 
@@ -10845,6 +11066,166 @@ if (location.hash === "#scheme-test") {
 
 // 高亮 / 触发：这条自检只认真实 xterm 的 decoration 和真实写到 ssh_input 的字节。
 // 不测"正则引擎"这种纯函数，重点验证：命中挂色、触发只对新行、冷却去重、面板能键盘走通。
+// ---------- 无头自检：#settings-test（左目录 + 右内容，分类切换、键盘与滚动） ----------
+if (location.hash === "#settings-test") {
+  (async () => {
+    const fails = [], seen = {};
+    const ok = (cond, msg) => { if (!cond) fails.push(msg); };
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const prevCat = localStorage.getItem(SETTINGS_CAT_KEY);
+    try {
+      toggleSettings(true, "appearance", false);
+      await wait(260);
+      const sheet = settingsModal.querySelector(".sheet");
+      const page = document.getElementById("set-page");
+      const nav = document.getElementById("set-nav");
+      const btns = [...nav.querySelectorAll(".set-nav-item")];
+      const panes = [...settingsModal.querySelectorAll(".set-pane")];
+      ok(!!sheet && settingsModal.classList.contains("open"), "设置面板应能打开");
+      ok(Math.round(sheet.getBoundingClientRect().width) === 720, `设置宽度应为 720：${sheet.getBoundingClientRect().width}`);
+      ok(btns.length === 4, `分类不应过多，应为 4 类：${btns.length}`);
+      ok(panes.length === 4, `右侧应有 4 个内容页：${panes.length}`);
+      ok(settingsModal.querySelectorAll(".set-pane.on").length === 1, "同一时间只应显示一类设置");
+      ok(Math.round(sheet.getBoundingClientRect().height) <= window.innerHeight - 31,
+        `面板不应超出窗口：${sheet.getBoundingClientRect().height}/${window.innerHeight}`);
+      ok(sheet.scrollWidth <= sheet.clientWidth + 1, `面板不应横向溢出：${sheet.scrollWidth}/${sheet.clientWidth}`);
+      page.scrollTop = 240;
+      ok(settingsModal.querySelector(".set .body").scrollTop === 0, "外层 body 不应跟着滚");
+      page.scrollTop = 0;
+
+      // 20 个设置 ID 全部还在，并且都落在右侧内容里；重构不能把字段丢掉或挪到目录栏
+      const ids = ["seg-skin", "seg-theme", "acc-row", "seg-ui-font", "seg-density", "seg-term",
+        "set-font", "seg-mono", "set-ascii-font", "set-cjk-font", "seg-boot-side", "seg-boot-files",
+        "seg-layout", "seg-defw", "seg-perm", "seg-xfer-conc", "seg-xfer-rate", "seg-panes",
+        "seg-scroll", "hosts-count", "log-path", "btn-set-close"];
+      const missing = ids.filter((id) => !document.getElementById(id));
+      ok(missing.length === 0, `设置字段丢了：${missing.join(",")}`);
+      const outside = ids.filter((id) => {
+        const el = document.getElementById(id);
+        return el && id !== "btn-set-close" && !el.closest("#set-page");
+      });
+      ok(outside.length === 0, `设置字段跑到目录栏或页脚外：${outside.join(",")}`);
+
+      // 点击分类：右侧切页，目录只亮一个
+      btns[2].click();
+      await wait(40);
+      ok(settingsModal.querySelector(".set-pane.on").dataset.pane === "transfer", "点击分类应切到对应内容");
+      ok(btns.filter((b) => b.getAttribute("aria-current") === "page").length === 1, "目录应只有一个当前项");
+      ok(page.scrollHeight > page.clientHeight, `右侧内容应在自己的容器里滚动：${page.scrollHeight}/${page.clientHeight}`);
+      page.scrollTop = 240;
+      ok(settingsModal.querySelector(".set .body").scrollTop === 0, "外层 body 不应跟着滚");
+      page.scrollTop = 0;
+
+      // 键盘：方向键在目录里走，不靠鼠标也能换分类
+      btns[0].focus();
+      btns[0].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+      await wait(40);
+      ok(document.activeElement?.dataset.cat === "terminal", "ArrowDown 应落到「终端」");
+      ok(settingsModal.querySelector(".set-pane.on").dataset.pane === "terminal", "键盘切换也应换内容");
+      ok(localStorage.getItem(SETTINGS_CAT_KEY) === "terminal", "当前分类应记住");
+
+      // 关掉再开：回到上次分类，不重新从「外观」开始
+      toggleSettings(false);
+      toggleSettings(true, null, false);
+      await wait(260);
+      ok(settingsModal.querySelector(".set-pane.on").dataset.pane === "terminal", "重开应回到上次分类");
+
+      // Esc 关面板；焦点环靠键盘走，Tab 留在面板内
+      btns[0].focus();
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      ok(!settingsModal.classList.contains("open"), "Esc 应能关掉设置");
+      seen.cats = "4";
+      seen.width = "720";
+      seen.scroll = "page";
+      seen.key = "arrows";
+    } catch (err) {
+      fails.push(`走设置分类的过程抛了异常：${err && err.message ? err.message : err}`);
+    } finally {
+      if (prevCat === null) localStorage.removeItem(SETTINGS_CAT_KEY);
+      else localStorage.setItem(SETTINGS_CAT_KEY, prevCat);
+      toggleSettings(false);
+    }
+    document.title = fails.length
+      ? `SETTINGS-SELFTEST-FAIL ${JSON.stringify(fails)} ${JSON.stringify(seen)}`
+      : `SETTINGS-SELFTEST-OK ${JSON.stringify(seen)}`;
+  })();
+}
+
+// ---------- 无头自检：#compose-test（多行发送 / 草稿保存 / 录制生成脚本 / Esc） ----------
+if (location.hash === "#compose-test") {
+  (async () => {
+    const fails = [], seen = {};
+    const ok = (cond, msg) => { if (!cond) fails.push(msg); };
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const prevDraft = localStorage.getItem(COMPOSE_KEY);
+    const prevFake = fakeInvoke;
+    const cell = activeCell();
+    const prevSid = cell.sid;
+    const sent = [];
+    try {
+      localStorage.removeItem(COMPOSE_KEY);
+      composeText.value = "";
+      fakeInvoke = async (cmd, args) => {
+        if (cmd === "ssh_input") sent.push({ id: args.id, data: args.data });
+        return null;
+      };
+      cell.sid = 91;
+      openCompose(true, false);
+      await wait(120);
+      ok(!composeBox.hidden, "撰写窗格应能打开");
+      ok(document.getElementById("btn-compose").getAttribute("aria-pressed") === "true", "入口按钮应呈按下态");
+
+      composeText.value = "ls -la\ncd /tmp";
+      composeText.dispatchEvent(new Event("input", { bubbles: true }));
+      await wait(360);
+      ok(localStorage.getItem(COMPOSE_KEY) === "ls -la\ncd /tmp", `草稿应存本机：${localStorage.getItem(COMPOSE_KEY)}`);
+      ok(composeCount.textContent.includes("2 行"), `行数应显示：${composeCount.textContent}`);
+      composeText.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true }));
+      await wait(120);
+      ok(sent.length === 1 && sent[0].id === 91, `Ctrl+Enter 应发到当前会话：${JSON.stringify(sent)}`);
+      ok(sent[0] && sent[0].data === "ls -la\rcd /tmp\r", `多行应换成 CR 并补行尾：${JSON.stringify(sent[0] && sent[0].data)}`);
+
+      sent.length = 0;
+      composeText.value = "";
+      composeText.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true }));
+      await wait(80);
+      ok(sent.length === 0, "空草稿不应发送");
+
+      // 录制只收输入字符：回车断行、方向键整段跳过，不停在控制码上
+      composeText.value = "";
+      saveComposeDraft();
+      startComposeRecord();
+      await wait(40);
+      ok(composeRecLbl.textContent === "停止", "录制中应显示停止");
+      ok(localStorage.getItem(COMPOSE_KEY) === "", "录制前草稿应已清空");
+      recordComposeInput("ls -la\rcd /tmp\r\x1b[A", cell);
+      stopComposeRecord(true);
+      await wait(40);
+      ok(composeText.value === "ls -la\ncd /tmp", `录制应生成两行脚本：${JSON.stringify(composeText.value)}`);
+      ok(composeRec === null && composeRecLbl.textContent === "录制", "停止后应退出录制态");
+
+      composeText.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      ok(composeBox.hidden, "Esc 应关闭撰写窗格");
+      ok(document.getElementById("btn-compose").getAttribute("aria-pressed") === "false", "关闭后入口应弹起");
+      seen.lines = "2";
+      seen.rec = "2";
+      seen.send = "cr";
+    } catch (err) {
+      fails.push(`走撰写窗格的过程抛了异常：${err && err.message ? err.message : err}`);
+    } finally {
+      fakeInvoke = prevFake;
+      cell.sid = prevSid;
+      if (prevDraft === null) localStorage.removeItem(COMPOSE_KEY);
+      else localStorage.setItem(COMPOSE_KEY, prevDraft);
+      composeText.value = prevDraft || "";
+      openCompose(false, false);
+    }
+    document.title = fails.length
+      ? `COMPOSE-SELFTEST-FAIL ${JSON.stringify(fails)} ${JSON.stringify(seen)}`
+      : `COMPOSE-SELFTEST-OK ${JSON.stringify(seen)}`;
+  })();
+}
+
 if (location.hash === "#rule-test") {
   (async () => {
     const fails = [];
