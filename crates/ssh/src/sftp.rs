@@ -5,12 +5,14 @@
 
 use std::io::SeekFrom;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, Instant};
 
 use russh_sftp::client::error::Error as SftpError;
 use russh_sftp::client::SftpSession;
 use russh_sftp::protocol::OpenFlags;
 use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
+use tokio::sync::Mutex as AsyncMutex;
 
 use crate::{SshError, SshSession};
 
@@ -92,6 +94,67 @@ pub struct Sftp {
     inner: SftpSession,
 }
 
+/// 一个会话共用的令牌桶：并发传输都从这里取令牌，限制的是这台会话的总带宽，
+/// 不是单条连接各自限一遍。`bps = 0` 表示不限速。
+pub struct RateGate {
+    bps: AtomicU64,
+    state: AsyncMutex<RateState>,
+}
+
+struct RateState {
+    tokens: f64,
+    last: Instant,
+}
+
+impl RateGate {
+    pub fn new(bps: u64) -> Self {
+        Self {
+            bps: AtomicU64::new(bps),
+            state: AsyncMutex::new(RateState {
+                tokens: bps as f64,
+                last: Instant::now(),
+            }),
+        }
+    }
+
+    pub fn set_rate(&self, bps: u64) {
+        self.bps.store(bps, Ordering::Relaxed);
+        let mut st = match self.state.try_lock() {
+            Ok(st) => st,
+            Err(_) => return, // 正在等令牌的传输会把新速率带进下一轮，不用在这里阻塞
+        };
+        st.tokens = st.tokens.min(bps as f64);
+        st.last = Instant::now();
+    }
+
+    pub fn rate(&self) -> u64 {
+        self.bps.load(Ordering::Relaxed)
+    }
+
+    pub async fn consume(&self, bytes: u64) {
+        let bps = self.bps.load(Ordering::Relaxed);
+        if bps == 0 || bytes == 0 {
+            return;
+        }
+        let mut st = self.state.lock().await;
+        let now = Instant::now();
+        let elapsed = now.duration_since(st.last).as_secs_f64();
+        let cap = (bps as f64).max(32.0 * 1024.0);
+        st.tokens = (st.tokens + elapsed * bps as f64).min(cap);
+        st.last = now;
+        let need = bytes as f64;
+        if st.tokens >= need {
+            st.tokens -= need;
+            return;
+        }
+        let wait = (need - st.tokens) / bps as f64;
+        st.tokens = 0.0;
+        // 令牌桶锁一直握着：并发传输在这里排队，合起来才不会超过总带宽。
+        tokio::time::sleep(Duration::from_secs_f64(wait)).await;
+        st.last = Instant::now();
+    }
+}
+
 impl Sftp {
     /// 登录后的落脚点，通常是 /home/<user>。
     pub async fn home(&self) -> Result<String, SshError> {
@@ -140,6 +203,7 @@ impl Sftp {
         remote: &str,
         local: &Path,
         progress: &mut (dyn FnMut(u64, u64) + Send),
+        limit: Option<&RateGate>,
     ) -> Result<u64, SshError> {
         let mut file = self
             .inner
@@ -195,6 +259,9 @@ impl Sftp {
             if n == 0 {
                 break;
             }
+            if let Some(gate) = limit {
+                gate.consume(n as u64).await;
+            }
             out.write_all(&buf[..n])
                 .await
                 .map_err(|e| SshError::Protocol(e.to_string()))?;
@@ -217,6 +284,7 @@ impl Sftp {
         local: &Path,
         remote: &str,
         progress: &mut (dyn FnMut(u64, u64) + Send),
+        limit: Option<&RateGate>,
     ) -> Result<u64, SshError> {
         let mut input = tokio::fs::File::open(local)
             .await
@@ -270,6 +338,9 @@ impl Sftp {
                 .map_err(|e| SshError::Protocol(e.to_string()))?;
             if n == 0 {
                 break;
+            }
+            if let Some(gate) = limit {
+                gate.consume(n as u64).await;
             }
             file.write_all(&buf[..n])
                 .await
@@ -383,5 +454,24 @@ mod tests {
         // 服务器没给权限位时不留空列
         assert_eq!(perm_string(None, false), "—");
         assert_eq!(perm_string(None, true), "—");
+    }
+
+    #[tokio::test]
+    async fn rate_gate_delays_over_budget() {
+        // 64 KB/s、一次要 1 KB：桶刚清空，至少应等约 15ms，不能立刻放行
+        let gate = RateGate::new(0);
+        gate.set_rate(64 * 1024);
+        let t = Instant::now();
+        gate.consume(1024).await;
+        assert!(
+            t.elapsed() >= Duration::from_millis(10),
+            "限速没有生效：{:?}",
+            t.elapsed()
+        );
+        // 改成不限之后立刻放行
+        gate.set_rate(0);
+        let t = Instant::now();
+        gate.consume(1024).await;
+        assert!(t.elapsed() < Duration::from_millis(5));
     }
 }

@@ -10,8 +10,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use portio_ssh::{
-    options, perm_string, AuthMethod, HostKeyVerdict, KnownHosts, PtySize, RemoteEntry, Sftp,
-    ShellCommand, ShellEvent, SshSession,
+    options, perm_string, AuthMethod, HostKeyVerdict, KnownHosts, PtySize, RateGate, RemoteEntry,
+    Sftp, ShellCommand, ShellEvent, SshSession,
 };
 use serde::Serialize;
 use tauri::ipc::Channel;
@@ -26,6 +26,11 @@ struct Entry {
     /// （dropbear / OpenWrt 就是这种：SFTP 子系统不响应，scp 却一直在）。
     /// 文件面板走哪条路，和"终端能不能用"是两件事，别再拿它当连接失败的借口。
     files: Arc<AsyncMutex<Files>>,
+    /// 这台会话的总带宽闸门。多个传输并发时共用同一只令牌桶。
+    rate: Arc<RateGate>,
+    /// 文件面板是不是走 SFTP。放在 Entry 上而不是从 `files` 锁里读，
+    /// 免得一条目录传输持锁时把并发的单文件传输也一起挡住。
+    sftp: bool,
 }
 
 /// 文件面板的两种后端。
@@ -211,12 +216,15 @@ pub async fn ssh_connect(
     // OpenWrt 这类精简系统的 dropbear 没有 sftp-server，以前这里一失败，整条连接就跟着报错，
     // 用户看到的是"SSH 连不上"，其实终端早就通了、WinSCP 也是靠 SCP 传的文件。
     let session = Arc::new(session);
-    let files = match session.open_sftp().await {
-        Ok(sftp) => Files::Sftp(sftp),
-        Err(err) => Files::Scp {
-            session: session.clone(),
-            note: format!("{}（已改用 SCP 传输）", err),
-        },
+    let (files, sftp) = match session.open_sftp().await {
+        Ok(sftp) => (Files::Sftp(sftp), true),
+        Err(err) => (
+            Files::Scp {
+                session: session.clone(),
+                note: format!("{}（已改用 SCP 传输）", err),
+            },
+            false,
+        ),
     };
 
     reg.entries.lock().map_err(|_| "内部锁出错")?.insert(
@@ -225,6 +233,8 @@ pub async fn ssh_connect(
             session: Some(session),
             tx: cmd_tx,
             files: Arc::new(AsyncMutex::new(files)),
+            rate: Arc::new(RateGate::new(0)),
+            sftp,
         },
     );
 
@@ -328,6 +338,27 @@ fn files_of(reg: &Registry, id: u32) -> Result<Arc<AsyncMutex<Files>>, String> {
     let map = reg.entries.lock().map_err(|_| "内部锁出错")?;
     let entry = map.get(&id).ok_or("会话不存在")?;
     Ok(entry.files.clone())
+}
+
+fn session_of(reg: &Registry, id: u32) -> Result<Arc<SshSession>, String> {
+    let map = reg.entries.lock().map_err(|_| "内部锁出错")?;
+    let entry = map.get(&id).ok_or("会话不存在")?;
+    entry
+        .session
+        .clone()
+        .ok_or_else(|| "会话没有可复用的 SSH 连接".to_string())
+}
+
+fn rate_of(reg: &Registry, id: u32) -> Result<Arc<RateGate>, String> {
+    let map = reg.entries.lock().map_err(|_| "内部锁出错")?;
+    let entry = map.get(&id).ok_or("会话不存在")?;
+    Ok(entry.rate.clone())
+}
+
+fn is_sftp(reg: &Registry, id: u32) -> Result<bool, String> {
+    let map = reg.entries.lock().map_err(|_| "内部锁出错")?;
+    let entry = map.get(&id).ok_or("会话不存在")?;
+    Ok(entry.sftp)
 }
 
 /// 远端落地目录：登录后的 home，界面用它做初始路径。
@@ -461,8 +492,9 @@ pub async fn sftp_download(
     remote: String,
     local: String,
 ) -> Result<u64, String> {
-    let handle = files_of(&reg, id)?;
-    let guard = handle.lock().await;
+    let sftp_mode = is_sftp(&reg, id)?;
+    let rate = rate_of(&reg, id)?;
+
     let name = remote.rsplit('/').next().unwrap_or("file").to_string();
 
     let mut last_emit = 0u64;
@@ -482,9 +514,23 @@ pub async fn sftp_download(
         }
     };
     let local_path = PathBuf::from(&local);
-    match &*guard {
-        Files::Sftp(sftp) => sftp.download(&remote, &local_path, &mut cb).await,
-        Files::Scp { session, .. } => session.scp_download(&remote, &local_path, &mut cb).await,
+    if sftp_mode {
+        // 每条传输单开一条 SFTP 通道：同一 SSH 连接可以挂多条子系统通道，
+        // 这样并发下载不会互相等 files 锁，断线重连也不用为每条任务重建 SSH。
+        let session = session_of(&reg, id)?;
+        let sftp = session
+            .open_sftp()
+            .await
+            .map_err(|e| format!("开传输通道失败：{e}"))?;
+        sftp.download(&remote, &local_path, &mut cb, Some(&rate))
+            .await
+    } else {
+        let handle = files_of(&reg, id)?;
+        let guard = handle.lock().await;
+        match &*guard {
+            Files::Scp { session, .. } => session.scp_download(&remote, &local_path, &mut cb).await,
+            Files::Sftp(_) => unreachable!(),
+        }
     }
     .map_err(|e| e.to_string())
 }
@@ -497,8 +543,8 @@ pub async fn sftp_upload(
     local: String,
     remote: String,
 ) -> Result<u64, String> {
-    let handle = files_of(&reg, id)?;
-    let guard = handle.lock().await;
+    let sftp_mode = is_sftp(&reg, id)?;
+    let rate = rate_of(&reg, id)?;
     let name = local
         .rsplit(['\\', '/'])
         .next()
@@ -522,11 +568,32 @@ pub async fn sftp_upload(
         }
     };
     let local_path = PathBuf::from(&local);
-    match &*guard {
-        Files::Sftp(sftp) => sftp.upload(&local_path, &remote, &mut cb).await,
-        Files::Scp { session, .. } => session.scp_upload(&local_path, &remote, &mut cb).await,
+    if sftp_mode {
+        let session = session_of(&reg, id)?;
+        let sftp = session
+            .open_sftp()
+            .await
+            .map_err(|e| format!("开传输通道失败：{e}"))?;
+        sftp.upload(&local_path, &remote, &mut cb, Some(&rate))
+            .await
+    } else {
+        let handle = files_of(&reg, id)?;
+        let guard = handle.lock().await;
+        match &*guard {
+            Files::Scp { session, .. } => session.scp_upload(&local_path, &remote, &mut cb).await,
+            Files::Sftp(_) => unreachable!(),
+        }
     }
     .map_err(|e| e.to_string())
+}
+
+/// 设置这台会话的传输总带宽上限。0 = 不限速。
+/// 界面改设置时立刻下发，正在跑的传输下一块分片就会按新速率走。
+#[tauri::command]
+pub fn sftp_set_rate(reg: State<'_, Registry>, id: u32, bps: u64) {
+    if let Ok(rate) = rate_of(&reg, id) {
+        rate.set_rate(bps);
+    }
 }
 
 /// 取消当前会话正在跑的整目录传输：把开关拨到 true。
@@ -617,6 +684,7 @@ pub async fn sftp_upload_dir(
     cancel.store(false, Ordering::Relaxed);
     let handle = files_of(&reg, id)?;
     let guard = handle.lock().await;
+    let rate = rate_of(&reg, id)?;
 
     // 根目录可能已经存在（用户重传），建失败就按"已存在"处理，真正的错留到具体文件上报
     let _ = match &*guard {
@@ -660,7 +728,7 @@ pub async fn sftp_upload_dir(
             }
         };
         match &*guard {
-            Files::Sftp(sftp) => sftp.upload(path, &target, &mut cb).await,
+            Files::Sftp(sftp) => sftp.upload(path, &target, &mut cb, Some(&rate)).await,
             Files::Scp { session, .. } => session.scp_upload(path, &target, &mut cb).await,
         }
         .map_err(|e| e.to_string())?;
@@ -691,6 +759,7 @@ pub async fn sftp_download_dir(
 ) -> Result<u64, String> {
     let handle = files_of(&reg, id)?;
     let guard = handle.lock().await;
+    let rate = rate_of(&reg, id)?;
     let tree = remote_tree(&guard, &remote).await?;
     let total: u64 = tree.iter().filter(|e| !e.3).map(|e| e.2).sum();
     let root_name = remote
@@ -742,7 +811,7 @@ pub async fn sftp_download_dir(
             }
         };
         match &*guard {
-            Files::Sftp(sftp) => sftp.download(rpath, &target, &mut cb).await,
+            Files::Sftp(sftp) => sftp.download(rpath, &target, &mut cb, Some(&rate)).await,
             Files::Scp { session, .. } => session.scp_download(rpath, &target, &mut cb).await,
         }
         .map_err(|e| e.to_string())?;
@@ -793,7 +862,7 @@ pub async fn sftp_read_text(
     let tmp = edit_tmp(id, "read");
     let mut sink = |_d: u64, _t: u64| {};
     match &*guard {
-        Files::Sftp(sftp) => sftp.download(&path, &tmp, &mut sink).await,
+        Files::Sftp(sftp) => sftp.download(&path, &tmp, &mut sink, None).await,
         Files::Scp { session, .. } => session.scp_download(&path, &tmp, &mut sink).await,
     }
     .map_err(|e| e.to_string())?;
@@ -832,7 +901,7 @@ pub async fn sftp_write_text(
     std::fs::write(&tmp, text.as_bytes()).map_err(|e| format!("写临时文件失败：{e}"))?;
     let mut sink = |_d: u64, _t: u64| {};
     let res = match &*guard {
-        Files::Sftp(sftp) => sftp.upload(&tmp, &path, &mut sink).await,
+        Files::Sftp(sftp) => sftp.upload(&tmp, &path, &mut sink, None).await,
         Files::Scp { session, .. } => session.scp_upload(&tmp, &path, &mut sink).await,
     };
     let _ = std::fs::remove_file(&tmp);

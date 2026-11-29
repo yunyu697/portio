@@ -325,6 +325,7 @@
   .drawer-head .stop{margin-left:8px;height:calc(var(--ctl) - 6px);padding:0 8px;flex:none;
           border-radius:var(--r-6);border:1px solid var(--line-strong);background:var(--surface-3);
           color:var(--text-3);font-size:var(--fs-11);cursor:pointer}
+  .drawer-head .stop + .stop{margin-left:6px}
   .drawer-head .stop:hover{color:var(--text);border-color:var(--accent-line)}
   .drawer-head .stop[disabled]{opacity:.42;cursor:default}
   /* 拖入提示：整块盖一层，只显示不吃指针（拖拽本身由窗口事件驱动） */
@@ -1170,6 +1171,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
           <div class="drawer is-empty" id="drawer">
             <div class="drawer-head" id="drawer-head">
               <span>传输</span><span class="num">0</span>
+              <button class="stop" id="transfer-pause" type="button" disabled title="正在传的文件先走完，排队的不再开新的">暂停</button>
               <button class="stop" id="transfer-stop" type="button" title="当前文件传完就停，已完成的保留">取消剩余</button>
             </div>
             <div class="drawer-body"><div class="drawer-empty">空</div></div>
@@ -1417,6 +1419,26 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
             <button data-v="hide">隐藏</button>
           </div>
           <p class="hint">远端行上那串 <code>drwxr-xr-x</code>。嫌它挤就藏起来——那 68 像素会还给文件名，行高不动。本地行本来就没有这一列。</p>
+        </div>
+
+        <div class="field">
+          <label>传输 · 并发</label>
+          <div class="seg" id="seg-xfer-conc">
+            <button data-v="1">1 条</button>
+            <button data-v="2">2 条</button>
+            <button data-v="4">4 条</button>
+          </div>
+          <p class="hint">同时跑几条传输；整目录任务也占一个槽，内部仍逐个文件走。SFTP 每条任务单开通道，超过 1 条才真正并行。</p>
+        </div>
+        <div class="field">
+          <label>传输 · 限速</label>
+          <div class="seg" id="seg-xfer-rate">
+            <button data-v="0">不限</button>
+            <button data-v="1048576">1 MB/s</button>
+            <button data-v="5242880">5 MB/s</button>
+            <button data-v="10485760">10 MB/s</button>
+          </div>
+          <p class="hint">这台会话所有 SFTP 传输加起来的总带宽，不是每条各限一遍。SCP 降级路径不受此限。</p>
         </div>
 
         <div class="field">

@@ -14,7 +14,7 @@ use portio_core::HostId;
 pub use client::{options, PtySize, ShellCommand, ShellEvent, SshSession};
 pub use known_hosts::{HostKeyVerdict, KnownHostRecord, KnownHosts};
 pub use resume::{part_path, resume_offset};
-pub use sftp::{join, parent_of, perm_string, RemoteEntry, Sftp};
+pub use sftp::{join, parent_of, perm_string, RateGate, RemoteEntry, Sftp};
 
 /// 连接参数。
 #[derive(Debug, Clone)]

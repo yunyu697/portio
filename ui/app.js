@@ -614,6 +614,39 @@ function applyPerm(id) {
   }
   syncSegs();
 }
+// ---------- 传输：并发与总带宽 ----------
+// 并发是「同时跑几条任务」，目录任务也占一个槽；限速是这台会话所有 SFTP 传输加起来的总带宽，
+// 不是每条各自限一遍（不然 4 条 × 10 MB/s 就成了 40 MB/s）。
+const XFER_CONC_KEY = "portio.xferConcurrency";
+const XFER_CONC_MODES = [1, 2, 4];
+const XFER_CONC_FALLBACK = 4;
+const XFER_RATE_KEY = "portio.xferRate";
+const XFER_RATES = [0, 1048576, 5242880, 10485760];
+const XFER_RATE_NAME = { 0: "不限速", 1048576: "1 MB/s", 5242880: "5 MB/s", 10485760: "10 MB/s" };
+function readXferConcurrency() {
+  const n = Number(localStorage.getItem(XFER_CONC_KEY));
+  return XFER_CONC_MODES.includes(n) ? n : XFER_CONC_FALLBACK;
+}
+function readXferRate() {
+  const n = Number(localStorage.getItem(XFER_RATE_KEY));
+  return XFER_RATES.includes(n) ? n : 0;
+}
+// 调度池的并发上限；设置里一改就同步这个值
+let queueConcurrency = readXferConcurrency();
+function applyXferConcurrency(n) {
+  const want = XFER_CONC_MODES.includes(Number(n)) ? Number(n) : XFER_CONC_FALLBACK;
+  localStorage.setItem(XFER_CONC_KEY, String(want));
+  queueConcurrency = want;
+  syncSegs();
+  pumpQueue();
+}
+function applyXferRate(bps) {
+  const want = XFER_RATES.includes(Number(bps)) ? Number(bps) : 0;
+  localStorage.setItem(XFER_RATE_KEY, String(want));
+  // 正在连着的会话立刻改令牌桶；下一块分片就按新速率走，不用重连
+  if (sessionId !== null) call("sftp_set_rate", { id: sessionId, bps: want });
+  syncSegs();
+}
 // ---------- 启动时的终端格数 ----------
 // 有人一开机就要四个格（左边跑日志、右边盯着 top），有人永远只要一格。
 // 这一档跟「启动时」两行是同一类：**只决定打开应用那一刻**，改它不许当场把眼前摊成四格；
@@ -672,6 +705,8 @@ function syncSegs() {
   markSeg("seg-boot-side", readBoot(BOOT_SIDE_KEY));
   markSeg("seg-boot-files", readBoot(BOOT_FILES_KEY));
   markSeg("seg-perm", readPerm());
+  markSeg("seg-xfer-conc", String(readXferConcurrency()));
+  markSeg("seg-xfer-rate", String(readXferRate()));
   markSeg("seg-panes", readPanes());
   markSeg("seg-layout", readLayoutMode());
   markSeg("seg-defw", String(readDefWidth()));
@@ -827,6 +862,18 @@ document.getElementById("seg-perm").addEventListener("click", (e) => {
   // 这一档是立刻看得见效果的：藏起来那一下，文件名马上多出 68px，不用等下次打开
   applyPerm(btn.dataset.v);
   toast(btn.dataset.v === "hide" ? "文件面板：权限列已隐藏" : "文件面板：权限列已显示");
+});
+document.getElementById("seg-xfer-conc").addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  applyXferConcurrency(btn.dataset.v);
+  toast(`传输并发：${btn.dataset.v} 条`);
+});
+document.getElementById("seg-xfer-rate").addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  applyXferRate(btn.dataset.v);
+  toast(`传输限速：${XFER_RATE_NAME[Number(btn.dataset.v)] ?? "不限速"}（这台会话的 SFTP 总带宽）`);
 });
 document.getElementById("seg-panes").addEventListener("click", (e) => {
   const btn = e.target.closest("button");
@@ -4033,6 +4080,8 @@ async function refreshFilesMode() {
   }
   const st = await call("files_status", { id: sessionId });
   applyFilesMode(st);
+  // 连上之后把当前限速档下发给这台会话的令牌桶；之后在设置里改会立刻再下发一次
+  if (st) await call("sftp_set_rate", { id: sessionId, bps: readXferRate() });
   // 降级这件事只说一次：每个会话弹一次，不是每次刷新列表都弹。
   // 弹的那句要短——完整原因（含怎么装 sftp-server）挂在标签的 title 上，
   // 全塞进 toast 会铺满两行，把底下的状态条整个盖掉。
@@ -4056,17 +4105,87 @@ function syncTransferCount() {
 syncTransferCount();
 
 
-// 队列忙碌状态只影响那个「取消剩余」按钮：没在跑的时候点它不该有任何动作。
-function setQueueBusy(on) {
-  const btn = document.getElementById("transfer-stop");
-  if (btn) btn.disabled = !on;
+// 传输调度：一个池子按「并发」档同时跑几条，剩下的排队。
+// 以前是 for 循环一条接一条等，4 个 30 MB 的文件也在那儿一个一个挪；
+// SFTP 每条任务自己开一条通道，所以并发不必共用 files 锁。
+const xferQueue = [];
+let xferActive = 0;
+let xferPaused = false;
+
+function xferBusy() {
+  return xferQueue.length > 0 || xferActive > 0;
 }
 
+function syncQueueControls() {
+  const busy = xferBusy();
+  const stop = document.getElementById("transfer-stop");
+  const pause = document.getElementById("transfer-pause");
+  if (stop) stop.disabled = !busy;
+  if (pause) {
+    pause.disabled = !busy;
+    pause.textContent = xferPaused ? "继续" : "暂停";
+    pause.title = xferPaused ? "放开队列，继续跑剩下的" : "正在传的文件先走完，排队的不再开新的";
+  }
+}
+
+function pumpQueue() {
+  if (abortQueue || xferPaused) {
+    syncQueueControls();
+    return;
+  }
+  while (xferActive < queueConcurrency && xferQueue.length) {
+    const task = xferQueue.shift();
+    xferActive += 1;
+    Promise.resolve()
+      .then(() => task.run())
+      .then(
+        (v) => task.resolve(v),
+        (err) => {
+          console.error(err);
+          finishTransfer(task.name, task.dir, null);
+          task.resolve(0);
+        },
+      )
+      .finally(() => {
+        xferActive -= 1;
+        pumpQueue();
+      });
+  }
+  syncQueueControls();
+}
+
+function enqueueTask(task) {
+  const p = new Promise((resolve, reject) => {
+    task.resolve = resolve;
+    task.reject = reject;
+  });
+  transferRow(task.name, task.dir, task.retry);
+  xferQueue.push(task);
+  pumpQueue();
+  return p;
+}
+
+// 队列忙碌状态只影响抽屉头那两个按钮：没在跑的时候点它们不该有任何动作。
 function cancelQueue() {
   if (sessionId === null) return;
   abortQueue = true;
+  xferPaused = false;
+  const dropped = xferQueue.splice(0);
+  for (const task of dropped) {
+    markCanceled(task.name, task.dir);
+    task.resolve(0);
+  }
   call("sftp_cancel", { id: sessionId });
-  toast("取消剩余：当前这个文件传完就停，已完成的保留");
+  syncQueueControls();
+  toast("取消剩余：正在传的文件先走完，排队的不再开新的，已完成的保留");
+}
+
+function toggleQueuePause() {
+  if (!xferBusy()) return;
+  xferPaused = !xferPaused;
+  if (!xferPaused) pumpQueue();
+  syncQueueControls();
+  toast(xferPaused ? "已暂停：正在传的文件先走完，排队的不再开新的" : "继续传输");
 }
 
 function transferRow(name, dir, retry) {
@@ -4154,84 +4273,108 @@ function finishTransfer(name, dir, bytes, unit) {
 }
 
 // 一批文件往远端传：逐条排队、逐条更新。同名先问一句，别默默把远端那份盖了。
-async function uploadEntries(entries) {
+async function uploadEntries(entries, basePathArg) {
   if (sessionId === null) return toast("先连一台主机，才有远端目录可传");
   const list = entries.filter((e) => e && e.local && e.name);
   if (!list.length) return;
+  if (!hasBackend()) return toast("浏览器预览没有真实传输");
   const existing = new Set(viewItems.remote.map((it) => it.name));
   const clash = list.filter((e) => existing.has(e.name));
   if (clash.length && !window.confirm(`远端当前目录已有同名 ${clash.length} 项，覆盖？`)) return;
   abortQueue = false;
-  setQueueBusy(true);
-  let done = 0;
-  let stopped = false;
-  for (const e of list) {
-    if (abortQueue) { stopped = true; break; }
-    const target = posixJoin(remotePath, e.name);
-    transferRow(e.name, "up", () => uploadEntries([e]));
-    // 目录不再被挡：整棵建目录、逐个文件传，进度按字节聚合（事件名就是目录名）
-    let bytes;
-    if (e.isDir) {
-      const r = await invokeResult("sftp_upload_dir", { id: sessionId, local: e.local, remote: remotePath });
-      if (!r.ok) {
-        if (abortQueue) { markCanceled(e.name, "up"); stopped = true; break; }
-        toast(explainError("sftp_upload_dir", r.err));
-        finishTransfer(e.name, "up", null);
-        continue;
-      }
-      bytes = r.val;
-    } else {
-      bytes = await call("sftp_upload", { id: sessionId, local: e.local, remote: target });
-    }
-    if (bytes === null && !hasBackend()) { setQueueBusy(false); return; }
-    if (bytes === null && abortQueue) { markCanceled(e.name, "up"); stopped = true; break; }
-    finishTransfer(e.name, "up", bytes, e.isDir ? "files" : undefined);
-    if (typeof bytes === "number") done += 1;
-  }
-  setQueueBusy(false);
-  if (done) await loadRemote(remotePath);
-  if (stopped) toast(`已取消剩余：这次传完 ${done} 项`);
-  else if (done) toast(done > 1 ? `已上传 ${done} 项到 ${remotePath}` : `已上传 ${nameOf(list[0].name)} 到 ${remotePath}`);
+  // 暂停是全局队列的状态：用户没点「继续」之前，新加进来的任务也不该自己跑
+  // 目标目录在入队时就钉住
+  const basePath = basePathArg ?? remotePath;
+  const tasks = list.map((e) => {
+    const target = posixJoin(basePath, e.name);
+    return enqueueTask({
+      name: e.name,
+      dir: "up",
+      retry: () => uploadEntries([e], basePath),
+      run: async () => {
+        // 目录不再被挡：整棵建目录、逐个文件传，进度按字节聚合（事件名就是目录名）
+        let bytes;
+        if (e.isDir) {
+          const r = await invokeResult("sftp_upload_dir", { id: sessionId, local: e.local, remote: basePath });
+          if (!r.ok) {
+            if (abortQueue) {
+              markCanceled(e.name, "up");
+              return 0;
+            }
+            toast(explainError("sftp_upload_dir", r.err));
+            finishTransfer(e.name, "up", null);
+            return 0;
+          }
+          bytes = r.val;
+        } else {
+          bytes = await call("sftp_upload", { id: sessionId, local: e.local, remote: target });
+        }
+        if (bytes === null && abortQueue) {
+          markCanceled(e.name, "up");
+          return 0;
+        }
+        finishTransfer(e.name, "up", bytes, e.isDir ? "files" : undefined);
+        return typeof bytes === "number" ? 1 : 0;
+      },
+    });
+  });
+  const results = await Promise.all(tasks);
+  const done = results.filter((n) => n).length;
+  syncQueueControls();
+  if (done) await loadRemote(basePath);
+  if (abortQueue) toast(`已取消剩余：这次传完 ${done} 项`);
+  else if (done) toast(done > 1 ? `已上传 ${done} 项到 ${basePath}` : `已上传 ${nameOf(list[0].name)} 到 ${basePath}`);
 }
 
 // 一批文件往本地拉。本地已有同名就问一句，别把别人的文件冲掉。
-async function downloadEntries(items) {
+async function downloadEntries(items, basePathArg) {
   if (sessionId === null) return toast("先连一台主机");
   const list = items.filter((it) => it);
   if (!list.length) return;
+  if (!hasBackend()) return toast("浏览器预览没有真实传输");
   const existing = new Set(viewItems.local.map((it) => it.name));
   const clash = list.filter((it) => existing.has(it.name));
   if (clash.length && !window.confirm(`本地当前目录已有同名 ${clash.length} 项，覆盖？`)) return;
   abortQueue = false;
-  setQueueBusy(true);
-  let done = 0;
-  let stopped = false;
-  for (const it of list) {
-    if (abortQueue) { stopped = true; break; }
-    const target = winJoin(localPath, it.name);
-    transferRow(it.name, "down", () => downloadEntries([it]));
-    let bytes;
-    if (it.is_dir) {
-      const r = await invokeResult("sftp_download_dir", { id: sessionId, remote: it.path, local: localPath });
-      if (!r.ok) {
-        if (abortQueue) { markCanceled(it.name, "down"); stopped = true; break; }
-        toast(explainError("sftp_download_dir", r.err));
-        finishTransfer(it.name, "down", null);
-        continue;
-      }
-      bytes = r.val;
-    } else {
-      bytes = await call("sftp_download", { id: sessionId, remote: it.path, local: target });
-    }
-    if (bytes === null && !hasBackend()) { setQueueBusy(false); return; }
-    if (bytes === null && abortQueue) { markCanceled(it.name, "down"); stopped = true; break; }
-    finishTransfer(it.name, "down", bytes, it.is_dir ? "files" : undefined);
-    if (typeof bytes === "number") done += 1;
-  }
-  setQueueBusy(false);
-  if (done) await loadLocal(localPath);
-  if (stopped) toast(`已取消剩余：这次传完 ${done} 项`);
-  else if (done) toast(done > 1 ? `已下载 ${done} 项到 ${localPath}` : `已下载 ${nameOf(list[0].name)} 到 ${localPath}`);
+  const basePath = basePathArg ?? localPath;
+  const tasks = list.map((it) => {
+    const target = winJoin(basePath, it.name);
+    return enqueueTask({
+      name: it.name,
+      dir: "down",
+      retry: () => downloadEntries([it], basePath),
+      run: async () => {
+        let bytes;
+        if (it.is_dir) {
+          const r = await invokeResult("sftp_download_dir", { id: sessionId, remote: it.path, local: basePath });
+          if (!r.ok) {
+            if (abortQueue) {
+              markCanceled(it.name, "down");
+              return 0;
+            }
+            toast(explainError("sftp_download_dir", r.err));
+            finishTransfer(it.name, "down", null);
+            return 0;
+          }
+          bytes = r.val;
+        } else {
+          bytes = await call("sftp_download", { id: sessionId, remote: it.path, local: target });
+        }
+        if (bytes === null && abortQueue) {
+          markCanceled(it.name, "down");
+          return 0;
+        }
+        finishTransfer(it.name, "down", bytes, it.is_dir ? "files" : undefined);
+        return typeof bytes === "number" ? 1 : 0;
+      },
+    });
+  });
+  const results = await Promise.all(tasks);
+  const done = results.filter((n) => n).length;
+  syncQueueControls();
+  if (done) await loadLocal(basePath);
+  if (abortQueue) toast(`已取消剩余：这次传完 ${done} 项`);
+  else if (done) toast(done > 1 ? `已下载 ${done} 项到 ${basePath}` : `已下载 ${nameOf(list[0].name)} 到 ${basePath}`);
 }
 
 function downloadFile(item) {
@@ -4452,6 +4595,7 @@ document.getElementById("local-browse").addEventListener("click", async () => {
   if (picked) loadLocal(picked);
 });
 document.getElementById("transfer-stop").addEventListener("click", cancelQueue);
+document.getElementById("transfer-pause").addEventListener("click", toggleQueuePause);
 document.getElementById("remote-mkdir").addEventListener("click", () => newRemoteDir());
 document.getElementById("local-mkdir").addEventListener("click", () => newLocalDir());
 
@@ -4483,7 +4627,7 @@ for (const btn of document.querySelectorAll(".fp-head [data-sort]")) {
 paintHeads();
 renderCrumbs("remote", remotePath || "/");
 renderCrumbs("local", localPath || "");
-setQueueBusy(false);
+syncQueueControls();
 
 function openViewMenu(ev) {
   ev.preventDefault();
@@ -5048,6 +5192,71 @@ if (location.hash === "#files-test") {
     document.title = fails.length
       ? `FILES-SELFTEST-FAIL ${JSON.stringify(fails)} ${JSON.stringify(seen)}`
       : `FILES-SELFTEST-OK ${JSON.stringify(seen)}`;
+  })();
+}
+
+// 带 #queue-pool-test 核并发池：4 条同时开跑、暂停时一条都不新开、放开后补齐。
+// 不碰后端，只喂假任务，专盯调度这一层的槽位与暂停开关。
+if (location.hash === "#queue-pool-test") {
+  (async () => {
+    const fails = [];
+    const ok = (cond, msg) => { if (!cond) fails.push(msg); };
+    const seen = {};
+    const prevConc = queueConcurrency;
+    const before = { paused: xferPaused, abort: abortQueue };
+    const done = (name) => {
+      transferRows.get(`up:${name}`)?.remove();
+      transferRows.delete(`up:${name}`);
+      syncTransferCount();
+    };
+    try {
+      queueConcurrency = 4;
+      xferPaused = false;
+      abortQueue = false;
+      let active = 0;
+      let peak = 0;
+      const make = (i, ms) =>
+        enqueueTask({
+          name: `pool-${i}`,
+          dir: "up",
+          run: async () => {
+            active += 1;
+            peak = Math.max(peak, active);
+            await new Promise((r) => setTimeout(r, ms));
+            active -= 1;
+            return 1;
+          },
+        });
+      const first = await Promise.all([make(1, 80), make(2, 80), make(3, 80), make(4, 80), make(5, 30)]);
+      seen.peak = peak;
+      seen.first = first.reduce((a, b) => a + b, 0);
+      ok(peak === 4, `4 条并发应同时在跑：峰值 ${peak}`);
+      ok(seen.first === 5, `5 条任务都应完成：${seen.first}`);
+
+      queueConcurrency = 1;
+      xferPaused = true;
+      let started = 0;
+      const p1 = enqueueTask({ name: "pool-p1", dir: "up", run: async () => { started += 1; return 1; } });
+      const p2 = enqueueTask({ name: "pool-p2", dir: "up", run: async () => { started += 1; return 1; } });
+      await new Promise((r) => setTimeout(r, 20));
+      ok(started === 0, `暂停时不应新开任务：已开 ${started}`);
+      toggleQueuePause();
+      await Promise.all([p1, p2]);
+      seen.afterResume = started;
+      ok(started === 2, `放开后两条都应跑：${started}`);
+      ok(document.getElementById("transfer-pause").disabled === true, "队列空了暂停钮应禁用");
+      for (const n of ["pool-1", "pool-2", "pool-3", "pool-4", "pool-5", "pool-p1", "pool-p2"]) done(n);
+    } catch (err) {
+      fails.push(`核并发池时抛了异常：${err && err.message ? err.message : err}`);
+    } finally {
+      queueConcurrency = prevConc;
+      xferPaused = before.paused;
+      abortQueue = before.abort;
+      syncQueueControls();
+    }
+    document.title = fails.length
+      ? `QUEUE-POOL-FAIL ${JSON.stringify(fails)} ${JSON.stringify(seen)}`
+      : `QUEUE-POOL-OK ${JSON.stringify(seen)}`;
   })();
 }
 
