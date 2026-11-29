@@ -1,7 +1,9 @@
 // 拖出到资源管理器：WebView2 的 HTML5 drag 只带文本 / URL，带不出真实文件。
 // 桌面端改成在 Rust 侧起一次 OLE 拖源，让 Explorer 直接拿到本机文件路径。
 use std::path::PathBuf;
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 use std::sync::mpsc;
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 use std::time::Duration;
 
 const DRAG_ICON: &[u8] = include_bytes!("../icons/32x32.png");

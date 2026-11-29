@@ -10,7 +10,7 @@
 ### Fixed
 
 - 终端配色预设（Dracula / Solarized / Nord）此前被深浅主题的 `html[data-skin][data-theme]` 选择器压住，选中后只换了名字、终端九色没动；补上 `[data-skin]` 权重后预设真正生效，界面切深浅也不再带动。
-- Linux 构建补上 `rfd` 的 `async-std` 特性：`rfd` 关掉默认特性后，`ashpd` 到 `zbus` 的运行时特性一并丢失，CI 上 Linux 侧 `cargo clippy` 编译 `zbus` 报「Either async-io or tokio must be enabled」。
+- Linux 构建补上 `rfd` 的 `async-std` 特性：`rfd` 关掉默认特性后，`ashpd` 到 `zbus` 的运行时特性一并丢失，CI 上 Linux 侧 `cargo clippy` 编译 `zbus` 报「Either async-io or tokio must be enabled」；同时给拖出模块里只有 Windows / macOS 分支用到的 `mpsc` 与 `Duration` 加 `cfg`，避免 Linux `-D warnings` 报未使用导入。
 
 ### Added
 
