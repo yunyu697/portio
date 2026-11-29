@@ -5354,3 +5354,19 @@ A32 首跑红了一次（fmt 12 处未格式化）已 `cargo fmt` 修掉；A41 �
 - 四份资产已下载到仓库外目录，逐份复量字节与 SHA256；RC10 四条记录回填 `docs/artifacts.json`（85 条），A48 exit 0（盘上 4 份、Release 大小 85 条、包内版本串 1.1.2-RC10）。
 - 整跑 `scripts/rc.py --record`：49 项 → 31 通过 / 7 失败 / 11 未验（317.9s）；失败集中在既有令牌基线、HIG 改版前的自检口径与 A49 自指，已如实回填 `docs/rc-checklist.md` 首部与 §7。
 - Release：https://github.com/yunyu697/portio/releases/tag/v1.1.2-RC10
+
+## 2026-11-29 · v1.1.4-RC1 · P1「双向合并」
+
+**做了什么**：同步面板补第三种方向「双向合并」。只在一侧存在的文件/目录各走一边；两侧都有且修改时间差 >2 秒由较新侧覆盖；时间相近但大小不同标冲突，默认跳过，勾「冲突时本地优先」才按本地盖远端。计划行用 `↑`/`↓` 标动作，统计分开写上行/下行；执行按每项 action 走。后端 `build_both_sync_plan` + per-entry `action` + `uploaded/downloaded` 计数；单测覆盖单边新增、较新覆盖、平手冲突、类型冲突、目录创建与本地优先。`docs/ux-gap.md` 改为「双向合并已支持，守护上传仍无」。
+
+**验证**：`cargo test --workspace` 123 passed；clippy/fmt 干净；无头 `#sync-test` 返回 `SYNC-SELFTEST-OK`（`direction=both`、`↑2 · ↓1`）；10 张发布截图重出（1,552,697 B）；Windows CI 包 4,538,521 B（sha256 `c92f2463…`）静默覆盖安装，注册表/产品版本均 1.1.4-RC1，安装版内复跑 `#sync-test` 通过。
+
+**整跑**：49 项 → 39 通过 / 9 失败 / 1 未验，340.2s，退出码 1。失败仍是 A3/A4 既有令牌基线，以及 A12/A13/A14/A16 这批 HIG 改版前的自检口径；A37/A38/A40 是被它们带出来的真窗口同项。A47 清掉 target/debug 10 份 0 字节 rmeta 与邻近指纹后转绿；A49 自指，首部回填后复跑退 0。未验 A34：本机没装 7-Zip，拆不开 NSIS 包。
+
+**发包**：Release `v1.1.4-RC1`（预发布）四资产已上线并全部下到本地逐份复核：exe 4,538,521 B（`c92f2463…`）、dmg 13,167,074 B（`23061f67…`）、deb 8,315,156 B（`ec3dc091…`）、AppImage 86,141,432 B（`f0f11ff5…`）。四条记录回填 `docs/artifacts.json`（93 条），A48 exit 0。
+
+**CI**：Release `46281212810` 四 job 全 success；质量 CI 首跑 `46281198997` 因 CHANGELOG 缺 `## [Unreleased]` 失败，补回后 `46282189336` success。
+
+**仍未做**：守护上传（本地保存后自动上传/变更监听）；双向执行未在真实 SFTP 上跑完整链路；包未签名，macOS/Linux 未真机安装。
+
+**Release**：https://github.com/yunyu697/portio/releases/tag/v1.1.4-RC1
