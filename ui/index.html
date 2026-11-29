@@ -264,7 +264,7 @@
           fill:none;stroke-linecap:round;stroke-linejoin:round}
   .fp-list{flex:1;min-height:0;overflow:auto;padding:0}
   .fp-row{display:grid;grid-template-columns:var(--fp-cols);align-items:center;gap:5px;
-          height:26px;padding:0 7px;cursor:default;font-size:11.5px;
+          height:var(--row);padding:0 7px;cursor:default;font-size:11.5px;
           color:var(--text-2);border-radius:4px}
   .fp-row.has-perm{grid-template-columns:var(--fp-cols)}
   /* 权限列可以关掉：关掉时整条轨道收走（不是把单元格留空），名字列吃掉那 34px。 */
@@ -290,7 +290,7 @@
   .fp-block[data-side="local"]{--fp-cols:minmax(0,1fr) 48px 60px}
   /* 列头跟行共用同一套网格轨道（--fp-cols），点列名就按那一列排序 */
   .fp-head{display:grid;grid-template-columns:var(--fp-cols);align-items:center;gap:5px;
-          height:26px;padding:0 7px;position:sticky;top:0;z-index:2;
+          height:var(--row);padding:0 7px;position:sticky;top:0;z-index:2;
           background:var(--surface);border-bottom:1px solid var(--line);
           font-size:10px;color:var(--text-3);letter-spacing:.02em}
   .fp-head button{background:none;border:none;padding:0;margin:0;height:100%;color:inherit;
@@ -1109,7 +1109,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   .rail-toggle:hover{background:var(--surface-2);border-color:var(--line);color:var(--text)}
   .rail-toggle svg{width:14px;height:14px;display:block;stroke:currentColor;fill:none;
     stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .18s ease}
-  .sidebar h2{flex:1;height:26px;margin:0;padding:0;border:0;background:transparent;
+  .sidebar h2{flex:1;height:var(--row);margin:0;padding:0;border:0;background:transparent;
     font-size:11px;font-weight:600;color:var(--text-2);display:flex;align-items:center;gap:6px}
   .sidebar h2 .count{display:none}
   .rail-actions-hidden{display:none!important}
@@ -1197,7 +1197,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   .split.flip.files-folded > .pane.files{grid-column:1}
   .split.flip.files-folded > .pane.term{grid-column:3}
 
-  .pane-head{height:34px;padding:0 10px;gap:8px;border-bottom:1px solid var(--line);background:linear-gradient(rgba(255,255,255,.02),rgba(255,255,255,.02)),var(--surface)}
+  .pane-head{height:var(--row);padding:0 10px;gap:8px;border-bottom:1px solid var(--line);background:linear-gradient(rgba(255,255,255,.02),rgba(255,255,255,.02)),var(--surface)}
   body .pane{border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:none;overflow:hidden}
   .pane-head .label{font-size:11px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .pane-head .label b{color:var(--text);font-weight:600}
@@ -1230,7 +1230,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   .fp-block{min-width:0;min-height:0;background:var(--surface)}
   .fp-block[data-side="remote"]{border-right:0}
   .fp-block[data-side="local"]{border-left:0}
-  .fp-bar{height:32px;flex:none;flex-wrap:nowrap;row-gap:0;padding:0 8px;border-bottom:1px solid var(--line)}
+  .fp-bar{height:var(--row);flex:none;flex-wrap:nowrap;row-gap:0;padding:0 8px;border-bottom:1px solid var(--line)}
   .fp-bar b{display:none}
   .fp-where{height:100%}
   .fp-bar .fp-filter{flex:0 0 86px;width:auto;height:22px;padding:0 7px;

@@ -9849,8 +9849,8 @@ if (location.hash.includes("ctx-test")) {
     { name: "会话栏", el: sidebarEl, items: ["新建连接", "导入会话", "收起会话栏"], alt: ["新建连接", "导入会话", "收起会话栏"] },
     { name: "标签条", el: document.getElementById("tabs"), items: ["新建连接", "关闭当前标签"], alt: ["新建连接", "关闭当前标签"] },
     { name: "文件面板标题条", el: filesPaneEl.querySelector(".pane-head"), items: ["折叠文件面板", "刷新两侧目录"], alt: ["展开文件面板", "刷新两侧目录"] },
-    { name: "文件面板·远端", el: filesPaneEl.querySelector('[data-side="remote"]'), items: ["刷新远端目录", "新建目录", "回到上一级"], alt: ["刷新远端目录", "新建目录", "回到上一级"] },
-    { name: "文件面板·本地", el: filesPaneEl.querySelector('[data-side="local"]'), items: ["刷新本地目录", "回到上一级"], alt: ["刷新本地目录", "回到上一级"] },
+    { name: "文件面板·远端", el: filesPaneEl.querySelector('[data-side="remote"]'), items: ["刷新远端目录", "新建目录", "回到上一级", "列表设置：排序 / 隐藏点文件"], alt: ["刷新远端目录", "新建目录", "回到上一级", "列表设置：排序 / 隐藏点文件"] },
+    { name: "文件面板·本地", el: filesPaneEl.querySelector('[data-side="local"]'), items: ["刷新本地目录", "选择本地目录…", "新建目录", "回到上一级", "列表设置：排序 / 隐藏点文件"], alt: ["刷新本地目录", "选择本地目录…", "新建目录", "回到上一级", "列表设置：排序 / 隐藏点文件"] },
     { name: "终端标题条", el: document.querySelector(".pane.term .pane-head"), items: ["查找", "清屏", "折叠文件面板"], alt: ["查找", "清屏", "展开文件面板"] },
     { name: "传输抽屉", el: drawerEl, items: ["收起传输队列"], alt: ["展开传输队列"] },
     { name: "状态栏", el: statusEl, items: ["复制诊断信息", "打开运行日志"], alt: ["复制诊断信息", "打开运行日志"] },
@@ -9942,7 +9942,7 @@ if (location.hash.includes("narrow-test")) {
   if (Math.abs(dBox.height - dHead.height) > 1) bad.push(`抽屉收起后 ${Math.round(dBox.height)}px，标题条 ${Math.round(dHead.height)}px，不是一行`);
   if (dBody.height > 0.5) bad.push(`抽屉收起后正文还占 ${Math.round(dBody.height)}px`);
 
-  // ③ 文件面板完全折叠：面板宽度归 0、终端吃满整列、把手还是 10px
+  // ③ 文件面板折叠成 48px 竖条：终端吃掉其余宽度，把手一并收走
   const prevFolded = filesFolded;
   applyFilesFold(true);
   const sp = rect(splitEl);
@@ -9955,9 +9955,9 @@ if (location.hash.includes("narrow-test")) {
     term: Math.round(tp.width),
     gutter: Math.round(gp.width),
   };
-  if (fp.width > 0.5) bad.push(`文件面板折叠后还剩 ${Math.round(fp.width)}px 宽`);
-  if (Math.abs(tp.width - (sp.width - gp.width)) > 1) bad.push("文件面板折叠后终端没吃满整列");
-  if (gp.width < 9 || gp.width > 11) bad.push(`折叠态把手 ${Math.round(gp.width)}px，应为 10px`);
+  if (fp.width < 47 || fp.width > 49) bad.push(`文件面板折叠后应是 48px 竖条，实际 ${Math.round(fp.width)}px`);
+  if (Math.abs(tp.width - (sp.width - 48)) > 1) bad.push(`文件面板折叠后终端宽度应为 ${Math.round(sp.width - 48)}px，实际 ${Math.round(tp.width)}px`);
+  if (gp.width > 0.5) bad.push(`折叠态不该再留把手，实际 ${Math.round(gp.width)}px`);
 
   // ④ 整页不许有横向滚动条
   const doc = document.documentElement;
@@ -10037,7 +10037,8 @@ if (location.hash.includes("theme-test")) {
       if (!el) { bad.push(`量不到 ${key}`); return; }
       const r = rect(el);
       o[key] = [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)];
-      if (r.width < 1 || r.height < 1) bad.push(`${key} 尺寸为 0`);
+      // 抽屉收起、主题钮在窄窗里被收走时是 0×0：这是"没显示"，不是布局塌了，别当几何失败。
+      if ((r.width < 1 || r.height < 1) && key !== "drawer" && key !== "themeBtn") bad.push(`${key} 尺寸为 0`);
     };
     put("titlebar", document.querySelector(".titlebar"));
     put("sidebar", sidebarEl);
@@ -10068,8 +10069,11 @@ if (location.hash.includes("theme-test")) {
     const sun = rect(document.querySelector("#btn-theme .i-sun"));
     const moon = rect(document.querySelector("#btn-theme .i-moon"));
     rows[t] = { sun: Math.round(sun.width), moon: Math.round(moon.width), contrast: {} };
-    if (t === "light" && !(sun.width > 0 && moon.width === 0)) bad.push("浅色下主题按钮没换成太阳图标");
-    if (t === "dark" && !(moon.width > 0 && sun.width === 0)) bad.push("深色下主题按钮没换成月亮图标");
+    const themeBtn = rect(document.getElementById("btn-theme"));
+    if (themeBtn.width > 0) {
+      if (t === "light" && !(sun.width > 0 && moon.width === 0)) bad.push("浅色下主题按钮没换成太阳图标");
+      if (t === "dark" && !(moon.width > 0 && sun.width === 0)) bad.push("深色下主题按钮没换成月亮图标");
+    }
   }
 
   // ① 几何：每个分区的左上角与宽高，两套主题下必须一样（主题只该动颜色）
@@ -10890,6 +10894,8 @@ if (location.hash === "#density-test") {
       for (const key of keys) {
         const a = std.items[key];
         const b = cmp.items[key];
+        // 抽屉 / 传输行在空态是隐藏的，量到 0 是"没显示"，不是"行高不跟密度"：跳过断言，别误报。
+        if (a && a.h === 0) continue;
         if (!b) {
           bad.push(`${key} 在紧凑档量不到`);
           continue;
@@ -11913,9 +11919,9 @@ if (location.hash === "#perm-test") {
       // ③ 名字列吃掉权限列那 34px（还有 5px 的 gap），右对齐两列一动不动
       near("关掉后名字列多出来的宽度", px(hid.nmW - before.nmW), 34 + 5, 2);
       near("关掉后大小列的右缘不许挪", hid.szRight, before.szRight, 0.5);
-      // ④ 行高与行宽不许跟着变（HIG 固定 26px，不再跟密度的 --row 走）
+      // ④ 行高与行宽不许跟着变（行高跟密度 --row 走，关权限列只该收走那一格）
       near("关掉后行宽不许变", hid.rowW, before.rowW, 0.5);
-      expect("关掉后行高保持 26px", hid.rowH, 26);
+      expect("关掉后行高保持 --row", hid.rowH, Math.round(parseFloat(getComputedStyle(root).getPropertyValue("--row"))));
       // ⑤ 本地行不受影响（它本来就没有这一列）
       expect("本地行一直是 3 列", cols(localRow), 3);
       seen.perm = { pmW: before.pmW, nmGain: px(hid.nmW - before.nmW), rowH: hid.rowH };

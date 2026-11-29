@@ -113,7 +113,7 @@ html[data-skin="fluent"][data-theme="light"]{
 html[data-skin="hig"][data-theme="dark"]{
   --bg:#1b1b1d; --surface:#242428; --rail:#202024;
   --surface-2:#2c2c31; --surface-3:#35353b;
-  --line:#313136; --line-soft:rgba(255,255,255,.055); --line-strong:#404046;
+  --line:#37373d; --line-soft:rgba(255,255,255,.055); --line-strong:#404046;
   --text:#ececef; --text-2:#a3a3ab; --text-3:#75757e;
   --term-bg:#242428; --term-fg:#ececef; --term-selection:#3a3a40;
   --ansi-black:#2c2c31; --ansi-red:#d9736c; --ansi-green:#2fb39a; --ansi-yellow:#d8a35a;
