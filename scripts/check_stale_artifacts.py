@@ -14,6 +14,9 @@
 2. **假新鲜**：那个 0 字节产物对应的指纹目录（同名 `<包>-<hash>`，hash 与产物文件名里那段一致）
    里还留着 `invoked.timestamp`——那就是「产物是空的、可 cargo 记着它编完了」。这一条判红并给出
    `cargo clean -p <包>`。指纹没了的那份不判红（cargo 会重编），但也会点名：垃圾该清。
+   例外：**同一个 crate 另有完好的 `.rlib` 或非空 `.rmeta`** 时，这份 0 字节 `.rmeta` 只是
+   `cargo check` 的检查态占位（rustc 实测会给工作区 crate 留这种空壳，可真编译走的是另一格），
+   不算假绿、只记 NOTE；整格一份可用产物都没有，才按假绿判红。
 3. **上一轮遗留的 rustc**：还挂着超过 `--rustc-age`（默认 1 小时）的 rustc 进程。单个 crate 编一小时
    在这台机器上只可能是被打断后没退干净的孤儿，它死死占着提交额度——上一轮就是这么崩的。
 
@@ -45,6 +48,8 @@ EXIT_NOTHING = 4
 ZERO_KINDS = (".rmeta", ".rlib", ".o")
 # deps 里库产物的命名：lib<crate_with_underscores>-<16 位 hash>.<ext>
 LIB_ARTIFACT = re.compile(r"^lib(?P<crate>[A-Za-z0-9_]+)-(?P<hash>[0-9a-f]{16})(?P<ext>\.rmeta|\.rlib|\.o)$")
+# deps 里可执行产物的命名（bin / 集成测试）：<目标名>-<16 位 hash>.exe
+BIN_ARTIFACT = re.compile(r"^(?P<crate>[A-Za-z0-9_]+)-(?P<hash>[0-9a-f]{16})\.exe$")
 # 指纹目录名：<包名>-<同一段 hash>
 FINGERPRINT_MARK = "invoked.timestamp"
 STALE_RUSTC_SECONDS = 3600
@@ -70,6 +75,17 @@ class Zero:
 def parse_lib(path: Path) -> tuple[str, str] | None:
     """从 `libportio_ssh-35cc6d31580c4d0f.rmeta` 里拆出（crate, hash）；不是这种命名就 None。"""
     m = LIB_ARTIFACT.match(path.name)
+    if not m:
+        return None
+    return m.group("crate"), m.group("hash")
+
+
+def parse_bin(path: Path) -> tuple[str, str] | None:
+    """从 `session-a78c179ad8d612be.exe` 里拆出（目标名, hash）；不是这种命名就 None。
+
+    集成测试 / bin 目标的真产物是 exe，跟它同名的 .rmeta 才是检查态的。
+    """
+    m = BIN_ARTIFACT.match(path.name)
     if not m:
         return None
     return m.group("crate"), m.group("hash")
@@ -110,6 +126,30 @@ def fresh_fingerprint(profile_dir: Path, zero: Zero) -> Path | None:
         if (d / FINGERPRINT_MARK).exists():
             return d
     return None
+
+
+def healthy_crates(deps: Path) -> set[str]:
+    """有完好产物的 crate 名：非空的 `.rmeta` / `.rlib`，或同名可执行文件（集成测试目标）都算。
+
+    `cargo check` / `cargo clippy` 会给工作区成员留 0 字节的 `.rmeta` 占位（同一 crate 另有真产物），
+    集成测试目标更是「检查态写空 rmeta、真构建出的是 `<名字>-<hash>.exe`」。这种空壳不挡编译；
+    只有该 crate 名下一份非空产物都没有时，空壳才是真问题。
+    """
+    healthy: set[str] = set()
+    if not deps.is_dir():
+        return healthy
+    for p in deps.iterdir():
+        if not p.is_file() or p.suffix not in (".rmeta", ".rlib", ".exe"):
+            continue
+        try:
+            if not p.stat().st_size:
+                continue
+        except OSError:
+            continue
+        parsed = parse_lib(p) or parse_bin(p)
+        if parsed:
+            healthy.add(parsed[0])
+    return healthy
 
 
 def rustc_processes() -> list[tuple[int, float]] | None:
@@ -174,10 +214,16 @@ def scan(target_dir: Path, profile: str = DEFAULT_PROFILE, rustc_age: float = ST
 
     zeroes = zero_artifacts(deps)
     stats["zero"] = len(zeroes)
+    healthy = healthy_crates(deps)
     fresh: list[tuple[Zero, Path]] = []
     for z in zeroes:
         d = fresh_fingerprint(profile_dir, z)
-        if d:
+        if d and z.path.suffix == ".rmeta" and z.crate in healthy:
+            notes.append(
+                f"{profile}/deps/{z.path.name} 是 0 字节，但 {z.crate} 另有完好产物——"
+                "这是 cargo check 的检查态占位，不算假绿"
+            )
+        elif d:
             fresh.append((z, d))
             findings.append(
                 f"{profile}/deps/{z.path.name} 是 0 字节，可 {profile}/.fingerprint/{d.name} 还记着它编完了"
@@ -255,7 +301,7 @@ def main(argv: list[str]) -> int:
     extra = f"，0 字节产物 {s['zero']} 份" if s["zero"] else ""
     tail = (f"；还挂着的 rustc {s.get('rustc', 0)} 个，没有一个超过 {args.rustc_age / 60:.0f} 分钟"
             if s.get("rustc") else "；没有还挂着的 rustc")
-    print(f"OK {head}，没有一个空壳产物或假新鲜指纹{extra}{tail}")
+    print(f"OK {head}，没有假新鲜的可用产物{extra}{tail}")
     return EXIT_OK
 
 

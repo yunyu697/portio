@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """一条命令跑完 Portio 的自动化回归项，逐项打印 PASS / FAIL / 未验。
 
-对应 docs/rc-checklist.md §1 的 A1–A51。以前这些步骤散在日志里，每轮都要手打一遍命令，
+对应 docs/rc-checklist.md §1 的 A1–A52。以前这些步骤散在日志里，每轮都要手打一遍命令，
 容易漏项也难对照；这里固定成一个入口，输出可以原样贴进清单的「回归记录」表。
 
 用法：
@@ -3150,6 +3150,7 @@ def main(argv: list[str]) -> int:
         ("A34", "包里那份就是核的那份（拆开安装包、拿里面的 portio-app.exe 跟构建产物逐字节对，只放过打包器写的标记）", True),
         ("A50", "装完之后真能起来（只认已安装的那份：安装目录在、注册表版本是当前这一版、真拉起等窗口、守住首帧、用完收干净；没装就按未验走）", True),
         ("A51", "快捷方式指向按版本命名的图标（只认装完那份：注册表版本、本版 ico 在且非空、桌面/开始菜单已有快捷方式的 IconLocation 指向它、Target 仍是当前 exe；没有快捷方式按未验走）", True),
+        ("A52", "macOS 图标按 Apple 网格重出（check_mac_icon.py：icns 七档齐 16–1024、每档主体按 824/1024 居中、超椭圆四角透出、四边留透明安全边、长度字段自洽）", True),
         ("A48", "交出去的那份就是核的那份（docs/artifacts.json 里这一版那几条：记录自洽、盘上那份字节与 sha256 对得上、包体内版本串是这一版、记录里那个 tag 也真指在写着这一版的提交上、Release 上挂着的大小一字不差）", True),
         ("A35", "回归脚本自己那批单测（scripts/test_*.py 全跑，口径跟 CI 的 discover 一致；一条都没跑到也算红）", True),
         ("A36", "窗口起来了，界面也真画出来了（走 WebView2 调试口进真 webview：加载完没、版本串是不是这一版、app.js 跑完没、终端对象在不在、DOM 有没有肉）", True),
@@ -3323,6 +3324,9 @@ def main(argv: list[str]) -> int:
         elif code == "A51":
             # 装出来的快捷方式得指向本版专属图标，别再指回 exe 的 ,0
             status, detail = a51_shortcut_icon()
+        elif code == "A52":
+            # macOS 图标得是 1024 画布 824 居中的超椭圆主体，不是铺满画布的画稿（纯 Python，不开浏览器）
+            status, detail = a_script("check_mac_icon.py", "macOS 图标网格")
         elif code == "A48":
             # 交出去的那份有没有记下来、还对不对得上：记录 + 盘上字节/sha256 + 包体内版本串
             status, detail = a_script("check_artifact_manifest.py", "交付物溯源", skip_exit=4)

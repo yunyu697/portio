@@ -5,6 +5,28 @@
 
 ## [Unreleased]
 
+## [1.2.3-RC1] - 2026-11-30
+
+### Changed
+
+- macOS 应用图标按 Apple 网格重出：`crates/app/icons/icon.icns` 换成 1024 画布、824 主体居中、四周各留 100px 透明安全边，主体形状改为超椭圆（n=4.6 连续曲率圆角），不再是把画稿铺满整张画布。档位补齐 16/32/64/128/256/512/1024 七档，Dock、访达列表、关于窗口不再去缩放别档。画稿本身一字未改，只按超椭圆裁形状；Windows 的 `icon.ico` 与安装器按版本命名的那套（1.2.1-RC1）不动，Linux 仍按桌面环境惯例用铺满的画稿。
+
+### Fixed
+
+- 本地文件栏的目录回包加了序号：只有最后一次导航的结果才回写，启动时恢复上次本地路径的慢请求晚到也不会把用户刚点进去的目录盖回去。此前在真窗口里能复现「面包屑跳回主目录」，`#files-test` 的真窗口复跑因此变红（A37）。
+- A47 产物体检收窄判据：同一个 crate 另有完好 `.rlib` / 非空 `.rmeta` / 同名 `.exe`（集成测试目标）时，`cargo check`、`cargo clippy` 留下的 0 字节 `.rmeta` 只记 NOTE、不再按假绿判红；该 crate 名下一份非空产物都没有、或 0 字节的是 `.rlib` / `.o`，才照旧判红。此前这台机器上每跑一次 clippy，`session` / `target` 两个集成测试目标就会留下这种检查态占位（真产物是 1.0 MiB 的 exe），A47 于是在每轮开跑前都红。
+
+### Added
+
+- 新增门禁 A52「macOS 图标按 Apple 网格重出」，脚本 `scripts/check_mac_icon.py`：自己按 824/1024 量每档主体尺寸与居中，核四角透明、四边留白、顶边中点不虚、icns 长度字段自洽；不读生成脚本的常量，改网格就当场红。重出工具 `scripts/make_mac_icon.py`（需 Pillow）同时写出母版 `crates/app/icons/icon-macos-1024.png` 便于目检。
+- `docs/design-spec.md` 新增 §11a「应用图标（macOS / Windows）」，验收清单加第 17 条，写明 macOS 网格、超椭圆与七档口径。
+
+### 验证方式
+
+- `python scripts\check_mac_icon.py` → `OK`（7 档齐，主体 824/1024 居中，四角透出、四边留白）；对旧 `icon.icns` 反向跑一遍须红（缺三档、主体 1024 满幅顶到画布边）。
+- `python scripts\rc.py A52` 单独复跑；整跑时 A52 与 A31/A45/A46 一起收口，十张发布截图与清单同步到 1.2.3-RC1。
+- macOS 侧本机无真机，安装后 Dock 观感仍未实测（`icon.icns` 只由 CI 的 dmg 携带）。
+
 ## [1.2.2-RC1] - 2026-11-30
 
 ### Changed

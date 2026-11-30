@@ -154,6 +154,58 @@ class FreshTest(unittest.TestCase):
             self.assertEqual(res["stats"]["fingerprints"], 1)
 
 
+    def test_check_mode_placeholder_next_to_healthy_artifact_is_a_note(self):
+        """同一个 crate 另有完好产物时，0 字节 rmeta 只是 cargo check 的占位，不判红。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_tree(
+                Path(tmp),
+                artifacts=[(f"libportio_ssh-{HASH}.rmeta", 0),
+                           (f"libportio_ssh-{OTHER}.rmeta", 4096)],
+                fingerprints=[("portio-ssh-" + HASH, [csa.FINGERPRINT_MARK])],
+            )
+            res = csa.scan(root, "debug", rustc_procs=[])
+            self.assertEqual(res["findings"], [])
+            self.assertEqual(len(res["notes"]), 1)
+            self.assertIn("检查态占位", res["notes"][0])
+            self.assertEqual(res["stats"]["fresh"], 0)
+
+    def test_test_target_exe_counts_as_healthy(self):
+        """集成测试目标：检查态写 0 字节 rmeta，真产物是同名 .exe——那份在，就不算假绿。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_tree(
+                Path(tmp),
+                artifacts=[(f"libsession-{HASH}.rmeta", 0),
+                           (f"session-{OTHER}.exe", 1070080)],
+                fingerprints=[("portio-core-" + HASH, [csa.FINGERPRINT_MARK])],
+            )
+            res = csa.scan(root, "debug", rustc_procs=[])
+            self.assertEqual(res["findings"], [])
+            self.assertIn("检查态占位", res["notes"][0])
+
+    def test_zero_artifact_without_any_sibling_is_red(self):
+        """crate 名下一份非空产物都没有，空壳就是真问题。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_tree(
+                Path(tmp),
+                artifacts=[(f"libsession-{HASH}.rmeta", 0)],
+                fingerprints=[("portio-core-" + HASH, [csa.FINGERPRINT_MARK])],
+            )
+            res = csa.scan(root, "debug", rustc_procs=[])
+            self.assertEqual(len(res["findings"]), 1)
+
+    def test_zero_rlib_is_red_even_with_healthy_sibling(self):
+        """rlib 是链接真要读的产物，空了就是空的，不能拿同 crate 的 rmeta 抵。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_tree(
+                Path(tmp),
+                artifacts=[(f"libalpha-{HASH}.rlib", 0),
+                           (f"libalpha-{OTHER}.rmeta", 4096)],
+                fingerprints=[("alpha-" + HASH, [csa.FINGERPRINT_MARK])],
+            )
+            res = csa.scan(root, "debug", rustc_procs=[])
+            self.assertEqual(len(res["findings"]), 1)
+
+
 class RustcTest(unittest.TestCase):
     def test_old_rustc_is_red(self):
         with tempfile.TemporaryDirectory() as tmp:

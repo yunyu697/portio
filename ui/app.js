@@ -5667,6 +5667,9 @@ const crumbsEl = { remote: document.getElementById("remote-crumbs"), local: docu
 let abortQueue = false;
 let remotePath = null;
 let localPath = null;
+// 本地栏每次导航领一个号；回包时号已过期就丢掉——启动时恢复上次路径的慢请求
+// 会把用户刚点进去的目录盖回去（实测 A37 的 files-test 就栽在这上面）。
+let localLoadSeq = 0;
 const transferRows = new Map();
 const transferRetry = new Map();
 // 降级说明（这台主机为什么走 SCP）：列目录失败时把它原样贴进块里，
@@ -7034,7 +7037,9 @@ async function loadRemote(path) {
 }
 
 async function loadLocal(path) {
+  const seq = ++localLoadSeq;
   const res = await call("local_list", { path: path ?? null });
+  if (seq !== localLoadSeq) return false;
   if (!res) {
     if (hasBackend()) localListEl.innerHTML = '<span class="hint">列目录失败，原因见右下角提示。</span>';
     return false;
