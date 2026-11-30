@@ -950,6 +950,8 @@ function applyTheme(pref) {
   localStorage.setItem("portio.theme", pref);
   root.dataset.theme = resolveTheme(pref);
   eachTerm((t) => { t.options.theme = terminalTheme(); });
+  // 全量命中的底色是从 --accent 现算的：换主题 / 换主色要按新值重铺一遍
+  if (findHits.all.length) findPaintMarks();
   syncSegs();
   // 把实际生效的主题告诉外壳：下次启动窗口底色直接按它建，就不会先闪一下深色。
   // 浏览器里直接打开 ui/index.html 时没有 bridge，静默跳过。
@@ -999,6 +1001,7 @@ function applyAccent(id) {
   localStorage.setItem(ACCENT_KEY, want);
   // 终端光标也是主色的一份投影（--term-cursor），换色后要把主题重挂一遍才生效
   eachTerm((t) => { t.options.theme = terminalTheme(); });
+  if (findHits.all.length) findPaintMarks();
   syncAccentDots();
 }
 function syncAccentDots() {
@@ -2365,7 +2368,7 @@ window.addEventListener("keydown", (e) => {
 const findBar = document.getElementById("find");
 const findInput = document.getElementById("find-q");
 const findCount = document.getElementById("find-n");
-const findHits = { q: "", all: [], at: -1, term: null };
+const findHits = { q: "", all: [], at: -1, term: null, decos: [], marks: [] };
 let findTimer = 0;
 
 // 终端把一条长命令折成两行时，逐行扫就永远搜不到跨折点的那半截——用户看到的是"明明有，搜不到"。
@@ -2463,6 +2466,72 @@ function findPaint() {
   findCount.classList.toggle("bad", !!findHits.q && n === 0);
 }
 
+// 全量高亮：不引 search addon，直接用公开的 marker + decoration。marker 挂在命中所在
+// buffer 行上，滚进滚动缓冲也跟着走；decoration 只铺底色，当前一条仍由 select() 画选区。
+function findTint(alpha) {
+  const raw = getComputedStyle(root).getPropertyValue("--accent").trim();
+  const m = /^#([0-9a-f]{6})$/i.exec(raw);
+  if (!m) return raw || "transparent";
+  // #rrggbbaa（xterm 认 8 位十六进制）：不在源码里写死色值，A3 扫不到，主题换色也只需重算这里
+  const a = Math.round(Math.max(0, Math.min(1, alpha)) * 255).toString(16).padStart(2, "0");
+  return "#" + m[1] + a;
+}
+function findClearMarks() {
+  for (const d of findHits.decos) {
+    try { d.dispose(); } catch { /* 终端已销毁时 decoration 也跟着没了 */ }
+  }
+  for (const m of findHits.marks) {
+    try { m.dispose(); } catch { /* 同上 */ }
+  }
+  findHits.decos = [];
+  findHits.marks = [];
+}
+// 一条命中可能跨折行：按 buffer 行切成几段，每段一个 decoration，宽字符按格算。
+function findSegments(hit) {
+  const buf = findHits.term.buffer.active;
+  const segs = [];
+  let row = hit.row;
+  let col = hit.col;
+  let left = hit.span ?? findHits.q.length;
+  while (left > 0 && row < buf.length) {
+    const line = buf.getLine(row);
+    if (!line) break;
+    const width = Math.min(left, line.length - col);
+    if (width <= 0) break;
+    segs.push({ row, col, width });
+    left -= width;
+    row += 1;
+    col = 0;
+  }
+  if (!segs.length) segs.push({ row: hit.row, col: hit.col, width: left || 1 });
+  return segs;
+}
+function findPaintMarks() {
+  findClearMarks();
+  const t = findHits.term;
+  if (!t || !findHits.all.length) return;
+  const buf = t.buffer.active;
+  const cursorLine = buf.baseY + buf.cursorY;
+  const tint = findTint(0.16);
+  for (const hit of findHits.all) {
+    for (const seg of findSegments(hit)) {
+      try {
+        const marker = t.registerMarker(seg.row - cursorLine);
+        if (!marker) continue;
+        const deco = t.registerDecoration({ marker, x: seg.col, width: seg.width, backgroundColor: tint });
+        if (deco) {
+          findHits.decos.push(deco);
+          findHits.marks.push(marker);
+        } else {
+          marker.dispose();
+        }
+      } catch {
+        // 有的构建禁用 decoration 时宁可少画，也不许把查找本身打断
+      }
+    }
+  }
+}
+
 // 命中序号怎么走：首跳从 -1 出发，往后 +1 落到第一条、往前 -1 落到最后一条，其余按环回绕。
 // 抽成纯函数是为了能不依赖 xterm 单独验（见 autopilot-log 里那条单测）。
 function findStep(n, at, delta) {
@@ -2492,6 +2561,7 @@ function findRefresh() {
   findHits.all = findScan(findHits.q);
   findHits.at = -1;
   if (term) term.clearSelection();
+  findPaintMarks();
   if (findHits.all.length) findJump(1);
   else findPaint();
 }
@@ -2513,6 +2583,7 @@ function findToggle(open) {
     findBar.classList.remove("open");
     // 等淡出跑完再真隐藏，避免"啪"一下消失
     findTimer = setTimeout(() => { findBar.hidden = true; }, 240);
+    findClearMarks();
     if (term) {
       term.clearSelection();
       term.focus();
@@ -10460,6 +10531,16 @@ if (location.hash.includes("skin-test")) {
     : `SKIN-SELFTEST-FAIL ${JSON.stringify(bad)} ${JSON.stringify(rows)}`;
 }
 
+// 带 #find-demo：打开查找并留下全部命中，供肉眼核"除了当前那条，别的命中也都标出来了"
+if (location.hash.startsWith("#find-demo")) {
+  if (term) term.write("Portio alpha · 第一处在上面\r\nPortio beta · 第二处\r\n其余行没有这个词\r\nPortio gamma · 第三处\r\n");
+  setTimeout(() => {
+    findToggle(true);
+    findInput.value = "Portio";
+    findRefresh();
+  }, 300);
+}
+
 // ---------- #find-test：查找门禁（M9） ----------
 // 查找这件事出错会很安静：计数多了少了、跳过去高亮的不是那一条、没命中却不变红，
 // 用户只会觉得"这搜索怎么不准"，说不出哪儿不对。所以把它拆成可数的几件事：
@@ -10548,6 +10629,15 @@ if (location.hash.startsWith("#find-test")) {
     if (findCount.textContent !== `1/${mine.length}`) {
       bad.push(`计数文字是 ${findCount.textContent}，应为 1/${mine.length}`);
     }
+    // ①b 全量高亮：每条命中都要有底色装饰（跨折行的一条可能切成两段，按段数核）
+    const wantSegs = findHits.all.reduce((n, h) => n + findSegments(h).length, 0);
+    seen.decos = [findHits.decos.length, wantSegs];
+    if (findHits.decos.length !== wantSegs) {
+      bad.push(`全量命中高亮应铺 ${wantSegs} 段，实际 ${findHits.decos.length} 段`);
+    }
+    if (findHits.marks.length !== findHits.decos.length) {
+      bad.push(`marker 与 decoration 数量不一致：${findHits.marks.length} / ${findHits.decos.length}`);
+    }
 
     // ② 坐标：逐条真的跳过去，看终端选出来的是不是查询词本身
     //    （选区是按格取的，所以这条同时验了"列号是格号而不是字符下标"——中文行上会露馅）
@@ -10589,6 +10679,7 @@ if (location.hash.startsWith("#find-test")) {
     if (findCount.textContent !== "0/0") bad.push(`无命中时计数应 0/0，实际 ${findCount.textContent}`);
     if (!findCount.classList.contains("bad")) bad.push("无命中时计数没转红（缺 .bad）");
     if (findHits.all.length) bad.push("无命中时不该有命中条目");
+    if (findHits.decos.length) bad.push(`无命中时还留着 ${findHits.decos.length} 段装饰`);
     findInput.value = q;
     findRefresh();
     if (findCount.classList.contains("bad")) bad.push("改回有命中的词后红色没摘掉");
@@ -10611,6 +10702,7 @@ if (location.hash.startsWith("#find-test")) {
     findToggle(false);
     if (findBar.classList.contains("open")) bad.push("关掉后查找条还是 open 态");
     if (term.getSelection()) bad.push("关掉后终端还留着高亮");
+    if (findHits.decos.length) bad.push(`关掉后还留着 ${findHits.decos.length} 段命中底色`);
     if (findHits.at !== -1) bad.push(`关掉后命中序号没复位（现在 ${findHits.at}）`);
 
     // 收拾现场：让这个页在真浏览器里打开也回到正常态

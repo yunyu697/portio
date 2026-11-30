@@ -5,6 +5,18 @@
 
 ## [Unreleased]
 
+## [1.2.0-RC1] - 2026-11-30
+
+### Added
+
+- 终端查找全量高亮：所有命中都铺一层 16% 主色底（用 xterm 公开的 marker + decoration，不引 search addon），滚进滚动缓冲仍跟着行，跨折行按行切段。当前一条仍由选区指出（选区在最上层），`Enter` / `Shift+Enter` 只在序号上走。关查找、清空查询或换格时装饰一起收掉；换主题 / 强调色按新主色重铺。
+- `#find-test` 增加装饰断言：铺的段数等于命中按折行切出的段数、marker 与 decoration 数量一致、无命中与关闭后都为 0。
+
+### 验证方式
+
+- `python scripts/rc.py A2 A3 A4`：语法与令牌门禁通过（8 位十六进制在运行时拼，不写死色值）。
+- `python scripts/rc.py A37`：`#find-test` 在真窗口里跑过，含新增的全量高亮断言。
+
 ## [1.1.10-RC1] - 2026-11-30
 
 ### Added
