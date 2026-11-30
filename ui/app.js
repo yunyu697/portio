@@ -3469,14 +3469,96 @@ function setActiveCell(tab, cell) {
 function canSplit(tab) {
   return tab.cells.length < 4;
 }
+// 格间把手把鼠标位置翻成百分比（规范 #30a：夹在 25%–75%，双击回 50/50）。
+// 纯函数，便于自检直接喂数字；size 为 0（还没量出尺寸）时回 50，不写 NaN 进模板。
+function paneRatioPct(pos, start, size) {
+  if (!(size > 0)) return 50;
+  const pct = ((pos - start) / size) * 100;
+  return Math.round(Math.max(25, Math.min(75, pct)) * 10) / 10;
+}
+function setPaneRatio(tab, axis, pct) {
+  const key = axis === "v" ? "col" : "row";
+  tab.paneRatio[key] = Math.round(Math.max(25, Math.min(75, pct)) * 10) / 10;
+  tab.grid.style.setProperty(axis === "v" ? "--pane-col" : "--pane-row", `${tab.paneRatio[key]}%`);
+}
 function applyGrid(tab) {
   const g = tab.gridTemplate;
-  tab.grid.style.gridTemplateColumns = `repeat(${g.cols}, minmax(0, 1fr))`;
-  tab.grid.style.gridTemplateRows = `repeat(${g.rows}, minmax(0, 1fr))`;
+  const ratio = tab.paneRatio || { col: 50, row: 50 };
+  tab.grid.style.setProperty("--pane-col", `${ratio.col}%`);
+  tab.grid.style.setProperty("--pane-row", `${ratio.row}%`);
+  tab.grid.style.gridTemplateColumns = g.cols === 2 ? `var(--pane-col) 1fr` : "1fr";
+  tab.grid.style.gridTemplateRows = g.rows === 2 ? `var(--pane-row) 1fr` : "1fr";
   const n = tab.cells.length;
   tab.grid.classList.toggle("multi", n > 1);
   // 三格时第一格纵向占满左列，否则 2×2 网格里会空出一个洞
   tab.grid.classList.toggle("tri", n === 3);
+  tab.grid.classList.toggle("cols2", g.cols === 2);
+  tab.grid.classList.toggle("rows2", g.rows === 2);
+}
+// 格间把手：按下锁住这一根，拖动只改当前标签的比例，松手再统一 fit。
+// 不落盘：规范写明「比例只属于当前标签」，重开应用回等分。
+function bindPaneHandle(tab, axis) {
+  const h = tab.grid.querySelector(`.pane-handle.${axis}`);
+  if (!h) return;
+  let raf = 0;
+  const refit = () => {
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      fitQuietly();
+    });
+  };
+  const move = (ev) => {
+    const r = tab.grid.getBoundingClientRect();
+    const pct = axis === "v"
+      ? paneRatioPct(ev.clientX, r.left, r.width)
+      : paneRatioPct(ev.clientY, r.top, r.height);
+    setPaneRatio(tab, axis, pct);
+    refit();
+  };
+  h.addEventListener("pointerdown", (ev) => {
+    if (ev.button !== 0) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    h.classList.add("dragging");
+    tab.grid.classList.add("pane-drag");
+    try {
+      h.setPointerCapture(ev.pointerId);
+    } catch {
+      // 合成事件没有活动指针时拿不到 capture，拖动逻辑仍靠下面的 move / up 兜住
+    }
+    const done = () => {
+      h.classList.remove("dragging");
+      tab.grid.classList.remove("pane-drag");
+      h.removeEventListener("pointermove", move);
+      h.removeEventListener("pointerup", done);
+      h.removeEventListener("pointercancel", done);
+      fitQuietly();
+    };
+    h.addEventListener("pointermove", move);
+    h.addEventListener("pointerup", done);
+    h.addEventListener("pointercancel", done);
+  });
+  h.addEventListener("dblclick", (ev) => {
+    ev.preventDefault();
+    setPaneRatio(tab, axis, 50);
+    fitQuietly();
+  });
+  // 键盘也能走：方向键每次 2%，回车 / 空格回等分（与双击同一口径）
+  h.addEventListener("keydown", (ev) => {
+    const cur = tab.paneRatio[axis === "v" ? "col" : "row"];
+    const less = axis === "v" ? ev.key === "ArrowLeft" : ev.key === "ArrowUp";
+    const more = axis === "v" ? ev.key === "ArrowRight" : ev.key === "ArrowDown";
+    if (less || more) {
+      ev.preventDefault();
+      setPaneRatio(tab, axis, cur + (more ? 2 : -2));
+      fitQuietly();
+    } else if (ev.key === "Enter" || ev.key === " ") {
+      ev.preventDefault();
+      setPaneRatio(tab, axis, 50);
+      fitQuietly();
+    }
+  });
 }
 function splitTab(tab, dir) {
   if (!canSplit(tab)) return toast("最多四格；要更多终端就开新标签");
@@ -3580,6 +3662,16 @@ function createTab(title, sid = null) {
   stage.dataset.id = String(id);
   const grid = document.createElement("div");
   grid.className = "panes-grid";
+  // 两根把手常驻在网格里，显示与否交给 .cols2 / .rows2（绝对定位，不占格子）
+  for (const axis of ["v", "h"]) {
+    const h = document.createElement("div");
+    h.className = `pane-handle ${axis}`;
+    h.tabIndex = 0;
+    h.setAttribute("role", "separator");
+    h.setAttribute("aria-orientation", axis === "v" ? "vertical" : "horizontal");
+    h.title = axis === "v" ? "拖动调整左右两格宽度，双击回等分" : "拖动调整上下两格高度，双击回等分";
+    grid.appendChild(h);
+  }
   stage.appendChild(grid);
   termHost.insertBefore(stage, findBar ?? null);
   const tab = {
@@ -3588,10 +3680,13 @@ function createTab(title, sid = null) {
     stage,
     grid,
     gridTemplate: { cols: 1, rows: 1 },
+    paneRatio: { col: 50, row: 50 },
     cells: [],
     cell: null,
     spec: null, // 怎么连的（分屏时要用同一套参数再建一条通道）
   };
+  bindPaneHandle(tab, "v");
+  bindPaneHandle(tab, "h");
   tabs.push(tab);
   tab.cell = makeCell(tab, sid);
   applyGrid(tab);
@@ -4125,6 +4220,68 @@ if (location.hash === "#split-test") {
   ok(t.cells.length === 1 && t.gridTemplate.cols === 1 && t.gridTemplate.rows === 1, "两格关一格应回单屏");
   ok(!t.grid.classList.contains("multi"), "单格时不该有焦点描边类");
   document.title = fails.length ? "ERR: " + fails.join(" / ") : "SELFTEST-OK";
+}
+
+// 带 #pane-split-test 核格间把手：单格不出现、两格按轴出现、拖动夹取、双击回等分、三格横向只盖右列
+if (location.hash === "#pane-split-test") {
+  (async () => {
+  const fails = [];
+  const ok = (cond, msg) => { if (!cond) fails.push(msg); };
+  const seen = {};
+  let t = null;
+  try {
+    // ① 纯判据：25%–75% 夹取，量不出尺寸时回 50
+    ok(paneRatioPct(-40, 0, 800) === 25, `左拖越界应夹到 25：${paneRatioPct(-40, 0, 800)}`);
+    ok(paneRatioPct(900, 0, 800) === 75, `右拖越界应夹到 75：${paneRatioPct(900, 0, 800)}`);
+    ok(paneRatioPct(520, 0, 800) === 65, `拖动中点应算出 65：${paneRatioPct(520, 0, 800)}`);
+    ok(paneRatioPct(520, 0, 0) === 50, "尺寸为 0 时应回 50，不写 NaN");
+
+    t = createLocalTab("pane-split");
+    const grid = t.grid;
+    const vh = grid.querySelector(".pane-handle.v");
+    const hh = grid.querySelector(".pane-handle.h");
+    ok(vh && hh, "两根把手应常驻在网格里");
+    ok(!grid.classList.contains("cols2") && !grid.classList.contains("rows2"), "单格时两个方向都不该有把手");
+    ok(getComputedStyle(vh).display === "none", `单格时纵向把手要隐藏：${getComputedStyle(vh).display}`);
+
+    // ② 竖分：只出现纵向把手；拖到 65% 只改这一标签的比例
+    splitTab(t, "v");
+    ok(t.cells.length === 2, `竖分后应两格：${t.cells.length}`);
+    ok(getComputedStyle(vh).display !== "none", "两格并排时纵向把手要出现");
+    ok(getComputedStyle(hh).display === "none", "两格并排时横向把手要隐藏");
+    const r = grid.getBoundingClientRect();
+    vh.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 7, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }));
+    vh.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, button: 0, pointerId: 7, clientX: r.left + r.width * 0.65, clientY: r.top + r.height / 2 }));
+    vh.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 7, clientX: r.left + r.width * 0.65, clientY: r.top + r.height / 2 }));
+    ok(t.paneRatio.col === 65, `拖动后比例应是 65：${t.paneRatio.col}`);
+    ok(grid.style.getPropertyValue("--pane-col") === "65%", `栅格变量要跟着写：${grid.style.getPropertyValue("--pane-col")}`);
+    vh.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    ok(t.paneRatio.col === 50, `双击应回 50/50：${t.paneRatio.col}`);
+    // 键盘：→ 每次 2%，回车回等分（把手可 tab 到）
+    vh.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    ok(t.paneRatio.col === 52, `键盘右移一次应到 52：${t.paneRatio.col}`);
+    vh.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    ok(t.paneRatio.col === 50, `键盘回车应回 50：${t.paneRatio.col}`);
+    seen.col = t.paneRatio.col;
+
+    // ③ 补满四格：两根把手都出现；三格时横向把手只盖右列
+    splitTab(t, "h");
+    ok(t.cells.length === 4, `再分应四格：${t.cells.length}`);
+    ok(grid.classList.contains("cols2") && grid.classList.contains("rows2"), "四格时两个方向都该有把手");
+    ok(getComputedStyle(hh).display !== "none", "四格时横向把手要出现");
+    closeCell(t, t.cell);
+    ok(t.cells.length === 3 && grid.classList.contains("tri"), "四格关一格应成三格");
+    ok(getComputedStyle(hh).left !== "0px", "三格时横向把手要从左列边界起，不能盖到左边那格");
+    seen.tri = getComputedStyle(hh).left;
+  } catch (err) {
+    fails.push(`核格间把手时抛异常：${err && err.message ? err.message : err}`);
+  } finally {
+    // splitTab 的收尾 fit / 横幅写在下一帧才跑；这之前就 dispose 会往死掉的终端写，等两帧再收场
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    if (t) closeTab(t.id);
+  }
+  document.title = fails.length ? "ERR: " + fails.join(" / ") : `PANE-SPLIT-SELFTEST-OK ${JSON.stringify(seen)}`;
+  })();
 }
 
 // 带 #panes-test 核一遍「开局格数」：只作用于第一个标签、改设置不动眼前、认不出的值回单屏
