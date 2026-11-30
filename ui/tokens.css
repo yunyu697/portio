@@ -337,3 +337,67 @@ html[data-skin][data-term="nord"]{
   --gw-8:8px;
   --gw-9:9px;
 }
+
+/* ================= 面板 v3：折叠占 0 / 悬停浮层 / pin 占位 =================
+   数值来自 docs/design/panels-v3/tokens.json（唯一源），改这里要同步那份令牌，
+   否则 docs/design/panels-v3/audit.py 的对表口径会和实现悄悄分叉。
+   组件只引 --panel-*，不按 skin 写裸值。 */
+html{
+  --panel-rail:56px;        /* 折叠态一列图标的宽度 */
+  --panel-rail-tile:38px;   /* 图标命中块 */
+  --panel-icon:18px;
+  --panel-w-sess:264px;     /* 会话面板宽 */
+  --panel-w-files:340px;    /* 文件面板宽 */
+  --panel-radius:var(--r-12);
+  --panel-pin:28px;         /* pin 命中区 */
+  --panel-gutter:12px;      /* 终端卡片外边距 / 组件间距 */
+  --panel-pad:12px;
+  --panel-hotzone:8px;      /* 贴边热区 */
+  --panel-hover-delay:120ms;
+  --panel-hide-delay:200ms;
+  --panel-open:240ms;
+  --panel-close:180ms;
+  --panel-ease:cubic-bezier(.2,.9,.1,1);
+  --panel-shadow:var(--shadow-3);
+}
+/* HIG 就是默认那套，上面已经写好；这两条只覆盖差异项 */
+html[data-skin="fluent"]{
+  --panel-rail:48px; --panel-rail-tile:36px; --panel-icon:16px;
+  --panel-radius:8px; --panel-gutter:8px;
+  --panel-open:150ms; --panel-close:120ms;
+  --panel-ease:cubic-bezier(0,0,0,1);
+}
+html[data-skin="m3"]{
+  /* Material 3：胶囊/大圆角、更大的图标块、更慢的缓动 */
+  --r-1:4px; --r-2:8px; --r-3:12px;
+  --r-4:4px; --r-6:8px; --r-8:12px; --r-12:16px;
+  --ctl:32px; --ctl-2:36px; --ctl-3:40px;
+  --ui:"HarmonyOS Sans SC","Roboto","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  --panel-rail:80px; --panel-rail-tile:56px; --panel-icon:24px;
+  --panel-radius:16px; --panel-pin:32px; --panel-pad:16px;
+  --panel-open:250ms; --panel-close:200ms;
+  --panel-ease:cubic-bezier(.2,0,0,1);
+}
+html[data-skin="m3"][data-theme="dark"]{
+  --bg:#0e1312; --rail:#141a19; --surface:#191f1e;
+  --surface-2:#1f2524; --surface-3:#262c2b;
+  --line:#394340; --line-soft:rgba(255,255,255,.06); --line-strong:#4a5551;
+  --text:#e2e6e4; --text-2:#b3bcb9; --text-3:#8b9693;
+  --term-bg:#0b100f; --term-fg:#e2e6e4; --term-selection:#33403c;
+  --overlay:rgba(0,0,0,.60);
+  --shadow-1:0 4px 10px rgba(0,0,0,.30);
+  --shadow-2:0 10px 20px rgba(0,0,0,.36);
+  --shadow-3:0 12px 24px rgba(0,0,0,.40);
+}
+html[data-skin="m3"][data-theme="light"]{
+  --bg:#f6faf8; --rail:#eef3f1; --surface:#ffffff;
+  --surface-2:#f2f7f5; --surface-3:#e8efec;
+  --line:#cfd8d4; --line-soft:rgba(0,0,0,.06); --line-strong:#b8c3be;
+  --text:#161d1b; --text-2:#46524e; --text-3:#67736f;
+  --term-bg:#ffffff; --term-fg:#161d1b; --term-selection:#cfe8e3;
+  --accent:#12897a;
+  --overlay:rgba(0,0,0,.32);
+  --shadow-1:0 2px 6px rgba(0,0,0,.08);
+  --shadow-2:0 6px 14px rgba(0,0,0,.10);
+  --shadow-3:0 12px 24px rgba(0,0,0,.14);
+}

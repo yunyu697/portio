@@ -1125,8 +1125,6 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
     transition:grid-template-columns .18s ease}
   body.dragging .main{transition:none}
   @media (prefers-reduced-motion:reduce){body .main{transition:none}}
-  body .main.collapsed{grid-template-columns:56px 0 minmax(0,1fr)}
-  body .main.collapsed > .sidebar{display:flex;width:var(--gw-56);padding:var(--gsp-8) var(--gsp-9);overflow:hidden}
   body .main.collapsed #gutter-v{display:none}
 
   .sidebar{display:flex;flex-direction:column;min-width:0;min-height:0;
@@ -1223,13 +1221,9 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   body.stage-term .tools .ghost,
   body.stage-files .tools .ghost{width:var(--gw-28);padding:0;justify-content:center}
   .split.mode-files > .pane.files{grid-column:3}
-  .split.files-folded{grid-template-columns:minmax(0,1fr) 0 48px}
-  .split.files-folded > .pane.files{display:flex;width:var(--gw-48);min-width:var(--gw-48);padding:0}
-  .split.files-folded > .pane.files > :not(.pane-dock){display:none!important}
-  .split.files-folded > #gutter-split{display:none}
-  .split.flip.files-folded{grid-template-columns:48px 0 minmax(0,1fr)}
-  .split.flip.files-folded > .pane.files{grid-column:1}
-  .split.flip.files-folded > .pane.term{grid-column:3}
+  .split.files-folded{grid-template-columns:minmax(0,1fr) var(--files-dock,0px)}
+  .split.files-folded > .pane.files{display:flex}
+  .split.flip.files-folded{grid-template-columns:var(--files-dock,0px) minmax(0,1fr)}
 
   .pane-head{height:var(--row);padding:0 var(--gsp-10);gap:var(--gsp-8);border-bottom:1px solid var(--line);background:linear-gradient(var(--sheen-02),var(--sheen-02)),var(--surface)}
   body .pane{border:1px solid var(--line);border-radius:var(--r-12);background:var(--surface);box-shadow:none;overflow:hidden}
@@ -1248,14 +1242,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   .pane.term{background:var(--term-bg)}
   .term-foot{height:var(--gh-26);flex:none;display:flex;align-items:center;gap:var(--gsp-14);padding:0 var(--gsp-12);
     border-top:1px solid var(--line);background:var(--surface);font-size:var(--gfs-10);color:var(--text-3)}
-  .pane-dock{display:none;width:100%;height:100%;flex-direction:column;align-items:center;justify-content:flex-start;
-    gap:var(--gsp-8);padding:var(--gsp-12) 0;border:0;background:transparent;color:var(--text-2);cursor:pointer}
-  .pane-dock svg{width:var(--gw-14);height:var(--gh-14);flex:none;stroke:currentColor;fill:none;stroke-width:1.8;
-    stroke-linecap:round;stroke-linejoin:round}
-  .pane-dock .lbl{writing-mode:vertical-rl;font-size:var(--fs-11);letter-spacing:.14em}
-  .pane-dock .chev{margin-top:auto;opacity:.7}
-  .pane-dock:hover{background:var(--surface-2);color:var(--text)}
-  .split.files-folded .pane-dock{display:flex}
+  .pane-dock{display:none!important}
 
   .pane.files{container-type:inline-size;overflow:hidden}
   #files-path{display:none}
@@ -1305,6 +1292,116 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
     stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 
   /* 路径栏按设计稿固定 34px 一行：路径 + 过滤 + 计数，没有动作按钮。 */
+
+  /* ================= 面板 v3（设计稿：docs/design/panels-v3） =================
+     折叠 = 占 0px，只剩 8px 热区；悬停 = 浮层（终端不重排）；pin = 占列（终端让位）。
+     三个状态由 data-sess-open / data-sess-pinned（以及 files 的同名属性）表达，
+     下面这条规则组必须留在样式表最后：旧方案（48px 坞 / 56px 栏）的规则还躺在前面，
+     靠源码顺序把它们压掉，不靠删（删了怕漏掉别的引用）。 */
+  .main,body .main,body .main.collapsed{
+    grid-template-columns:var(--panel-rail) var(--sess-dock,0px) minmax(0,1fr);
+    /* 行必须吃到整高：行留 auto 时面板一出现行就按内容收缩，终端只剩半屏 */
+    grid-template-rows:minmax(0,1fr);
+    position:relative}
+  body .main:not([data-sess-pinned="true"]) > #gutter-v{display:none}
+  .main[data-sess-pinned="true"]{--sess-dock:var(--panel-w-sess)}
+  .main > .sidebar{grid-column:2}
+  .main > .stage{grid-column:3}
+  /* 三块必须同一行：任何一块被自动排到第二行，终端就会被压成半屏 */
+  .main > .rail,.main > .sidebar,.main > .stage{grid-row:1}
+
+  .rail{grid-column:1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0;
+        background:var(--rail);border-right:1px solid var(--line);z-index:4;overflow:hidden;min-height:0}
+  .rail-new{width:var(--panel-rail-tile);height:var(--panel-rail-tile);flex:none;
+        border-radius:calc(var(--panel-rail-tile)/2.9);display:grid;place-items:center;
+        border:0;background:var(--accent);color:var(--on-accent);cursor:pointer}
+  .rail-new svg{width:var(--panel-icon);height:var(--panel-icon);stroke:currentColor;fill:none;
+        stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .rail-sep2{width:calc(var(--panel-rail-tile) - 12px);height:1px;background:var(--line);margin:4px 0 6px;flex:none}
+  .rail-tiles{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;
+        min-height:0;overflow:hidden}
+  .rail-tile{position:relative;width:var(--panel-rail-tile);height:var(--panel-rail-tile);flex:none;
+        border:0;border-radius:calc(var(--panel-rail-tile)/2.8);background:transparent;color:var(--text-2);
+        display:grid;place-items:center;cursor:pointer}
+  .rail-tile:hover{background:var(--surface-2);color:var(--text)}
+  .rail-tile[aria-current="true"]{background:var(--surface-2);color:var(--text)}
+  .rail-tile[aria-current="true"]::before{content:"";position:absolute;left:-4px;top:50%;
+        transform:translateY(-50%);width:3px;height:18px;border-radius:999px;background:var(--accent)}
+  .rail-tile svg{width:var(--panel-icon);height:var(--panel-icon);stroke:currentColor;fill:none;
+        stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+  .rail-tile .dot{position:absolute;right:5px;bottom:5px;width:6px;height:6px;border-radius:50%;
+        background:var(--text-3);box-shadow:0 0 0 2px var(--rail)}
+  .rail-tile[data-tone="ok"] .dot{background:var(--accent)}
+
+  /* 会话面板：默认是浮层（左缘贴 rail），pin 之后才在栅格里占一列 */
+  .sidebar{grid-column:2;position:absolute;left:var(--panel-rail);
+        /* 浮层从终端卡片顶边起：盖住工具栏那排按钮比不盖更难看 */
+        top:calc(var(--gsp-10) + 36px + var(--gsp-8));bottom:0;
+        width:var(--sess-w,var(--panel-w-sess));
+        display:flex;flex-direction:column;background:var(--rail);border-right:1px solid var(--line);
+        border-left:1px solid var(--line);border-radius:0 var(--panel-radius) var(--panel-radius) 0;
+        padding:var(--gsp-10) var(--gsp-10) var(--gsp-8);overflow-y:auto;overflow-x:hidden;
+        box-shadow:var(--panel-shadow);z-index:7;
+        transform:translateX(-104%);opacity:0;pointer-events:none;
+        transition:transform var(--panel-close) var(--panel-ease),opacity var(--panel-close) var(--panel-ease)}
+  .main[data-sess-open="true"] > .sidebar{transform:none;opacity:1;pointer-events:auto;
+        transition:transform var(--panel-open) var(--panel-ease),opacity var(--panel-open) var(--panel-ease)}
+  body .main[data-sess-pinned="true"] > .sidebar{position:static;display:flex;
+        width:var(--sess-w,var(--panel-w-sess));
+        transform:none;opacity:1;pointer-events:auto;box-shadow:none;border-radius:0;border-left:0}
+  /* 折叠态栏体不再画：栏杆交给 .rail，避免"折叠了还占 56px"的老问题 */
+  body .main.collapsed > .sidebar{box-shadow:var(--panel-shadow)}
+
+  .pin-btn{width:var(--panel-pin);height:var(--panel-pin);flex:none;margin-left:auto;display:grid;place-items:center;
+        border:0;border-radius:calc(var(--panel-pin)/4);background:transparent;color:var(--text-3);cursor:pointer}
+  .pin-btn svg{width:calc(var(--panel-pin) * .55);height:calc(var(--panel-pin) * .55);
+        stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+  .pin-btn:hover{background:color-mix(in srgb,var(--text) 8%,transparent);color:var(--text)}
+  .pin-btn[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+  .pin-btn[hidden]{display:none!important}
+
+  /* 文件面板：折叠 = 0 占位；右缘热区悬停才滑出 */
+  .split{grid-template-columns:minmax(0,1fr) var(--files-dock,0px);overflow:visible;position:relative}
+  body .split:not([data-files-pinned="true"]) > #gutter-split{display:none}
+  .split[data-files-pinned="true"]{--files-dock:clamp(300px,var(--files-w,340px),480px)}
+  body .split > .pane.term{grid-column:1;grid-row:1;margin-right:var(--panel-gutter)}
+  body .split > .pane.files{grid-column:2;grid-row:1;position:absolute;right:0;top:0;bottom:0;
+        width:var(--files-w,var(--panel-w-files));
+        background:var(--surface);border:1px solid var(--line);border-radius:var(--panel-radius);
+        overflow:hidden;box-shadow:var(--panel-shadow);z-index:6;
+        transform:translateX(104%);opacity:0;pointer-events:none;
+        transition:transform var(--panel-close) var(--panel-ease),opacity var(--panel-close) var(--panel-ease)}
+  .split[data-files-open="true"] > .pane.files{transform:none;opacity:1;pointer-events:auto;
+        transition:transform var(--panel-open) var(--panel-ease),opacity var(--panel-open) var(--panel-ease)}
+  body .split[data-files-pinned="true"] > .pane.files{position:static;transform:none;opacity:1;pointer-events:auto;
+        width:auto;box-shadow:none;border-radius:var(--panel-radius)}
+  /* 互换（flip）时面板挪到左边，浮层与占位都跟着换边 */
+  .split.flip{grid-template-columns:var(--files-dock,0px) minmax(0,1fr)}
+  body .split.flip > .pane.term{grid-column:2;margin-right:0;margin-left:var(--panel-gutter)}
+  body .split.flip > .pane.files{grid-column:1;right:auto;left:0;transform:translateX(-104%)}
+  .split.flip[data-files-open="true"] > .pane.files{transform:none}
+  body .split.flip[data-files-pinned="true"] > .pane.files{position:static;transform:none}
+  /* 单栏模式：没有第二块面板，折叠语义不存在 */
+  .split.mode-term{grid-template-columns:minmax(0,1fr) 0}
+  .split.mode-term > .pane.term{margin-right:0}
+  .split.mode-files{grid-template-columns:0 minmax(0,1fr)}
+  body .split.mode-files > .pane.files{grid-column:2;position:static;transform:none;opacity:1;pointer-events:auto;
+        width:auto;box-shadow:none;border-radius:0;border:0}
+  /* 旧的 48px 坞方案整体退役（DOM 已删，规则留着防止老 build 残留样式生效） */
+  .split.files-folded{grid-template-columns:minmax(0,1fr) var(--files-dock,0px)}
+  .split.files-folded > .pane.files{display:flex}
+  .pane-dock{display:none!important}
+
+  /* 贴边热区：8px，鼠标进去才亮一条主色 */
+  .hz{position:absolute;top:0;bottom:0;width:var(--panel-hotzone);z-index:8}
+  .hz-sess{left:var(--panel-rail)}
+  .hz-files{right:0}
+  .hz::after{content:"";position:absolute;top:0;bottom:0;width:2px;background:var(--accent);opacity:0;
+        transition:opacity var(--panel-close) var(--panel-ease)}
+  .hz-sess::after{left:0}
+  .hz-files::after{right:0}
+  .hz:hover::after{opacity:.55}
+  .hz[data-armed="true"]::after{opacity:.9}
 </style>
 </head>
 <body>
@@ -1351,13 +1448,22 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
     </div>
   </header>
 
-  <div class="main" id="main">
+  <div class="main" id="main" data-sess-open="false" data-sess-pinned="false">
+    <!-- 折叠态：一列图标。新建连接固定在第一个（不进标题栏），下面按会话出图标 -->
+    <nav class="rail" id="rail" aria-label="会话">
+      <button class="rail-new" id="btn-new-rail-icon" type="button" title="新建连接（Ctrl+T）" aria-label="新建连接">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+      <div class="rail-sep2" aria-hidden="true"></div>
+      <div class="rail-tiles" id="rail-tiles"></div>
+    </nav>
     <aside class="sidebar" aria-label="会话栏">
       <div class="rail-head">
-        <button class="rail-toggle" id="btn-rail-toggle" type="button" aria-expanded="true" aria-label="收起会话栏" title="收起会话栏">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
-        </button>
         <h2>会话 <span class="count" id="session-count">0</span></h2>
+        <button class="pin-btn" id="btn-sess-pin" type="button" aria-pressed="false"
+                aria-label="固定展开会话面板" title="固定展开（Ctrl+Shift+S）">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.2V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.8a2 2 0 0 0-1.1-1.8l-1.8-.9A2 2 0 0 1 15 10.8V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
+        </button>
       </div>
       <button class="btn primary rail-new-main" id="btn-new-rail" type="button" title="新建连接（Ctrl+T）">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="lbl">新建连接</span>
@@ -1388,6 +1494,8 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
       <div class="empty">还没有会话</div>
       <div class="rail-sep"></div>
     </aside>
+    <!-- 折叠态只剩这两条贴边热区：进=展开浮层，出=收起（占位 0，不画任何竖条） -->
+    <div class="hz hz-sess" id="hz-sess" aria-hidden="true"></div>
     <div class="gutter-v" id="gutter-v" title="拖动调整会话栏宽度"><svg class="rail-arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 4l4 4-4 4"/></svg></div>
 
     <section class="stage">
@@ -1450,9 +1558,10 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
           </div>
         </article>
         <div class="gutter-v" id="gutter-split" title="拖动调整终端与文件面板比例"><svg class="rail-arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 4l-4 4 4 4"/></svg></div>
+        <div class="hz hz-files" id="hz-files" aria-hidden="true"></div>
         <article class="pane files">
           <div class="pane-head"><span class="label"><b>文件</b> · 远端与本机 <span id="files-mode">未连接</span></span><span class="path" id="files-path">—</span>
-            <span class="right"><button class="icon-btn" id="btn-term-dir" type="button" disabled title="跳到终端当前目录" aria-label="跳到终端当前目录"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 10l2.3 1.8L7 13.6M12 14.2h4.2"/></svg></button><button class="icon-btn" id="btn-files-sync" type="button" disabled title="同步当前左右目录（先比较，再动手）" aria-label="同步目录"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h12l-3-3M20 16H8l3 3"/></svg></button><button class="icon-btn" id="btn-remote-fav" type="button" disabled aria-haspopup="menu" aria-pressed="false" title="书签与最近目录" aria-label="书签与最近目录"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.8l2.5 5.1 5.6.8-4.1 4 .9 5.6-4.9-2.6-4.9 2.6.9-5.6-4.1-4 5.6-.8z"/></svg></button><button class="icon-btn" id="btn-files-fold" type="button" title="收起文件面板" aria-label="收起文件面板"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><button class="icon-btn" id="btn-files-refresh" type="button" title="刷新远端列表" aria-label="刷新远端列表"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v6h-6"/></svg></button></span></div>
+            <span class="right"><button class="icon-btn" id="btn-term-dir" type="button" disabled title="跳到终端当前目录" aria-label="跳到终端当前目录"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 10l2.3 1.8L7 13.6M12 14.2h4.2"/></svg></button><button class="icon-btn" id="btn-files-sync" type="button" disabled title="同步当前左右目录（先比较，再动手）" aria-label="同步目录"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h12l-3-3M20 16H8l3 3"/></svg></button><button class="icon-btn" id="btn-remote-fav" type="button" disabled aria-haspopup="menu" aria-pressed="false" title="书签与最近目录" aria-label="书签与最近目录"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.8l2.5 5.1 5.6.8-4.1 4 .9 5.6-4.9-2.6-4.9 2.6.9-5.6-4.1-4 5.6-.8z"/></svg></button><button class="icon-btn" id="btn-files-refresh" type="button" title="刷新远端列表" aria-label="刷新远端列表"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v6h-6"/></svg></button><button class="pin-btn" id="btn-files-pin" type="button" aria-pressed="false" title="固定展开（Ctrl+Shift+P）" aria-label="固定展开文件面板"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.2V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.8a2 2 0 0 0-1.1-1.8l-1.8-.9A2 2 0 0 1 15 10.8V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></button></span></div>
           <div class="fp" id="fp">
             <div class="fp-block" data-side="remote">
               <div class="fp-bar">
@@ -1523,7 +1632,6 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
             </div>
             <div class="drawer-body"><div class="drawer-empty">空</div></div>
           </div>
-          <button class="pane-dock" id="btn-files-dock" type="button" aria-expanded="false" title="展开文件面板"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h7l2 2h9v9H3z"/></svg><span class="lbl">文件</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
         </article>
       </div>
     </section>
@@ -1874,8 +1982,9 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
           <div class="seg" id="seg-skin">
             <button data-v="hig">HIG</button>
             <button data-v="fluent">Fluent 2</button>
+            <button data-v="m3">Material 3</button>
           </div>
-          <p class="hint">两套外观各带深浅两档，跟下面的「主题」互不影响：外观定几何与字体，主题定亮暗。</p>
+          <p class="hint">三套外观各带深浅两档，跟下面的「主题」互不影响：外观定几何与字体，主题定亮暗。</p>
         </div>
         <div class="field">
           <label>主题 <b id="theme-note">深色</b></label>

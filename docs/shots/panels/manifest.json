@@ -1,0 +1,160 @@
+{
+  "generated": "2026-11-30T15:42:41+08:00",
+  "window": [
+    1180,
+    690
+  ],
+  "scale": 2,
+  "shots": [
+    {
+      "file": "hig-dark-collapsed.png",
+      "skin": "hig",
+      "theme": "dark",
+      "state": "collapsed",
+      "label": "完全折叠：只有 rail 图标栏，终端铺满",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 61719
+    },
+    {
+      "file": "hig-dark-sess.png",
+      "skin": "hig",
+      "theme": "dark",
+      "state": "sess",
+      "label": "会话面板悬停浮层：覆盖终端左侧，终端宽度不变",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 92237
+    },
+    {
+      "file": "hig-dark-files.png",
+      "skin": "hig",
+      "theme": "dark",
+      "state": "files",
+      "label": "文件面板悬停浮层：340 宽贴右，终端宽度不变",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 86171
+    },
+    {
+      "file": "hig-dark-pinned.png",
+      "skin": "hig",
+      "theme": "dark",
+      "state": "pinned",
+      "label": "两块都 pin：各占一列，终端让位",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 108888
+    },
+    {
+      "file": "fluent-dark-collapsed.png",
+      "skin": "fluent",
+      "theme": "dark",
+      "state": "collapsed",
+      "label": "完全折叠：只有 rail 图标栏，终端铺满",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 57156
+    },
+    {
+      "file": "fluent-dark-sess.png",
+      "skin": "fluent",
+      "theme": "dark",
+      "state": "sess",
+      "label": "会话面板悬停浮层：覆盖终端左侧，终端宽度不变",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 79992
+    },
+    {
+      "file": "fluent-dark-files.png",
+      "skin": "fluent",
+      "theme": "dark",
+      "state": "files",
+      "label": "文件面板悬停浮层：340 宽贴右，终端宽度不变",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 76493
+    },
+    {
+      "file": "fluent-dark-pinned.png",
+      "skin": "fluent",
+      "theme": "dark",
+      "state": "pinned",
+      "label": "两块都 pin：各占一列，终端让位",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 98800
+    },
+    {
+      "file": "m3-dark-collapsed.png",
+      "skin": "m3",
+      "theme": "dark",
+      "state": "collapsed",
+      "label": "完全折叠：只有 rail 图标栏，终端铺满",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 66498
+    },
+    {
+      "file": "m3-dark-sess.png",
+      "skin": "m3",
+      "theme": "dark",
+      "state": "sess",
+      "label": "会话面板悬停浮层：覆盖终端左侧，终端宽度不变",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 92311
+    },
+    {
+      "file": "m3-dark-files.png",
+      "skin": "m3",
+      "theme": "dark",
+      "state": "files",
+      "label": "文件面板悬停浮层：340 宽贴右，终端宽度不变",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 89687
+    },
+    {
+      "file": "m3-dark-pinned.png",
+      "skin": "m3",
+      "theme": "dark",
+      "state": "pinned",
+      "label": "两块都 pin：各占一列，终端让位",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 116289
+    },
+    {
+      "file": "hig-light-pinned.png",
+      "skin": "hig",
+      "theme": "light",
+      "state": "pinned",
+      "label": "两块都 pin：各占一列，终端让位",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 110457
+    },
+    {
+      "file": "fluent-light-pinned.png",
+      "skin": "fluent",
+      "theme": "light",
+      "state": "pinned",
+      "label": "两块都 pin：各占一列，终端让位",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 98789
+    },
+    {
+      "file": "m3-light-pinned.png",
+      "skin": "m3",
+      "theme": "light",
+      "state": "pinned",
+      "label": "两块都 pin：各占一列，终端让位",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 112458
+    }
+  ]
+}

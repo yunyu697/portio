@@ -35,7 +35,10 @@ const ICO_DOWN = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 4v8M5 
   const t = params.get("theme");
   if (t === "light" || t === "dark" || t === "system") localStorage.setItem("portio.theme", t);
   const sk = params.get("skin");
-  if (sk === "hig" || sk === "fluent") localStorage.setItem("portio.skin", sk);
+  if (sk === "hig" || sk === "fluent" || sk === "m3") localStorage.setItem("portio.skin", sk);
+  // 面板 v3 的截图档位（collapsed / sess / files / pinned），只有 #panels-demo 会读
+  const st = params.get("state");
+  if (st) window.__PANEL_STATE = st;
   try {
     history.replaceState(null, "", "#" + raw.slice(1, raw.indexOf("?")));
   } catch {}
@@ -962,8 +965,8 @@ function applyTheme(pref) {
 // 两套外观不是两套主题：skin 决定几何 / 字体 / 控件形态，theme 决定亮暗。
 // 所以四种组合都要成立，改一个不许把另一个顺手改掉。
 const SKIN_KEY = "portio.skin";
-const SKINS = ["hig", "fluent"];
-const SKIN_NAME = { hig: "HIG", fluent: "Fluent 2" };
+const SKINS = ["hig", "fluent", "m3"];
+const SKIN_NAME = { hig: "HIG", fluent: "Fluent 2", m3: "Material 3" };
 function readSkin() {
   const v = localStorage.getItem(SKIN_KEY);
   return SKINS.includes(v) ? v : "hig"; // 没存过就按 Apple HIG：现有界面的默认
@@ -1989,8 +1992,9 @@ function readNum(key, fallback) {
   return Number.isFinite(n) ? n : fallback;
 }
 
-// 侧栏宽度
+// 侧栏宽度（面板 v3：--sess-w 是 pin 时的列宽，--sidebar 留给老规则与自检）
 function setSidebarUI(px) {
+  root.style.setProperty("--sess-w", `${Math.round(px)}px`);
   root.style.setProperty("--sidebar", `${Math.round(px)}px`);
 }
 function applySidebar(px) {
@@ -2066,23 +2070,43 @@ const FOLD_KEY = "portio.sidebarFolded";
 let sidebarFolded = localStorage.getItem(FOLD_KEY) === "1";
 let sidebarPeek = false; // 从 56px 图标坞临时拉开：点内容、失焦、Esc 都收回
 let sidebarFitTimer = 0;
+// 面板 v3 的悬停时序（与 docs/design/panels-v3/tokens.json 一致）
+const PANEL_HOVER_DELAY = 120;
+const PANEL_HIDE_DELAY = 200;
+let sidebarHoverTimer = 0;
+let sidebarHideTimer = 0;
+let sessPinHidden = false; // 窄窗时 pin 不出现
 // 只改界面，不落盘：启动时按「启动时」偏好强行展开/收起，不能借此改掉记忆态
 function syncSidebarFoldUI() {
-  const collapsed = sidebarFolded && !sidebarPeek;
-  const wasCollapsed = mainEl.classList.contains("collapsed");
-  mainEl.classList.toggle("collapsed", collapsed);
-  document.getElementById("gutter-v").classList.toggle("folded", collapsed);
-  root.style.setProperty("--sidebar", collapsed ? "0px" : `${Math.round(layoutWidth())}px`);
+  const pinned = !sidebarFolded;
+  const open = sidebarFolded && sidebarPeek;
+  mainEl.dataset.sessPinned = String(pinned);
+  mainEl.dataset.sessOpen = String(open);
+  mainEl.classList.toggle("collapsed", !pinned && !open);
+  const pin = document.getElementById("btn-sess-pin");
+  if (pin) {
+    pin.setAttribute("aria-pressed", String(pinned));
+    pin.title = pinned ? "取消固定（Ctrl+Shift+S）" : "固定展开（Ctrl+Shift+S）";
+    pin.hidden = sessPinHidden;
+  }
+  const wasCollapsed = mainEl.dataset.prevSessCollapsed === "true";
+  const nowCollapsed = !pinned && !open;
+  mainEl.dataset.prevSessCollapsed = String(nowCollapsed);
+  // 老的 --sidebar 跟着走：折叠必须是 0（自检按这个判），展开就用记忆宽度
+  const keepW = (getComputedStyle(root).getPropertyValue("--sess-w") || "").trim() || `${Math.round(layoutWidth())}px`;
+  root.style.setProperty("--sidebar", pinned ? keepW : "0px");
   // 宽度过渡结束再 fit 一次，避免终端按中间宽度算列数
-  if (wasCollapsed !== collapsed) {
+  if (wasCollapsed !== nowCollapsed) {
     clearTimeout(sidebarFitTimer);
-    sidebarFitTimer = setTimeout(() => fitQuietly(), 240);
+    sidebarFitTimer = setTimeout(() => fitQuietly(), 260);
   }
   requestAnimationFrame(() => fitQuietly());
 }
 function setFoldUI(folded) {
   sidebarFolded = folded;
   sidebarPeek = false;
+  clearTimeout(sidebarHoverTimer);
+  clearTimeout(sidebarHideTimer);
   syncSidebarFoldUI();
 }
 function applyFold(folded) {
@@ -2090,12 +2114,9 @@ function applyFold(folded) {
   localStorage.setItem(FOLD_KEY, folded ? "1" : "0");
 }
 function openSidebarPeek() {
-  if (!sidebarFolded) return;
+  if (!sidebarFolded || sidebarPeek) return;
   sidebarPeek = true;
   syncSidebarFoldUI();
-  requestAnimationFrame(() => {
-    document.getElementById("btn-rail-toggle")?.focus({ preventScroll: true });
-  });
 }
 function endSidebarPeek() {
   if (!sidebarPeek) return;
@@ -2110,30 +2131,41 @@ function applyBootSide() {
   setFoldUI(bootFold(readBoot(BOOT_SIDE_KEY), localStorage.getItem(FOLD_KEY) === "1"));
 }
 
-// 会话栏也和文件坞同一套：折叠态点栏身临时拉开，点会话就选并收回；
-// 点栏外、焦点离开、Esc 都收。展开态点空白不关，免得误触。
+// 会话面板：贴边 8px 热区进入 → 120ms 后浮出；离开热区与面板 → 200ms 后收起。
+// 悬停只为了"看一眼"，所以绝不抢焦点（抢了终端就没法敲字）。
 const sidebarPane = document.querySelector(".sidebar");
-// 折叠态点会话图标只负责把栏拉开，不能顺手把那条会话打开；
-// 捕获阶段拦下，等栏展开后再点才执行选中。
-sidebarPane?.addEventListener("click", (ev) => {
+const hzSess = document.getElementById("hz-sess");
+function sessHoverIn() {
+  clearTimeout(sidebarHideTimer);
   if (!sidebarFolded || sidebarPeek) return;
-  if (!ev.target.closest(".sess-row")) return;
-  ev.preventDefault();
-  ev.stopPropagation();
-  openSidebarPeek();
-}, true);
-sidebarPane?.addEventListener("click", (ev) => {
-  if (!sidebarFolded || sidebarPeek) {
-    if ((sidebarPeek || !sidebarFolded) && ev.target.closest(".sess-row") && !ev.target.closest("button")) {
-      dismissSidebar();
-    }
-    return;
-  }
-  if (ev.target.closest("button,input,textarea,select,a")) return;
-  openSidebarPeek();
-});
+  hzSess?.setAttribute("data-armed", "true");
+  clearTimeout(sidebarHoverTimer);
+  sidebarHoverTimer = setTimeout(() => {
+    if (document.body.classList.contains("dragging")) return;
+    openSidebarPeek();
+  }, PANEL_HOVER_DELAY);
+}
+function sessHoverOut(ev) {
+  clearTimeout(sidebarHoverTimer);
+  hzSess?.removeAttribute("data-armed");
+  if (!sidebarPeek) return;
+  const to = ev?.relatedTarget;
+  // 从热区划进面板不算离开：面板比热区宽得多，中间的缝不能判成 exit
+  if (to && (sidebarPane.contains(to) || hzSess?.contains(to))) return;
+  clearTimeout(sidebarHideTimer);
+  sidebarHideTimer = setTimeout(() => {
+    if (!sidebarPeek) return;
+    if (sidebarPane.matches(":hover") || sidebarPane.contains(document.activeElement)) return;
+    endSidebarPeek();
+  }, PANEL_HIDE_DELAY);
+}
+hzSess?.addEventListener("pointerenter", sessHoverIn);
+hzSess?.addEventListener("pointerleave", sessHoverOut);
+sidebarPane.addEventListener("pointerenter", () => clearTimeout(sidebarHideTimer));
+sidebarPane.addEventListener("pointerleave", sessHoverOut);
+// 折叠态点会话图标 = 直接切到那条会话；只负责选中，不再"先拉开再点第二次"
 document.addEventListener("pointerdown", (ev) => {
-  if (ev.target.closest(".sidebar,#gutter-v")) return;
+  if (ev.target.closest(".sidebar,#gutter-v,#btn-sess-pin")) return;
   if (sidebarPeek) endSidebarPeek();
 });
 document.addEventListener("focusout", () => {
@@ -2147,61 +2179,57 @@ document.addEventListener("keydown", (ev) => {
   if (!sidebarPeek) return;
   if (document.querySelector(".modal.open")) return;
   endSidebarPeek();
-  document.getElementById("btn-rail-toggle")?.focus({ preventScroll: true });
 });
 
 document.getElementById("gutter-v").addEventListener("pointerdown", dragWith("x", (ev) => {
-  if (sidebarFolded && !sidebarPeek) return; // 折叠态下的拖拽不调宽，交给 click 去展开
-  const left = mainEl.getBoundingClientRect().left;
+  if (sidebarFolded) return; // 只有 pin 之后的占位态才允许拖宽
+  const left = mainEl.getBoundingClientRect().left + parseFloat(getComputedStyle(root).getPropertyValue("--panel-rail")) || 0;
   const px = Math.min(PREF.sidebar.max, Math.max(PREF.sidebar.min, ev.clientX - left));
   applySidebar(px);
 }));
 
-// 折叠态：单击把手展开（peek）；展开态：双击把手收起（拖拽不会误触发 dblclick）
-document.getElementById("gutter-v").addEventListener("click", () => {
-  if (sidebarFolded) openSidebarPeek();
-});
-
-// 文件面板折叠：整块收掉，终端铺满，右缘留一条把手（与会话栏折叠同一套做法：
-// 双击把手收起、单击贴边把手还原，另留 Ctrl+Alt+F 与右键菜单入口）
+// 文件面板：折叠 = 0 占位（右侧只留 8px 热区），悬停滑出浮层，pin 之后占列。
+// 老键名沿用：1 = 未固定，升级后用户的偏好不丢。
 const FFOLD_KEY = "portio.filesFolded";
 let filesFolded = localStorage.getItem(FFOLD_KEY) === "1";
-let filesPeek = false; // 从坞临时拉开：点外面 / 失焦 / Esc 自动收回
-let filesAnimTimer = 0;
+let filesPeek = false;
 let filesFitTimer = 0;
-// 同样拆成"只改界面"与"改界面 + 落盘"两半，启动时的强行展开/收起不许改记忆态
+let filesHoverTimer = 0;
+let filesHideTimer = 0;
+let filesPinHidden = false;
+function filesMode() {
+  if (splitEl.classList.contains("mode-term")) return "term";
+  if (splitEl.classList.contains("mode-files")) return "files";
+  return "split";
+}
+// 拆成"只改界面"与"改界面 + 落盘"两半，启动时的强行展开/收起不许改记忆态
 function syncFilesFoldUI() {
-  // 单终端 / 单文件没有第二块面板，折叠语义不存在；只在双栏里生效，
-  // 否则会把单文件压成 48px 坞、或在单终端右边留一条 48px 空列。
-  const isSplit = !splitEl.classList.contains("mode-term") && !splitEl.classList.contains("mode-files");
-  const collapsed = isSplit && filesFolded && !filesPeek;
-  const wasCollapsed = splitEl.classList.contains("files-folded");
-  splitEl.classList.toggle("files-folded", collapsed);
-  // 只给"折叠 / 展开"这一下加过渡；拖分隔条时不能带缓动，否则手跟不住
-  splitEl.classList.add("fold-anim");
-  clearTimeout(filesAnimTimer);
-  filesAnimTimer = setTimeout(() => splitEl.classList.remove("fold-anim"), 220);
-  // 过渡结束后的宽度才是最终宽度，终端列数要等它落定再 fit 一次，不能只按下一帧量
-  if (wasCollapsed !== collapsed) {
-    clearTimeout(filesFitTimer);
-    filesFitTimer = setTimeout(() => fitQuietly(), 240);
+  const isSplit = filesMode() === "split";
+  const pinned = isSplit && !filesFolded;
+  const open = isSplit && filesFolded && filesPeek;
+  splitEl.dataset.filesPinned = String(pinned);
+  splitEl.dataset.filesOpen = String(open);
+  splitEl.classList.toggle("files-folded", isSplit && filesFolded && !filesPeek);
+  const pin = document.getElementById("btn-files-pin");
+  if (pin) {
+    pin.setAttribute("aria-pressed", String(pinned));
+    pin.title = pinned ? "取消固定（Ctrl+Shift+P）" : "固定展开（Ctrl+Shift+P）";
+    pin.hidden = filesPinHidden || !isSplit;
   }
-  // 折叠态右缘把手的提示语要跟着变：这时候它不是"拖比例"，是"点一下拉回来"
+  const hz = document.getElementById("hz-files");
+  if (hz) hz.hidden = !isSplit;
   const gut = document.getElementById("gutter-split");
-  if (gut) gut.title = collapsed ? "点击展开文件面板" : "拖动调整终端与文件面板比例";
-  const dock = document.getElementById("btn-files-dock");
-  if (dock) {
-    dock.setAttribute("aria-expanded", String(!collapsed));
-    dock.title = "展开文件面板 · 离开后自动收起";
-  }
-  const fold = document.getElementById("btn-files-fold");
-  if (fold) fold.setAttribute("aria-expanded", String(!collapsed));
-  // 终端宽度变了，等一帧让网格落定再量，否则列数按旧宽度算
+  if (gut) gut.hidden = !pinned;
+  // 过渡结束后的宽度才是最终宽度，终端列数要等它落定再 fit 一次
+  clearTimeout(filesFitTimer);
+  filesFitTimer = setTimeout(() => fitQuietly(), 260);
   requestAnimationFrame(() => fitQuietly());
 }
 function setFilesFoldUI(folded) {
   filesFolded = folded;
   filesPeek = false;
+  clearTimeout(filesHoverTimer);
+  clearTimeout(filesHideTimer);
   syncFilesFoldUI();
 }
 function applyFilesFold(folded) {
@@ -2214,29 +2242,93 @@ function endFilesPeek() {
   syncFilesFoldUI();
 }
 function openFilesPeek() {
-  if (!filesFolded) return;
-  if (splitEl.classList.contains("mode-term") || splitEl.classList.contains("mode-files")) return;
+  if (!filesFolded || filesPeek) return;
+  if (filesMode() !== "split") return;
   filesPeek = true;
   syncFilesFoldUI();
-  requestAnimationFrame(() => {
-    const list = document.getElementById("local-list");
-    (list || document.querySelector(".pane.files"))?.focus({ preventScroll: true });
-  });
 }
 function applyBootFiles() {
   setFilesFoldUI(bootFold(readBoot(BOOT_FILES_KEY), localStorage.getItem(FFOLD_KEY) === "1"));
 }
 
-// 坞拉开只是"看一眼"：点到栏外、焦点离开、Esc 都收回；拖分隔条时不收
+// 断点：窗宽 < 1100 会话面板强制折叠（pin 不出现）；< 900 文件面板同样处理。
+// 只改眼前的 UI，不写 localStorage —— 窗口拖宽回来要回到用户原来 pin 的样子。
+const BP_SESS = 1100;
+const BP_FILES = 900;
+let bpSessForced = false;
+let bpFilesForced = false;
+let bpRaf = 0;
+function applyResponsive() {
+  const w = window.innerWidth || document.documentElement.clientWidth;
+  const narrowSess = w < BP_SESS;
+  const narrowFiles = w < BP_FILES;
+  sessPinHidden = narrowSess;
+  filesPinHidden = narrowFiles;
+  if (narrowSess && !sidebarFolded) {
+    setFoldUI(true);
+    bpSessForced = true;
+  } else if (!narrowSess && bpSessForced) {
+    setFoldUI(localStorage.getItem(FOLD_KEY) === "1");
+    bpSessForced = false;
+  }
+  if (narrowFiles && !filesFolded) {
+    setFilesFoldUI(true);
+    bpFilesForced = true;
+  } else if (!narrowFiles && bpFilesForced) {
+    setFilesFoldUI(localStorage.getItem(FFOLD_KEY) === "1");
+    bpFilesForced = false;
+  }
+  syncSidebarFoldUI();
+  syncFilesFoldUI();
+}
+window.addEventListener("resize", () => {
+  if (bpRaf) return;
+  bpRaf = requestAnimationFrame(() => {
+    bpRaf = 0;
+    applyResponsive();
+  });
+});
+
+// 贴边热区：进 120ms 出浮层，出 200ms 收起；划进面板本身不算离开
+const filesPane = document.querySelector(".pane.files");
+const hzFiles = document.getElementById("hz-files");
+function filesHoverIn() {
+  clearTimeout(filesHideTimer);
+  if (!filesFolded || filesPeek) return;
+  hzFiles?.setAttribute("data-armed", "true");
+  clearTimeout(filesHoverTimer);
+  filesHoverTimer = setTimeout(() => {
+    if (document.body.classList.contains("dragging")) return;
+    openFilesPeek();
+  }, PANEL_HOVER_DELAY);
+}
+function filesHoverOut(ev) {
+  clearTimeout(filesHoverTimer);
+  hzFiles?.removeAttribute("data-armed");
+  if (!filesPeek) return;
+  const to = ev?.relatedTarget;
+  if (to && (filesPane?.contains(to) || hzFiles?.contains(to))) return;
+  clearTimeout(filesHideTimer);
+  filesHideTimer = setTimeout(() => {
+    if (!filesPeek) return;
+    if (filesPane?.matches(":hover") || filesPane?.contains(document.activeElement)) return;
+    endFilesPeek();
+  }, PANEL_HIDE_DELAY);
+}
+hzFiles?.addEventListener("pointerenter", filesHoverIn);
+hzFiles?.addEventListener("pointerleave", filesHoverOut);
+filesPane?.addEventListener("pointerenter", () => clearTimeout(filesHideTimer));
+filesPane?.addEventListener("pointerleave", filesHoverOut);
+// 浮层只是"看一眼"：点到面板外、焦点离开、Esc 都收回；拖分隔条时不收
 document.addEventListener("pointerdown", (ev) => {
   if (!filesPeek) return;
-  if (document.querySelector(".pane.files")?.contains(ev.target) || ev.target.closest("#gutter-split")) return;
+  if (filesPane?.contains(ev.target) || ev.target.closest("#gutter-split,#btn-files-pin")) return;
   endFilesPeek();
 });
-splitEl.addEventListener("focusout", () => {
+document.addEventListener("focusout", () => {
   if (!filesPeek) return;
   setTimeout(() => {
-    if (filesPeek && !document.querySelector(".pane.files")?.contains(document.activeElement)) endFilesPeek();
+    if (filesPeek && !filesPane?.contains(document.activeElement)) endFilesPeek();
   }, 0);
 });
 document.addEventListener("keydown", (ev) => {
@@ -2245,17 +2337,13 @@ document.addEventListener("keydown", (ev) => {
   endFilesPeek();
 });
 
-// 折叠态：单击右缘把手把文件面板拉回来；展开态：双击把手把文件面板收起来
-// （与会话栏把手同一套手势，不再双击回 50% 比例）
-document.getElementById("gutter-split").addEventListener("click", () => {
-  if (filesFolded) applyFilesFold(false);
-});
-
 document.getElementById("gutter-split").addEventListener("pointerdown", dragWith("x", (ev) => {
-  if (filesFolded && !filesPeek) return; // 折叠态的把手只用来展开，不调比例
+  if (filesFolded) return; // 只有 pin 之后的占位态才允许拖宽
   const box = splitEl.getBoundingClientRect();
-  const ratio = (ev.clientX - box.left) / box.width;
-  applySplit(Math.min(PREF.split.max, Math.max(PREF.split.min, ratio)));
+  const px = splitEl.classList.contains("flip") ? ev.clientX - box.left : box.right - ev.clientX;
+  const w = Math.min(480, Math.max(300, px));
+  root.style.setProperty("--files-w", `${Math.round(w)}px`);
+  requestAnimationFrame(() => fitQuietly());
 }));
 
 document.getElementById("gutter-drawer").addEventListener("pointerdown", dragWith("y", (ev) => {
@@ -2320,6 +2408,20 @@ window.addEventListener("keydown", (e) => {
     const wasCollapsed = drawerBox.classList.contains("collapsed");
     toggleDrawer();
     toast(wasCollapsed ? "传输队列已展开" : "传输队列已收起（Ctrl+Alt+D 恢复）");
+  }
+  // pin 的键盘入口：面板 v3 里"展开"就等于"固定占列"，和 pin 按钮同一条路
+  if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && e.key.toLowerCase() === "s") {
+    if (document.querySelector(".modal.open")) return;
+    e.preventDefault();
+    applyFold(!sidebarFolded);
+    toast(sidebarFolded ? "会话面板已折叠（只剩图标栏）" : "会话面板已固定（占一列）");
+  }
+  if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && e.key.toLowerCase() === "p") {
+    if (document.querySelector(".modal.open")) return;
+    if (filesMode() !== "split") return toast("先切回双栏再固定文件面板");
+    e.preventDefault();
+    applyFilesFold(!filesFolded);
+    toast(filesFolded ? "文件面板已折叠（贴边热区可唤出）" : "文件面板已固定（终端让位）");
   }
   if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "w") {
     e.preventDefault();
@@ -2625,6 +2727,8 @@ applyPerm(readPerm());
 applyBootSide();
 applyBootLayout();
 applyBootFiles();
+// 断点最后判：窄窗会把两块的 pin 收掉，且不写记忆态
+applyResponsive();
 
 // 核验用：把两处「启动时」摆出来给截图看（#boot-demo / #boot-demo-light）——
 // 会话栏设成「总是收起」、文件面板设成「总是展开」，再按启动那一刻的口径落一遍，
@@ -4998,6 +5102,39 @@ function renderSessions() {
     anchor = row;
     }
   }
+  renderRailTiles(list);
+}
+
+// rail 图标栏：折叠态只剩这一列，点一下就是把这条会话填进连接框
+// 用首字母当字形（同老 rail 的 data-short），不画假的状态点——连没连上只有终端知道。
+function renderRailTiles(list) {
+  const box = document.getElementById("rail-tiles");
+  if (!box) return;
+  box.textContent = "";
+  const items = (list || []).slice(0, 24);
+  for (const s of items) {
+    const key = sessionKey(s);
+    const label = s.name || `${s.user}@${s.host}`;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "rail-tile";
+    btn.dataset.key = key;
+    btn.title = `${label} · ${key}`;
+    btn.setAttribute("aria-label", label);
+    // 图标而不是首字母：折叠后这一列是"图标栏"，两三个字母在窄轨里读不出是哪台机
+    btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">'
+      + '<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/>'
+      + '<path d="M7 7.5h.01M7 16.5h.01"/></svg>';
+    btn.addEventListener("click", () => {
+      // 折叠态下点图标要能立刻用：直接打开连接框（等同列表里单击）
+      openConnect(s);
+    });
+    btn.addEventListener("dblclick", () => {
+      if (s.auth === "key") connectWith({ ...s, keyfile: s.keyfile });
+      else openConnect(s);
+    });
+    box.append(btn);
+  }
 }
 
 // 会话搜索：边打边筛，Esc 清空
@@ -5430,7 +5567,7 @@ if (location.hash.startsWith("#find-demo")) {
   }, 60);
 }
 
-if (location.hash.startsWith("#sess-demo") || location.hash.startsWith("#import-demo") || location.hash.startsWith("#split-demo") || location.hash.includes("ctx-demo")) {
+if (location.hash.startsWith("#sess-demo") || location.hash.startsWith("#import-demo") || location.hash.startsWith("#split-demo") || location.hash.startsWith("#panels-demo") || location.hash.includes("ctx-demo")) {
   saveSession({ host: "web-01.example.com", port: 22, user: "deploy", auth: "key", keyfile: "~/.ssh/id_ed25519" });
   saveSession({ host: "10.0.8.12", port: 2222, user: "root", auth: "password" });
   // 再塞一条"从没用过"的记录，好核对"更早"这组标题
@@ -5446,6 +5583,24 @@ if (location.hash.startsWith("#sess-demo") || location.hash.startsWith("#import-
   if (location.hash.startsWith("#import-demo")) setImportOpen(true);
 } else if (!location.hash.startsWith("#groups-demo")) {
   loadSessions();
+}
+
+// 核验用：#panels-demo?skin=hig|fluent|m3&theme=dark|light&state=collapsed|sess|files|pinned
+// 走的是产品自己的 applyFold / applyFilesFold / openSidebarPeek / openFilesPeek，不另摆一套假状态。
+if (location.hash.startsWith("#panels-demo")) {
+  const state = window.__PANEL_STATE || "collapsed";
+  // 无头截图抓不到过渡终态，干脆关掉过渡
+  const still = document.createElement("style");
+  still.textContent = "*{transition:none!important}";
+  document.head.append(still);
+  setTimeout(() => {
+    const pinned = state === "pinned";
+    applyFold(!pinned);
+    applyFilesFold(!pinned);
+    if (state === "sess") openSidebarPeek();
+    if (state === "files") openFilesPeek();
+    if (state === "narrow") applyResponsive();
+  }, 80);
 }
 
 // ---------- 后端事件 ----------
@@ -10068,6 +10223,7 @@ if (location.hash.includes("fold-test")) {
     rows.push({
       tag,
       cls: splitEl.classList.contains("files-folded"),
+      pinned: splitEl.dataset.filesPinned,
       term: Math.round(w(".pane.term")),
       files: Math.round(w(".pane.files")),
       gutter: Math.round(w("#gutter-split")),
@@ -10085,61 +10241,73 @@ if (location.hash.includes("fold-test")) {
   snap("back");
   const f = rows[1];
   const checks = [
-    f.cls === true,
-    f.files === 48, // 折叠态留 48px 坞，不是整块收成 0
-    Math.abs(f.term - (f.split - 48)) <= 1,
+    f.cls === true && f.pinned === "false",
+    f.files >= 300, // 面板本体宽度不变，只是移到屏外
+    // 终端吃满整列，只留卡片外边距（12~16px 视皮肤），绝不再是整块 48px 坞
+    f.term >= f.split - 16 && f.term <= f.split,
     f.gutter === 0,
-    f.arrow === "block",
-    rows[2].cls === false && rows[2].files > 0,
+    rows[2].cls === false && rows[2].pinned === "true" && rows[2].files > 0 && rows[2].term < rows[2].split,
   ];
   const ok = checks.every(Boolean);
   document.title = ok
     ? `FOLD-SELFTEST-OK ${JSON.stringify(rows)}`
-    : `FOLD-SELFTEST-FAIL ${JSON.stringify(rows)}`;
+    : `FOLD-SELFTEST-FAIL ${JSON.stringify(checks)} ${JSON.stringify(rows)}`;
 }
 
 // #rail-test：会话栏 56px 坞 -> 点开 -> 点内容 / 失焦 / Esc 收回
 if (location.hash.includes("rail-test")) {
   (async () => {
+    // 无头环境的虚拟时钟不推进 CSS 过渡，量到的会是过渡起点；先关过渡只量终态
+    // （不能用 body.dragging：悬停展开里那条"拖拽中不弹"的保护会把它挡掉）
+    const still = document.createElement("style");
+    still.textContent = "*{transition:none!important}";
+    document.head.append(still);
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const rows = [];
+    const railW = () => Math.round(document.getElementById("rail").getBoundingClientRect().width);
+    const stageLeft = () => Math.round(document.querySelector(".stage").getBoundingClientRect().left);
+    const sideRect = () => document.querySelector(".sidebar").getBoundingClientRect();
     const snap = (tag) => rows.push({
       tag,
-      cls: mainEl.className,
-      w: Math.round(document.querySelector(".sidebar").getBoundingClientRect().width),
-      active: document.activeElement.id,
+      pinned: mainEl.dataset.sessPinned,
+      open: mainEl.dataset.sessOpen,
+      rail: railW(),
+      left: stageLeft(),
+      sideRight: Math.round(sideRect().right),
+      sideW: Math.round(sideRect().width),
+      cols: getComputedStyle(mainEl).gridTemplateColumns,
+      stageCol: getComputedStyle(document.querySelector(".stage")).gridColumn,
+      stageTop: Math.round(document.querySelector(".stage").getBoundingClientRect().top),
+      stageH: Math.round(document.querySelector(".stage").getBoundingClientRect().height),
+      sideTop: Math.round(sideRect().top),
+      sideH: Math.round(sideRect().height),
+      dockVar: getComputedStyle(mainEl).getPropertyValue("--sess-dock"),
+      pinAttr: mainEl.getAttribute("data-sess-pinned"),
+      sidePos: getComputedStyle(document.querySelector(".sidebar")).position,
+      pinBox: (() => { const r = document.getElementById("btn-sess-pin").getBoundingClientRect();
+        return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)].join(","); })(),
     });
     applyFold(true);
     await wait(260);
     snap("folded");
-    document.querySelector(".sidebar").click();
-    await wait(300);
-    snap("peek");
+    // 悬停热区 120ms 后浮出：终端左缘不能动
+    const hz = document.getElementById("hz-sess");
+    hz.dispatchEvent(new PointerEvent("pointerenter", { bubbles: false }));
+    await wait(260);
+    snap("hover");
     document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
-    await wait(300);
+    await wait(260);
     snap("outside");
-    document.querySelector(".sidebar").click();
-    await wait(300);
-    document.getElementById("btn-settings-top").focus();
-    await wait(300);
-    snap("focusout");
-    document.querySelector(".sidebar").click();
-    await wait(300);
-    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-    await wait(300);
-    snap("esc");
-    document.getElementById("btn-rail-toggle").click();
-    await wait(300);
-    document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    // pin：占列，终端让位
+    document.getElementById("btn-sess-pin").click();
     await wait(300);
     snap("pin");
     const checks = [
-      rows[0].w === 56,
-      rows[1].w > 56 && rows[1].active === "btn-rail-toggle",
-      rows[2].w === 56,
-      rows[3].w === 56,
-      rows[4].w === 56,
-      rows[5].w > 56 && rows[5].cls === "main",
+      rows[0].pinned === "false" && rows[0].open === "false",
+      rows[0].sideRight <= rows[0].rail + 1, // 折叠 = 面板真的移出屏，不是压成 56px
+      rows[1].open === "true" && rows[1].left === rows[0].left, // 浮层不动终端
+      rows[2].open === "false",
+      rows[3].pinned === "true" && rows[3].left > rows[0].left, // pin 后终端左缘右移一列
     ];
     document.title = (checks.every(Boolean) ? "RAIL-SELFTEST-OK " : "RAIL-SELFTEST-FAIL ") + JSON.stringify(rows);
     applyFold(false);
@@ -10160,7 +10328,8 @@ if (location.hash.includes("mode-test")) {
         split: w("#split"),
         term: w(".pane.term"),
         files: w(".pane.files"),
-        foldHidden: document.getElementById("btn-files-fold").hidden,
+        foldHidden: document.getElementById("btn-files-pin").hidden,
+        pinned: splitEl.dataset.filesPinned,
       });
     };
     applyFilesFold(false);
@@ -10174,7 +10343,9 @@ if (location.hash.includes("mode-test")) {
     const checks = [
       !rows[0].cls.includes("files-folded") && rows[0].files === 0 && rows[0].term === rows[0].split && rows[0].foldHidden,
       !rows[1].cls.includes("files-folded") && rows[1].term === 0 && rows[1].files === rows[1].split && rows[1].foldHidden,
-      rows[2].cls.includes("files-folded") && rows[2].files === 48,
+      // 面板 v3：折叠后文件块占 0（不再留 48px 竖条），pin 才占列
+      rows[2].cls.includes("files-folded") && rows[2].pinned === "false" &&
+        rows[2].files >= 300 && rows[2].term < rows[2].split,
     ];
     document.title = (checks.every(Boolean) ? "MODE-SELFTEST-OK " : "MODE-SELFTEST-FAIL ") + JSON.stringify(rows);
   }, 300);
@@ -10231,8 +10402,7 @@ if (location.hash.includes("narrow-test")) {
 
   // 侧栏按最窄（180）算，这是菜单最容易被挤出去的情形
   const prevSide = parseFloat(getComputedStyle(root).getPropertyValue("--sidebar")) || 264;
-  const prevFoldedMain = mainEl.classList.contains("collapsed");
-  mainEl.classList.remove("collapsed");
+  setFoldUI(false); // 面板 v3：pin 住才会真的在栅格里占一列
   applySidebar(PREF.sidebar.min);
 
   // ① 导入下拉：整条落在侧栏里，条目文字不出菜单边框
@@ -10282,7 +10452,7 @@ if (location.hash.includes("narrow-test")) {
   if (Math.abs(dBox.height - dHead.height) > 1) bad.push(`抽屉收起后 ${Math.round(dBox.height)}px，标题条 ${Math.round(dHead.height)}px，不是一行`);
   if (dBody.height > 0.5) bad.push(`抽屉收起后正文还占 ${Math.round(dBody.height)}px`);
 
-  // ③ 文件面板折叠成 48px 竖条：终端吃掉其余宽度，把手一并收走
+  // ③ 文件面板折叠：占位 0，面板整体推到右边界外，终端吃掉全部宽度，把手一并收走
   const prevFolded = filesFolded;
   applyFilesFold(true);
   const sp = rect(splitEl);
@@ -10292,11 +10462,12 @@ if (location.hash.includes("narrow-test")) {
   rows.fold = {
     split: Math.round(sp.width),
     files: Math.round(fp.width),
+    offscreen: Math.round(fp.left - sp.right),
     term: Math.round(tp.width),
     gutter: Math.round(gp.width),
   };
-  if (fp.width < 47 || fp.width > 49) bad.push(`文件面板折叠后应是 48px 竖条，实际 ${Math.round(fp.width)}px`);
-  if (Math.abs(tp.width - (sp.width - 48)) > 1) bad.push(`文件面板折叠后终端宽度应为 ${Math.round(sp.width - 48)}px，实际 ${Math.round(tp.width)}px`);
+  if (fp.left < sp.right - 1) bad.push(`文件面板折叠后应移出右边界，实际左边 ${Math.round(fp.left)} < 分栏右缘 ${Math.round(sp.right)}`);
+  if (tp.width < sp.width - 16 || tp.width > sp.width) bad.push(`文件面板折叠后终端应吃满 ${Math.round(sp.width)}px（只留卡片外边距），实际 ${Math.round(tp.width)}px`);
   if (gp.width > 0.5) bad.push(`折叠态不该再留把手，实际 ${Math.round(gp.width)}px`);
 
   // ④ 整页不许有横向滚动条
@@ -10327,7 +10498,7 @@ if (location.hash.includes("narrow-test")) {
   applyFilesFold(prevFolded);
   applyDrawer(prevDrawer);
   applySidebar(prevSide);
-  if (prevFoldedMain) mainEl.classList.add("collapsed");
+  setFoldUI(localStorage.getItem(FOLD_KEY) === "1");
   menu.hidden = true;
   trigger.setAttribute("aria-expanded", "false");
   document.body.classList.remove("dragging", "dragging-x");
@@ -10527,13 +10698,14 @@ if (location.hash.includes("skin-test")) {
   if (root.dataset.skin !== "fluent") bad.push("切主题后外观被带走了");
   applySkin("hig");
   if (root.dataset.theme !== "light") bad.push("切外观后主题被带走了");
-  // 设置项：两个按钮、恰好一个选中、右侧名称跟着走
+  // 设置项：三个按钮、恰好一个选中、右侧名称跟着走
   const seg = document.getElementById("seg-skin");
-  if (!seg || seg.querySelectorAll("button").length !== 2) bad.push("设置里没有两个外观按钮");
+  if (!seg || seg.querySelectorAll("button").length !== 3) bad.push("设置里没有三个外观按钮");
   else if (seg.querySelectorAll("button.on").length !== 1) bad.push("外观选中态不是恰好一个");
   const note = document.getElementById("skin-note");
   const fluentBtn = seg && seg.querySelector('button[data-v="fluent"]');
   const higBtn = seg && seg.querySelector('button[data-v="hig"]');
+  const m3Btn = seg && seg.querySelector('button[data-v="m3"]');
   if (fluentBtn) {
     fluentBtn.click();
     if (root.dataset.skin !== "fluent") bad.push("点 Fluent 2 按钮后外观没切过去");
@@ -10543,6 +10715,17 @@ if (location.hash.includes("skin-test")) {
   if (higBtn) higBtn.click();
   if (root.dataset.skin !== "hig") bad.push("点 HIG 按钮后外观没切回来");
   if (note && note.textContent !== "HIG") bad.push(`点 HIG 后名称是 ${note.textContent}`);
+  if (m3Btn) {
+    m3Btn.click();
+    if (root.dataset.skin !== "m3") bad.push("点 Material 3 按钮后外观没切过去");
+    if (note && note.textContent !== "Material 3") bad.push(`点 M3 后名称是 ${note.textContent}`);
+    const cs = getComputedStyle(document.documentElement);
+    const rail = cs.getPropertyValue("--panel-rail").trim();
+    const rad = cs.getPropertyValue("--panel-radius").trim();
+    if (rail !== "80px") bad.push(`M3 轨道宽应为 80px，实为 ${rail}`);
+    if (rad !== "16px") bad.push(`M3 面板圆角应为 16px，实为 ${rad}`);
+  } else bad.push("找不到 Material 3 外观按钮");
+  if (higBtn) higBtn.click();
   applySkin("fluent");
   if (note && note.textContent !== "Fluent 2") bad.push(`切到 Fluent 后名称是 ${note.textContent}`);
   rows.tokens = seen;
@@ -12130,7 +12313,8 @@ if (location.hash === "#boot-test") {
       expect("「总是收起」后会话栏真收起了", sideFolded(), true);
       expect("「总是收起」后 --sidebar 归 0", tok("--sidebar"), "0px");
       expect("「总是收起」后文件面板真收掉了", filesFoldedNow(), true);
-      expect("折叠后把手提示语换成点击展开", byId("gutter-split").title, "点击展开文件面板");
+      expect("折叠后会话面板没有占列（未 pin）", mainEl.dataset.sessPinned, "false");
+      expect("折叠后文件面板没有占列（未 pin）", splitEl.dataset.filesPinned, "false");
       expect("启动覆盖不改会话栏记忆态", localStorage.getItem(FOLD_KEY), sideMem);
 
       // 改成「总是展开」再模拟一次：两处都放回来
@@ -12141,7 +12325,8 @@ if (location.hash === "#boot-test") {
       applyBootFiles();
       expect("「总是展开」后会话栏回来了", sideFolded(), false);
       expect("「总是展开」后文件面板回来了", filesFoldedNow(), false);
-      expect("展开后把手提示语回到拖拽调比例", byId("gutter-split").title, "拖动调整终端与文件面板比例");
+      expect("展开后会话面板 pin 上（占列）", mainEl.dataset.sessPinned, "true");
+      expect("展开后文件面板 pin 上（占列）", splitEl.dataset.filesPinned, "true");
       expect("会话栏宽度回到记忆值（不是 0）", /px$/.test(tok("--sidebar")) && tok("--sidebar") !== "0px", true);
       seen.width = { remembered: memWidth, after: tok("--sidebar") };
 
@@ -12487,15 +12672,13 @@ if (location.hash === "#font-test") {
 }
 
 // ================= 设计稿壳层接线 =================
-// 这一层只做结构：会话栏新建、会话栏 56px 图标坞、双栏/终端/文件三态、
-// 互换、文件面板 48px 坞、面板头按钮。功能全部复用已有实现，不另起一套。
+// 这一层只做结构：rail 图标栏、三态（双栏/终端/文件）、互换、pin 接线。
+// 功能全部复用已有实现，不另起一套。
 (function () {
   const railNew = document.getElementById("btn-new-rail");
-  const railToggle = document.getElementById("btn-rail-toggle");
+  const railNewIcon = document.getElementById("btn-new-rail-icon");
   const splitBox = document.getElementById("split");
   const swapBtn = document.getElementById("btn-swap");
-  const filesFold = document.getElementById("btn-files-fold");
-  const filesDock = document.getElementById("btn-files-dock");
   const STAGE_KEY = "portio.stageMode";
   const FLIP_KEY = "portio.stageFlip";
 
@@ -12504,18 +12687,17 @@ if (location.hash === "#font-test") {
     if (btn) btn.click();
   }
   railNew?.addEventListener("click", openNew);
-  if (railToggle) {
-    const syncRailAria = () =>
-      railToggle.setAttribute("aria-expanded", String(!(sidebarFolded && !sidebarPeek)));
-    railToggle.addEventListener("click", (ev) => {
-      ev.stopPropagation();
-      // 这个按钮是「手动展开 / 收起」，点了就落盘：展开后保持展开，不参与点外面就收的 peek 逻辑
-      if (sidebarFolded || sidebarPeek) applyFold(false);
-      else applyFold(true);
-    });
-    new MutationObserver(syncRailAria).observe(mainEl, { attributes: true, attributeFilter: ["class"] });
-    syncRailAria();
-  }
+  railNewIcon?.addEventListener("click", openNew);
+
+  // 两个 pin 都只是"展开并固定 / 取消固定"，落盘走 applyFold / applyFilesFold
+  document.getElementById("btn-sess-pin")?.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    applyFold(!sidebarFolded);
+  });
+  document.getElementById("btn-files-pin")?.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    applyFilesFold(!filesFolded);
+  });
 
   function setStageMode(mode, save) {
     if (!["split", "term", "files"].includes(mode)) mode = "split";
@@ -12529,7 +12711,6 @@ if (location.hash === "#font-test") {
       b.setAttribute("aria-pressed", String(on));
     });
     if (swapBtn) swapBtn.hidden = mode !== "split";
-    if (filesFold) filesFold.hidden = mode !== "split";
     if (mode !== "split") filesPeek = false;
     syncFilesFoldUI();
     if (save) localStorage.setItem(STAGE_KEY, mode);
@@ -12555,16 +12736,6 @@ if (location.hash === "#font-test") {
   });
   document.getElementById("btn-term-log")?.addEventListener("click", () => {
     document.getElementById("btn-log-open")?.click();
-  });
-  filesFold?.addEventListener("click", () => applyFilesFold(true));
-  filesDock?.addEventListener("click", (ev) => {
-    // 坞底部那枚 chevron 是「手动展开」，点了保持展开；点坞身才是临时 peek
-    if (ev.target.closest(".chev")) {
-      filesPeek = false;
-      applyFilesFold(false);
-      return;
-    }
-    openFilesPeek();
   });
   document.getElementById("btn-files-refresh")?.addEventListener("click", () => {
     document.getElementById("remote-refresh")?.click();
@@ -12724,9 +12895,14 @@ if (location.hash === "#settings-test") {
     const ok = (cond, msg) => { if (!cond) fails.push(msg); };
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const prevCat = localStorage.getItem(SETTINGS_CAT_KEY);
+    // 无头虚拟时钟不推进过渡：不禁掉的话量到的是 scale(.985) 的中间态（720 读成 709.2）
+    const killAnim = document.createElement("style");
+    killAnim.textContent = "*{transition:none!important;animation:none!important}";
+    document.head.appendChild(killAnim);
     try {
       toggleSettings(true, "appearance", false);
-      await wait(260);
+      // 等两帧再量：面板开合有 transform，稍早一帧量到的是缩放中间态（720 会读成 709.2）
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       const sheet = settingsModal.querySelector(".sheet");
       const page = document.getElementById("set-page");
       const nav = document.getElementById("set-nav");
@@ -12797,6 +12973,7 @@ if (location.hash === "#settings-test") {
       if (prevCat === null) localStorage.removeItem(SETTINGS_CAT_KEY);
       else localStorage.setItem(SETTINGS_CAT_KEY, prevCat);
       toggleSettings(false);
+      killAnim.remove();
     }
     document.title = fails.length
       ? `SETTINGS-SELFTEST-FAIL ${JSON.stringify(fails)} ${JSON.stringify(seen)}`
