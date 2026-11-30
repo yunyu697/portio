@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """一条命令跑完 Portio 的自动化回归项，逐项打印 PASS / FAIL / 未验。
 
-对应 docs/rc-checklist.md §1 的 A1–A50。以前这些步骤散在日志里，每轮都要手打一遍命令，
+对应 docs/rc-checklist.md §1 的 A1–A51。以前这些步骤散在日志里，每轮都要手打一遍命令，
 容易漏项也难对照；这里固定成一个入口，输出可以原样贴进清单的「回归记录」表。
 
 用法：
@@ -1032,6 +1032,109 @@ def a50_installed_launch() -> tuple[str, str]:
     version = installed_display_version()
     launched = probe_launch(exe, enum=_win32_own_processes) if exe is not None else (SKIP, "")
     return installed_launch_verdict(exe is not None, version, current_version(), launched)
+
+
+# ---------- A51：快捷方式指向按版本命名的图标 ------------------------------
+
+# Windows 按「快捷方式里的图标路径 + 该文件时间」缓存图标。升级后 exe 路径没变，
+# 图标可能继续显示上一版，直到资源管理器愿意刷新。安装钩子把 ico 复制成
+# `%LOCALAPPDATA%\Portio\icons\portio-<版本>.ico` 并重写已有快捷方式；这一项只认装完
+# 的那份：注册表版本得是当前这版、本版 ico 得在、桌面与开始菜单快捷方式（存在哪个核哪个）
+# 的 IconLocation 得指向它，别又指回 exe 的 `,0`。
+
+
+def shortcut_icon_path(env: dict | None = None, version: str = "") -> Path | None:
+    """本版专属图标应落在哪儿（NSIS currentUser 装到 %LOCALAPPDATA%\\Portio）。"""
+    base = (env if env is not None else os.environ).get("LOCALAPPDATA")
+    ver = version or current_version()
+    if not base or not ver:
+        return None
+    return Path(base) / INSTALL_DIR_NAME / "icons" / f"portio-{ver}.ico"
+
+
+def shortcut_icon_verdict(version: str, current: str, icon: Path | None,
+                          icon_size: int, links: list[dict], exe: Path | None) -> tuple[str, str]:
+    """装完那份的图标链：版本、ico 文件、每个已存在快捷方式的 IconLocation / Target（纯函数）。"""
+    if version != current:
+        return FAIL, f"注册表里装的是 {version or '（空）'}，不是当前 {current}——装的不是这一版"
+    if icon is None or not icon.is_file():
+        return FAIL, f"本版图标文件不在：{icon or '（路径算不出来）'}"
+    if icon_size <= 0:
+        return FAIL, f"本版图标文件是空的：{icon}"
+    if not links:
+        return SKIP, "装是装了，但本机没有 Portio 的桌面 / 开始菜单快捷方式，图标链没得核"
+
+    def _same_icon(value: str, want: Path) -> bool:
+        raw = (value or "").strip()
+        tail = raw.rsplit(",", 1)[-1].strip()
+        path = raw.rsplit(",", 1)[0] if tail.isdigit() else raw
+        return Path(path).as_posix().casefold() == want.as_posix().casefold()
+
+    bad: list[str] = []
+    for link in links:
+        name = str(link.get("path") or "?")
+        if not _same_icon(str(link.get("icon") or ""), icon):
+            bad.append(f"{Path(name).name} 的图标指向 {link.get('icon') or '（空）'}，应为 {icon},0")
+            continue
+        if exe is not None:
+            got = Path(str(link.get("target") or "")).as_posix().casefold()
+            want = exe.as_posix().casefold()
+            if got != want:
+                bad.append(f"{Path(name).name} 的目标是 {link.get('target') or '（空）'}，应为 {exe}")
+    if bad:
+        return FAIL, "；".join(bad)
+    return PASS, f"{len(links)} 个快捷方式都指向本版图标 {icon.name}（{icon_size} 字节）"
+
+
+def read_shortcut_links(paths: list[Path]) -> list[dict]:
+    """用 WScript.Shell 读 .lnk 的 TargetPath / IconLocation；不存在的跳过。"""
+    if not paths:
+        return []
+    quoted = ",".join("'" + str(p).replace("'", "''") + "'" for p in paths)
+    script = (
+        "$sh=New-Object -ComObject WScript.Shell; "
+        f"@({quoted}) | ForEach-Object {{ "
+        "if(Test-Path -LiteralPath $_){ "
+        "$s=$sh.CreateShortcut($_); "
+        "[pscustomobject]@{path=$_;target=$s.TargetPath;icon=$s.IconLocation} | ConvertTo-Json -Compress "
+        "} }"
+    )
+    try:
+        proc = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+                              capture_output=True, text=True, encoding="utf-8", errors="replace",
+                              timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    out: list[dict] = []
+    for line in (proc.stdout or "").splitlines():
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            obj = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(obj, dict):
+            out.append(obj)
+    return out
+
+
+def a51_shortcut_icon() -> tuple[str, str]:
+    if sys.platform != "win32":
+        return SKIP, "只在 Windows 上核快捷方式图标（mac / linux 的安装包没有这条链路）"
+    version = installed_display_version()
+    exe = installed_app_exe()
+    if exe is None:
+        return SKIP, "还没安装当前版本（先跑一遍安装包，装完再核这一项）"
+    current = current_version()
+    icon = shortcut_icon_path(version=current)
+    size = icon.stat().st_size if icon is not None and icon.is_file() else 0
+    desktop = Path(os.environ.get("USERPROFILE", "")) / "Desktop" / "Portio.lnk"
+    start_direct = Path(os.environ.get("APPDATA", "")) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Portio.lnk"
+    start_folder = start_direct.parent / "Portio" / "Portio.lnk"
+    links = read_shortcut_links([desktop, start_direct, start_folder])
+    return shortcut_icon_verdict(version, current, icon, size, links, exe)
+
 
 
 # ---------- A34：包里那份 exe 跟我核的那份是同一份 -------------------------
@@ -3046,6 +3149,7 @@ def main(argv: list[str]) -> int:
         ("A33", "portio-app.exe 真的起得来（拉起这份 exe 等窗口、核标题带 Portio、再确认没当场退出，用完收干净）", True),
         ("A34", "包里那份就是核的那份（拆开安装包、拿里面的 portio-app.exe 跟构建产物逐字节对，只放过打包器写的标记）", True),
         ("A50", "装完之后真能起来（只认已安装的那份：安装目录在、注册表版本是当前这一版、真拉起等窗口、守住首帧、用完收干净；没装就按未验走）", True),
+        ("A51", "快捷方式指向按版本命名的图标（只认装完那份：注册表版本、本版 ico 在且非空、桌面/开始菜单已有快捷方式的 IconLocation 指向它、Target 仍是当前 exe；没有快捷方式按未验走）", True),
         ("A48", "交出去的那份就是核的那份（docs/artifacts.json 里这一版那几条：记录自洽、盘上那份字节与 sha256 对得上、包体内版本串是这一版、记录里那个 tag 也真指在写着这一版的提交上、Release 上挂着的大小一字不差）", True),
         ("A35", "回归脚本自己那批单测（scripts/test_*.py 全跑，口径跟 CI 的 discover 一致；一条都没跑到也算红）", True),
         ("A36", "窗口起来了，界面也真画出来了（走 WebView2 调试口进真 webview：加载完没、版本串是不是这一版、app.js 跑完没、终端对象在不在、DOM 有没有肉）", True),
@@ -3216,6 +3320,9 @@ def main(argv: list[str]) -> int:
         elif code == "A50":
             # 装完之后真能起来：只拉已安装那份，不重装、不拆包
             status, detail = a50_installed_launch()
+        elif code == "A51":
+            # 装出来的快捷方式得指向本版专属图标，别再指回 exe 的 ,0
+            status, detail = a51_shortcut_icon()
         elif code == "A48":
             # 交出去的那份有没有记下来、还对不对得上：记录 + 盘上字节/sha256 + 包体内版本串
             status, detail = a_script("check_artifact_manifest.py", "交付物溯源", skip_exit=4)

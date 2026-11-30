@@ -5,6 +5,22 @@
 
 ## [Unreleased]
 
+## [1.2.1-RC1] - 2026-11-30
+
+### Changed
+
+- Windows 快捷方式图标改为按版本命名：安装器把 `icon.ico` 装到安装目录后，用 NSIS 安装后钩子复制成 `%LOCALAPPDATA%\Portio\icons\portio-<版本>.ico`，并重写已存在的桌面 / 开始菜单快捷方式，让 `IconLocation` 指向这个新路径。换版时缓存键随之改变，不必重启资源管理器；全新安装仍由完成页决定要不要建桌面快捷方式，安装器不会擅自补。旧版本 ico 保留，避免任务栏固定项指着上一版路径时图标变空白；卸载时随 `icons` 目录一起收掉。
+
+### Added
+
+- 新增门禁 A51「快捷方式指向按版本命名的图标」：只认装完那份，核注册表版本、本版 ico 存在且非空、桌面 / 开始菜单已有快捷方式的 `IconLocation` 指向它、`Target` 仍是当前 `portio-app.exe`；没有快捷方式按未验走。纯判据在 `scripts/rc.py` 的 `shortcut_icon_verdict`，读 `.lnk` 走 `read_shortcut_links`，单测在 `scripts/test_rc_shortcut_icon.py`。
+- 安装器钩子落在 `crates/app/windows/installer-hooks.nsh`，`crates/app/tauri.conf.json` 通过 `bundle.resources` 带入 `icons/icon.ico`，并挂 `nsis.installerHooks`。
+
+### 验证方式
+
+- `python -m unittest scripts.test_rc_shortcut_icon`：10 条纯逻辑用例通过（版本 / ico 缺失 / 空文件 / 无快捷方式 / 正常 / 图标指回 exe / 目标不对 / 大小写）。
+- `python scripts/rc.py A51`：真机安装 1.2.1-RC1 后，桌面与开始菜单两个快捷方式都指向 `portio-1.2.1-RC1.ico`（28,388 字节）。
+
 ## [1.2.0-RC1] - 2026-11-30
 
 ### Added
