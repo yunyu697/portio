@@ -1376,6 +1376,50 @@
       "bytes": 86206968,
       "sha256": "5d3ad9c0856f0e2f5ce6469d0702e6dd48e8e6bdd262f4b6dfc309f3cb60fbf0",
       "delivered": "2026-11-30"
+    },
+    {
+      "version": "1.2.2-RC1",
+      "platform": "windows-x64",
+      "source": "ci",
+      "tag": "v1.2.2-RC1",
+      "asset": "Portio_1.2.2-RC1_x64-setup.exe",
+      "file": "../Portio_1.2.2-RC1_x64-setup.exe",
+      "bytes": 4583102,
+      "sha256": "ff30897281538c39be6f0d1a1985122a508314a3a280c7b0fb45a4038ece058e",
+      "delivered": "2026-11-30"
+    },
+    {
+      "version": "1.2.2-RC1",
+      "platform": "macos-universal",
+      "source": "ci",
+      "tag": "v1.2.2-RC1",
+      "asset": "Portio_1.2.2-RC1_universal.dmg",
+      "file": "../Portio_1.2.2-RC1_universal.dmg",
+      "bytes": 13297311,
+      "sha256": "80a84c2909ed0bdcff8547609b71ad5152252c074248b0b7bae30b8b6674ffe1",
+      "delivered": "2026-11-30"
+    },
+    {
+      "version": "1.2.2-RC1",
+      "platform": "linux-deb",
+      "source": "ci",
+      "tag": "v1.2.2-RC1",
+      "asset": "Portio_1.2.2-RC1_amd64.deb",
+      "file": "../Portio_1.2.2-RC1_amd64.deb",
+      "bytes": 8429802,
+      "sha256": "6c0778871bac7825327dc489962562694064fcee3c244908c6b39a736e47d184",
+      "delivered": "2026-11-30"
+    },
+    {
+      "version": "1.2.2-RC1",
+      "platform": "linux-appimage",
+      "source": "ci",
+      "tag": "v1.2.2-RC1",
+      "asset": "Portio_1.2.2-RC1_amd64.AppImage",
+      "file": "../Portio_1.2.2-RC1_amd64.AppImage",
+      "bytes": 86215160,
+      "sha256": "b5fccd2136908f5421e19143d73fb2f729b9b1c5ea715f6eef9b81132a39e9b2",
+      "delivered": "2026-11-30"
     }
   ]
 }
