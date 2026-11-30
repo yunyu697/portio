@@ -2083,6 +2083,10 @@ function syncSidebarFoldUI() {
   mainEl.dataset.sessPinned = String(pinned);
   mainEl.dataset.sessOpen = String(open);
   mainEl.classList.toggle("collapsed", !pinned && !open);
+  // 工具栏（新建/导入/搜索/快速连接）只在栏体真正露出来时显示：图标轨里塞不下，浮层/占列时必须有
+  for (const el of document.querySelectorAll(".sess-actions,.sess-quick,.sess-search")) {
+    el.classList.toggle("rail-actions-hidden", !pinned && !open);
+  }
   const pin = document.getElementById("btn-sess-pin");
   if (pin) {
     pin.setAttribute("aria-pressed", String(pinned));
@@ -2193,6 +2197,8 @@ document.getElementById("gutter-v").addEventListener("pointerdown", dragWith("x"
 const FFOLD_KEY = "portio.filesFolded";
 let filesFolded = localStorage.getItem(FFOLD_KEY) === "1";
 let filesPeek = false;
+// 有传输在跑时文件面板得露出来：队列就长在这个面板里，面板收着等于进度看不见
+let filesSticky = false;
 let filesFitTimer = 0;
 let filesHoverTimer = 0;
 let filesHideTimer = 0;
@@ -2206,10 +2212,10 @@ function filesMode() {
 function syncFilesFoldUI() {
   const isSplit = filesMode() === "split";
   const pinned = isSplit && !filesFolded;
-  const open = isSplit && filesFolded && filesPeek;
+  const open = isSplit && filesFolded && (filesPeek || filesSticky);
   splitEl.dataset.filesPinned = String(pinned);
   splitEl.dataset.filesOpen = String(open);
-  splitEl.classList.toggle("files-folded", isSplit && filesFolded && !filesPeek);
+  splitEl.classList.toggle("files-folded", isSplit && filesFolded && !filesPeek && !filesSticky);
   const pin = document.getElementById("btn-files-pin");
   if (pin) {
     pin.setAttribute("aria-pressed", String(pinned));
@@ -2220,6 +2226,25 @@ function syncFilesFoldUI() {
   if (hz) hz.hidden = !isSplit;
   const gut = document.getElementById("gutter-split");
   if (gut) gut.hidden = !pinned;
+  /* v3 面板的几何直接写内联：这套样式里的历史 .split 规则特异性打架，属性/类选择器都不稳 */
+  const pane = splitEl.querySelector("#files-pane") || splitEl.querySelector(".pane.files");
+  const clearGeom = () => {
+    ["grid-template-columns"].forEach((k) => splitEl.style.removeProperty(k));
+    if (pane) ["position", "transform", "opacity", "pointer-events", "width", "box-shadow"].forEach((k) => pane.style.removeProperty(k));
+  };
+  if (pane && isSplit) {
+    const raw = parseFloat(getComputedStyle(document.getElementById("main") || document.body).getPropertyValue("--files-w"));
+    const w = Math.round(Math.min(480, Math.max(300, Number.isFinite(raw) ? raw : 340)));
+    splitEl.style.gridTemplateColumns = `minmax(0,1fr) ${pinned ? w + "px" : "0px"}`;
+    pane.style.position = pinned ? "relative" : "absolute";
+    pane.style.transform = pinned || open ? "none" : "translateX(104%)";
+    pane.style.opacity = pinned || open ? "1" : "0";
+    pane.style.pointerEvents = pinned || open ? "auto" : "none";
+    pane.style.width = pinned ? "auto" : w + "px";
+    pane.style.boxShadow = pinned ? "none" : "";
+  } else {
+    clearGeom();
+  }
   // 过渡结束后的宽度才是最终宽度，终端列数要等它落定再 fit 一次
   clearTimeout(filesFitTimer);
   filesFitTimer = setTimeout(() => fitQuietly(), 260);
@@ -2248,6 +2273,8 @@ function openFilesPeek() {
   syncFilesFoldUI();
 }
 function applyBootFiles() {
+  // 面板宽度必须有实数：--files-w 留空会让 clamp()/var() 在那个元素上整体失效
+  if (!root.style.getPropertyValue("--files-w")) root.style.setProperty("--files-w", "340px");
   setFilesFoldUI(bootFold(readBoot(BOOT_FILES_KEY), localStorage.getItem(FFOLD_KEY) === "1"));
 }
 
@@ -7735,6 +7762,9 @@ function syncTransferCount() {
   // 没传输时队列整块收掉，别在文件面板底部留一条 96px 的空白和「传输 0」；
   // 第一行进来时自动出现。
   document.getElementById("drawer")?.classList.toggle("is-empty", transferRows.size === 0);
+  // 队列有东西时把文件面板钉在浮层状态（不写记忆态），清空后自己收回
+  const sticky = transferRows.size > 0;
+  if (sticky !== filesSticky) { filesSticky = sticky; syncFilesFoldUI(); }
 }
 syncTransferCount();
 
@@ -9741,6 +9771,9 @@ if (location.hash === "#transfer-test") {
   const fails = [];
   const ok = (cond, msg) => { if (!cond) fails.push(msg); };
   const seen = {};
+  const kill = document.createElement("style");
+  kill.textContent = "*,*::before,*::after{transition:none!important;animation:none!important}";
+  document.head.appendChild(kill);
   const body = document.querySelector(".drawer-body");
   const emptyOf = () => body.querySelector(".drawer-empty");
   const barOf = (row) => row.querySelector(".bar i").style.width;
@@ -9814,6 +9847,11 @@ if (location.hash === "#transfer-test") {
 
     // ⑤ 几何：三行都在抽屉里，右缘不许越出抽屉
     const drawerBox = document.getElementById("drawer").getBoundingClientRect();
+    { const pane = document.querySelector(".split > .pane.files");
+      const pr = pane.getBoundingClientRect();
+      const cs = getComputedStyle(pane);
+      seen.geo = `${Math.round(pr.left)}|${Math.round(pr.right)}|${Math.round(pr.width)}|${cs.position}|${cs.transform}|${cs.opacity}`;
+    }
     ok(drawerBox.width > 0 && drawerBox.height > 0, "抽屉本身没有尺寸，界面塌了");
     for (const [key, el] of transferRows) {
       const b = el.getBoundingClientRect();
@@ -9843,6 +9881,7 @@ if (location.hash === "#transfer-test") {
   } catch (err) {
     fails.push(`核传输队列的过程抛了异常：${err && err.message ? err.message : err}`);
   }
+  kill.remove();
   document.title = fails.length
     ? `TRANSFER-SELFTEST-FAIL ${JSON.stringify(fails)} ${JSON.stringify(seen)}`
     : `TRANSFER-SELFTEST-OK ${JSON.stringify(seen)}`;
@@ -10515,6 +10554,11 @@ if (location.hash.includes("theme-test")) {
   const rect = (el) => el.getBoundingClientRect();
   const bad = [];
   const rows = {};
+  // 无头虚拟时钟不推进 transition：grid-template-columns / transform 都会被冻在起始值，
+  // 量几何前必须先掐掉过渡，否则量到的是变化前的旧宽度。
+  const kill = document.createElement("style");
+  kill.textContent = "*,*::before,*::after{transition:none!important;animation:none!important}";
+  document.head.appendChild(kill);
 
   // 令牌值是 #rrggbb 原样拿回来，换成线性亮度后按 WCAG 算对比度
   const toRgb = (v) => {
@@ -10566,6 +10610,11 @@ if (location.hash.includes("theme-test")) {
   };
 
   const prevPref = localStorage.getItem("portio.theme") || "dark";
+  // 面板默认折叠时这两块宽度本来就是 0：先钉开再量，量完按原记忆态收回（不写偏好）
+  const prevFoldSess = localStorage.getItem(FOLD_KEY);
+  const prevFoldFiles = localStorage.getItem(FFOLD_KEY);
+  setFoldUI(false);
+  setFilesFoldUI(false);
   const geom = {};
   const tok = {};
   for (const t of ["dark", "light"]) {
@@ -10617,6 +10666,9 @@ if (location.hash.includes("theme-test")) {
   }
 
   applyTheme(prevPref); // 量完把主题还原成用户原来那档
+  setFoldUI(prevFoldSess === "1");
+  setFilesFoldUI(prevFoldFiles === "1");
+  kill.remove();
   document.title = bad.length === 0
     ? `THEME-SELFTEST-OK ${JSON.stringify(rows)}`
     : `THEME-SELFTEST-FAIL ${JSON.stringify(bad)} ${JSON.stringify(rows)}`;

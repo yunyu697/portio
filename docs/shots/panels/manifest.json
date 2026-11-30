@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-30T15:42:41+08:00",
+  "generated": "2026-11-30T17:06:49+08:00",
   "window": [
     1180,
     690
@@ -14,7 +14,7 @@
       "label": "完全折叠：只有 rail 图标栏，终端铺满",
       "width": 2360,
       "height": 1380,
-      "bytes": 61719
+      "bytes": 61977
     },
     {
       "file": "hig-dark-sess.png",
@@ -24,7 +24,7 @@
       "label": "会话面板悬停浮层：覆盖终端左侧，终端宽度不变",
       "width": 2360,
       "height": 1380,
-      "bytes": 92237
+      "bytes": 108188
     },
     {
       "file": "hig-dark-files.png",
@@ -34,7 +34,7 @@
       "label": "文件面板悬停浮层：340 宽贴右，终端宽度不变",
       "width": 2360,
       "height": 1380,
-      "bytes": 86171
+      "bytes": 87011
     },
     {
       "file": "hig-dark-pinned.png",
@@ -44,7 +44,7 @@
       "label": "两块都 pin：各占一列，终端让位",
       "width": 2360,
       "height": 1380,
-      "bytes": 108888
+      "bytes": 125063
     },
     {
       "file": "fluent-dark-collapsed.png",
@@ -54,7 +54,7 @@
       "label": "完全折叠：只有 rail 图标栏，终端铺满",
       "width": 2360,
       "height": 1380,
-      "bytes": 57156
+      "bytes": 57032
     },
     {
       "file": "fluent-dark-sess.png",
@@ -64,7 +64,7 @@
       "label": "会话面板悬停浮层：覆盖终端左侧，终端宽度不变",
       "width": 2360,
       "height": 1380,
-      "bytes": 79992
+      "bytes": 93015
     },
     {
       "file": "fluent-dark-files.png",
@@ -74,7 +74,7 @@
       "label": "文件面板悬停浮层：340 宽贴右，终端宽度不变",
       "width": 2360,
       "height": 1380,
-      "bytes": 76493
+      "bytes": 76967
     },
     {
       "file": "fluent-dark-pinned.png",
@@ -84,7 +84,7 @@
       "label": "两块都 pin：各占一列，终端让位",
       "width": 2360,
       "height": 1380,
-      "bytes": 98800
+      "bytes": 112245
     },
     {
       "file": "m3-dark-collapsed.png",
@@ -94,7 +94,7 @@
       "label": "完全折叠：只有 rail 图标栏，终端铺满",
       "width": 2360,
       "height": 1380,
-      "bytes": 66498
+      "bytes": 66397
     },
     {
       "file": "m3-dark-sess.png",
@@ -104,7 +104,7 @@
       "label": "会话面板悬停浮层：覆盖终端左侧，终端宽度不变",
       "width": 2360,
       "height": 1380,
-      "bytes": 92311
+      "bytes": 108378
     },
     {
       "file": "m3-dark-files.png",
@@ -114,7 +114,7 @@
       "label": "文件面板悬停浮层：340 宽贴右，终端宽度不变",
       "width": 2360,
       "height": 1380,
-      "bytes": 89687
+      "bytes": 90356
     },
     {
       "file": "m3-dark-pinned.png",
@@ -124,7 +124,7 @@
       "label": "两块都 pin：各占一列，终端让位",
       "width": 2360,
       "height": 1380,
-      "bytes": 116289
+      "bytes": 132564
     },
     {
       "file": "hig-light-pinned.png",
@@ -134,7 +134,7 @@
       "label": "两块都 pin：各占一列，终端让位",
       "width": 2360,
       "height": 1380,
-      "bytes": 110457
+      "bytes": 127312
     },
     {
       "file": "fluent-light-pinned.png",
@@ -144,7 +144,7 @@
       "label": "两块都 pin：各占一列，终端让位",
       "width": 2360,
       "height": 1380,
-      "bytes": 98789
+      "bytes": 112471
     },
     {
       "file": "m3-light-pinned.png",
@@ -154,7 +154,7 @@
       "label": "两块都 pin：各占一列，终端让位",
       "width": 2360,
       "height": 1380,
-      "bytes": 112458
+      "bytes": 129412
     }
   ]
 }

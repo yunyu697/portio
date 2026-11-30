@@ -1272,7 +1272,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
     .fp-btn{width:var(--gw-22);height:var(--gh-22)}
     .fp-filter{flex:0 1 48px;min-width:0}
   }
-  @container (max-width:420px){
+  @container (max-width:320px){
     /* 双列再挤时先收权限列：名称、大小、时间三项留住，别把名称挤成两个字。 */
     .fp-block[data-side="remote"] .pm{display:none}
     .fp-block[data-side="remote"]{--fp-cols:minmax(0,1fr) 48px 60px !important}
@@ -1310,15 +1310,16 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   /* 三块必须同一行：任何一块被自动排到第二行，终端就会被压成半屏 */
   .main > .rail,.main > .sidebar,.main > .stage{grid-row:1}
 
-  .rail{grid-column:1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0;
+  .rail{grid-column:1;display:flex;flex-direction:column;align-items:center;gap:var(--gsp-6);padding:var(--gsp-8) 0;
         background:var(--rail);border-right:1px solid var(--line);z-index:4;overflow:hidden;min-height:0}
   .rail-new{width:var(--panel-rail-tile);height:var(--panel-rail-tile);flex:none;
         border-radius:calc(var(--panel-rail-tile)/2.9);display:grid;place-items:center;
         border:0;background:var(--accent);color:var(--on-accent);cursor:pointer}
   .rail-new svg{width:var(--panel-icon);height:var(--panel-icon);stroke:currentColor;fill:none;
         stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-  .rail-sep2{width:calc(var(--panel-rail-tile) - 12px);height:1px;background:var(--line);margin:4px 0 6px;flex:none}
-  .rail-tiles{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;
+  .rail-sep2{width:calc(var(--panel-rail-tile) - var(--gsp-12));height:1px;background:var(--line);
+        margin:var(--gsp-4) 0 var(--gsp-6);flex:none}
+  .rail-tiles{display:flex;flex-direction:column;align-items:center;gap:var(--gsp-6);width:100%;
         min-height:0;overflow:hidden}
   .rail-tile{position:relative;width:var(--panel-rail-tile);height:var(--panel-rail-tile);flex:none;
         border:0;border-radius:calc(var(--panel-rail-tile)/2.8);background:transparent;color:var(--text-2);
@@ -1326,7 +1327,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   .rail-tile:hover{background:var(--surface-2);color:var(--text)}
   .rail-tile[aria-current="true"]{background:var(--surface-2);color:var(--text)}
   .rail-tile[aria-current="true"]::before{content:"";position:absolute;left:-4px;top:50%;
-        transform:translateY(-50%);width:3px;height:18px;border-radius:999px;background:var(--accent)}
+        transform:translateY(-50%);width:3px;height:18px;border-radius:var(--r-full);background:var(--accent)}
   .rail-tile svg{width:var(--panel-icon);height:var(--panel-icon);stroke:currentColor;fill:none;
         stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
   .rail-tile .dot{position:absolute;right:5px;bottom:5px;width:6px;height:6px;border-radius:50%;
@@ -1346,7 +1347,9 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
         transition:transform var(--panel-close) var(--panel-ease),opacity var(--panel-close) var(--panel-ease)}
   .main[data-sess-open="true"] > .sidebar{transform:none;opacity:1;pointer-events:auto;
         transition:transform var(--panel-open) var(--panel-ease),opacity var(--panel-open) var(--panel-ease)}
-  body .main[data-sess-pinned="true"] > .sidebar{position:static;display:flex;
+  /* pin 之后留在栅格流里，但必须仍是 position:relative —— 写成 static 的话
+     栏里那些绝对定位的下拉（导入菜单之类）会改挂到 .main 上，整体右移 56px */
+  body .main[data-sess-pinned="true"] > .sidebar{position:relative;left:auto;top:auto;bottom:auto;display:flex;
         width:var(--sess-w,var(--panel-w-sess));
         transform:none;opacity:1;pointer-events:auto;box-shadow:none;border-radius:0;border-left:0}
   /* 折叠态栏体不再画：栏杆交给 .rail，避免"折叠了还占 56px"的老问题 */
@@ -1363,24 +1366,26 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   /* 文件面板：折叠 = 0 占位；右缘热区悬停才滑出 */
   .split{grid-template-columns:minmax(0,1fr) var(--files-dock,0px);overflow:visible;position:relative}
   body .split:not([data-files-pinned="true"]) > #gutter-split{display:none}
-  .split[data-files-pinned="true"]{--files-dock:clamp(300px,var(--files-w,340px),480px)}
+  .split[data-files-pinned="true"]{--files-dock:clamp(300px,var(--panel-w-files),480px);
+        grid-template-columns:minmax(0,1fr) clamp(300px,var(--panel-w-files),480px)}
   body .split > .pane.term{grid-column:1;grid-row:1;margin-right:var(--panel-gutter)}
   body .split > .pane.files{grid-column:2;grid-row:1;position:absolute;right:0;top:0;bottom:0;
-        width:var(--files-w,var(--panel-w-files));
+        width:var(--files-w,340px);
         background:var(--surface);border:1px solid var(--line);border-radius:var(--panel-radius);
         overflow:hidden;box-shadow:var(--panel-shadow);z-index:6;
         transform:translateX(104%);opacity:0;pointer-events:none;
         transition:transform var(--panel-close) var(--panel-ease),opacity var(--panel-close) var(--panel-ease)}
   .split[data-files-open="true"] > .pane.files{transform:none;opacity:1;pointer-events:auto;
         transition:transform var(--panel-open) var(--panel-ease),opacity var(--panel-open) var(--panel-ease)}
-  body .split[data-files-pinned="true"] > .pane.files{position:static;transform:none;opacity:1;pointer-events:auto;
+  /* 钉住态：面板回到栅格里当普通列（relative 才吃得到列宽，static 会让栏内绝对定位元素改挂 .split） */
+  body .split[data-files-pinned="true"] > .pane.files{position:relative;transform:none;opacity:1;pointer-events:auto;
         width:auto;box-shadow:none;border-radius:var(--panel-radius)}
   /* 互换（flip）时面板挪到左边，浮层与占位都跟着换边 */
   .split.flip{grid-template-columns:var(--files-dock,0px) minmax(0,1fr)}
   body .split.flip > .pane.term{grid-column:2;margin-right:0;margin-left:var(--panel-gutter)}
   body .split.flip > .pane.files{grid-column:1;right:auto;left:0;transform:translateX(-104%)}
   .split.flip[data-files-open="true"] > .pane.files{transform:none}
-  body .split.flip[data-files-pinned="true"] > .pane.files{position:static;transform:none}
+  body .split.flip[data-files-pinned="true"] > .pane.files{position:relative;transform:none}
   /* 单栏模式：没有第二块面板，折叠语义不存在 */
   .split.mode-term{grid-template-columns:minmax(0,1fr) 0}
   .split.mode-term > .pane.term{margin-right:0}
@@ -1465,7 +1470,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.2V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.8a2 2 0 0 0-1.1-1.8l-1.8-.9A2 2 0 0 1 15 10.8V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
         </button>
       </div>
-      <button class="btn primary rail-new-main" id="btn-new-rail" type="button" title="新建连接（Ctrl+T）">
+      <button class="btn primary rail-new-main rail-actions-hidden" id="btn-new-rail" type="button" title="新建连接（Ctrl+T）">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="lbl">新建连接</span>
       </button>
       <div class="sess-actions rail-actions-hidden" id="sess-actions">

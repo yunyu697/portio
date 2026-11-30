@@ -9,6 +9,7 @@
 
 ### Changed
 
+- 会话栏与文件面板按 v3 设计稿重做：折叠时真正占 0 —— 会话栏只留一条 56px 图标轨（放服务器图标，超长可纵向滚动），文件面板整块推出右边界，右侧不再有那条 48px 竖排「文件」条；鼠标移到贴边热区（8px）浮层展开、覆盖在终端上（终端宽度不动），移开 200ms 收回。pin 固定后才占列、终端让位，pin 状态按会话 / 文件分别持久化（`portio.sidebarFolded` / `portio.filesFolded`）；窄窗按 1100 / 900 自动折叠但不动记忆态。三个皮肤共用一套面板令牌，新增 Material 3 皮肤（轨道 80、圆角 16、HarmonyOS Sans SC），`Ctrl+Shift+S` / `Ctrl+Shift+P` 分别切两块面板。有传输在跑时文件面板强制浮层可见，不写回记忆态。
 - macOS 应用图标按 Apple 网格重出：`crates/app/icons/icon.icns` 换成 1024 画布、824 主体居中、四周各留 100px 透明安全边，主体形状改为超椭圆（n=4.6 连续曲率圆角），不再是把画稿铺满整张画布。档位补齐 16/32/64/128/256/512/1024 七档，Dock、访达列表、关于窗口不再去缩放别档。画稿本身一字未改，只按超椭圆裁形状；Windows 的 `icon.ico` 与安装器按版本命名的那套（1.2.1-RC1）不动，Linux 仍按桌面环境惯例用铺满的画稿。
 
 ### Fixed
@@ -20,6 +21,9 @@
 
 - 新增门禁 A52「macOS 图标按 Apple 网格重出」，脚本 `scripts/check_mac_icon.py`：自己按 824/1024 量每档主体尺寸与居中，核四角透明、四边留白、顶边中点不虚、icns 长度字段自洽；不读生成脚本的常量，改网格就当场红。重出工具 `scripts/make_mac_icon.py`（需 Pillow）同时写出母版 `crates/app/icons/icon-macos-1024.png` 便于目检。
 - `docs/design-spec.md` 新增 §11a「应用图标（macOS / Windows）」，验收清单加第 17 条，写明 macOS 网格、超椭圆与七档口径。
+- 新增 `scripts/shots_panels.py`：按「三皮肤 × 四态（完全折叠 / 会话浮层 / 文件浮层 / 双 pin）× 深浅」出 15 张 2360×1380 截图到 `docs/shots/panels/` 并写 `manifest.json`，供面板 v3 逐张目检；无头必须用 `--headless`（`--headless=new` 在本机会报 Multiple targets）。
+- 新增 `docs/design/panels-v3/`：`tokens.json` 单一源、`build_tokens.py` 生成令牌、`spec.md` 结构规范、`mapping.md` 设计值到实现的映射、`audit.py` 用同一份令牌验收原型，另附 27 张原型图。
+- 说明页「外观」补 Material 3 档位，与设置面板三档对齐。
 
 ### 验证方式
 
