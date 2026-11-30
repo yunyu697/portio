@@ -379,12 +379,17 @@
   #drag-ghost b{color:var(--accent);font-family:var(--mono);font-weight:600}
 
   /* ---------- 传输队列 ---------- */
-  .tr{display:grid;grid-template-columns:16px 1fr 96px;gap:var(--gsp-8);align-items:center;
+  .tr{display:grid;grid-template-columns:16px 1fr 96px;grid-template-rows:1fr var(--gh-6);
+      gap:var(--gsp-2) var(--gsp-8);align-items:center;
       height:var(--row);padding:0 var(--gsp-12);font-size:var(--fs-12)}
   .tr .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .tr .nm .arrow{color:var(--text-3);margin:0 var(--gsp-4)}
-  .tr .bar{height:var(--gh-3);background:var(--surface-3);border-radius:var(--r-hair);overflow:hidden}
-  .tr .bar i{display:block;height:100%;background:var(--accent);width:0;transition:width 160ms}
+  .tr .bar{grid-column:2 / -1;grid-row:2;height:var(--gh-6);min-width:0;
+           background:var(--surface-3);border:1px solid var(--line-soft);
+           border-radius:var(--r-full);overflow:hidden}
+  .tr .bar i{display:block;height:100%;background:var(--accent);width:0;
+             border-radius:var(--r-full);box-shadow:inset 0 0 0 1px var(--accent-line);
+             transition:width 160ms}
   .tr .meta{color:var(--text-3);font-size:var(--fs-11);text-align:right;
             font-variant-numeric:tabular-nums}
   .tr .ico{color:var(--text-3);text-align:center;display:grid;place-items:center}
@@ -1318,7 +1323,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
       </svg>
       <b data-tauri-drag-region>Portio</b>
       <!-- 版本串只留给构建验收与截图清单读，标题栏按设计稿不显示。 -->
-      <span class="ver" style="display:none">1.2.1-RC1</span>
+      <span class="ver" style="display:none">1.2.2-RC1</span>
     </div>
     <!-- 标签条本身就是标题栏里最大的一片空白，之前没挂 drag 区域，
          于是整条中间地段都点不动窗口。挂上后：空白处可拖、可双击最大化，标签项照常点击。 -->

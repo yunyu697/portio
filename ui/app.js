@@ -7670,6 +7670,7 @@ function transferRow(name, dir, retry) {
     delete live.dataset.failed;
     live.querySelector(".bar i").style.width = "0";
     live.querySelector(".bar i").style.background = "";
+    live.querySelector(".bar i").style.boxShadow = "";
     live.querySelector(".meta").textContent = "排队";
     return { key, el: live };
   }
@@ -7719,6 +7720,7 @@ function markCanceled(name, dir) {
   if (!row) return;
   row.dataset.failed = "";
   row.querySelector(".bar i").style.background = "var(--text-4)";
+  row.querySelector(".bar i").style.boxShadow = "none";
   row.querySelector(".meta").textContent = "已取消 · 已传完的保留";
 }
 
@@ -9600,6 +9602,21 @@ if (location.hash === "#transfer-test") {
       first.querySelector(".meta").textContent === "43% · 101 MB",
       `行尾应是「43% · 101 MB」：${JSON.stringify(first.querySelector(".meta").textContent)}`
     );
+    // ③a 材质：6px 包边胶囊，横跨名称与元信息两列；填充按 43% 落在胶囊内，行高不许被撑大
+    const barBox = first.querySelector(".bar");
+    const fill = barBox.querySelector("i");
+    const barCS = getComputedStyle(barBox);
+    const rowBox = first.getBoundingClientRect();
+    const bb = barBox.getBoundingClientRect();
+    const fb = fill.getBoundingClientRect();
+    const rowH = parseFloat(getComputedStyle(root).getPropertyValue("--row"));
+    ok(Math.round(rowBox.height) === Math.round(rowH), `传输行高应仍是 ${rowH}px：${rowBox.height}`);
+    ok(Math.round(bb.height) === 6, `进度胶囊外高应是 6px：${bb.height}`);
+    ok(barCS.borderTopWidth === "1px" && barCS.borderTopStyle === "solid", "进度胶囊应有一圈 1px 包边");
+    ok(parseFloat(barCS.borderTopLeftRadius) >= 999, `进度胶囊应是全圆角：${barCS.borderTopLeftRadius}`);
+    ok(bb.width >= rowBox.width * 0.7, `进度胶囊应横跨名称列，宽度占比不足：${bb.width}/${rowBox.width}`);
+    ok(Math.round(fb.height) === 4, `胶囊内填充高应是 4px（6px 减上下包边）：${fb.height}`);
+    ok(Math.abs(fb.width / barBox.clientWidth - 0.43) <= 0.02, `胶囊内填充应占 43%：${fb.width}/${barBox.clientWidth}`);
 
     // ③b 传到一半断了：进度要留着、文案要写「接着传」——续传不是从头再来
     transferRow("big-2026.iso", "down");
