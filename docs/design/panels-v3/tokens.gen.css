@@ -1,0 +1,144 @@
+/* 生成物，别手改：源是 tokens.json（python build_tokens.py 重新生成） */
+:root{
+  --p-hotzone:8px; --p-handle:9px;
+  --p-hover-delay:120ms; --p-hide-delay:200ms;
+  --p-files-w:340px; --p-files-min:300px; --p-files-max:480px;
+  --p-sessions-w:264px;
+  --p-narrow-bp:1100px; --p-files-pin-bp:900px;
+  --p-ring-w:2px;
+}
+
+/* ---------- hig · Apple HIG ---------- */
+html[data-skin="hig"]{
+  --p-rail:56px; --p-rail-tile:38px; --p-panel-r:14px;
+  --p-card-r:10px; --p-head-h:44px; --p-pin:28px;
+  --p-gutter:12px; --p-icon:18px; --p-pad:12px;
+  --p-open:240ms; --p-close:180ms; --p-ease:cubic-bezier(.2,.9,.1,1);
+  --p-hover-a:0.06; --p-press-a:0.1; --p-sel-a:0.12;
+  --ui:"HarmonyOS Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  --p-title-fs:12px; --p-body-fs:12px; --p-rail-fs:10px;
+}
+html[data-skin="hig"][data-theme="dark"]{
+  --bg:#1b1b1d;
+  --rail:#202024;
+  --surface:#242428;
+  --surface-2:#2c2c31;
+  --surface-3:#35353b;
+  --line:#37373d;
+  --line-soft:rgba(255,255,255,.055);
+  --line-strong:#404046;
+  --text:#ececef;
+  --text-2:#a3a3ab;
+  --text-3:#75757e;
+  --term-bg:#191a1c;
+  --overlay:rgba(8,8,10,.62);
+  --hair-ring:rgba(255,255,255,.14);
+  --p-shadow:0 24px 64px rgba(0,0,0,.45); --p-shadow-pin:0 1px 3px rgba(0,0,0,.30);
+}
+html[data-skin="hig"][data-theme="light"]{
+  --bg:#f2f2f4;
+  --rail:#f7f7f9;
+  --surface:#ffffff;
+  --surface-2:#f7f7f9;
+  --surface-3:#efeff2;
+  --line:#dcdce1;
+  --line-soft:rgba(27,27,29,.08);
+  --line-strong:#c6c6cd;
+  --text:#1b1b1d;
+  --text-2:#5c5c66;
+  --text-3:#787881;
+  --term-bg:#fcfcfd;
+  --overlay:rgba(0,0,0,.32);
+  --hair-ring:rgba(0,0,0,.10);
+  --p-shadow:0 24px 56px rgba(13,16,20,.18); --p-shadow-pin:0 1px 3px rgba(13,16,20,.14);
+}
+
+/* ---------- fluent · Fluent 2 ---------- */
+html[data-skin="fluent"]{
+  --p-rail:48px; --p-rail-tile:36px; --p-panel-r:8px;
+  --p-card-r:8px; --p-head-h:40px; --p-pin:28px;
+  --p-gutter:8px; --p-icon:16px; --p-pad:12px;
+  --p-open:150ms; --p-close:120ms; --p-ease:cubic-bezier(0,0,0,1);
+  --p-hover-a:0.05; --p-press-a:0.08; --p-sel-a:0.1;
+  --ui:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei",system-ui,sans-serif;
+  --p-title-fs:12px; --p-body-fs:13px; --p-rail-fs:10px;
+}
+html[data-skin="fluent"][data-theme="dark"]{
+  --bg:#1f1f1f;
+  --rail:#232323;
+  --surface:#272727;
+  --surface-2:#2d2d2d;
+  --surface-3:#333333;
+  --line:#3d3d3d;
+  --line-soft:rgba(255,255,255,.06);
+  --line-strong:#4a4a4a;
+  --text:#f5f5f5;
+  --text-2:#c7c7c7;
+  --text-3:#8f8f8f;
+  --term-bg:#141414;
+  --overlay:rgba(0,0,0,.55);
+  --hair-ring:rgba(255,255,255,.10);
+  --p-shadow:0 16px 32px rgba(0,0,0,.42); --p-shadow-pin:0 1px 2px rgba(0,0,0,.24);
+}
+html[data-skin="fluent"][data-theme="light"]{
+  --bg:#f3f3f3;
+  --rail:#f9f9f9;
+  --surface:#ffffff;
+  --surface-2:#fafafa;
+  --surface-3:#f0f0f0;
+  --line:#d1d1d1;
+  --line-soft:rgba(0,0,0,.08);
+  --line-strong:#bdbdbd;
+  --text:#1b1b1b;
+  --text-2:#5c5c5c;
+  --text-3:#767676;
+  --term-bg:#ffffff;
+  --overlay:rgba(0,0,0,.30);
+  --hair-ring:rgba(0,0,0,.08);
+  --p-shadow:0 16px 32px rgba(0,0,0,.16); --p-shadow-pin:0 1px 2px rgba(0,0,0,.08);
+}
+
+/* ---------- m3 · Material 3 ---------- */
+html[data-skin="m3"]{
+  --p-rail:80px; --p-rail-tile:56px; --p-panel-r:16px;
+  --p-card-r:12px; --p-head-h:48px; --p-pin:32px;
+  --p-gutter:12px; --p-icon:24px; --p-pad:16px;
+  --p-open:250ms; --p-close:200ms; --p-ease:cubic-bezier(.2,0,0,1);
+  --p-hover-a:0.08; --p-press-a:0.12; --p-sel-a:0.12;
+  --ui:"HarmonyOS Sans SC","Roboto","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  --p-title-fs:14px; --p-body-fs:13px; --p-rail-fs:12px;
+}
+html[data-skin="m3"][data-theme="dark"]{
+  --bg:#0e1312;
+  --rail:#141a19;
+  --surface:#191f1e;
+  --surface-2:#1f2524;
+  --surface-3:#262c2b;
+  --line:#394340;
+  --line-soft:rgba(255,255,255,.06);
+  --line-strong:#4a5551;
+  --text:#e2e6e4;
+  --text-2:#b3bcb9;
+  --text-3:#8b9693;
+  --term-bg:#0b100f;
+  --overlay:rgba(0,0,0,.60);
+  --hair-ring:rgba(255,255,255,.12);
+  --p-shadow:0 12px 24px rgba(0,0,0,.40); --p-shadow-pin:0 1px 3px rgba(0,0,0,.30);
+}
+html[data-skin="m3"][data-theme="light"]{
+  --bg:#f6faf8;
+  --rail:#eef3f1;
+  --surface:#ffffff;
+  --surface-2:#f2f7f5;
+  --surface-3:#e8efec;
+  --line:#cfd8d4;
+  --line-soft:rgba(0,0,0,.06);
+  --line-strong:#b8c3be;
+  --text:#161d1b;
+  --text-2:#46524e;
+  --text-3:#67736f;
+  --term-bg:#ffffff;
+  --overlay:rgba(0,0,0,.32);
+  --hair-ring:rgba(0,0,0,.08);
+  --p-shadow:0 12px 24px rgba(0,0,0,.14); --p-shadow-pin:0 1px 3px rgba(0,0,0,.12);
+}
