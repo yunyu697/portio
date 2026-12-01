@@ -39,6 +39,8 @@ const ICO_DOWN = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 4v8M5 
   // 面板 v3 的截图档位（collapsed / sess / files / pinned），只有 #panels-demo 会读
   const st = params.get("state");
   if (st) window.__PANEL_STATE = st;
+  // measure 同样会被后面的 replaceState 洗掉，先抄一份
+  if (params.get("measure") === "1") window.__PANEL_MEASURE = "1";
   try {
     history.replaceState(null, "", "#" + raw.slice(1, raw.indexOf("?")));
   } catch {}
@@ -2070,9 +2072,12 @@ const FOLD_KEY = "portio.sidebarFolded";
 let sidebarFolded = localStorage.getItem(FOLD_KEY) === "1";
 let sidebarPeek = false; // 从 56px 图标坞临时拉开：点内容、失焦、Esc 都收回
 let sidebarFitTimer = 0;
-// 面板 v3 的悬停时序（与 docs/design/panels-v3/tokens.json 一致）
-const PANEL_HOVER_DELAY = 120;
-const PANEL_HIDE_DELAY = 200;
+// 面板 v5 的悬停时序（与 docs/design/panels-v4/README.md 一致）：
+// 左栏整条图标轨都是触发区，停留 220ms 才浮出；右栏热区只有 12px，给得快一点
+const PANEL_HOVER_DELAY = 220;
+const PANEL_HIDE_DELAY = 240;
+const FILES_HOVER_DELAY = 110;
+const FILES_HIDE_DELAY = 200;
 let sidebarHoverTimer = 0;
 let sidebarHideTimer = 0;
 let sessPinHidden = false; // 窄窗时 pin 不出现
@@ -2125,6 +2130,7 @@ function openSidebarPeek() {
 function endSidebarPeek() {
   if (!sidebarPeek) return;
   sidebarPeek = false;
+  mainEl.dataset.sessArmed = "false";
   syncSidebarFoldUI();
 }
 function dismissSidebar() {
@@ -2135,14 +2141,16 @@ function applyBootSide() {
   setFoldUI(bootFold(readBoot(BOOT_SIDE_KEY), localStorage.getItem(FOLD_KEY) === "1"));
 }
 
-// 会话面板：贴边 8px 热区进入 → 120ms 后浮出；离开热区与面板 → 200ms 后收起。
-// 悬停只为了"看一眼"，所以绝不抢焦点（抢了终端就没法敲字）。
+// 会话面板（v5）：整条图标轨就是触发区 —— 进轨 220ms 浮出，离开轨与面板 240ms 收起。
+// 悬停只为了"看一眼"，绝不抢焦点（抢了终端就没法敲字）；
+// 轨上的图标是"点了就直连"的，所以一按下就作废这次浮出，别让悬停抢走点击。
 const sidebarPane = document.querySelector(".sidebar");
-const hzSess = document.getElementById("hz-sess");
+const railEl = document.getElementById("rail");
+function setSessArmed(on) { mainEl.dataset.sessArmed = on ? "true" : "false"; }
 function sessHoverIn() {
   clearTimeout(sidebarHideTimer);
   if (!sidebarFolded || sidebarPeek) return;
-  hzSess?.setAttribute("data-armed", "true");
+  setSessArmed(true);
   clearTimeout(sidebarHoverTimer);
   sidebarHoverTimer = setTimeout(() => {
     if (document.body.classList.contains("dragging")) return;
@@ -2151,11 +2159,11 @@ function sessHoverIn() {
 }
 function sessHoverOut(ev) {
   clearTimeout(sidebarHoverTimer);
-  hzSess?.removeAttribute("data-armed");
+  setSessArmed(false);
   if (!sidebarPeek) return;
   const to = ev?.relatedTarget;
-  // 从热区划进面板不算离开：面板比热区宽得多，中间的缝不能判成 exit
-  if (to && (sidebarPane.contains(to) || hzSess?.contains(to))) return;
+  // 从轨划进面板不算离开：面板盖在轨上，中间的缝不能判成 exit
+  if (to && (sidebarPane.contains(to) || railEl?.contains(to))) return;
   clearTimeout(sidebarHideTimer);
   sidebarHideTimer = setTimeout(() => {
     if (!sidebarPeek) return;
@@ -2163,13 +2171,18 @@ function sessHoverOut(ev) {
     endSidebarPeek();
   }, PANEL_HIDE_DELAY);
 }
-hzSess?.addEventListener("pointerenter", sessHoverIn);
-hzSess?.addEventListener("pointerleave", sessHoverOut);
+railEl?.addEventListener("pointerenter", sessHoverIn);
+railEl?.addEventListener("pointerleave", sessHoverOut);
+railEl?.addEventListener("pointerdown", () => {
+  // 点击优先：按下就撤掉待浮出，图标照常直连
+  clearTimeout(sidebarHoverTimer);
+  setSessArmed(false);
+});
 sidebarPane.addEventListener("pointerenter", () => clearTimeout(sidebarHideTimer));
 sidebarPane.addEventListener("pointerleave", sessHoverOut);
 // 折叠态点会话图标 = 直接切到那条会话；只负责选中，不再"先拉开再点第二次"
 document.addEventListener("pointerdown", (ev) => {
-  if (ev.target.closest(".sidebar,#gutter-v,#btn-sess-pin")) return;
+  if (ev.target.closest(".sidebar,#rail,#gutter-v,#btn-sess-pin")) return;
   if (sidebarPeek) endSidebarPeek();
 });
 document.addEventListener("focusout", () => {
@@ -2264,6 +2277,7 @@ function applyFilesFold(folded) {
 function endFilesPeek() {
   if (!filesPeek) return;
   filesPeek = false;
+  splitEl.dataset.filesArmed = "false";
   syncFilesFoldUI();
 }
 function openFilesPeek() {
@@ -2322,16 +2336,16 @@ const hzFiles = document.getElementById("hz-files");
 function filesHoverIn() {
   clearTimeout(filesHideTimer);
   if (!filesFolded || filesPeek) return;
-  hzFiles?.setAttribute("data-armed", "true");
+  splitEl.dataset.filesArmed = "true";
   clearTimeout(filesHoverTimer);
   filesHoverTimer = setTimeout(() => {
     if (document.body.classList.contains("dragging")) return;
     openFilesPeek();
-  }, PANEL_HOVER_DELAY);
+  }, FILES_HOVER_DELAY);
 }
 function filesHoverOut(ev) {
   clearTimeout(filesHoverTimer);
-  hzFiles?.removeAttribute("data-armed");
+  splitEl.dataset.filesArmed = "false";
   if (!filesPeek) return;
   const to = ev?.relatedTarget;
   if (to && (filesPane?.contains(to) || hzFiles?.contains(to))) return;
@@ -2340,7 +2354,7 @@ function filesHoverOut(ev) {
     if (!filesPeek) return;
     if (filesPane?.matches(":hover") || filesPane?.contains(document.activeElement)) return;
     endFilesPeek();
-  }, PANEL_HIDE_DELAY);
+  }, FILES_HIDE_DELAY);
 }
 hzFiles?.addEventListener("pointerenter", filesHoverIn);
 hzFiles?.addEventListener("pointerleave", filesHoverOut);
@@ -5152,6 +5166,11 @@ function renderRailTiles(list) {
     btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">'
       + '<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/>'
       + '<path d="M7 7.5h.01M7 16.5h.01"/></svg>';
+    // M3 轨是「图标 + 一行标签」，光一个方块读不出是哪台机；80px 的轨放得下主机名，放不下 user@host
+    const cap = document.createElement("span");
+    cap.className = "rail-tile-label";
+    cap.textContent = s.host || label;
+    btn.append(cap);
     btn.addEventListener("click", () => {
       // 折叠态下点图标要能立刻用：直接打开连接框（等同列表里单击）
       openConnect(s);
@@ -5628,6 +5647,98 @@ if (location.hash.startsWith("#panels-demo")) {
     if (state === "files") openFilesPeek();
     if (state === "narrow") applyResponsive();
   }, 80);
+  // 截图用：终端里塞一段真实的登录 + ls 输出。产品图停在空终端上，看不出这东西在干活。
+  setTimeout(() => {
+    const cell = tabs[0] && tabs[0].cells[0];
+    if (!cell || !cell.term) return;
+    const Z = "\x1b[0m", D = "\x1b[2m", Dd = "\x1b[1;34m", Ex = "\x1b[1;32m";
+    const p = "\x1b[32mdeploy@web-01\x1b[0m:\x1b[34m~ \x1b[0m$ ";
+    cell.term.write([
+      D + "Last login: Mon Nov 30 18:31:02 2026 from 10.0.8.1" + Z,
+      p + "ls -la",
+      "total 44",
+      D + "drwxr-x---  6 deploy deploy 4096 " + Z + "Nov 30 18:24 " + Dd + "." + Z,
+      D + "drwxr-xr-x  4 root   root   4096 " + Z + "Nov 18 09:12 " + Dd + ".." + Z,
+      D + "-rw-------  1 deploy deploy 2831 " + Z + "Nov 30 18:20 .bash_history",
+      D + "drwxr-xr-x  3 deploy deploy 4096 " + Z + "Nov 29 22:41 " + Dd + "app" + Z,
+      D + "drwxr-xr-x  2 deploy deploy 4096 " + Z + "Nov 30 11:02 " + Dd + "backups" + Z,
+      D + "-rwxr-xr-x  1 deploy deploy  512 " + Z + "Nov 24 08:15 " + Ex + "deploy.sh" + Z,
+      p + "cd app && ls",
+      Dd + "current" + Z + "  " + Dd + "releases" + Z + "  " + Dd + "shared" + Z,
+      p,
+    ].join("\r\n") + "\r\n");
+  }, 160);
+  // 截图用：两栏塞一份真实目录。空表头 + 两张虚线框看起来像没做完，不是产品该有的样子。
+  setTimeout(() => {
+    const now = Math.floor(Date.now() / 1000);
+    const M = (d) => now - d * 86400;
+    const rem = document.getElementById("remote-list");
+    const loc = document.getElementById("local-list");
+    if (rem) {
+      renderList(rem, [
+        { name: "app", path: "/srv/app/app", is_dir: true, size: 4096, perm: "drwxr-xr-x", modified: M(1) },
+        { name: "backups", path: "/srv/app/backups", is_dir: true, size: 4096, perm: "drwxr-xr-x", modified: M(0) },
+        { name: "releases", path: "/srv/app/releases", is_dir: true, size: 4096, perm: "drwxr-xr-x", modified: M(9) },
+        { name: "shared", path: "/srv/app/shared", is_dir: true, size: 4096, perm: "drwxr-x---", modified: M(4) },
+        { name: "deploy.sh", path: "/srv/app/deploy.sh", is_dir: false, size: 512, perm: "-rwxr-xr-x", modified: M(6) },
+        { name: "docker-compose.yml", path: "/srv/app/docker-compose.yml", is_dir: false, size: 1284, perm: "-rw-r--r--", modified: M(3) },
+        { name: "nginx.conf", path: "/srv/app/nginx.conf", is_dir: false, size: 2401, perm: "-rw-r--r--", modified: M(3) },
+      ], "remote");
+    }
+    if (loc) {
+      renderList(loc, [
+        { name: "portio", path: "C:/work/portio", is_dir: true, size: 0, modified: M(0) },
+        { name: "docs", path: "C:/work/docs", is_dir: true, size: 0, modified: M(2) },
+        { name: "notes.md", path: "C:/work/notes.md", is_dir: false, size: 3201, modified: M(1) },
+      ], "local");
+    }
+    const rp = document.getElementById("remote-path");
+    if (rp) rp.value = "/srv/app";
+    const lp = document.getElementById("local-path");
+    if (lp) lp.value = "C:/work/portio";
+  }, 220);
+}
+
+// 面板 v5 的格位状态与量测：#panels-demo?state=collapsed|sess|files|pinned|armed|armed-files&measure=1
+// 只走产品自己的状态机，不另摆一套假界面；measure=1 把矩形与不透明度吐成 <pre id="measure">。
+if (location.hash.startsWith("#panels-demo")) {
+  const qs5 = location.hash.includes("?") ? location.hash.slice(location.hash.indexOf("?") + 1) : "";
+  const P5 = new URLSearchParams(qs5);
+  const st5 = window.__PANEL_STATE || "collapsed";
+  if (st5 === "armed") setTimeout(() => setSessArmed(true), 140);
+  if (st5 === "armed-files") setTimeout(() => { splitEl.dataset.filesArmed = "true"; }, 140);
+  if (window.__PANEL_MEASURE === "1") {
+    setTimeout(() => {
+      const R = (el) => {
+        if (!el) return [0, 0, 0, 0];
+        const r = el.getBoundingClientRect();
+        return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)];
+      };
+      const op = (el) => (el ? +getComputedStyle(el).opacity : -1);
+      const cueS = document.getElementById("cue-sess");
+      const cueF = document.getElementById("cue-files");
+      const data = {
+        state: st5,
+        ds: { sessOpen: mainEl.dataset.sessOpen, sessPinned: mainEl.dataset.sessPinned,
+              sessArmed: mainEl.dataset.sessArmed, filesOpen: splitEl.dataset.filesOpen,
+              filesPinned: splitEl.dataset.filesPinned, filesArmed: splitEl.dataset.filesArmed },
+        cols: getComputedStyle(mainEl).gridTemplateColumns.split(" ").map((v) => Math.round(parseFloat(v)) || 0),
+        rail: R(railEl), sidebar: R(sidebarPane), stage: R(stageEl), term: R(document.querySelector(".pane.term")),
+        files: R(filesPane),
+        cueSess: R(cueS), cueSessOp: op(cueS), cueFiles: R(cueF), cueFilesOp: op(cueF),
+        railDisplay: railEl ? getComputedStyle(railEl).display : "none",
+        railOp: railEl ? getComputedStyle(railEl).opacity : "?",
+        railZ: railEl ? getComputedStyle(railEl).zIndex : "?",
+        sideZ: getComputedStyle(sidebarPane).zIndex,
+        sideTop: getComputedStyle(sidebarPane).top,
+      };
+      const pre = document.createElement("pre");
+      pre.id = "measure";
+      pre.textContent = JSON.stringify(data);
+      document.body.append(pre);
+      document.title = "MEASURE-OK";
+    }, 900);
+  }
 }
 
 // ---------- 后端事件 ----------
@@ -12514,8 +12625,8 @@ if (location.hash === "#perm-test") {
         rowW: px(remoteRow.getBoundingClientRect().width),
         rowH: px(remoteRow.getBoundingClientRect().height),
       };
-      // ③ 名字列吃掉权限列那 34px（还有 5px 的 gap），右对齐两列一动不动
-      near("关掉后名字列多出来的宽度", px(hid.nmW - before.nmW), 34 + 5, 2);
+      // ③ 名字列吃掉权限列那一格（宽度等于权限列 + 5px 的 gap），右对齐两列一动不动
+      near("关掉后名字列多出来的宽度", px(hid.nmW - before.nmW), before.pmW + 5, 2);
       near("关掉后大小列的右缘不许挪", hid.szRight, before.szRight, 0.5);
       // ④ 行高与行宽不许跟着变（行高跟密度 --row 走，关权限列只该收走那一格）
       near("关掉后行宽不许变", hid.rowW, before.rowW, 0.5);

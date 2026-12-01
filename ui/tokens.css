@@ -359,6 +359,22 @@ html{
   --panel-close:180ms;
   --panel-ease:cubic-bezier(.2,.9,.1,1);
   --panel-shadow:var(--shadow-3);
+  /* 面板与图标轨共用同一条上沿：产品在窗口顶部多一行“双栏/终端/文件”，
+     两者都从工具栏下沿起，折叠态与浮出态才是同一块，不会错位半截 */
+  --panel-top:calc(var(--gsp-10) + 36px + var(--gsp-8));
+  /* 玻璃材质的高光/压暗：组件里不许再出现裸 #fff / #000 / rgba()，
+     高光按"白+百分比"、压暗按"黑+百分比"各给一档，语义一眼能对上用途 */
+  --glass-hi:#fff; --glass-ink:#000;
+  --rim-06:color-mix(in srgb,var(--glass-hi) 6%,transparent);
+  --rim-60:color-mix(in srgb,var(--glass-hi) 60%,transparent);
+  --rim-72:color-mix(in srgb,var(--glass-hi) 72%,transparent);
+  --rim-92:color-mix(in srgb,var(--glass-hi) 92%,transparent);
+  --sheen-05:color-mix(in srgb,var(--glass-hi) 5%,transparent);
+  --sheen-07:color-mix(in srgb,var(--glass-hi) 7%,transparent);
+  --sheen-40:color-mix(in srgb,var(--glass-hi) 40%,transparent);
+  --shade-42:color-mix(in srgb,var(--glass-ink) 42%,transparent);
+  --shade-52:color-mix(in srgb,var(--glass-ink) 52%,transparent);
+  --shadow-soft-light:0 8px 24px rgba(20,30,28,.06);
 }
 /* HIG 就是默认那套，上面已经写好；这两条只覆盖差异项 */
 html[data-skin="fluent"]{
@@ -377,6 +393,64 @@ html[data-skin="m3"]{
   --panel-radius:16px; --panel-pin:32px; --panel-pad:16px;
   --panel-open:250ms; --panel-close:200ms;
   --panel-ease:cubic-bezier(.2,0,0,1);
+}
+
+/* ---------- 面板 v3.1：质感层（表面阶梯 / 指示器 / 字阶） ----------
+   上一版只对齐了几何，层级全压在 1px 描边上，看着平。这里把"层次"交给
+   表面色阶与状态层，描边只留在必须断开的地方。 */
+html{
+  --panel-surf-1:var(--rail);        /* 图标轨 */
+  --panel-surf-2:var(--surface);     /* 面板底 */
+  --panel-surf-3:var(--surface-2);   /* 行 hover / 次级块 */
+  --panel-divider:var(--line-soft,var(--line));
+  --panel-on-var:var(--text-2);
+  --panel-hover:color-mix(in srgb,var(--text) 7%,transparent);
+  --panel-selected:color-mix(in srgb,var(--accent) 15%,transparent);
+  --panel-selected-fg:var(--accent);
+  --panel-row:34px;
+  --panel-tile-h:42px;
+  --panel-pill-w:44px;
+  --panel-pill-h:28px;
+  --panel-pill-radius:calc(var(--panel-pill-h) / 2);
+  --panel-tile-gap:2px;
+  --panel-label-size:10px;
+  --panel-title-size:13px;
+  --panel-meta-size:11px;
+  --panel-fab:40px;
+  --panel-fab-radius:12px;
+  --panel-fab-bg:var(--accent);
+  --panel-fab-fg:var(--on-accent);
+  --panel-label-show:0;
+  --panel-indicator:3px;
+  --panel-head-h:40px;
+}
+html[data-skin="fluent"]{
+  --panel-row:32px;
+  --panel-tile-h:38px;
+  --panel-pill-w:40px;
+  --panel-pill-h:32px;
+  --panel-pill-radius:4px;
+  --panel-tile-gap:2px;
+  --panel-fab:36px;
+  --panel-fab-radius:4px;
+  --panel-selected:color-mix(in srgb,var(--accent) 12%,transparent);
+}
+html[data-skin="m3"]{
+  --panel-row:40px;
+  --panel-tile-h:56px;
+  --panel-pill-w:56px;
+  --panel-pill-h:32px;
+  --panel-pill-radius:16px;
+  --panel-tile-gap:4px;
+  --panel-label-size:11px;
+  --panel-title-size:14px;
+  --panel-meta-size:12px;
+  --panel-fab:56px;
+  --panel-fab-radius:16px;
+  --panel-fab-bg:color-mix(in srgb,var(--accent) 26%,var(--surface));
+  --panel-fab-fg:var(--accent);
+  --panel-selected:color-mix(in srgb,var(--accent) 22%,transparent);
+  --panel-label-show:1;
 }
 html[data-skin="m3"][data-theme="dark"]{
   --bg:#0e1312; --rail:#141a19; --surface:#191f1e;
@@ -400,4 +474,27 @@ html[data-skin="m3"][data-theme="light"]{
   --shadow-1:0 2px 6px rgba(0,0,0,.08);
   --shadow-2:0 6px 14px rgba(0,0,0,.10);
   --shadow-3:0 12px 24px rgba(0,0,0,.14);
+}
+
+/* ---------- 面板 v5：Edge Peek 的外发光提示线 ----------
+   线芯贴面板外缘，光晕只往内容侧溢，整块落在面板之外（面板本身不被覆盖）。
+   alpha 由中心向两端归零；常态为 0，只有取到焦点才亮。 */
+html{
+  --cue-w:3px; --cue-glow:11px; --cue-box:calc(var(--cue-w) + var(--cue-glow));
+  --cue-halo-r:linear-gradient(90deg,
+    var(--accent) 0, var(--accent) var(--cue-w),
+    color-mix(in srgb,var(--accent) 42%,transparent) calc(var(--cue-w) + 1px),
+    color-mix(in srgb,var(--accent) 19%,transparent) calc(var(--cue-w) + 4px),
+    color-mix(in srgb,var(--accent) 7%,transparent) calc(var(--cue-w) + 8px),
+    transparent 100%);
+  --cue-halo-l:linear-gradient(270deg,
+    var(--accent) 0, var(--accent) var(--cue-w),
+    color-mix(in srgb,var(--accent) 42%,transparent) calc(var(--cue-w) + 1px),
+    color-mix(in srgb,var(--accent) 19%,transparent) calc(var(--cue-w) + 4px),
+    color-mix(in srgb,var(--accent) 7%,transparent) calc(var(--cue-w) + 8px),
+    transparent 100%);
+  --cue-mask:linear-gradient(180deg,transparent 0,#000 38%,#000 62%,transparent 100%);
+  --cue-idle:0; --cue-armed:.95; --cue-open:.8;
+  --cue-fade:150ms; --cue-fade-out:120ms;
+  --panel-zone-files:12px;
 }

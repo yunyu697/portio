@@ -1,7 +1,8 @@
-"""面板 v3 落地截图：三皮肤 × 四态（折叠 / 会话浮层 / 文件浮层 / 双 pin）+ 浅色双 pin。
+"""面板 v5 落地截图：三皮肤 × 六态 + 浅色 pin。
 
 走 app.js 的 #panels-demo 钩子（内部调用产品自己的 applyFold / openSidebarPeek 等），
-不另画假界面。规格与 docs/shots 一致：1180×690 @2x。
+不另画假界面。与设计原型 docs/design/panels-v4/shots 同视口：1440×900 @2x。
+几何期望值不在这里写，归 scripts/check_panels.py（从 tokens.css 取）。
 
 用法：python scripts/shots_panels.py
 """
@@ -23,16 +24,18 @@ from shots import find_chrome, png_size  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 UI = ROOT / "ui" / "index.html"
 OUT = ROOT / "docs" / "shots" / "panels"
-WINDOW = "1180,690"
+WINDOW = "1440,900"
 SCALE = 2
 BUDGET = 6000
 
 SKINS = ("hig", "fluent", "m3")
 STATES = {
-    "collapsed": "完全折叠：只有 rail 图标栏，终端铺满",
-    "sess": "会话面板悬停浮层：覆盖终端左侧，终端宽度不变",
-    "files": "文件面板悬停浮层：340 宽贴右，终端宽度不变",
-    "pinned": "两块都 pin：各占一列，终端让位",
+    "collapsed": "完全折叠：图标轨就是面板本身，终端铺满",
+    "armed": "指针压在图标轨上：单侧外发光提示线亮起",
+    "sess": "会话面板浮出：同一块从 0 起变宽到 264，盖住整条轨，提示线贴外缘",
+    "pinned": "两块都 pin：图标轨让位，各占一列，终端让位",
+    "armed-files": "指针压在右侧边缘：文件侧外发光提示线亮起",
+    "files": "文件面板浮出：340 宽贴右，提示线贴面板左外缘",
 }
 
 
@@ -56,6 +59,7 @@ def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     base = UI.as_uri()
     jobs = [(s, "dark", st) for s in SKINS for st in STATES]
+    jobs += [(s, "light", "sess") for s in SKINS]
     jobs += [(s, "light", "pinned") for s in SKINS]
     rows, bad = [], []
     for skin, theme, state in jobs:
@@ -76,7 +80,7 @@ def main() -> int:
             bad.append(f"{out.name}: 没出文件")
             continue
         w, h = png_size(out)
-        if (w, h) != (1180 * SCALE, 690 * SCALE):
+        if (w, h) != (1440 * SCALE, 900 * SCALE):
             bad.append(f"{out.name}: {w}×{h}")
             continue
         rows.append({"file": out.name, "skin": skin, "theme": theme, "state": state,
@@ -89,7 +93,7 @@ def main() -> int:
     if rows and not bad:
         (OUT / "manifest.json").write_text(json.dumps({
             "generated": datetime.now().astimezone().isoformat(timespec="seconds"),
-            "window": [1180, 690], "scale": SCALE, "shots": rows,
+            "window": [1440, 900], "scale": SCALE, "shots": rows,
         }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(f"共 {len(rows)} 张，清单已写")
     return 0 if not bad else 1

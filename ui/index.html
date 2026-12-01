@@ -295,7 +295,7 @@
           color:var(--text-2);border-radius:var(--r-4)}
   .fp-row.has-perm{grid-template-columns:var(--fp-cols)}
   /* 权限列可以关掉：关掉时整条轨道收走（不是把单元格留空），名字列吃掉那 34px。 */
-  html[data-perm="hide"] .fp-block[data-side="remote"]{--fp-cols:minmax(0,1fr) 48px 60px}
+  html[data-perm="hide"] .fp-block[data-side="remote"]{--fp-cols:minmax(0,1fr) 52px 64px}
   html[data-perm="hide"] .fp-row .pm{display:none}
   .fp-row:hover{background:color-mix(in srgb,var(--text) 4%,transparent)}
   .fp-row.sel{background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--text);box-shadow:none}
@@ -1336,8 +1336,9 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
 
   /* 会话面板：默认是浮层（左缘贴 rail），pin 之后才在栅格里占一列 */
   .sidebar{grid-column:2;position:absolute;left:var(--panel-rail);
-        /* 浮层从终端卡片顶边起：盖住工具栏那排按钮比不盖更难看 */
-        top:calc(var(--gsp-10) + 36px + var(--gsp-8));bottom:0;
+        /* 浮层从终端卡片顶边起：盖住工具栏那排按钮比不盖更难看。
+           这条上沿与图标轨共用 --panel-top，折叠/浮出才是同一块 */
+        top:var(--panel-top);bottom:0;
         width:var(--sess-w,var(--panel-w-sess));
         display:flex;flex-direction:column;background:var(--rail);border-right:1px solid var(--line);
         border-left:1px solid var(--line);border-radius:0 var(--panel-radius) var(--panel-radius) 0;
@@ -1407,7 +1408,341 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   .hz-files::after{right:0}
   .hz:hover::after{opacity:.55}
   .hz[data-armed="true"]::after{opacity:.9}
-</style>
+
+  /* ========== 面板 v3.2：让外壳退后，让内容站前 ==========
+     一条准则：一屏只留一条视觉主线——终端内容最亮，外壳全体压到同一中性灰阶里。
+     分隔靠色阶与一条内缩细线，不再每条边都描；字号只留三档（标题 / 名称 / 元信息）。 */
+  .rail{background:var(--rail);border:0;gap:var(--panel-tile-gap);
+        padding:var(--panel-pad) 0 var(--gsp-10);box-shadow:inset -1px 0 0 var(--panel-divider)}
+  .rail-new{width:var(--panel-fab);height:var(--panel-fab);border-radius:var(--panel-fab-radius);
+        background:var(--panel-fab-bg);color:var(--panel-fab-fg);border:0;cursor:pointer;display:grid;place-items:center;
+        box-shadow:0 var(--gsp-4) var(--gsp-10) color-mix(in srgb,var(--panel-fab-bg) 30%,transparent);
+        transition:background var(--panel-close) var(--panel-ease),transform var(--panel-close) var(--panel-ease)}
+  .rail-new svg{width:calc(var(--panel-icon) * .95);height:calc(var(--panel-icon) * .95);
+        stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .rail-new:hover{background:color-mix(in srgb,var(--panel-fab-bg) 86%,var(--text))}
+  .rail-new:active{transform:scale(.95)}
+  .rail-sep2{margin:calc(var(--panel-tile-gap) * 3) var(--panel-pad);opacity:.6}
+
+  /* 图标轨：无字（M3 例外），选中是药丸，悬停只有一层很淡的灰 */
+  .rail-tile{position:relative;display:grid;grid-template-rows:var(--panel-pill-h) auto;justify-items:center;
+        align-content:center;gap:calc(var(--panel-tile-gap) * 1.5);width:100%;height:auto;min-height:var(--panel-tile-h);
+        padding:0;border:0;border-radius:0;background:transparent;color:var(--text-3);cursor:pointer;
+        transition:color var(--panel-close) var(--panel-ease)}
+  .rail-tile::before{content:"";grid-area:1/1/2/2;align-self:center;justify-self:center;
+        width:var(--panel-pill-w);height:var(--panel-pill-h);border-radius:var(--panel-pill-radius);
+        background:transparent;transition:background var(--panel-close) var(--panel-ease)}
+  .rail-tile svg{grid-area:1/1/2/2;align-self:center;justify-self:center;position:relative;z-index:1;
+        width:var(--panel-icon);height:var(--panel-icon)}
+  .rail-tile-label{grid-area:2/1/3/2;display:none;max-width:calc(100% - var(--panel-tile-gap) * 2);
+        font-size:var(--panel-label-size);line-height:1.1;color:inherit;
+        overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  html[data-skin="m3"] .rail-tile-label{display:block}
+  .rail-tile:hover{color:var(--text-2)}
+  .rail-tile:hover::before{background:var(--panel-hover)}
+  .rail-tile[data-active="true"]{color:var(--panel-selected-fg)}
+  .rail-tile[data-active="true"]::before{background:var(--panel-selected)}
+  /* Fluent 的选中是左侧竖条，不是药丸 */
+  html[data-skin="fluent"] .rail-tile[data-active="true"]::after{content:"";position:absolute;left:0;top:50%;
+        width:var(--panel-indicator);height:calc(var(--panel-pill-h) * .6);transform:translateY(-50%);
+        border-radius:0 var(--r-2) var(--r-2) 0;background:var(--accent)}
+
+  /* 会话面板：标题抬到正文级，行距放开，分组标题只做低对比小字 */
+  .sidebar{background:var(--surface)}
+  .rail-head{padding:var(--gsp-2) var(--gsp-6) var(--gsp-10);gap:var(--gsp-8)}
+  .rail-head h2{font-size:var(--panel-title-size);font-weight:600;letter-spacing:.2px;color:var(--text)}
+  .rail-sep{margin:var(--panel-pad) var(--gsp-6) 0;border-color:var(--panel-divider)}
+  .sess-actions{gap:var(--gsp-6)}
+  .sess-group{height:auto;padding:var(--gsp-10) var(--gsp-8) var(--gsp-4);font-size:var(--gfs-10);
+        letter-spacing:.08em;text-transform:none;color:var(--text-3)}
+  .sess-row{height:var(--panel-row);padding:0 var(--gsp-8);border-radius:var(--r-6);color:var(--text-2)}
+  .sess-row .name{font-size:var(--fs-12);font-weight:500;color:var(--text)}
+  .sess-row .meta{font-size:var(--panel-label-size);color:var(--text-3);opacity:.9}
+  .sess-row:hover{background:var(--panel-hover);color:var(--text)}
+  .sess-row .dot{box-shadow:0 0 0 var(--gsp-2) color-mix(in srgb,currentColor 10%,transparent)}
+  .sidebar .empty{margin:var(--gsp-12) var(--gsp-6);line-height:1.7;color:var(--text-3)}
+
+  /* 面板头 / 文件栏头：统一高度与底色，形成一条横向基准线 */
+  .pane-head{height:var(--panel-head-h);padding:0 var(--panel-pad);gap:var(--gsp-8);
+        border-bottom:1px solid var(--panel-divider);background:var(--surface)}
+  .pane-head .label{font-size:var(--fs-12);font-weight:600;color:var(--text)}
+  .pane-head .label b{font-weight:600}
+  .pane-head .path{font-size:var(--panel-meta-size);color:var(--text-3)}
+  .pane-head .icon-btn{width:calc(var(--panel-row) - var(--gsp-6));height:calc(var(--panel-row) - var(--gsp-6));
+        border:0;border-radius:var(--r-6);background:transparent;color:var(--text-3)}
+  .pane-head .icon-btn:hover{background:var(--panel-hover);border:0;color:var(--text)}
+  .pane-head .icon-btn.on,.pane-head .icon-btn.guarding{background:var(--panel-selected);border:0;color:var(--panel-selected-fg)}
+
+  /* 文件栏：两块用一层很浅的色差分开，不再用横线切；空态是设计好的内容 */
+  .fp{gap:var(--gsp-8);background:var(--surface)}
+  .fp-block{background:var(--surface);border-radius:var(--r-8)}
+  .fp-block[data-side="local"]{background:color-mix(in srgb,var(--surface) 94%,var(--text))}
+  .fp-bar{height:var(--panel-head-h);padding:0 var(--panel-pad);background:transparent;
+        border-bottom:1px solid var(--panel-divider)}
+  .fp-head{font-size:var(--gfs-10);letter-spacing:.08em;color:var(--text-3)}
+  .fp-list:empty{display:grid;place-content:center;justify-items:center;gap:var(--gsp-10);
+        padding:var(--panel-pad);font-size:var(--panel-meta-size);line-height:1.6;
+        color:var(--text-3);text-align:center}
+  .fp-list:empty::before{content:"";width:calc(var(--panel-icon) * 1.7);height:calc(var(--panel-icon) * 1.7);
+        border:1px dashed color-mix(in srgb,var(--text-3) 60%,transparent);border-radius:calc(var(--r-8) * .9)}
+  .fp-list:empty::after{content:"这里还没有内容";max-width:18ch}
+  .fp-block[data-side="remote"] .fp-list:empty::after{content:"连上会话后，远端目录会出现在这里"}
+  .fp-block[data-side="local"] .fp-list:empty::after{content:"拖一个文件夹进来，或点上方选择目录"}
+
+  /* ========== 面板 v3.3：每块面板只留一个主动作 ==========
+     左上角那颗 ＋ 已经是「新建」，面板里就不再做整宽的实心色块；
+     入口一律压成行，输入框不描边、靠底色与留白跟列表分开——眼睛才不会同时被三块色条拽住。 */
+  #sess-actions{flex-direction:row;gap:var(--gsp-4);margin-bottom:var(--gsp-2)}
+  #btn-new{height:var(--gh-30);flex:none;white-space:nowrap;justify-content:flex-start;padding:0 var(--gsp-8);
+        border:0;border-radius:var(--r-6);background:transparent;box-shadow:none;
+        color:var(--text-2);font-weight:500}
+  #btn-new:hover{background:var(--panel-hover);color:var(--text)}
+  #btn-import{height:var(--gh-30);margin-left:auto;white-space:nowrap;padding:0 var(--gsp-8);gap:var(--gsp-4);
+        border:0;border-radius:var(--r-6);background:transparent;color:var(--text-2);font-weight:500}
+  #btn-import:hover{background:var(--panel-hover);color:var(--text)}
+  #btn-import .chev{opacity:.5}
+  .sess-quick{margin:var(--gsp-6) 0 var(--gsp-2);gap:var(--gsp-4)}
+  #quick-input{height:var(--gh-30);padding:0 var(--gsp-10);border:0;border-radius:var(--r-8);
+        background:color-mix(in srgb,var(--text) 6%,transparent);color:var(--text);font-size:var(--fs-12)}
+  #quick-input::placeholder{color:var(--text-3)}
+  #quick-input:focus{outline:none;background:color-mix(in srgb,var(--text) 9%,transparent);
+        box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent)}
+  #btn-quick{width:var(--gw-30);height:var(--gh-30);border:0;border-radius:var(--r-8);
+        background:transparent;color:var(--text-3)}
+  #btn-quick:hover{background:var(--panel-hover);color:var(--text)}
+  .sess-search{height:var(--gh-30);margin:var(--gsp-2) 0 var(--gsp-6);padding:0 var(--gsp-8);
+        border:0;border-radius:0;background:transparent;font-size:var(--fs-12);
+        box-shadow:inset 0 -1px 0 var(--panel-divider)}
+  .sess-search::placeholder{color:var(--text-3)}
+  .sess-search:focus{outline:none;box-shadow:inset 0 -1px 0 color-mix(in srgb,var(--accent) 55%,transparent)}
+
+  /* 文件栏：没条目就不出表头，直接给一块"投放区"；有内容时表头才回来 */
+  .fp-block:not(:has(.fp-row)) .fp-head{display:none}
+  .fp-block:not(:has(.fp-row)) .fp-filter{display:none}
+  .fp-block:not(:has(.fp-row)) .fp-btn,
+  .fp-block:not(:has(.fp-row)) .fp-path{opacity:.5}
+  .fp-block:not(:has(.fp-row)) .fp-list{display:grid;place-content:center;justify-items:center;
+        gap:var(--gsp-10);padding:var(--panel-pad);text-align:center;
+        font-size:var(--panel-meta-size);line-height:1.7;color:var(--text-3)}
+  .fp-block:not(:has(.fp-row)) .fp-list::before{content:"";width:min(100%,calc(var(--panel-w-files) * .46));
+        height:calc(var(--panel-icon) * 3.4);border:1px dashed color-mix(in srgb,var(--text-3) 50%,transparent);
+        border-radius:var(--r-8);background:color-mix(in srgb,var(--text) 3%,transparent)}
+  .fp-block:not(:has(.fp-row)) .fp-list::after{content:"连上会话后，远端目录会自动出现在这里";
+        max-width:22ch;text-wrap:pretty}
+  .fp-block[data-side="local"]:not(:has(.fp-row)) .fp-list::after{content:"拖一个文件夹进来，或点上方选择目录"}
+
+  /* ========== 面板 v4：玻璃外壳 ==========
+     外壳不再是"同一片灰"，而是一层薄玻璃：背后有环境光可折射、面上有一道高光边、
+     下面有投影把它托起来。终端是最厚的一块玻璃，chrome 比它薄一档。
+     pin 住的面板是一列而不是浮层——退回平面，只留一条内缩细线。 */
+  html{
+    --glass-blur:26px;
+    --glass-sat:165%;
+    --glass-tint:72%;
+    --glass-edge:color-mix(in srgb,var(--text) 12%,transparent);
+    --glass-rim:inset 0 1px 0 var(--rim-60);
+  }
+  html[data-theme="light"]{
+    --glass-edge:color-mix(in srgb,var(--text) 9%,transparent);
+    --glass-rim:inset 0 1px 0 var(--rim-92);
+  }
+  html[data-skin="fluent"]{ --glass-blur:18px; --glass-sat:130%; --glass-tint:84%; }
+  html[data-skin="m3"]{ --glass-blur:24px; --glass-sat:150%; --glass-tint:76%; }
+
+  /* 环境光：没有光，玻璃就是一块灰板 */
+  .main{background-image:
+      radial-gradient(120% 92% at 6% -12%, color-mix(in srgb,var(--accent) 16%,transparent), transparent 62%),
+      radial-gradient(80% 60% at 104% -6%, color-mix(in srgb,var(--accent) 10%,transparent), transparent 60%),
+      radial-gradient(120% 80% at 50% 118%, var(--shade-42), transparent 62%)}
+  .rail{background:transparent;box-shadow:none}
+  .titlebar{background:color-mix(in srgb,var(--bg) 72%,transparent);
+      -webkit-backdrop-filter:blur(var(--glass-blur)) saturate(var(--glass-sat));
+      backdrop-filter:blur(var(--glass-blur)) saturate(var(--glass-sat));
+      box-shadow:inset 0 -1px 0 var(--glass-edge)}
+
+  .sidebar,.split > .pane.files{
+      border-radius:var(--panel-radius);
+      background:color-mix(in srgb,var(--surface) var(--glass-tint),transparent);
+      -webkit-backdrop-filter:blur(var(--glass-blur)) saturate(var(--glass-sat));
+      backdrop-filter:blur(var(--glass-blur)) saturate(var(--glass-sat));
+      box-shadow:var(--glass-rim),0 0 0 1px var(--glass-edge),var(--panel-shadow)}
+
+  .main[data-sess-pinned="true"] .sidebar,
+  .split[data-files-pinned="true"] > .pane.files{
+      border-radius:0;
+      background:color-mix(in srgb,var(--surface) 96%,transparent);
+      -webkit-backdrop-filter:none;backdrop-filter:none;
+      box-shadow:inset 0 1px 0 var(--rim-06)}
+  .split > .pane.files{overflow:hidden}
+  .split > .pane.files::before{content:"";position:absolute;inset:0;pointer-events:none;
+      border-radius:inherit;box-shadow:inset 0 0 0 1px var(--glass-edge)}
+
+  /* 终端：最厚的一块玻璃，内容在最前面 */
+  .pane.term{border-radius:var(--panel-radius);
+      box-shadow:var(--glass-rim),0 0 0 1px var(--glass-edge),var(--panel-shadow)}
+  .pane.term .pane-body{background:color-mix(in srgb,var(--term-bg) 86%,transparent)}
+
+  /* ========== 面板 v4：玻璃外壳 ==========
+     外壳不再是"同一片灰"，而是一层薄玻璃：背后有环境光可折射、面上有一道高光边、
+     下面有投影把它托起来。终端是最厚的一块玻璃，chrome 比它薄一档。
+     pin 住的面板是一列而不是浮层——退回平面，只留一条内缩细线。 */
+  html{
+    --glass-blur:26px;
+    --glass-sat:165%;
+    --glass-tint:72%;
+    --glass-edge:color-mix(in srgb,var(--text) 12%,transparent);
+    --glass-rim:inset 0 1px 0 var(--rim-60);
+  }
+  html[data-theme="light"]{
+    --glass-edge:color-mix(in srgb,var(--text) 9%,transparent);
+    --glass-rim:inset 0 1px 0 var(--rim-92);
+  }
+  html[data-skin="fluent"]{ --glass-blur:18px; --glass-sat:130%; --glass-tint:84%; }
+  html[data-skin="m3"]{ --glass-blur:24px; --glass-sat:150%; --glass-tint:76%; }
+
+  /* 环境光：没有光，玻璃就是一块灰板 */
+  .main{background-image:
+      radial-gradient(120% 92% at 6% -12%, color-mix(in srgb,var(--accent) 16%,transparent), transparent 62%),
+      radial-gradient(80% 60% at 104% -6%, color-mix(in srgb,var(--accent) 10%,transparent), transparent 60%),
+      radial-gradient(120% 80% at 50% 118%, var(--shade-42), transparent 62%)}
+  .rail{background:transparent;box-shadow:none}
+  .titlebar{background:color-mix(in srgb,var(--bg) 72%,transparent);
+      -webkit-backdrop-filter:blur(var(--glass-blur)) saturate(var(--glass-sat));
+      backdrop-filter:blur(var(--glass-blur)) saturate(var(--glass-sat));
+      box-shadow:inset 0 -1px 0 var(--glass-edge)}
+
+  .sidebar,.split > .pane.files{
+      border-radius:var(--panel-radius);
+      background:color-mix(in srgb,var(--surface) var(--glass-tint),transparent);
+      -webkit-backdrop-filter:blur(var(--glass-blur)) saturate(var(--glass-sat));
+      backdrop-filter:blur(var(--glass-blur)) saturate(var(--glass-sat));
+      box-shadow:var(--glass-rim),0 0 0 1px var(--glass-edge),var(--panel-shadow)}
+
+  .main[data-sess-pinned="true"] .sidebar,
+  .split[data-files-pinned="true"] > .pane.files{
+      border-radius:0;
+      background:color-mix(in srgb,var(--surface) 96%,transparent);
+      -webkit-backdrop-filter:none;backdrop-filter:none;
+      box-shadow:inset 0 1px 0 var(--rim-06)}
+  .split > .pane.files{overflow:hidden}
+  .split > .pane.files::before{content:"";position:absolute;inset:0;pointer-events:none;
+      border-radius:inherit;box-shadow:inset 0 0 0 1px var(--glass-edge)}
+
+  /* 终端：最厚的一块玻璃，内容在最前面 */
+  .pane.term{border-radius:var(--panel-radius);
+      box-shadow:var(--glass-rim),0 0 0 1px var(--glass-edge),var(--panel-shadow)}
+  .pane.term .pane-body{background:color-mix(in srgb,var(--term-bg) 86%,transparent)}
+
+  /* ========== 面板 v4.1：让玻璃真的透出光 ==========
+     深色主题下"半透明 + 模糊"如果背后什么都没有，看着还是一片灰。
+     所以背景先铺一层环境光（左上青、右上淡青、下方压暗），玻璃面板再压到 58% 不透明度，
+     左上角的高光边和镜面斜光才立得起来。 */
+  html{--glass-tint:58%;--amb-1:26%;--amb-2:13%;
+       --glass-rim:inset 0 1px 0 var(--rim-72),
+                   inset 0 0 0 1px var(--rim-06)}
+  html[data-skin="fluent"]{--glass-tint:72%;--amb-1:18%;--amb-2:9%}
+  html[data-skin="m3"]{--glass-tint:64%;--amb-1:22%;--amb-2:11%}
+  html[data-theme="light"]{--amb-1:18%;--amb-2:10%}
+
+  .main{background-image:
+      radial-gradient(92% 72% at 2% -8%, color-mix(in srgb,var(--accent) var(--amb-1),transparent), transparent 62%),
+      radial-gradient(64% 52% at 102% 0%, color-mix(in srgb,var(--accent) var(--amb-2),transparent), transparent 60%),
+      radial-gradient(110% 78% at 58% 118%, var(--shade-52), transparent 66%)}
+
+  .sidebar,.split > .pane.files{
+      background-image:linear-gradient(158deg,var(--sheen-07),transparent 42%)}
+  .pane.term{
+      background-image:linear-gradient(168deg,var(--sheen-05),transparent 34%)}
+  .pane.term .pane-body{background:color-mix(in srgb,var(--term-bg) 78%,transparent)}
+
+  /* 图标按钮退到 60% 白度，靠位置而不是亮度让人找到它们 */
+  .pane-head .icon-btn{opacity:.6}
+  .pane-head .icon-btn:hover,.pane-head .icon-btn.on,.pane-head .icon-btn.guarding{opacity:1}
+  .fp-btn{opacity:.62}
+  .fp-btn:hover{opacity:1}
+
+  /* 真空态：一句话就够，不画虚框当占位 */
+  .fp-block:not(:has(.fp-row)) .fp-list::before{display:none}
+  .fp-block:not(:has(.fp-row)) .fp-list::after{color:color-mix(in srgb,var(--text-3) 88%,transparent)}
+
+  /* ========== 面板 v4.2：让表格与标题各归其位 ==========
+     权限列原来 34px，放不下 "drwxr-xr-x"，直接压在大小列上——这是"看着凑合"的来源之一。 */
+  .fp-block{--fp-cols:minmax(0,1fr) 82px 52px 64px}
+  .pane-head .label span{color:var(--text-3);font-weight:400}
+  .pane-head .label b{font-weight:600;color:var(--text)}
+  .fp-row{font-size:calc(var(--fs-11) + .5px)}
+  .fp-row .pm{font-size:var(--gfs-10);color:var(--text-3);letter-spacing:.02em}
+  .fp-head{font-weight:500}
+  .sess-row + .sess-row{box-shadow:inset 0 1px 0 color-mix(in srgb,var(--text) 4%,transparent)}
+
+  /* ========== 面板 v4.3：让次要信息真的退后 ==========
+     列表里名字是主角；大小、时间、权限一律降到 text-3，只留一档对比差；
+     pin 是所有面板共用的"固定"开关，它不该跟左上角那颗主按钮抢同一个实心青。 */
+  .fp-row .sz,.fp-row .tm{color:var(--text-3);font-variant-numeric:tabular-nums}
+  .fp-row .n .nm{color:var(--text)}
+  .fp-row.dir .n .nm{color:var(--text)}
+  .fp-row:hover .sz,.fp-row:hover .tm{color:var(--text-2)}
+  .pin-btn{border:0;border-radius:var(--r-6);background:transparent;color:var(--text-3)}
+  .pin-btn:hover{background:var(--panel-hover);color:var(--text)}
+  .pin-btn[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 16%,transparent);
+        color:var(--accent);border:0}
+  .sess-row .key-badge,.sess-row .tag{font-size:var(--gfs-10);color:var(--text-3);
+        padding:0 var(--gsp-4);border-radius:var(--r-4);background:color-mix(in srgb,var(--text) 7%,transparent)}
+  .terminal .xterm-cursor,.xterm .xterm-cursor-layer{opacity:.85}
+
+  /* 图标轨里的标签只能占一格宽：80px 的轨装不下 user@host，截断成省略号 */
+  .rail-tile{overflow:hidden}
+  .rail-tile-label{justify-self:center;text-align:center;width:100%;max-width:100%;padding:0 var(--gsp-2);box-sizing:border-box}
+  /* 浅色主题不能照搬深色那层环境光：青雾一浓就像玻璃上有块污渍 */
+  html[data-theme="light"] .main{background-image:
+      linear-gradient(180deg, var(--sheen-40), transparent 22%)}
+  html[data-theme="light"] .rail{background:color-mix(in srgb,var(--rail) 92%,transparent)}
+  html[data-theme="light"] .pane.term .pane-body{background:color-mix(in srgb,var(--term-bg) 92%,transparent)}
+  html[data-theme="light"] .pane.term{box-shadow:inset 0 1px 0 var(--glass-hi),0 0 0 1px color-mix(in srgb,var(--text) 8%,transparent),var(--shadow-soft-light)}
+  /* Windows 上默认的 Segoe UI 在 11–12px 会发糊；Win11 自带 Variable 版，先取它 */
+  :root{--ui:"Segoe UI Variable Text","Segoe UI","PingFang SC","Microsoft YaHei UI",system-ui,sans-serif}
+  body{font-optical-sizing:auto;-webkit-font-smoothing:antialiased}
+
+  /* ========== 面板 v5：Edge Peek（整条轨即触发器）+ 单侧外发光提示线 ==========
+     折叠态那一列图标就是面板本身；展开是同一块变宽（从 0 起、盖住图标轨），不是旁边再长一块。
+     pin 之后占列，图标轨让位（列宽归零），所以不会出现"轨 56 + 面板 264"的并排。 */
+  .main,body .main,body .main.collapsed{
+    grid-template-columns:var(--rail-col,var(--panel-rail)) var(--sess-dock,0px) minmax(0,1fr)}
+  .main[data-sess-pinned="true"]{--rail-col:0px}
+  .main[data-sess-pinned="true"] > .rail{display:none}
+  /* 轨与面板同一条上沿、同一个底：折叠态那列图标就是面板，浮出只是它变宽 */
+  .main:not([data-sess-pinned="true"]) > .rail{margin-top:var(--panel-top)}
+  /* 浮层从 0 起：同一块面板变宽，把图标轨整条盖住。
+     注意绝对定位的网格子项，left 相对的是自己那一格（第 2 列从 rail 宽起），不是 .main，
+     所以这里要减掉 rail 宽，写 left:0 会跑到图标轨右边去。 */
+  .main[data-sess-open="true"]:not([data-sess-pinned="true"]) > .sidebar{
+    left:calc(0px - var(--rail-col,var(--panel-rail)));z-index:7}
+  /* 产品多一行"双栏/终端/文件"工具栏，面板不能从 window 顶起（会盖住那排按钮），
+     所以面板本体从工具栏下沿开始；此时图标轨顶部 54px 会在面板上方露一个 "+" 角，
+     看着就是"残条"。浮出期间把轨整条隐掉，露出的是空背景，不再是半截控件。 */
+  .main[data-sess-open="true"]:not([data-sess-pinned="true"]) > .rail{
+    opacity:0;pointer-events:none;transition:opacity var(--cue-fade-out) linear}
+
+  /* 提示线：3px 线芯贴外缘 + 11px 单侧光晕，整块落在面板之外 */
+  .edge-cue{position:absolute;top:0;bottom:0;width:var(--cue-box);pointer-events:none;z-index:9;
+        opacity:var(--cue-idle);
+        -webkit-mask-image:var(--cue-mask);mask-image:var(--cue-mask);
+        transition:opacity var(--cue-fade) linear}
+  /* 提示线只在面板/轨那么高：产品顶部有工具栏，写 top:0 会有 54px 悬空段 */
+  #cue-sess{top:var(--panel-top);bottom:0;left:var(--rail-col,var(--panel-rail));background:var(--cue-halo-r)}
+  .main[data-sess-pinned="true"] #cue-sess{top:0}
+  #cue-files{right:0;background:var(--cue-halo-l)}
+  .main[data-sess-armed="true"] #cue-sess{opacity:var(--cue-armed)}
+  .main[data-sess-open="true"] #cue-sess{left:var(--sess-w,var(--panel-w-sess));opacity:var(--cue-open)}
+  .main[data-sess-pinned="true"] #cue-sess{opacity:0}
+  .split[data-files-armed="true"] #cue-files{opacity:var(--cue-armed)}
+  .split[data-files-open="true"] #cue-files{right:var(--files-w,var(--panel-w-files));opacity:var(--cue-open)}
+  .split.flip[data-files-open="true"] #cue-files{right:auto;left:var(--files-w,var(--panel-w-files));
+        background:var(--cue-halo-r)}
+  .split[data-files-pinned="true"] #cue-files{opacity:0}
+  /* 右栏热区收到 12px，原来那条 2px 硬线退场，改由提示线表达 */
+  .hz-files{width:var(--panel-zone-files)}
+  .hz::after{display:none}</style>
 </head>
 <body>
   <header class="titlebar" data-tauri-drag-region>
@@ -1453,7 +1788,8 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
     </div>
   </header>
 
-  <div class="main" id="main" data-sess-open="false" data-sess-pinned="false">
+  <div class="main" id="main" data-sess-open="false" data-sess-pinned="false" data-sess-armed="false">
+    <span class="edge-cue" id="cue-sess" aria-hidden="true"></span>
     <!-- 折叠态：一列图标。新建连接固定在第一个（不进标题栏），下面按会话出图标 -->
     <nav class="rail" id="rail" aria-label="会话">
       <button class="rail-new" id="btn-new-rail-icon" type="button" title="新建连接（Ctrl+T）" aria-label="新建连接">
@@ -1499,8 +1835,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
       <div class="empty">还没有会话</div>
       <div class="rail-sep"></div>
     </aside>
-    <!-- 折叠态只剩这两条贴边热区：进=展开浮层，出=收起（占位 0，不画任何竖条） -->
-    <div class="hz hz-sess" id="hz-sess" aria-hidden="true"></div>
+    <!-- 左栏没有单独的贴边热区：整条图标轨本身就是触发区（见 app.js 的 wireNavPeek） -->
     <div class="gutter-v" id="gutter-v" title="拖动调整会话栏宽度"><svg class="rail-arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 4l4 4-4 4"/></svg></div>
 
     <section class="stage">
@@ -1562,7 +1897,8 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
             </div>
           </div>
         </article>
-        <div class="gutter-v" id="gutter-split" title="拖动调整终端与文件面板比例"><svg class="rail-arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 4l-4 4 4 4"/></svg></div>
+        <span class="edge-cue" id="cue-files" aria-hidden="true"></span>
+    <div class="gutter-v" id="gutter-split" title="拖动调整终端与文件面板比例"><svg class="rail-arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 4l-4 4 4 4"/></svg></div>
         <div class="hz hz-files" id="hz-files" aria-hidden="true"></div>
         <article class="pane files">
           <div class="pane-head"><span class="label"><b>文件</b> · 远端与本机 <span id="files-mode">未连接</span></span><span class="path" id="files-path">—</span>

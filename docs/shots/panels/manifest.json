@@ -1,8 +1,8 @@
 {
-  "generated": "2026-11-30T17:06:49+08:00",
+  "generated": "2026-12-01T09:51:22+08:00",
   "window": [
-    1180,
-    690
+    1440,
+    900
   ],
   "scale": 2,
   "shots": [
@@ -11,150 +11,240 @@
       "skin": "hig",
       "theme": "dark",
       "state": "collapsed",
-      "label": "完全折叠：只有 rail 图标栏，终端铺满",
-      "width": 2360,
-      "height": 1380,
-      "bytes": 61977
+      "label": "完全折叠：图标轨就是面板本身，终端铺满",
+      "width": 2880,
+      "height": 1800,
+      "bytes": 187412
+    },
+    {
+      "file": "hig-dark-armed.png",
+      "skin": "hig",
+      "theme": "dark",
+      "state": "armed",
+      "label": "指针压在图标轨上：单侧外发光提示线亮起",
+      "width": 2880,
+      "height": 1800,
+      "bytes": 218340
     },
     {
       "file": "hig-dark-sess.png",
       "skin": "hig",
       "theme": "dark",
       "state": "sess",
-      "label": "会话面板悬停浮层：覆盖终端左侧，终端宽度不变",
-      "width": 2360,
-      "height": 1380,
-      "bytes": 108188
-    },
-    {
-      "file": "hig-dark-files.png",
-      "skin": "hig",
-      "theme": "dark",
-      "state": "files",
-      "label": "文件面板悬停浮层：340 宽贴右，终端宽度不变",
-      "width": 2360,
-      "height": 1380,
-      "bytes": 87011
+      "label": "会话面板浮出：同一块从 0 起变宽到 264，盖住整条轨，提示线贴外缘",
+      "width": 2880,
+      "height": 1800,
+      "bytes": 272802
     },
     {
       "file": "hig-dark-pinned.png",
       "skin": "hig",
       "theme": "dark",
       "state": "pinned",
-      "label": "两块都 pin：各占一列，终端让位",
-      "width": 2360,
-      "height": 1380,
-      "bytes": 125063
+      "label": "两块都 pin：图标轨让位，各占一列，终端让位",
+      "width": 2880,
+      "height": 1800,
+      "bytes": 282315
+    },
+    {
+      "file": "hig-dark-armed-files.png",
+      "skin": "hig",
+      "theme": "dark",
+      "state": "armed-files",
+      "label": "指针压在右侧边缘：文件侧外发光提示线亮起",
+      "width": 2880,
+      "height": 1800,
+      "bytes": 221208
+    },
+    {
+      "file": "hig-dark-files.png",
+      "skin": "hig",
+      "theme": "dark",
+      "state": "files",
+      "label": "文件面板浮出：340 宽贴右，提示线贴面板左外缘",
+      "width": 2880,
+      "height": 1800,
+      "bytes": 301425
     },
     {
       "file": "fluent-dark-collapsed.png",
       "skin": "fluent",
       "theme": "dark",
       "state": "collapsed",
-      "label": "完全折叠：只有 rail 图标栏，终端铺满",
-      "width": 2360,
-      "height": 1380,
-      "bytes": 57032
+      "label": "完全折叠：图标轨就是面板本身，终端铺满",
+      "width": 2880,
+      "height": 1800,
+      "bytes": 169903
+    },
+    {
+      "file": "fluent-dark-armed.png",
+      "skin": "fluent",
+      "theme": "dark",
+      "state": "armed",
+      "label": "指针压在图标轨上：单侧外发光提示线亮起",
+      "width": 2880,
+      "height": 1800,
+      "bytes": 201811
     },
     {
       "file": "fluent-dark-sess.png",
       "skin": "fluent",
       "theme": "dark",
       "state": "sess",
-      "label": "会话面板悬停浮层：覆盖终端左侧，终端宽度不变",
-      "width": 2360,
-      "height": 1380,
-      "bytes": 93015
-    },
-    {
-      "file": "fluent-dark-files.png",
-      "skin": "fluent",
-      "theme": "dark",
-      "state": "files",
-      "label": "文件面板悬停浮层：340 宽贴右，终端宽度不变",
-      "width": 2360,
-      "height": 1380,
-      "bytes": 76967
+      "label": "会话面板浮出：同一块从 0 起变宽到 264，盖住整条轨，提示线贴外缘",
+      "width": 2880,
+      "height": 1800,
+      "bytes": 223682
     },
     {
       "file": "fluent-dark-pinned.png",
       "skin": "fluent",
       "theme": "dark",
       "state": "pinned",
-      "label": "两块都 pin：各占一列，终端让位",
-      "width": 2360,
-      "height": 1380,
-      "bytes": 112245
+      "label": "两块都 pin：图标轨让位，各占一列，终端让位",
+      "width": 2880,
+      "height": 1800,
+      "bytes": 256822
+    },
+    {
+      "file": "fluent-dark-armed-files.png",
+      "skin": "fluent",
+      "theme": "dark",
+      "state": "armed-files",
+      "label": "指针压在右侧边缘：文件侧外发光提示线亮起",
+      "width": 2880,
+      "height": 1800,
+      "bytes": 204703
+    },
+    {
+      "file": "fluent-dark-files.png",
+      "skin": "fluent",
+      "theme": "dark",
+      "state": "files",
+      "label": "文件面板浮出：340 宽贴右，提示线贴面板左外缘",
+      "width": 2880,
+      "height": 1800,
+      "bytes": 274771
     },
     {
       "file": "m3-dark-collapsed.png",
       "skin": "m3",
       "theme": "dark",
       "state": "collapsed",
-      "label": "完全折叠：只有 rail 图标栏，终端铺满",
-      "width": 2360,
-      "height": 1380,
-      "bytes": 66397
+      "label": "完全折叠：图标轨就是面板本身，终端铺满",
+      "width": 2880,
+      "height": 1800,
+      "bytes": 207619
+    },
+    {
+      "file": "m3-dark-armed.png",
+      "skin": "m3",
+      "theme": "dark",
+      "state": "armed",
+      "label": "指针压在图标轨上：单侧外发光提示线亮起",
+      "width": 2880,
+      "height": 1800,
+      "bytes": 239264
     },
     {
       "file": "m3-dark-sess.png",
       "skin": "m3",
       "theme": "dark",
       "state": "sess",
-      "label": "会话面板悬停浮层：覆盖终端左侧，终端宽度不变",
-      "width": 2360,
-      "height": 1380,
-      "bytes": 108378
-    },
-    {
-      "file": "m3-dark-files.png",
-      "skin": "m3",
-      "theme": "dark",
-      "state": "files",
-      "label": "文件面板悬停浮层：340 宽贴右，终端宽度不变",
-      "width": 2360,
-      "height": 1380,
-      "bytes": 90356
+      "label": "会话面板浮出：同一块从 0 起变宽到 264，盖住整条轨，提示线贴外缘",
+      "width": 2880,
+      "height": 1800,
+      "bytes": 285165
     },
     {
       "file": "m3-dark-pinned.png",
       "skin": "m3",
       "theme": "dark",
       "state": "pinned",
-      "label": "两块都 pin：各占一列，终端让位",
-      "width": 2360,
-      "height": 1380,
-      "bytes": 132564
+      "label": "两块都 pin：图标轨让位，各占一列，终端让位",
+      "width": 2880,
+      "height": 1800,
+      "bytes": 301014
+    },
+    {
+      "file": "m3-dark-armed-files.png",
+      "skin": "m3",
+      "theme": "dark",
+      "state": "armed-files",
+      "label": "指针压在右侧边缘：文件侧外发光提示线亮起",
+      "width": 2880,
+      "height": 1800,
+      "bytes": 241589
+    },
+    {
+      "file": "m3-dark-files.png",
+      "skin": "m3",
+      "theme": "dark",
+      "state": "files",
+      "label": "文件面板浮出：340 宽贴右，提示线贴面板左外缘",
+      "width": 2880,
+      "height": 1800,
+      "bytes": 317611
+    },
+    {
+      "file": "hig-light-sess.png",
+      "skin": "hig",
+      "theme": "light",
+      "state": "sess",
+      "label": "会话面板浮出：同一块从 0 起变宽到 264，盖住整条轨，提示线贴外缘",
+      "width": 2880,
+      "height": 1800,
+      "bytes": 252311
+    },
+    {
+      "file": "fluent-light-sess.png",
+      "skin": "fluent",
+      "theme": "light",
+      "state": "sess",
+      "label": "会话面板浮出：同一块从 0 起变宽到 264，盖住整条轨，提示线贴外缘",
+      "width": 2880,
+      "height": 1800,
+      "bytes": 208773
+    },
+    {
+      "file": "m3-light-sess.png",
+      "skin": "m3",
+      "theme": "light",
+      "state": "sess",
+      "label": "会话面板浮出：同一块从 0 起变宽到 264，盖住整条轨，提示线贴外缘",
+      "width": 2880,
+      "height": 1800,
+      "bytes": 245302
     },
     {
       "file": "hig-light-pinned.png",
       "skin": "hig",
       "theme": "light",
       "state": "pinned",
-      "label": "两块都 pin：各占一列，终端让位",
-      "width": 2360,
-      "height": 1380,
-      "bytes": 127312
+      "label": "两块都 pin：图标轨让位，各占一列，终端让位",
+      "width": 2880,
+      "height": 1800,
+      "bytes": 289229
     },
     {
       "file": "fluent-light-pinned.png",
       "skin": "fluent",
       "theme": "light",
       "state": "pinned",
-      "label": "两块都 pin：各占一列，终端让位",
-      "width": 2360,
-      "height": 1380,
-      "bytes": 112471
+      "label": "两块都 pin：图标轨让位，各占一列，终端让位",
+      "width": 2880,
+      "height": 1800,
+      "bytes": 262624
     },
     {
       "file": "m3-light-pinned.png",
       "skin": "m3",
       "theme": "light",
       "state": "pinned",
-      "label": "两块都 pin：各占一列，终端让位",
-      "width": 2360,
-      "height": 1380,
-      "bytes": 129412
+      "label": "两块都 pin：图标轨让位，各占一列，终端让位",
+      "width": 2880,
+      "height": 1800,
+      "bytes": 292175
     }
   ]
 }
