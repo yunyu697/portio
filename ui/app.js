@@ -9323,6 +9323,7 @@ if (location.hash === "#drag-test") {
       localSel: new Set(sel.local),
       up: uploadEntries,
       down: downloadEntries,
+      filesFolded,
     };
     const pointer = (type, x, y, buttons) =>
       new PointerEvent(type, {
@@ -9388,6 +9389,15 @@ if (location.hash === "#drag-test") {
         collected.entry = "up";
         collected.count = entries.length;
       };
+      // 面板 v5 起文件栏默认折叠：折叠态宽度是 0，行全贴在窗口右缘，第一个 pointermove
+      // 就会撞上"拖出窗口"那条捷径（实测行宽 14px、x 顶到 1412 之外）。自检要验的是栏间拖拽，
+      // 先把栏按真实用法展开——只改内存态（setFilesFoldUI 不写偏好），并临时关掉过渡让宽度立刻落定。
+      const noTr = document.createElement("style");
+      noTr.id = "drag-test-no-transition";
+      noTr.textContent = "*,*::before,*::after{transition:none!important}";
+      document.head.appendChild(noTr);
+      setFilesFoldUI(false);
+      await new Promise((r) => setTimeout(r, 0));
       await drag(localEl.querySelectorAll(".fp-row")[0], remoteBlock, "remote", collected, 2);
 
       downloadEntries = async (items) => {
@@ -9399,6 +9409,7 @@ if (location.hash === "#drag-test") {
       seen.drop = "pane";
     } catch (err) {
       fails.push(`核拖拽时抛了异常：${err && err.message ? err.message : err}`);
+      if (err && err.stack) fails.push(`栈 ${String(err.stack).split("\n").slice(1, 3).join(" | ")}`);
     } finally {
       sessionId = prev.sid;
       remotePath = prev.remotePath;
@@ -9410,6 +9421,8 @@ if (location.hash === "#drag-test") {
       uploadEntries = prev.up;
       downloadEntries = prev.down;
       endRowDrag(null, false);
+      document.getElementById("drag-test-no-transition")?.remove();
+      setFilesFoldUI(prev.filesFolded);
       renderList(document.getElementById("local-list"), prev.localItems, "local");
       renderList(document.getElementById("remote-list"), prev.remoteItems, "remote");
     }

@@ -5,6 +5,19 @@
 
 ## [Unreleased]
 
+## [1.2.4-RC2] - 2026-12-01
+
+### Fixed
+
+- `#drag-test` 在面板 v5 之后一直红：文件栏默认折叠成 0 宽，自检造出来的行贴在窗口右缘（实测行宽 14px、x≈1412），第一次 `pointermove` 就被「拖到窗口边缘交给系统拖源」那条捷径接管，`#drag-ghost` 根本没建出来，A37 报 `Cannot read properties of null (reading 'style')`。修法：自检跑之前按真实用法临时展开文件栏（`setFilesFoldUI(false)`，只改内存态、不写偏好），并临时注入 `transition:none` 让宽度立刻落定，跑完按原折叠态还原。
+- 自检异常现在把前两行调用栈一起写进标题，下次坏了自己带着线索来，不必再改代码复现。
+- `ui/index.html` 标题栏版本串与 `docs/site/index.html` 说明页版本串同步到本版，A5 与 A28 转绿。
+
+### Changed
+
+- 面板 v5（Edge Peek）的界面正文见 `[1.2.4-RC1]`；本版只收自检与版本串同步，界面行为不变。
+- `docs/shots/` 与 `docs/shots/panels/` 两组截图随本版重出（标题栏版本串跟着变），`docs/release-notes.md` 的当前状态与本段对齐。
+
 ## [1.2.4-RC1] - 2026-12-01
 
 ### Changed
