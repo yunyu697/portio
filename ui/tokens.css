@@ -480,18 +480,19 @@ html[data-skin="m3"][data-theme="light"]{
    线芯贴面板外缘，光晕只往内容侧溢，整块落在面板之外（面板本身不被覆盖）。
    alpha 由中心向两端归零；常态为 0，只有取到焦点才亮。 */
 html{
-  --cue-w:3px; --cue-glow:11px; --cue-box:calc(var(--cue-w) + var(--cue-glow));
+  /* 光晕 7px：3+7=10px，正好停在终端卡片边线（离轨 12px）之外 */
+  --cue-w:3px; --cue-glow:7px; --cue-box:calc(var(--cue-w) + var(--cue-glow));
   --cue-halo-r:linear-gradient(90deg,
     var(--accent) 0, var(--accent) var(--cue-w),
     color-mix(in srgb,var(--accent) 42%,transparent) calc(var(--cue-w) + 1px),
-    color-mix(in srgb,var(--accent) 19%,transparent) calc(var(--cue-w) + 4px),
-    color-mix(in srgb,var(--accent) 7%,transparent) calc(var(--cue-w) + 8px),
+    color-mix(in srgb,var(--accent) 19%,transparent) calc(var(--cue-w) + 3px),
+    color-mix(in srgb,var(--accent) 7%,transparent) calc(var(--cue-w) + 6px),
     transparent 100%);
   --cue-halo-l:linear-gradient(270deg,
     var(--accent) 0, var(--accent) var(--cue-w),
     color-mix(in srgb,var(--accent) 42%,transparent) calc(var(--cue-w) + 1px),
-    color-mix(in srgb,var(--accent) 19%,transparent) calc(var(--cue-w) + 4px),
-    color-mix(in srgb,var(--accent) 7%,transparent) calc(var(--cue-w) + 8px),
+    color-mix(in srgb,var(--accent) 19%,transparent) calc(var(--cue-w) + 3px),
+    color-mix(in srgb,var(--accent) 7%,transparent) calc(var(--cue-w) + 6px),
     transparent 100%);
   --cue-mask:linear-gradient(180deg,transparent 0,#000 38%,#000 62%,transparent 100%);
   --cue-idle:0; --cue-armed:.95; --cue-open:.8;
