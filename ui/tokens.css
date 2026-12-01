@@ -277,20 +277,13 @@ html[data-skin][data-term="nord"]{
   --gsp-1:1px;
   --gsp-10:10px;
   --gsp-12:12px;
-  --gsp-14:14px;
   --gsp-16:16px;
-  --gsp-18:18px;
   --gsp-2:2px;
   --gsp-20:20px;
   --gsp-24:24px;
-  --gsp-28:28px;
-  --gsp-3:3px;
   --gsp-4:4px;
-  --gsp-5:5px;
   --gsp-6:6px;
-  --gsp-7:7px;
   --gsp-8:8px;
-  --gsp-9:9px;
   --gsp-neg1:-1px;
   --gsp-neg2:-2px;
   --gw-1:1px;
@@ -499,4 +492,16 @@ html{
   --cue-idle:0; --cue-armed:.95; --cue-open:.8;
   --cue-fade:150ms; --cue-fade-out:120ms;
   --panel-zone-files:12px;
+}
+
+/* ========== 间距语义层（DPP-1.1 §7：共用层只放结构，数值只在这里给） ==========
+   刻度回到 4 的倍数：4 / 8 / 12 / 16 / 20 / 24。
+   面板只允许引用下面 5 个语义令牌，不再各区块自选 --gsp-*。
+   三皮肤暂取同值（已登记 DEVIATIONS.md：跨皮肤文字基线一致优先于数值差异）。 */
+:root{
+  --inset-panel:12px;   /* 面板左右内距 */
+  --inset-row:6px;      /* 行/块内左右内距 —— 文字线 = --inset-panel + --inset-row = 18 */
+  --gap-block:12px;     /* 块与块之间（分组、区块） */
+  --gap-inline:8px;     /* 块内元素之间（按钮之间、行之间） */
+  --gap-icon:6px;       /* 图标与文字之间 */
 }
