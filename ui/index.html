@@ -863,7 +863,11 @@
     overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .set .acts{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
   .set .acts .btn{flex:0 0 auto}
-  .set .hint{color:var(--text-3);font-size:var(--fs-11);line-height:1.5}
+/* .btn 是 inline-flex，[hidden] 的默认 display:none 会被它盖回去；设置页这排要能按状态换装。 */
+.set .acts .btn[hidden]{display:none}
+  /* p 的默认外边距是 1em，11px 字号下正好 11px，叠在 8px 网格缝上就成了 19px；
+     归零后设置页每段的说明文字都踩回 8px。 */
+  .set .hint{color:var(--text-3);font-size:var(--fs-11);line-height:1.5;margin:0}
   /* 终端配色的文件入口：名字吃剩余宽度，两个按钮固定宽；不跟分段控件抢行 */
   .scheme-io{display:flex;align-items:center;gap:var(--gsp-6);min-width:0;margin-top:2px}
   .scheme-io .btn{flex:none;height:var(--gh-26);min-height:var(--gh-26);padding:0 var(--gsp-8);font-size:var(--fs-11)}
@@ -1760,7 +1764,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
       </svg>
       <b data-tauri-drag-region>Portio</b>
       <!-- 版本串只留给构建验收与截图清单读，标题栏按设计稿不显示。 -->
-      <span class="ver" style="display:none">1.2.4-RC2</span>
+      <span class="ver" style="display:none">1.2.4-RC3</span>
     </div>
     <!-- 标签条本身就是标题栏里最大的一片空白，之前没挂 drag 区域，
          于是整条中间地段都点不动窗口。挂上后：空白处可拖、可双击最大化，标签项照常点击。 -->
@@ -2529,6 +2533,9 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
           </div>
           <p class="logpath" id="update-status" title="">尚未检查</p>
           <div class="acts">
+            <button class="btn primary" id="btn-upd-install" type="button" hidden>立即更新</button>
+            <button class="btn" id="btn-upd-download" type="button" hidden>仅下载</button>
+            <button class="btn" id="btn-upd-skip" type="button" hidden>跳过此版本</button>
             <button class="btn" id="btn-update-check">检查更新</button>
             <button class="btn" id="btn-update-open">打开主页</button>
           </div>

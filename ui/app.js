@@ -284,6 +284,9 @@ const updateInfo = {
   latest: "",
   checkedAt: null,
   error: "",
+  // 「这一轮已经让用户处理过了」：跳过 / 永不提示 / 已进下载，都把提醒收起来；
+  // 下一次检查（手动或自动）会重新摊开结果。它只管提示，不改 state，状态行照旧说清事实。
+  dismissed: false,
   release: null,
   asset: null,
   download: {
@@ -392,6 +395,53 @@ function paintUpdateStatus() {
   } else {
     statusEl.textContent = `公开最新标签无法识别：${updateInfo.latest || "—"}${at}`;
   }
+  paintUpdateInline();
+}
+
+// 设置面板是浮层：检查是在它里面发起的，结果与动作就得留在它里面。
+// 主页那条浮条只负责「不是在这里发起」的通知（启动检查 / 后台检查），设置开着时不再压在主界面。
+function settingsOpen() {
+  return !!document.getElementById("settings-modal")?.classList.contains("open");
+}
+
+function updateHasAsset(rel = updateInfo.release) {
+  const asset = updateInfo.asset || (rel ? updateAssetOf(rel) : null);
+  return !!(asset && updateDigest(asset) && asset.browser_download_url);
+}
+
+function paintUpdateInline() {
+  const newer = updateInfo.state === "newer" && !updateInfo.dismissed;
+  const canInstall = updateHasAsset();
+  const busy = !!updateInfo.download.active;
+  // 同一排按钮原位换装，不另起一行：有新版就把「立即更新 / 仅下载 / 跳过此版本」摆在最前，
+  // 「打开主页」让位（这会儿用户要的是更新，不是去网页），「检查更新」留着当重查。
+  const show = (id, on) => {
+    const b = document.getElementById(id);
+    if (b) b.hidden = !on;
+  };
+  show("btn-upd-install", newer);
+  show("btn-upd-download", newer);
+  show("btn-upd-skip", newer);
+  show("btn-update-open", !newer);
+  if (!newer) return;
+  for (const id of ["btn-upd-install", "btn-upd-download"]) {
+    const b = document.getElementById(id);
+    if (b) b.disabled = !canInstall || busy;
+  }
+  const skip = document.getElementById("btn-upd-skip");
+  if (skip) skip.disabled = busy;
+}
+
+// 关掉设置后，若这版还没被处理（没跳过、没设永不提示、没在下载），浮条接着把话说完；
+// 处理过的就不再打扰，免得关一次面板又弹一次。
+function syncUpdateBanner() {
+  const banner = document.getElementById("update-banner");
+  if (!banner) return;
+  const rel = updateInfo.release;
+  const prefs = readUpdatePrefs();
+  const open = settingsOpen() || !!updateInfo.download.active;
+  const worth = !!rel && updateInfo.state === "newer" && !updateInfo.dismissed && !prefs.muted && prefs.skip !== rel.tag_name;
+  banner.hidden = open || !worth;
 }
 
 function updateErrorText(err) {
@@ -547,11 +597,16 @@ function showUpdateBanner(rel) {
   text.textContent = `发现新版本 ${v}${rel.prerelease ? "（预览版）" : ""}${canInstall ? "" : " · 当前平台暂无安装包"}`;
   document.getElementById("update-upgrade").disabled = !canInstall;
   document.getElementById("update-download").disabled = !canInstall;
-  banner.hidden = false;
+  updateInfo.dismissed = false;
+  // 设置开着的时候不出浮条：那条路的结果与动作在设置页里就地给（见 paintUpdateInline）。
+  banner.hidden = settingsOpen();
+  paintUpdateInline();
 }
 function hideUpdateBanner() {
   document.getElementById("update-banner").hidden = true;
   updateRel = null;
+  updateInfo.dismissed = true;
+  paintUpdateInline();
 }
 
 async function checkUpdate({ manual = false } = {}) {
@@ -575,6 +630,7 @@ async function checkUpdate({ manual = false } = {}) {
   updateInfo.current = curText;
   updateInfo.channel = channel;
   updateInfo.state = "checking";
+  updateInfo.dismissed = false;
   updateChecking = true;
   localStorage.setItem(UPDATE_LAST_ATTEMPT_KEY, String(Date.now()));
   const btn = document.getElementById("btn-update-check");
@@ -735,8 +791,7 @@ function closeUpdateModal() {
     showUpdateBanner(rel);
   }
 }
-document.getElementById("update-modal").addEventListener("keydown", (e) => {
-  if (e.key !== "Escape" || !updateModalEls().modal.classList.contains("open")) return;
+document.getElementById("update-modal").addEventListener("keydown", (e) => {  if (e.key !== "Escape" || !updateModalEls().modal.classList.contains("open")) return;
   e.preventDefault();
   closeUpdateModal();
 });
@@ -821,6 +876,16 @@ async function startUpdate(mode) {
 
 document.getElementById("update-upgrade").addEventListener("click", () => startUpdate("auto"));
 document.getElementById("update-download").addEventListener("click", () => startUpdate("download"));
+// 设置页里就地给出的三个动作，和浮条共用同一组 handler：一处发起、一处收尾，不给第二套逻辑。
+document.getElementById("btn-upd-install").addEventListener("click", () => startUpdate("auto"));
+document.getElementById("btn-upd-download").addEventListener("click", () => startUpdate("download"));
+document.getElementById("btn-upd-skip").addEventListener("click", () => {
+  const tag = (updateInfo.release && updateInfo.release.tag_name) || updateRel?.tag_name || "";
+  if (tag) localStorage.setItem(UPDATE_SKIP_KEY, tag);
+  hideUpdateBanner();
+  paintUpdateStatus();
+  toast(`已跳过 ${tag || "此版本"}，手动检查仍会提示`);
+});
 document.getElementById("update-skip").addEventListener("click", () => {
   if (updateRel?.tag_name) localStorage.setItem(UPDATE_SKIP_KEY, updateRel.tag_name);
   hideUpdateBanner();
@@ -1583,6 +1648,10 @@ function toggleSettings(open, cat = null, focusPanel = true) {
     setSettingsCat(cat || readSettingsCat());
   }
   settingsModal.classList.toggle("open", want);
+  // 设置一开一关，两处更新提示要跟着换岗：开着就只在设置里说，关了就交给浮条（没处理过的才接着说）。
+  if (want) document.getElementById("update-banner").hidden = true;
+  else syncUpdateBanner();
+  paintUpdateInline();
   if (want) {
     renderHosts();
     refreshLogInfo();
@@ -13655,6 +13724,28 @@ if (location.hash === "#update-test") {
       ok(document.getElementById("update-banner").hidden, "跳过的版本启动时不应再弹");
       await checkUpdate({ manual: true });
       ok(!document.getElementById("update-banner").hidden, "手动检查不受跳过版本限制");
+
+      // 手动检查是在设置里发起的：结果与动作就留在设置里，浮条不再压到主界面上。
+      toggleSettings(true);
+      await checkUpdate({ manual: true });
+      ok(document.getElementById("update-banner").hidden, "设置打开时浮条不应压在主界面");
+      ok(!document.getElementById("btn-upd-install").hidden, "设置页应就地给出更新动作（同一排按钮换装，不另起一行）");
+      ok(document.getElementById("btn-update-open").hidden, "有新版时「打开主页」让位给更新动作");
+      ok(!document.getElementById("btn-upd-install").disabled, "有资产时设置页更新按钮可用");
+      installMode = "";
+      document.getElementById("btn-upd-install").click();
+      await wait(30);
+      ok(installMode === "auto", `设置页「立即更新」应自动安装：${installMode}`);
+      ok(updateInfo.download.active === false, "安装阶段不应还标成下载中");
+      closeUpdateModal();
+      await checkUpdate({ manual: true });
+      document.getElementById("btn-upd-skip").click();
+      ok(document.getElementById("btn-upd-install").hidden, "跳过后设置页动作应收起");
+      ok(!document.getElementById("btn-update-open").hidden, "跳过后「打开主页」应回到那排");
+      ok(localStorage.getItem(UPDATE_SKIP_KEY) === "v1.1.2-RC9", "设置页跳过应落盘");
+      toggleSettings(false);
+      ok(document.getElementById("update-banner").hidden, "已跳过的版本关掉设置后也不该再弹");
+      localStorage.removeItem(UPDATE_SKIP_KEY);
 
       // 永不提示：自动检查不再弹，手动检查仍可用；设置页可恢复。
       localStorage.removeItem(UPDATE_SKIP_KEY);
