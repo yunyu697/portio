@@ -422,7 +422,8 @@ html{
   --panel-fab-fg:var(--on-accent);
   --panel-label-show:0;
   --panel-indicator:3px;
-  --panel-head-h:40px;
+  /* 面板头/文件栏头条高：跟着 --row 走，密度三档 24/28/32 才连得起来（A16） */
+  --panel-head-h:var(--row);
 }
 html[data-skin="fluent"]{
   --panel-row:32px;
