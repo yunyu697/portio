@@ -1,0 +1,1440 @@
+{
+ "layers": [
+  {
+   "id": "connect-modal",
+   "reachable": "reachable",
+   "note": "标题栏「新建连接」/ Ctrl+N",
+   "state": {
+    "id": "connect-modal",
+    "open": true,
+    "vis": true,
+    "role": null,
+    "ariaModal": null,
+    "ariaLabel": null,
+    "labelledBy": null,
+    "labelledByExists": null,
+    "labelText": null,
+    "hasHeading": false,
+    "focusables": [
+     "f-host",
+     "f-port",
+     "f-user",
+     "auth-trigger",
+     "f-auth",
+     "f-password",
+     "f-remember",
+     "jump-toggle",
+     "btn-cancel",
+     "btn-connect"
+    ],
+    "nFocusable": 10,
+    "firstFocus": {
+     "id": "f-password",
+     "tag": "input",
+     "txt": null,
+     "val": null,
+     "in": true
+    },
+    "bodyOverflow": "hidden",
+    "htmlOverflow": "visible",
+    "bgInert": false,
+    "bgAriaHidden": null,
+    "sheetBox": [
+     370,
+     133,
+     440,
+     424
+    ],
+    "layerBox": [
+     0,
+     0,
+     1180,
+     690
+    ],
+    "zIndex": "80"
+   },
+   "closeBtns": [
+    {
+     "id": "btn-cancel",
+     "txt": "取消",
+     "cls": "btn"
+    }
+   ],
+   "tab": {
+    "firstEscapeAt": 5,
+    "seq": [
+     "f-remember",
+     "jump-toggle",
+     "btn-cancel",
+     "btn-connect",
+     "body",
+     "→OUT:body",
+     "btn-settings-top",
+     "btn-min"
+    ],
+    "nInside": 4,
+    "nSteps": 24
+   },
+   "shiftTab": {
+    "firstEscapeAt": 1,
+    "nSteps": 8
+   },
+   "escState": {
+    "hasOpen": true,
+    "hidden": false
+   },
+   "escClosed": false,
+   "backdropClick": {
+    "pt": [
+     356,
+     345
+    ],
+    "closed": false
+   },
+   "closeBtnWorks": true,
+   "afterCloseFocus": {
+    "id": null,
+    "tag": "body",
+    "cls": "",
+    "txt": "Portio 本地 未连接 — ",
+    "val": null
+   },
+   "focusRing": [],
+   "gaps": {
+    "noRoleDialog": true,
+    "noAriaModal": true,
+    "noName": true,
+    "noFocusTrap": true,
+    "escBroken": true,
+    "backdropBroken": true,
+    "firstFocusOutside": false,
+    "bgNotLocked": false,
+    "noFocusRing": false
+   }
+  },
+  {
+   "id": "auth-menu",
+   "reachable": "reachable",
+   "note": "连接弹层内认证方式下拉",
+   "state": {
+    "id": "auth-menu",
+    "open": true,
+    "vis": true,
+    "role": "listbox",
+    "ariaModal": null,
+    "ariaLabel": null,
+    "labelledBy": null,
+    "labelledByExists": null,
+    "labelText": null,
+    "hasHeading": false,
+    "focusables": [
+     "button",
+     "button"
+    ],
+    "nFocusable": 2,
+    "firstFocus": {
+     "id": "f-password",
+     "tag": "input",
+     "txt": null,
+     "val": null,
+     "in": false
+    },
+    "bodyOverflow": "hidden",
+    "htmlOverflow": "visible",
+    "bgInert": false,
+    "bgAriaHidden": null,
+    "sheetBox": [
+     387,
+     366,
+     406,
+     68
+    ],
+    "layerBox": [
+     387,
+     366,
+     406,
+     68
+    ],
+    "zIndex": "30"
+   },
+   "closeBtns": [],
+   "tab": {
+    "firstEscapeAt": 1,
+    "seq": [
+     "f-remember",
+     "→OUT:f-remember",
+     "jump-toggle",
+     "btn-cancel",
+     "btn-connect",
+     "body",
+     "btn-settings-top",
+     "btn-min"
+    ],
+    "nInside": 0,
+    "nSteps": 24
+   },
+   "shiftTab": {
+    "firstEscapeAt": 1,
+    "nSteps": 8
+   },
+   "escState": {
+    "hasOpen": false,
+    "hidden": true
+   },
+   "escClosed": true,
+   "backdropClick": {
+    "pt": [
+     391,
+     400
+    ],
+    "closed": true
+   },
+   "afterCloseFocus": {
+    "id": null,
+    "tag": "body",
+    "cls": "",
+    "txt": "Portio 本地 未连接 — ",
+    "val": null
+   },
+   "focusRing": [],
+   "gaps": {
+    "noRoleDialog": true,
+    "noAriaModal": true,
+    "noName": true,
+    "noFocusTrap": true,
+    "escBroken": false,
+    "backdropBroken": false,
+    "firstFocusOutside": true,
+    "bgNotLocked": false,
+    "noFocusRing": false
+   }
+  },
+  {
+   "id": "group-modal",
+   "reachable": "reachable",
+   "note": "会话右键「移到分组」",
+   "state": {
+    "id": "group-modal",
+    "open": true,
+    "vis": true,
+    "role": null,
+    "ariaModal": null,
+    "ariaLabel": null,
+    "labelledBy": null,
+    "labelledByExists": null,
+    "labelText": null,
+    "hasHeading": false,
+    "focusables": [
+     "f-group",
+     "btn-group-cancel",
+     "btn-group-ok"
+    ],
+    "nFocusable": 3,
+    "firstFocus": {
+     "id": "f-group",
+     "tag": "input",
+     "txt": null,
+     "val": null,
+     "in": true
+    },
+    "bodyOverflow": "hidden",
+    "htmlOverflow": "visible",
+    "bgInert": false,
+    "bgAriaHidden": null,
+    "sheetBox": [
+     370,
+     263,
+     440,
+     165
+    ],
+    "layerBox": [
+     0,
+     0,
+     1180,
+     690
+    ],
+    "zIndex": "80"
+   },
+   "closeBtns": [
+    {
+     "id": "btn-group-cancel",
+     "txt": "取消",
+     "cls": "btn"
+    },
+    {
+     "id": "btn-group-ok",
+     "txt": "确定",
+     "cls": "btn primary"
+    }
+   ],
+   "tab": {
+    "firstEscapeAt": 3,
+    "seq": [
+     "btn-group-cancel",
+     "btn-group-ok",
+     "body",
+     "→OUT:body",
+     "btn-settings-top",
+     "btn-min",
+     "btn-max",
+     "btn-close"
+    ],
+    "nInside": 2,
+    "nSteps": 24
+   },
+   "shiftTab": {
+    "firstEscapeAt": 1,
+    "nSteps": 8
+   },
+   "escState": {
+    "hasOpen": true,
+    "hidden": false
+   },
+   "escClosed": false,
+   "backdropClick": {
+    "pt": [
+     356,
+     345
+    ],
+    "closed": false
+   },
+   "closeBtnWorks": true,
+   "afterCloseFocus": {
+    "id": null,
+    "tag": "body",
+    "cls": "",
+    "txt": "Portio 本地 未连接 — ",
+    "val": null
+   },
+   "focusRing": [],
+   "gaps": {
+    "noRoleDialog": true,
+    "noAriaModal": true,
+    "noName": true,
+    "noFocusTrap": true,
+    "escBroken": true,
+    "backdropBroken": true,
+    "firstFocusOutside": false,
+    "bgNotLocked": false,
+    "noFocusRing": false
+   }
+  },
+  {
+   "id": "rule-modal",
+   "reachable": "reachable",
+   "note": "设置内转发规则 / 规则入口",
+   "state": {
+    "id": "rule-modal",
+    "open": true,
+    "vis": true,
+    "role": "dialog",
+    "ariaModal": "true",
+    "ariaLabel": null,
+    "labelledBy": "rule-title",
+    "labelledByExists": true,
+    "labelText": "高亮 / 触发 0 条 · 本机保存",
+    "hasHeading": false,
+    "focusables": [
+     "rule-pattern",
+     "button",
+     "button",
+     "rule-case",
+     "button",
+     "button",
+     "button",
+     "button",
+     "button",
+     "button",
+     "button",
+     "button",
+     "rule-save",
+     "rule-close"
+    ],
+    "nFocusable": 14,
+    "firstFocus": {
+     "id": "rule-pattern",
+     "tag": "input",
+     "txt": null,
+     "val": null,
+     "in": true
+    },
+    "bodyOverflow": "hidden",
+    "htmlOverflow": "visible",
+    "bgInert": false,
+    "bgAriaHidden": null,
+    "sheetBox": [
+     330,
+     133,
+     520,
+     425
+    ],
+    "layerBox": [
+     0,
+     0,
+     1180,
+     690
+    ],
+    "zIndex": "80"
+   },
+   "closeBtns": [
+    {
+     "id": "rule-cancel",
+     "txt": "取消修改",
+     "cls": "btn"
+    },
+    {
+     "id": "rule-close",
+     "txt": "关闭",
+     "cls": "btn"
+    }
+   ],
+   "tab": {
+    "firstEscapeAt": null,
+    "seq": [
+     "button",
+     "button",
+     "rule-case",
+     "button",
+     "button",
+     "button",
+     "button",
+     "button"
+    ],
+    "nInside": 24,
+    "nSteps": 24
+   },
+   "shiftTab": {
+    "firstEscapeAt": null,
+    "nSteps": 8
+   },
+   "escState": {
+    "hasOpen": false,
+    "hidden": false
+   },
+   "escClosed": true,
+   "backdropClick": {
+    "pt": [
+     316,
+     345
+    ],
+    "closed": true
+   },
+   "closeBtnWorks": null,
+   "afterCloseFocus": {
+    "id": null,
+    "tag": "body",
+    "cls": "",
+    "txt": "Portio 本地 未连接 — ",
+    "val": null
+   },
+   "focusRing": [],
+   "gaps": {
+    "noRoleDialog": false,
+    "noAriaModal": false,
+    "noName": false,
+    "noFocusTrap": false,
+    "escBroken": false,
+    "backdropBroken": false,
+    "firstFocusOutside": false,
+    "bgNotLocked": false,
+    "noFocusRing": false
+   }
+  },
+  {
+   "id": "settings-modal",
+   "reachable": "reachable",
+   "note": "标题栏齿轮 + 状态栏齿轮（两处）",
+   "state": {
+    "id": "settings-modal",
+    "open": true,
+    "vis": true,
+    "role": "dialog",
+    "ariaModal": "true",
+    "ariaLabel": null,
+    "labelledBy": "set-title",
+    "labelledByExists": true,
+    "labelText": "设置 4 个分类 · 改动即时生效",
+    "hasHeading": false,
+    "focusables": [
+     "button",
+     "button",
+     "button",
+     "button",
+     "button",
+     "button",
+     "button",
+     "button",
+     "button",
+     "button",
+     "button",
+     "button",
+     "button",
+     "button",
+     "button",
+     "button",
+     "button",
+     "button",
+     "button",
+     "button",
+     "button",
+     "button",
+     "btn-set-close"
+    ],
+    "nFocusable": 23,
+    "firstFocus": {
+     "id": null,
+     "tag": "button",
+     "txt": "外观",
+     "val": null,
+     "in": true
+    },
+    "bodyOverflow": "hidden",
+    "htmlOverflow": "visible",
+    "bgInert": false,
+    "bgAriaHidden": null,
+    "sheetBox": [
+     230,
+     45,
+     720,
+     600
+    ],
+    "layerBox": [
+     0,
+     0,
+     1180,
+     690
+    ],
+    "zIndex": "80"
+   },
+   "closeBtns": [
+    {
+     "id": null,
+     "txt": "关闭",
+     "cls": ""
+    },
+    {
+     "id": "btn-set-close",
+     "txt": "完成",
+     "cls": "btn primary"
+    }
+   ],
+   "tab": {
+    "firstEscapeAt": null,
+    "seq": [
+     "button",
+     "button",
+     "button",
+     "button",
+     "button",
+     "button",
+     "button",
+     "button"
+    ],
+    "nInside": 24,
+    "nSteps": 24
+   },
+   "shiftTab": {
+    "firstEscapeAt": null,
+    "nSteps": 8
+   },
+   "escState": {
+    "hasOpen": false,
+    "hidden": false
+   },
+   "escClosed": true,
+   "backdropClick": {
+    "pt": [
+     216,
+     345
+    ],
+    "closed": true
+   },
+   "afterCloseFocus": {
+    "id": null,
+    "tag": "body",
+    "cls": "",
+    "txt": "Portio 本地 未连接 — ",
+    "val": null
+   },
+   "focusRing": [],
+   "gaps": {
+    "noRoleDialog": false,
+    "noAriaModal": false,
+    "noName": false,
+    "noFocusTrap": false,
+    "escBroken": false,
+    "backdropBroken": false,
+    "firstFocusOutside": false,
+    "bgNotLocked": false,
+    "noFocusRing": false
+   }
+  },
+  {
+   "id": "keys-modal",
+   "reachable": "reachable",
+   "note": "Ctrl+/ 或状态栏",
+   "state": {
+    "id": "keys-modal",
+    "open": true,
+    "vis": true,
+    "role": null,
+    "ariaModal": null,
+    "ariaLabel": null,
+    "labelledBy": null,
+    "labelledByExists": null,
+    "labelText": null,
+    "hasHeading": false,
+    "focusables": [
+     "btn-keys-close"
+    ],
+    "nFocusable": 1,
+    "firstFocus": {
+     "id": null,
+     "tag": "body",
+     "txt": "Portio 本地 未连接 — ◻ ✕ ",
+     "val": null,
+     "in": false
+    },
+    "bodyOverflow": "hidden",
+    "htmlOverflow": "visible",
+    "bgInert": false,
+    "bgAriaHidden": null,
+    "sheetBox": [
+     330,
+     16,
+     520,
+     658
+    ],
+    "layerBox": [
+     0,
+     0,
+     1180,
+     690
+    ],
+    "zIndex": "80"
+   },
+   "closeBtns": [
+    {
+     "id": "btn-keys-close",
+     "txt": "知道了",
+     "cls": "btn primary"
+    }
+   ],
+   "tab": {
+    "firstEscapeAt": 3,
+    "seq": [
+     "div",
+     "btn-keys-close",
+     "body",
+     "→OUT:body",
+     "btn-settings-top",
+     "btn-min",
+     "btn-max",
+     "btn-close"
+    ],
+    "nInside": 2,
+    "nSteps": 24
+   },
+   "shiftTab": {
+    "firstEscapeAt": 1,
+    "nSteps": 8
+   },
+   "escState": {
+    "hasOpen": false,
+    "hidden": false
+   },
+   "escClosed": true,
+   "backdropClick": {
+    "pt": [
+     316,
+     345
+    ],
+    "closed": true
+   },
+   "closeBtnWorks": null,
+   "afterCloseFocus": {
+    "id": null,
+    "tag": "body",
+    "cls": "",
+    "txt": "Portio 本地 未连接 — ",
+    "val": null
+   },
+   "focusRing": [],
+   "gaps": {
+    "noRoleDialog": true,
+    "noAriaModal": true,
+    "noName": true,
+    "noFocusTrap": true,
+    "escBroken": false,
+    "backdropBroken": false,
+    "firstFocusOutside": true,
+    "bgNotLocked": false,
+    "noFocusRing": false
+   }
+  },
+  {
+   "id": "update-modal",
+   "reachable": "reachable",
+   "note": "设置内「检查更新」",
+   "state": {
+    "id": "update-modal",
+    "open": true,
+    "vis": true,
+    "role": "dialog",
+    "ariaModal": "true",
+    "ariaLabel": null,
+    "labelledBy": "upd-title",
+    "labelledByExists": true,
+    "labelText": "正在准备",
+    "hasHeading": false,
+    "focusables": [
+     "upd-home"
+    ],
+    "nFocusable": 1,
+    "firstFocus": {
+     "id": null,
+     "tag": "body",
+     "txt": "Portio 本地 未连接 — ◻ ✕ ",
+     "val": null,
+     "in": false
+    },
+    "bodyOverflow": "hidden",
+    "htmlOverflow": "visible",
+    "bgInert": false,
+    "bgAriaHidden": null,
+    "sheetBox": [
+     330,
+     244,
+     520,
+     203
+    ],
+    "layerBox": [
+     0,
+     0,
+     1180,
+     690
+    ],
+    "zIndex": "80"
+   },
+   "closeBtns": [
+    {
+     "id": "upd-close",
+     "txt": "关闭",
+     "cls": "btn"
+    }
+   ],
+   "tab": {
+    "firstEscapeAt": 1,
+    "seq": [
+     "body",
+     "→OUT:body",
+     "btn-settings-top",
+     "btn-min",
+     "btn-max",
+     "btn-close",
+     "btn-new-rail-icon",
+     "btn-sess-pin"
+    ],
+    "nInside": 0,
+    "nSteps": 24
+   },
+   "shiftTab": {
+    "firstEscapeAt": 1,
+    "nSteps": 8
+   },
+   "escState": {
+    "hasOpen": true,
+    "hidden": false
+   },
+   "escClosed": false,
+   "backdropClick": {
+    "pt": [
+     316,
+     345
+    ],
+    "closed": false
+   },
+   "closeBtnWorks": false,
+   "afterCloseFocus": {
+    "id": null,
+    "tag": "body",
+    "cls": "",
+    "txt": "Portio 本地 未连接 — ",
+    "val": null
+   },
+   "focusRing": [],
+   "gaps": {
+    "noRoleDialog": false,
+    "noAriaModal": false,
+    "noName": false,
+    "noFocusTrap": true,
+    "escBroken": true,
+    "backdropBroken": true,
+    "firstFocusOutside": true,
+    "bgNotLocked": false,
+    "noFocusRing": false
+   }
+  },
+  {
+   "id": "compose",
+   "reachable": "reachable",
+   "note": "撰写多行命令",
+   "state": {
+    "id": "compose",
+    "open": true,
+    "vis": true,
+    "role": null,
+    "ariaModal": null,
+    "ariaLabel": null,
+    "labelledBy": null,
+    "labelledByExists": null,
+    "labelText": null,
+    "hasHeading": false,
+    "focusables": [
+     "compose-rec",
+     "compose-close",
+     "compose-text",
+     "compose-clear",
+     "compose-send"
+    ],
+    "nFocusable": 5,
+    "firstFocus": {
+     "id": "compose-text",
+     "tag": "textarea",
+     "txt": null,
+     "val": null,
+     "in": true
+    },
+    "bodyOverflow": "hidden",
+    "htmlOverflow": "visible",
+    "bgInert": false,
+    "bgAriaHidden": null,
+    "sheetBox": [
+     251,
+     518,
+     608,
+     145
+    ],
+    "layerBox": [
+     251,
+     518,
+     608,
+     145
+    ],
+    "zIndex": "auto"
+   },
+   "closeBtns": [
+    {
+     "id": "compose-close",
+     "txt": "",
+     "cls": "icon-btn"
+    }
+   ],
+   "tab": {
+    "firstEscapeAt": 3,
+    "seq": [
+     "compose-clear",
+     "compose-send",
+     "btn-files-refresh",
+     "→OUT:btn-files-refresh",
+     "btn-files-pin",
+     "button",
+     "remote-browse",
+     "remote-list"
+    ],
+    "nInside": 2,
+    "nSteps": 24
+   },
+   "shiftTab": {
+    "firstEscapeAt": 1,
+    "nSteps": 8
+   },
+   "escState": {
+    "hasOpen": false,
+    "hidden": false
+   },
+   "escClosed": false,
+   "backdropClick": {
+    "pt": [
+     255,
+     590
+    ],
+    "closed": true
+   },
+   "closeBtnWorks": null,
+   "afterCloseFocus": {
+    "id": null,
+    "tag": "textarea",
+    "cls": "xterm-helper-textarea",
+    "txt": null,
+    "val": null
+   },
+   "focusRing": [],
+   "gaps": {
+    "noRoleDialog": true,
+    "noAriaModal": true,
+    "noName": true,
+    "noFocusTrap": true,
+    "escBroken": true,
+    "backdropBroken": false,
+    "firstFocusOutside": false,
+    "bgNotLocked": false,
+    "noFocusRing": false
+   }
+  },
+  {
+   "id": "import-menu",
+   "reachable": "reachable",
+   "note": "会话栏顶部「导入」",
+   "state": {
+    "id": "import-menu",
+    "open": true,
+    "vis": true,
+    "role": "menu",
+    "ariaModal": null,
+    "ariaLabel": null,
+    "labelledBy": null,
+    "labelledByExists": null,
+    "labelText": null,
+    "hasHeading": false,
+    "focusables": [
+     "btn-import-ssh",
+     "btn-import-xshell",
+     "btn-import-winscp"
+    ],
+    "nFocusable": 3,
+    "firstFocus": {
+     "id": null,
+     "tag": "body",
+     "txt": "Portio 本地 未连接 — ◻ ✕ ",
+     "val": null,
+     "in": false
+    },
+    "bodyOverflow": "hidden",
+    "htmlOverflow": "visible",
+    "bgInert": false,
+    "bgAriaHidden": null,
+    "sheetBox": [
+     12,
+     196,
+     215,
+     98
+    ],
+    "layerBox": [
+     12,
+     196,
+     215,
+     98
+    ],
+    "zIndex": "30"
+   },
+   "closeBtns": [],
+   "tab": {
+    "firstEscapeAt": 1,
+    "seq": [
+     "btn-files-refresh",
+     "→OUT:btn-files-refresh",
+     "btn-files-pin",
+     "button",
+     "remote-browse",
+     "remote-list",
+     "button",
+     "button"
+    ],
+    "nInside": 1,
+    "nSteps": 24
+   },
+   "shiftTab": {
+    "firstEscapeAt": 1,
+    "nSteps": 8
+   },
+   "escState": {
+    "hasOpen": false,
+    "hidden": true
+   },
+   "escClosed": true,
+   "backdropClick": {
+    "pt": [
+     16,
+     245
+    ],
+    "closed": true
+   },
+   "afterCloseFocus": {
+    "id": null,
+    "tag": "body",
+    "cls": "",
+    "txt": "Portio 本地 未连接 — ",
+    "val": null
+   },
+   "focusRing": [],
+   "gaps": {
+    "noRoleDialog": true,
+    "noAriaModal": true,
+    "noName": true,
+    "noFocusTrap": true,
+    "escBroken": false,
+    "backdropBroken": false,
+    "firstFocusOutside": true,
+    "bgNotLocked": false,
+    "noFocusRing": false
+   }
+  },
+  {
+   "id": "chmod-modal",
+   "reachable": "injected",
+   "note": "需已连接 + 远端文件项",
+   "state": {
+    "id": "chmod-modal",
+    "open": true,
+    "vis": true,
+    "role": null,
+    "ariaModal": null,
+    "ariaLabel": null,
+    "labelledBy": null,
+    "labelledByExists": null,
+    "labelText": null,
+    "hasHeading": false,
+    "focusables": [
+     "input",
+     "input",
+     "input",
+     "input",
+     "input",
+     "input",
+     "input",
+     "input",
+     "input",
+     "chmod-octal",
+     "chmod-cancel",
+     "chmod-apply"
+    ],
+    "nFocusable": 12,
+    "firstFocus": {
+     "id": null,
+     "tag": "body",
+     "txt": "Portio 本地 未连接 — ◻ ✕ ",
+     "val": null,
+     "in": false
+    },
+    "bodyOverflow": "hidden",
+    "htmlOverflow": "visible",
+    "bgInert": false,
+    "bgAriaHidden": null,
+    "sheetBox": [
+     370,
+     187,
+     440,
+     316
+    ],
+    "layerBox": [
+     0,
+     0,
+     1180,
+     690
+    ],
+    "zIndex": "80"
+   },
+   "closeBtns": [
+    {
+     "id": "chmod-cancel",
+     "txt": "取消",
+     "cls": "btn"
+    }
+   ],
+   "tab": {
+    "firstEscapeAt": 1,
+    "seq": [
+     "quick-input",
+     "→OUT:quick-input",
+     "btn-quick",
+     "sess-search",
+     "button",
+     "button",
+     "button",
+     "btn-swap"
+    ],
+    "nInside": 0,
+    "nSteps": 24
+   },
+   "shiftTab": {
+    "firstEscapeAt": 1,
+    "nSteps": 8
+   },
+   "escState": {
+    "hasOpen": false,
+    "hidden": false
+   },
+   "escClosed": true,
+   "backdropClick": {
+    "pt": [
+     356,
+     345
+    ],
+    "closed": true
+   },
+   "closeBtnWorks": null,
+   "afterCloseFocus": {
+    "id": null,
+    "tag": "body",
+    "cls": "",
+    "txt": "Portio 本地 未连接 — ",
+    "val": null
+   },
+   "focusRing": [],
+   "gaps": {
+    "noRoleDialog": true,
+    "noAriaModal": true,
+    "noName": true,
+    "noFocusTrap": true,
+    "escBroken": false,
+    "backdropBroken": false,
+    "firstFocusOutside": true,
+    "bgNotLocked": false,
+    "noFocusRing": false
+   }
+  },
+  {
+   "id": "sync-modal",
+   "reachable": "injected",
+   "note": "需已连接 + 两侧目录",
+   "state": {
+    "id": "sync-modal",
+    "open": true,
+    "vis": true,
+    "role": null,
+    "ariaModal": null,
+    "ariaLabel": null,
+    "labelledBy": null,
+    "labelledByExists": null,
+    "labelText": null,
+    "hasHeading": false,
+    "focusables": [
+     "button",
+     "button",
+     "button",
+     "sync-overwrite",
+     "sync-close",
+     "sync-scan"
+    ],
+    "nFocusable": 6,
+    "firstFocus": {
+     "id": null,
+     "tag": "body",
+     "txt": "Portio 本地 未连接 — ◻ ✕ ",
+     "val": null,
+     "in": false
+    },
+    "bodyOverflow": "hidden",
+    "htmlOverflow": "visible",
+    "bgInert": false,
+    "bgAriaHidden": null,
+    "sheetBox": [
+     210,
+     80,
+     760,
+     530
+    ],
+    "layerBox": [
+     0,
+     0,
+     1180,
+     690
+    ],
+    "zIndex": "80"
+   },
+   "closeBtns": [
+    {
+     "id": "sync-close",
+     "txt": "关闭",
+     "cls": "btn"
+    },
+    {
+     "id": "sync-cancel",
+     "txt": "停止",
+     "cls": "btn"
+    }
+   ],
+   "tab": {
+    "firstEscapeAt": 7,
+    "seq": [
+     "button",
+     "button",
+     "button",
+     "sync-overwrite",
+     "sync-close",
+     "sync-scan",
+     "body",
+     "→OUT:body"
+    ],
+    "nInside": 6,
+    "nSteps": 24
+   },
+   "shiftTab": {
+    "firstEscapeAt": 1,
+    "nSteps": 8
+   },
+   "escState": {
+    "hasOpen": false,
+    "hidden": false
+   },
+   "escClosed": true,
+   "backdropClick": {
+    "pt": [
+     196,
+     345
+    ],
+    "closed": true
+   },
+   "closeBtnWorks": null,
+   "afterCloseFocus": {
+    "id": null,
+    "tag": "body",
+    "cls": "",
+    "txt": "Portio 本地 未连接 — ",
+    "val": null
+   },
+   "focusRing": [],
+   "gaps": {
+    "noRoleDialog": true,
+    "noAriaModal": true,
+    "noName": true,
+    "noFocusTrap": true,
+    "escBroken": false,
+    "backdropBroken": false,
+    "firstFocusOutside": true,
+    "bgNotLocked": false,
+    "noFocusRing": false
+   }
+  },
+  {
+   "id": "forward-modal",
+   "reachable": "injected",
+   "note": "需已连接会话",
+   "state": {
+    "id": "forward-modal",
+    "open": true,
+    "vis": true,
+    "role": null,
+    "ariaModal": null,
+    "ariaLabel": null,
+    "labelledBy": null,
+    "labelledByExists": null,
+    "labelText": null,
+    "hasHeading": false,
+    "focusables": [
+     "button",
+     "button",
+     "button",
+     "fwd-bind",
+     "fwd-port",
+     "fwd-target",
+     "fwd-tport",
+     "fwd-close",
+     "fwd-start"
+    ],
+    "nFocusable": 9,
+    "firstFocus": {
+     "id": null,
+     "tag": "body",
+     "txt": "Portio 本地 未连接 — ◻ ✕ ",
+     "val": null,
+     "in": false
+    },
+    "bodyOverflow": "hidden",
+    "htmlOverflow": "visible",
+    "bgInert": false,
+    "bgAriaHidden": null,
+    "sheetBox": [
+     330,
+     152,
+     520,
+     387
+    ],
+    "layerBox": [
+     0,
+     0,
+     1180,
+     690
+    ],
+    "zIndex": "80"
+   },
+   "closeBtns": [
+    {
+     "id": "fwd-close",
+     "txt": "关闭",
+     "cls": "btn"
+    }
+   ],
+   "tab": {
+    "firstEscapeAt": 10,
+    "seq": [
+     "button",
+     "button",
+     "button",
+     "fwd-bind",
+     "fwd-port",
+     "fwd-target",
+     "fwd-tport",
+     "fwd-close"
+    ],
+    "nInside": 9,
+    "nSteps": 24
+   },
+   "shiftTab": {
+    "firstEscapeAt": 1,
+    "nSteps": 8
+   },
+   "escState": {
+    "hasOpen": false,
+    "hidden": false
+   },
+   "escClosed": true,
+   "backdropClick": {
+    "pt": [
+     316,
+     345
+    ],
+    "closed": true
+   },
+   "closeBtnWorks": null,
+   "afterCloseFocus": {
+    "id": null,
+    "tag": "body",
+    "cls": "",
+    "txt": "Portio 本地 未连接 — ",
+    "val": null
+   },
+   "focusRing": [],
+   "gaps": {
+    "noRoleDialog": true,
+    "noAriaModal": true,
+    "noName": true,
+    "noFocusTrap": true,
+    "escBroken": false,
+    "backdropBroken": false,
+    "firstFocusOutside": true,
+    "bgNotLocked": false,
+    "noFocusRing": false
+   }
+  },
+  {
+   "id": "dirpick-modal",
+   "reachable": "injected",
+   "note": "会拉起原生目录框，禁用真实入口",
+   "state": {
+    "id": "dirpick-modal",
+    "open": true,
+    "vis": true,
+    "role": "dialog",
+    "ariaModal": "true",
+    "ariaLabel": null,
+    "labelledBy": "dp-title",
+    "labelledByExists": true,
+    "labelText": "选择目录 远端",
+    "hasHeading": false,
+    "focusables": [
+     "button",
+     "button",
+     "dp-up",
+     "dp-path",
+     "dp-go",
+     "dp-list",
+     "dp-cancel",
+     "dp-ok"
+    ],
+    "nFocusable": 8,
+    "firstFocus": {
+     "id": null,
+     "tag": "body",
+     "txt": "Portio 本地 未连接 — ◻ ✕ ",
+     "val": null,
+     "in": false
+    },
+    "bodyOverflow": "hidden",
+    "htmlOverflow": "visible",
+    "bgInert": false,
+    "bgAriaHidden": null,
+    "sheetBox": [
+     310,
+     85,
+     560,
+     520
+    ],
+    "layerBox": [
+     0,
+     0,
+     1180,
+     690
+    ],
+    "zIndex": "80"
+   },
+   "closeBtns": [
+    {
+     "id": "dp-cancel",
+     "txt": "取消",
+     "cls": "btn"
+    }
+   ],
+   "tab": {
+    "firstEscapeAt": null,
+    "seq": [
+     "button",
+     "button",
+     "dp-up",
+     "dp-path",
+     "dp-go",
+     "dp-list",
+     "dp-cancel",
+     "dp-ok"
+    ],
+    "nInside": 24,
+    "nSteps": 24
+   },
+   "shiftTab": {
+    "firstEscapeAt": null,
+    "nSteps": 8
+   },
+   "escState": {
+    "hasOpen": false,
+    "hidden": false
+   },
+   "escClosed": true,
+   "backdropClick": {
+    "pt": [
+     296,
+     345
+    ],
+    "closed": true
+   },
+   "closeBtnWorks": null,
+   "afterCloseFocus": {
+    "id": null,
+    "tag": "body",
+    "cls": "",
+    "txt": "Portio 本地 未连接 — ",
+    "val": null
+   },
+   "focusRing": [],
+   "gaps": {
+    "noRoleDialog": false,
+    "noAriaModal": false,
+    "noName": false,
+    "noFocusTrap": false,
+    "escBroken": false,
+    "backdropBroken": false,
+    "firstFocusOutside": true,
+    "bgNotLocked": false,
+    "noFocusRing": false
+   }
+  }
+ ],
+ "meta": {
+  "viewport": {
+   "w": 1180,
+   "h": 690,
+   "skin": "hig",
+   "theme": "dark"
+  }
+ }
+}

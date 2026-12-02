@@ -1,0 +1,316 @@
+{
+ "shortcuts": [
+  {
+   "case": "Ctrl+T 新建(1)",
+   "delta": {},
+   "toast": null,
+   "worked": false
+  },
+  {
+   "case": "Ctrl+T 新建(2)",
+   "delta": {},
+   "toast": null,
+   "worked": false
+  },
+  {
+   "case": "Ctrl+/ 快捷键表",
+   "delta": {
+    "open": [
+     [],
+     [
+      "keys-modal"
+     ]
+    ]
+   },
+   "toast": null,
+   "worked": true
+  },
+  {
+   "case": "Ctrl+Shift+S 折叠/固定",
+   "delta": {
+    "cls": [
+     "main",
+     "main collapsed"
+    ],
+    "pinned": [
+     "true",
+     "false"
+    ],
+    "toast": [
+     null,
+     "会话面板已折叠（只剩图标栏）"
+    ]
+   },
+   "toast": "会话面板已折叠（只剩图标栏）",
+   "worked": true
+  },
+  {
+   "case": "Ctrl+Shift+S 再切回",
+   "delta": {
+    "cls": [
+     "main collapsed",
+     "main"
+    ],
+    "pinned": [
+     "false",
+     "true"
+    ],
+    "toast": [
+     "会话面板已折叠（只剩图标栏）",
+     "会话面板已固定（占一列）"
+    ]
+   },
+   "toast": "会话面板已固定（占一列）",
+   "worked": true
+  },
+  {
+   "case": "Ctrl+Alt+B 折叠",
+   "delta": {
+    "cls": [
+     "main",
+     "main collapsed"
+    ],
+    "pinned": [
+     "true",
+     "false"
+    ],
+    "toast": [
+     "会话面板已固定（占一列）",
+     "会话栏已收起（Ctrl+Alt+B 恢复）"
+    ]
+   },
+   "toast": "会话栏已收起（Ctrl+Alt+B 恢复）",
+   "worked": true
+  },
+  {
+   "case": "Ctrl+Alt+B 再切回",
+   "delta": {
+    "cls": [
+     "main collapsed",
+     "main"
+    ],
+    "pinned": [
+     "false",
+     "true"
+    ],
+    "toast": [
+     "会话栏已收起（Ctrl+Alt+B 恢复）",
+     "会话栏已展开"
+    ]
+   },
+   "toast": "会话栏已展开",
+   "worked": true
+  },
+  {
+   "case": "Ctrl+Shift+M 撰写",
+   "delta": {
+    "composeHidden": [
+     true,
+     false
+    ],
+    "active": [
+     "TEXTAREA",
+     "compose-text"
+    ]
+   },
+   "toast": "会话栏已展开",
+   "worked": true
+  },
+  {
+   "case": "Ctrl+Shift+P 固定文件面板",
+   "delta": {
+    "toast": [
+     "会话栏已展开",
+     "文件面板已折叠（贴边热区可唤出）"
+    ]
+   },
+   "toast": "文件面板已折叠（贴边热区可唤出）",
+   "worked": true
+  },
+  {
+   "case": "Ctrl+Shift+D 左右分屏",
+   "delta": {
+    "toast": [
+     "文件面板已折叠（贴边热区可唤出）",
+     "已分成 2 格（Ctrl+Shift+W 关掉当前格）"
+    ],
+    "active": [
+     "compose-text",
+     "TEXTAREA"
+    ],
+    "cells": [
+     1,
+     2
+    ]
+   },
+   "toast": "已分成 2 格（Ctrl+Shift+W 关掉当前格）",
+   "worked": true
+  },
+  {
+   "case": "Ctrl+Shift+E 上下分屏",
+   "delta": {
+    "toast": [
+     "已分成 2 格（Ctrl+Shift+W 关掉当前格）",
+     "已分成 4 格（Ctrl+Shift+W 关掉当前格）"
+    ],
+    "cells": [
+     2,
+     4
+    ]
+   },
+   "toast": "已分成 4 格（Ctrl+Shift+W 关掉当前格）",
+   "worked": true
+  },
+  {
+   "case": "Ctrl+Shift+W 关当前格",
+   "delta": {
+    "toast": [
+     "已分成 4 格（Ctrl+Shift+W 关掉当前格）",
+     "还剩 3 格"
+    ],
+    "cells": [
+     4,
+     3
+    ]
+   },
+   "toast": "还剩 3 格",
+   "worked": true
+  },
+  {
+   "case": "Ctrl+Alt+D 传输队列",
+   "delta": {
+    "drawer": [
+     "drawer is-empty collapsed",
+     "drawer is-empty"
+    ],
+    "toast": [
+     "还剩 3 格",
+     "传输队列已展开"
+    ]
+   },
+   "toast": "传输队列已展开",
+   "worked": true
+  },
+  {
+   "case": "Ctrl+Alt+D 再切回",
+   "delta": {
+    "drawer": [
+     "drawer is-empty",
+     "drawer is-empty collapsed"
+    ],
+    "toast": [
+     "传输队列已展开",
+     "传输队列已收起（Ctrl+Alt+D 恢复）"
+    ]
+   },
+   "toast": "传输队列已收起（Ctrl+Alt+D 恢复）",
+   "worked": true
+  },
+  {
+   "case": "Ctrl+L 清屏(终端内)",
+   "before": {
+    "cls": "main",
+    "pinned": "true",
+    "filesW": 300,
+    "filesCls": "pane files",
+    "open": [],
+    "menus": [],
+    "composeHidden": false,
+    "tabs": 1,
+    "drawer": "drawer is-empty collapsed",
+    "drawerH": 0,
+    "toast": "传输队列已收起（Ctrl+Alt+D 恢复）",
+    "active": "TEXTAREA",
+    "cells": 3
+   },
+   "after": {
+    "cls": "main",
+    "pinned": "true",
+    "filesW": 300,
+    "filesCls": "pane files",
+    "open": [],
+    "menus": [],
+    "composeHidden": false,
+    "tabs": 1,
+    "drawer": "drawer is-empty collapsed",
+    "drawerH": 0,
+    "toast": "传输队列已收起（Ctrl+Alt+D 恢复）",
+    "active": "TEXTAREA",
+    "cells": 3
+   },
+   "worked": false
+  },
+  {
+   "case": "Ctrl+R 命令历史(终端内)",
+   "before": {
+    "cls": "main",
+    "pinned": "true",
+    "filesW": 300,
+    "filesCls": "pane files",
+    "open": [],
+    "menus": [],
+    "composeHidden": false,
+    "tabs": 1,
+    "drawer": "drawer is-empty collapsed",
+    "drawerH": 0,
+    "toast": "传输队列已收起（Ctrl+Alt+D 恢复）",
+    "active": "TEXTAREA",
+    "cells": 3
+   },
+   "after": {
+    "cls": "main",
+    "pinned": "true",
+    "filesW": 300,
+    "filesCls": "pane files",
+    "open": [],
+    "menus": [],
+    "composeHidden": false,
+    "tabs": 1,
+    "drawer": "drawer is-empty collapsed",
+    "drawerH": 0,
+    "toast": "传输队列已收起（Ctrl+Alt+D 恢复）",
+    "active": "TEXTAREA",
+    "cells": 3
+   },
+   "worked": false
+  }
+ ],
+ "ctxKeyboard": {
+  "open": {
+   "found": true,
+   "open": true,
+   "role": "menu",
+   "ariaLabel": "右键菜单",
+   "itemRoles": [
+    "menuitem",
+    "menuitem",
+    "menuitem",
+    "menuitem",
+    "menuitem",
+    "menuitem",
+    "menuitem",
+    "menuitem"
+   ],
+   "itemCount": 8,
+   "focusIn": true,
+   "active": "DIV",
+   "activeTxt": "连接\n密钥"
+  },
+  "afterDown": {
+   "inMenu": true,
+   "txt": "编辑连接参数",
+   "role": "menuitem",
+   "ti": -1
+  },
+  "afterEsc": {
+   "open": false,
+   "active": "DIV"
+  }
+ },
+ "rowKeys": {
+  "down": 1,
+  "up": 0,
+  "home": 0,
+  "end": 0
+ }
+}

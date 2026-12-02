@@ -1,0 +1,166 @@
+{
+ "firstTab": {
+  "id": "btn-files-refresh",
+  "tag": "button",
+  "txt": "刷新远端列表"
+ },
+ "rowFocus": {
+  "ok": true,
+  "ti": 0,
+  "role": "button"
+ },
+ "afterDown": {
+  "idx": 1,
+  "id": null,
+  "cls": "sess-row"
+ },
+ "afterUp": {
+  "idx": 0
+ },
+ "ctxMenu": {
+  "found": true,
+  "id": "ctx-menu",
+  "role": "menu",
+  "items": [
+   "连接\n密钥",
+   "编辑连接参数",
+   "分到分组…\nA组",
+   "A组",
+   "移出分组",
+   "复制地址\ndeploy@we",
+   "复制 ssh 命令",
+   "从列表删除"
+  ],
+  "focusIn": true,
+  "rect": [
+   214,
+   261
+  ]
+ },
+ "shortcuts": [
+  {
+   "keys": "Ctrl+T",
+   "before": {
+    "open": [],
+    "menus": [],
+    "active": "DIV"
+   },
+   "after": {
+    "open": [
+     "connect-modal"
+    ],
+    "menus": [],
+    "active": "f-password"
+   },
+   "changed": true
+  },
+  {
+   "keys": "Ctrl+/",
+   "before": {
+    "open": [],
+    "menus": [],
+    "active": "BODY"
+   },
+   "after": {
+    "open": [
+     "keys-modal"
+    ],
+    "menus": [],
+    "active": "BODY"
+   },
+   "changed": true
+  },
+  {
+   "keys": "Ctrl+Shift+S",
+   "before": {
+    "open": [],
+    "menus": [],
+    "active": "BODY"
+   },
+   "after": {
+    "open": [],
+    "menus": [],
+    "active": "BODY"
+   },
+   "changed": false
+  },
+  {
+   "keys": "Ctrl+Shift+B",
+   "before": {
+    "open": [],
+    "menus": [],
+    "active": "BODY"
+   },
+   "after": {
+    "open": [],
+    "menus": [],
+    "active": "BODY"
+   },
+   "changed": false
+  },
+  {
+   "keys": "Ctrl+R",
+   "before": {
+    "open": [],
+    "menus": [],
+    "active": "BODY"
+   },
+   "after": {
+    "open": [],
+    "menus": [],
+    "active": "BODY"
+   },
+   "changed": false
+  },
+  {
+   "keys": "Ctrl+L",
+   "before": {
+    "open": [],
+    "menus": [],
+    "active": "BODY"
+   },
+   "after": {
+    "open": [],
+    "menus": [],
+    "active": "BODY"
+   },
+   "changed": false
+  },
+  {
+   "keys": "Ctrl+N",
+   "before": {
+    "open": [],
+    "menus": [],
+    "active": "BODY"
+   },
+   "after": {
+    "open": [],
+    "menus": [],
+    "active": "BODY"
+   },
+   "changed": false
+  }
+ ],
+ "rows30_open": {
+  "total": 30,
+  "full": 21,
+  "partial": 1,
+  "hiddenOut": 8,
+  "canScroll": true,
+  "overflowY": "auto",
+  "scrollH": 768,
+  "clientH": 612,
+  "rowH": 16
+ },
+ "rows30_fold": {
+  "total": 30,
+  "full": 30,
+  "partial": 0,
+  "hiddenOut": 0,
+  "canScroll": true,
+  "overflowY": "hidden",
+  "scrollH": 625,
+  "clientH": 612,
+  "rowH": 15
+ }
+}

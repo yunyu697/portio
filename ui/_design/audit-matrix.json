@@ -1,0 +1,12793 @@
+{
+ "B": {
+  "hig-dark-open": {
+   "toks": {
+    "--panel-pad": "12px",
+    "--pad-x": "",
+    "--panel-rail": "48px",
+    "--panel-tile-bg": "color-mix(in srgb,#ececef 6%,transparent)",
+    "--panel-tile-hover": "color-mix(in srgb,#ececef 13%,transparent)",
+    "--panel-hover": "color-mix(in srgb,#ececef 7%,transparent)",
+    "--panel-pill-w": "44px",
+    "--panel-pill-h": "28px",
+    "--inset-row": "6px",
+    "--panel-gap": "",
+    "--text": "#ececef",
+    "--text-2": "#a3a3ab",
+    "--text-3": "#75757e",
+    "--accent": "#2fb39a",
+    "--surface": "#242428",
+    "--surface-2": "#2c2c31",
+    "--surface-3": "#35353b"
+   },
+   "tileTok": null,
+   "rowA11y": [
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    },
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    },
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    }
+   ],
+   "lowContrast": [
+    {
+     "cls": "fp-crumb",
+     "fg": "rgb(117, 117, 126)",
+     "bg": "color(srgb 0.188235 0.188235 0.203686)",
+     "ratio": 2.88,
+     "need": 4.5,
+     "count": 2,
+     "sample": "C:"
+    },
+    {
+     "cls": "fp-count",
+     "fg": "rgb(117, 117, 126)",
+     "bg": "color(srgb 0.188235 0.188235 0.203686)",
+     "ratio": 2.88,
+     "need": 4.5,
+     "count": 1,
+     "sample": "39 项"
+    },
+    {
+     "cls": "sz",
+     "fg": "rgb(117, 117, 126)",
+     "bg": "color(srgb 0.188235 0.188235 0.203686)",
+     "ratio": 2.88,
+     "need": 4.5,
+     "count": 39,
+     "sample": "—"
+    },
+    {
+     "cls": "tm",
+     "fg": "rgb(117, 117, 126)",
+     "bg": "color(srgb 0.188235 0.188235 0.203686)",
+     "ratio": 2.88,
+     "need": 4.5,
+     "count": 39,
+     "sample": "11-12 14:05"
+    },
+    {
+     "cls": "tile-glyph",
+     "fg": "rgb(117, 117, 126)",
+     "bg": "color(srgb 0.141176 0.141176 0.156863 / 0.96)",
+     "ratio": 3.39,
+     "need": 4.5,
+     "count": 8,
+     "sample": "测试"
+    },
+    {
+     "cls": "glabel",
+     "fg": "rgb(117, 117, 126)",
+     "bg": "color(srgb 0.141176 0.141176 0.156863 / 0.96)",
+     "ratio": 3.39,
+     "need": 4.5,
+     "count": 2,
+     "sample": "最近使用"
+    },
+    {
+     "cls": "meta",
+     "fg": "rgb(117, 117, 126)",
+     "bg": "color(srgb 0.141176 0.141176 0.156863 / 0.96)",
+     "ratio": 3.39,
+     "need": 4.5,
+     "count": 8,
+     "sample": "key"
+    },
+    {
+     "cls": "SPAN",
+     "fg": "rgb(117, 117, 126)",
+     "bg": "rgb(36, 36, 40)",
+     "ratio": 3.39,
+     "need": 4.5,
+     "count": 2,
+     "sample": "88×23"
+    },
+    {
+     "cls": "sz",
+     "fg": "rgb(117, 117, 126)",
+     "bg": "rgb(36, 36, 40)",
+     "ratio": 3.39,
+     "need": 4.5,
+     "count": 1,
+     "sample": "大小"
+    },
+    {
+     "cls": "tm",
+     "fg": "rgb(117, 117, 126)",
+     "bg": "rgb(36, 36, 40)",
+     "ratio": 3.39,
+     "need": 4.5,
+     "count": 1,
+     "sample": "修改时间"
+    },
+    {
+     "cls": "SPAN",
+     "fg": "rgb(117, 117, 126)",
+     "bg": "rgb(27, 27, 29)",
+     "ratio": 3.77,
+     "need": 4.5,
+     "count": 4,
+     "sample": "· 未连接"
+    },
+    {
+     "cls": "lbl",
+     "fg": "rgb(117, 117, 126)",
+     "bg": "rgb(27, 27, 29)",
+     "ratio": 3.77,
+     "need": 4.5,
+     "count": 1,
+     "sample": "转发"
+    }
+   ],
+   "lowContrastN": 12,
+   "lowContrastElsN": 108,
+   "overflow": [],
+   "overflowN": 0,
+   "selfOver": [],
+   "clipped": [
+    {
+     "el": "name",
+     "txt": "ubuntu@192.1",
+     "count": 1
+    },
+    {
+     "el": "label",
+     "txt": "文件 · 远端与本机 未",
+     "count": 1
+    },
+    {
+     "el": "nm",
+     "txt": "NTUSER.DAT{a",
+     "count": 7
+    }
+   ],
+   "clippedN": 3,
+   "interN": 48,
+   "noName": [
+    "div.fp-list#remote-list"
+   ],
+   "noNameN": 1,
+   "small": [
+    {
+     "n": "btn-quick",
+     "w": 16,
+     "h": 30
+    },
+    {
+     "n": "/",
+     "w": 10,
+     "h": 13
+    },
+    {
+     "n": "remote-browse",
+     "w": 22,
+     "h": 22
+    },
+    {
+     "n": "C:\\",
+     "w": 17,
+     "h": 13
+    },
+    {
+     "n": "C:\\Users",
+     "w": 36,
+     "h": 13
+    },
+    {
+     "n": "C:\\Users\\Tyler Zhang",
+     "w": 75,
+     "h": 13
+    },
+    {
+     "n": "local-browse",
+     "w": 22,
+     "h": 22
+    },
+    {
+     "n": "local-filter",
+     "w": 86,
+     "h": 22
+    },
+    {
+     "n": "btn-settings",
+     "w": 22,
+     "h": 22
+    }
+   ],
+   "smallN": 9,
+   "noRing": [
+    "btn-forward",
+    "btn-term-dir",
+    "btn-files-sync",
+    "btn-remote-fav",
+    "local-filter"
+   ],
+   "noRingN": 5,
+   "geo": {
+    "vw": 1180,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     240,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     612
+    ],
+    "sessMain": [
+     0,
+     52,
+     239,
+     612
+    ],
+    "stage": [
+     240,
+     52,
+     940,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1180,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     67,
+     0,
+     42
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   }
+  },
+  "hig-dark-fold": {
+   "toks": {
+    "--panel-pad": "12px",
+    "--pad-x": "",
+    "--panel-rail": "48px",
+    "--panel-tile-bg": "color-mix(in srgb,#ececef 6%,transparent)",
+    "--panel-tile-hover": "color-mix(in srgb,#ececef 13%,transparent)",
+    "--panel-hover": "color-mix(in srgb,#ececef 7%,transparent)",
+    "--panel-pill-w": "44px",
+    "--panel-pill-h": "28px",
+    "--inset-row": "6px",
+    "--panel-gap": "",
+    "--text": "#ececef",
+    "--text-2": "#a3a3ab",
+    "--text-3": "#75757e",
+    "--accent": "#2fb39a",
+    "--surface": "#242428",
+    "--surface-2": "#2c2c31",
+    "--surface-3": "#35353b"
+   },
+   "tileTok": {
+    "bg": "color(srgb 0.92549 0.92549 0.937255 / 0.06)",
+    "a": 0.06,
+    "w": "40px",
+    "h": "28px",
+    "r": "14px"
+   },
+   "rowA11y": [
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    },
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    },
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    }
+   ],
+   "lowContrast": [
+    {
+     "cls": "fp-crumb",
+     "fg": "rgb(117, 117, 126)",
+     "bg": "color(srgb 0.188235 0.188235 0.203686)",
+     "ratio": 2.88,
+     "need": 4.5,
+     "count": 2,
+     "sample": "C:"
+    },
+    {
+     "cls": "fp-count",
+     "fg": "rgb(117, 117, 126)",
+     "bg": "color(srgb 0.188235 0.188235 0.203686)",
+     "ratio": 2.88,
+     "need": 4.5,
+     "count": 1,
+     "sample": "39 项"
+    },
+    {
+     "cls": "sz",
+     "fg": "rgb(117, 117, 126)",
+     "bg": "color(srgb 0.188235 0.188235 0.203686)",
+     "ratio": 2.88,
+     "need": 4.5,
+     "count": 39,
+     "sample": "—"
+    },
+    {
+     "cls": "tm",
+     "fg": "rgb(117, 117, 126)",
+     "bg": "color(srgb 0.188235 0.188235 0.203686)",
+     "ratio": 2.88,
+     "need": 4.5,
+     "count": 39,
+     "sample": "11-12 14:05"
+    },
+    {
+     "cls": "tile-glyph",
+     "fg": "rgb(117, 117, 126)",
+     "bg": "rgb(36, 36, 40)",
+     "ratio": 3.39,
+     "need": 4.5,
+     "count": 8,
+     "sample": "测试"
+    },
+    {
+     "cls": "SPAN",
+     "fg": "rgb(117, 117, 126)",
+     "bg": "rgb(36, 36, 40)",
+     "ratio": 3.39,
+     "need": 4.5,
+     "count": 2,
+     "sample": "116×23"
+    },
+    {
+     "cls": "sz",
+     "fg": "rgb(117, 117, 126)",
+     "bg": "rgb(36, 36, 40)",
+     "ratio": 3.39,
+     "need": 4.5,
+     "count": 1,
+     "sample": "大小"
+    },
+    {
+     "cls": "tm",
+     "fg": "rgb(117, 117, 126)",
+     "bg": "rgb(36, 36, 40)",
+     "ratio": 3.39,
+     "need": 4.5,
+     "count": 1,
+     "sample": "修改时间"
+    },
+    {
+     "cls": "SPAN",
+     "fg": "rgb(117, 117, 126)",
+     "bg": "rgb(27, 27, 29)",
+     "ratio": 3.77,
+     "need": 4.5,
+     "count": 4,
+     "sample": "· 未连接"
+    },
+    {
+     "cls": "lbl",
+     "fg": "rgb(117, 117, 126)",
+     "bg": "rgb(27, 27, 29)",
+     "ratio": 3.77,
+     "need": 4.5,
+     "count": 1,
+     "sample": "转发"
+    }
+   ],
+   "lowContrastN": 10,
+   "lowContrastElsN": 98,
+   "overflow": [],
+   "overflowN": 0,
+   "selfOver": [],
+   "clipped": [
+    {
+     "el": "label",
+     "txt": "文件 · 远端与本机 未",
+     "count": 1
+    },
+    {
+     "el": "nm",
+     "txt": "NTUSER.DAT{a",
+     "count": 7
+    }
+   ],
+   "clippedN": 2,
+   "interN": 52,
+   "noName": [
+    "div.fp-list#remote-list"
+   ],
+   "noNameN": 1,
+   "small": [
+    {
+     "n": "/",
+     "w": 10,
+     "h": 13
+    },
+    {
+     "n": "remote-browse",
+     "w": 22,
+     "h": 22
+    },
+    {
+     "n": "C:\\",
+     "w": 17,
+     "h": 13
+    },
+    {
+     "n": "C:\\Users",
+     "w": 36,
+     "h": 13
+    },
+    {
+     "n": "C:\\Users\\Tyler Zhang",
+     "w": 75,
+     "h": 13
+    },
+    {
+     "n": "local-browse",
+     "w": 22,
+     "h": 22
+    },
+    {
+     "n": "local-filter",
+     "w": 86,
+     "h": 22
+    },
+    {
+     "n": "btn-settings",
+     "w": 22,
+     "h": 22
+    }
+   ],
+   "smallN": 8,
+   "noRing": [
+    "btn-forward",
+    "btn-term-dir",
+    "btn-files-sync",
+    "btn-remote-fav",
+    "local-filter"
+   ],
+   "noRingN": 5,
+   "geo": {
+    "vw": 1180,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "rail": [
+     -1,
+     52,
+     48,
+     612
+    ],
+    "sessMain": [
+     47,
+     52,
+     0,
+     612
+    ],
+    "stage": [
+     48,
+     52,
+     1132,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1180,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     -1,
+     127,
+     48,
+     42
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "hoverBefore": {
+    "bg": "color(srgb 0.92549 0.92549 0.937255 / 0.06)",
+    "w": "40px"
+   }
+  },
+  "hig-light-open": {
+   "toks": {
+    "--panel-pad": "12px",
+    "--pad-x": "",
+    "--panel-rail": "48px",
+    "--panel-tile-bg": "color-mix(in srgb,#1a222c 6%,transparent)",
+    "--panel-tile-hover": "color-mix(in srgb,#1a222c 13%,transparent)",
+    "--panel-hover": "color-mix(in srgb,#1a222c 7%,transparent)",
+    "--panel-pill-w": "44px",
+    "--panel-pill-h": "28px",
+    "--inset-row": "6px",
+    "--panel-gap": "",
+    "--text": "#1a222c",
+    "--text-2": "#5a6673",
+    "--text-3": "#8b96a5",
+    "--accent": "#12897a",
+    "--surface": "#ffffff",
+    "--surface-2": "#f7f9fa",
+    "--surface-3": "#eef2f5"
+   },
+   "tileTok": null,
+   "rowA11y": [
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    },
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    },
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    }
+   ],
+   "lowContrast": [
+    {
+     "cls": "fp-crumb",
+     "fg": "rgb(139, 150, 165)",
+     "bg": "color(srgb 0.946118 0.948 0.950353)",
+     "ratio": 2.67,
+     "need": 4.5,
+     "count": 2,
+     "sample": "C:"
+    },
+    {
+     "cls": "fp-count",
+     "fg": "rgb(139, 150, 165)",
+     "bg": "color(srgb 0.946118 0.948 0.950353)",
+     "ratio": 2.67,
+     "need": 4.5,
+     "count": 1,
+     "sample": "39 项"
+    },
+    {
+     "cls": "sz",
+     "fg": "rgb(139, 150, 165)",
+     "bg": "color(srgb 0.946118 0.948 0.950353)",
+     "ratio": 2.67,
+     "need": 4.5,
+     "count": 39,
+     "sample": "—"
+    },
+    {
+     "cls": "tm",
+     "fg": "rgb(139, 150, 165)",
+     "bg": "color(srgb 0.946118 0.948 0.950353)",
+     "ratio": 2.67,
+     "need": 4.5,
+     "count": 39,
+     "sample": "11-12 14:05"
+    },
+    {
+     "cls": "SPAN",
+     "fg": "rgb(139, 150, 165)",
+     "bg": "rgb(244, 246, 248)",
+     "ratio": 2.77,
+     "need": 4.5,
+     "count": 4,
+     "sample": "· 未连接"
+    },
+    {
+     "cls": "lbl",
+     "fg": "rgb(139, 150, 165)",
+     "bg": "rgb(244, 246, 248)",
+     "ratio": 2.77,
+     "need": 4.5,
+     "count": 1,
+     "sample": "转发"
+    },
+    {
+     "cls": "tile-glyph",
+     "fg": "rgb(139, 150, 165)",
+     "bg": "color(srgb 1 1 1 / 0.96)",
+     "ratio": 3,
+     "need": 4.5,
+     "count": 8,
+     "sample": "测试"
+    },
+    {
+     "cls": "glabel",
+     "fg": "rgb(139, 150, 165)",
+     "bg": "color(srgb 1 1 1 / 0.96)",
+     "ratio": 3,
+     "need": 4.5,
+     "count": 2,
+     "sample": "最近使用"
+    },
+    {
+     "cls": "meta",
+     "fg": "rgb(139, 150, 165)",
+     "bg": "color(srgb 1 1 1 / 0.96)",
+     "ratio": 3,
+     "need": 4.5,
+     "count": 8,
+     "sample": "key"
+    },
+    {
+     "cls": "SPAN",
+     "fg": "rgb(139, 150, 165)",
+     "bg": "rgb(255, 255, 255)",
+     "ratio": 3,
+     "need": 4.5,
+     "count": 2,
+     "sample": "88×23"
+    },
+    {
+     "cls": "sz",
+     "fg": "rgb(139, 150, 165)",
+     "bg": "rgb(255, 255, 255)",
+     "ratio": 3,
+     "need": 4.5,
+     "count": 1,
+     "sample": "大小"
+    },
+    {
+     "cls": "tm",
+     "fg": "rgb(139, 150, 165)",
+     "bg": "rgb(255, 255, 255)",
+     "ratio": 3,
+     "need": 4.5,
+     "count": 1,
+     "sample": "修改时间"
+    },
+    {
+     "cls": "lbl",
+     "fg": "rgb(255, 255, 255)",
+     "bg": "rgb(18, 137, 122)",
+     "ratio": 4.3,
+     "need": 4.5,
+     "count": 1,
+     "sample": "新建连接"
+    },
+    {
+     "cls": "nm on",
+     "fg": "rgb(18, 137, 122)",
+     "bg": "rgb(255, 255, 255)",
+     "ratio": 4.3,
+     "need": 4.5,
+     "count": 1,
+     "sample": "名称"
+    }
+   ],
+   "lowContrastN": 14,
+   "lowContrastElsN": 110,
+   "overflow": [],
+   "overflowN": 0,
+   "selfOver": [],
+   "clipped": [
+    {
+     "el": "name",
+     "txt": "ubuntu@192.1",
+     "count": 1
+    },
+    {
+     "el": "label",
+     "txt": "文件 · 远端与本机 未",
+     "count": 1
+    },
+    {
+     "el": "nm",
+     "txt": "NTUSER.DAT{a",
+     "count": 7
+    }
+   ],
+   "clippedN": 3,
+   "interN": 48,
+   "noName": [
+    "div.fp-list#remote-list"
+   ],
+   "noNameN": 1,
+   "small": [
+    {
+     "n": "btn-quick",
+     "w": 16,
+     "h": 30
+    },
+    {
+     "n": "/",
+     "w": 10,
+     "h": 13
+    },
+    {
+     "n": "remote-browse",
+     "w": 22,
+     "h": 22
+    },
+    {
+     "n": "C:\\",
+     "w": 17,
+     "h": 13
+    },
+    {
+     "n": "C:\\Users",
+     "w": 36,
+     "h": 13
+    },
+    {
+     "n": "C:\\Users\\Tyler Zhang",
+     "w": 75,
+     "h": 13
+    },
+    {
+     "n": "local-browse",
+     "w": 22,
+     "h": 22
+    },
+    {
+     "n": "local-filter",
+     "w": 86,
+     "h": 22
+    },
+    {
+     "n": "btn-settings",
+     "w": 22,
+     "h": 22
+    }
+   ],
+   "smallN": 9,
+   "noRing": [
+    "btn-forward",
+    "btn-term-dir",
+    "btn-files-sync",
+    "btn-remote-fav",
+    "local-filter"
+   ],
+   "noRingN": 5,
+   "geo": {
+    "vw": 1180,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     240,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     612
+    ],
+    "sessMain": [
+     0,
+     52,
+     239,
+     612
+    ],
+    "stage": [
+     240,
+     52,
+     940,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1180,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     67,
+     0,
+     42
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   }
+  },
+  "hig-light-fold": {
+   "toks": {
+    "--panel-pad": "12px",
+    "--pad-x": "",
+    "--panel-rail": "48px",
+    "--panel-tile-bg": "color-mix(in srgb,#1a222c 6%,transparent)",
+    "--panel-tile-hover": "color-mix(in srgb,#1a222c 13%,transparent)",
+    "--panel-hover": "color-mix(in srgb,#1a222c 7%,transparent)",
+    "--panel-pill-w": "44px",
+    "--panel-pill-h": "28px",
+    "--inset-row": "6px",
+    "--panel-gap": "",
+    "--text": "#1a222c",
+    "--text-2": "#5a6673",
+    "--text-3": "#8b96a5",
+    "--accent": "#12897a",
+    "--surface": "#ffffff",
+    "--surface-2": "#f7f9fa",
+    "--surface-3": "#eef2f5"
+   },
+   "tileTok": {
+    "bg": "color(srgb 0.101961 0.133333 0.172549 / 0.06)",
+    "a": 0.06,
+    "w": "40px",
+    "h": "28px",
+    "r": "14px"
+   },
+   "rowA11y": [
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    },
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    },
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    }
+   ],
+   "lowContrast": [
+    {
+     "cls": "fp-crumb",
+     "fg": "rgb(139, 150, 165)",
+     "bg": "color(srgb 0.946118 0.948 0.950353)",
+     "ratio": 2.67,
+     "need": 4.5,
+     "count": 2,
+     "sample": "C:"
+    },
+    {
+     "cls": "fp-count",
+     "fg": "rgb(139, 150, 165)",
+     "bg": "color(srgb 0.946118 0.948 0.950353)",
+     "ratio": 2.67,
+     "need": 4.5,
+     "count": 1,
+     "sample": "39 项"
+    },
+    {
+     "cls": "sz",
+     "fg": "rgb(139, 150, 165)",
+     "bg": "color(srgb 0.946118 0.948 0.950353)",
+     "ratio": 2.67,
+     "need": 4.5,
+     "count": 39,
+     "sample": "—"
+    },
+    {
+     "cls": "tm",
+     "fg": "rgb(139, 150, 165)",
+     "bg": "color(srgb 0.946118 0.948 0.950353)",
+     "ratio": 2.67,
+     "need": 4.5,
+     "count": 39,
+     "sample": "11-12 14:05"
+    },
+    {
+     "cls": "SPAN",
+     "fg": "rgb(139, 150, 165)",
+     "bg": "rgb(244, 246, 248)",
+     "ratio": 2.77,
+     "need": 4.5,
+     "count": 4,
+     "sample": "· 未连接"
+    },
+    {
+     "cls": "lbl",
+     "fg": "rgb(139, 150, 165)",
+     "bg": "rgb(244, 246, 248)",
+     "ratio": 2.77,
+     "need": 4.5,
+     "count": 1,
+     "sample": "转发"
+    },
+    {
+     "cls": "tile-glyph",
+     "fg": "rgb(139, 150, 165)",
+     "bg": "rgb(255, 255, 255)",
+     "ratio": 3,
+     "need": 4.5,
+     "count": 8,
+     "sample": "测试"
+    },
+    {
+     "cls": "SPAN",
+     "fg": "rgb(139, 150, 165)",
+     "bg": "rgb(255, 255, 255)",
+     "ratio": 3,
+     "need": 4.5,
+     "count": 2,
+     "sample": "116×23"
+    },
+    {
+     "cls": "sz",
+     "fg": "rgb(139, 150, 165)",
+     "bg": "rgb(255, 255, 255)",
+     "ratio": 3,
+     "need": 4.5,
+     "count": 1,
+     "sample": "大小"
+    },
+    {
+     "cls": "tm",
+     "fg": "rgb(139, 150, 165)",
+     "bg": "rgb(255, 255, 255)",
+     "ratio": 3,
+     "need": 4.5,
+     "count": 1,
+     "sample": "修改时间"
+    },
+    {
+     "cls": "nm on",
+     "fg": "rgb(18, 137, 122)",
+     "bg": "rgb(255, 255, 255)",
+     "ratio": 4.3,
+     "need": 4.5,
+     "count": 1,
+     "sample": "名称"
+    }
+   ],
+   "lowContrastN": 11,
+   "lowContrastElsN": 99,
+   "overflow": [],
+   "overflowN": 0,
+   "selfOver": [],
+   "clipped": [
+    {
+     "el": "label",
+     "txt": "文件 · 远端与本机 未",
+     "count": 1
+    },
+    {
+     "el": "nm",
+     "txt": "NTUSER.DAT{a",
+     "count": 7
+    }
+   ],
+   "clippedN": 2,
+   "interN": 52,
+   "noName": [
+    "div.fp-list#remote-list"
+   ],
+   "noNameN": 1,
+   "small": [
+    {
+     "n": "/",
+     "w": 10,
+     "h": 13
+    },
+    {
+     "n": "remote-browse",
+     "w": 22,
+     "h": 22
+    },
+    {
+     "n": "C:\\",
+     "w": 17,
+     "h": 13
+    },
+    {
+     "n": "C:\\Users",
+     "w": 36,
+     "h": 13
+    },
+    {
+     "n": "C:\\Users\\Tyler Zhang",
+     "w": 75,
+     "h": 13
+    },
+    {
+     "n": "local-browse",
+     "w": 22,
+     "h": 22
+    },
+    {
+     "n": "local-filter",
+     "w": 86,
+     "h": 22
+    },
+    {
+     "n": "btn-settings",
+     "w": 22,
+     "h": 22
+    }
+   ],
+   "smallN": 8,
+   "noRing": [
+    "btn-forward",
+    "btn-term-dir",
+    "btn-files-sync",
+    "btn-remote-fav",
+    "local-filter"
+   ],
+   "noRingN": 5,
+   "geo": {
+    "vw": 1180,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "rail": [
+     -1,
+     52,
+     48,
+     612
+    ],
+    "sessMain": [
+     47,
+     52,
+     0,
+     612
+    ],
+    "stage": [
+     48,
+     52,
+     1132,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1180,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     -1,
+     127,
+     48,
+     42
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "hoverBefore": {
+    "bg": "color(srgb 0.101961 0.133333 0.172549 / 0.06)",
+    "w": "40px"
+   }
+  },
+  "fluent-dark-open": {
+   "toks": {
+    "--panel-pad": "16px",
+    "--pad-x": "",
+    "--panel-rail": "48px",
+    "--panel-tile-bg": "color-mix(in srgb,#f5f5f5 5%,transparent)",
+    "--panel-tile-hover": "color-mix(in srgb,#f5f5f5 13%,transparent)",
+    "--panel-hover": "color-mix(in srgb,#f5f5f5 7%,transparent)",
+    "--panel-pill-w": "40px",
+    "--panel-pill-h": "32px",
+    "--inset-row": "6px",
+    "--panel-gap": "",
+    "--text": "#f5f5f5",
+    "--text-2": "#c7c7c7",
+    "--text-3": "#8f8f8f",
+    "--accent": "#2fb39a",
+    "--surface": "#272727",
+    "--surface-2": "#2d2d2d",
+    "--surface-3": "#333333"
+   },
+   "tileTok": null,
+   "rowA11y": [
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    },
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    },
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    }
+   ],
+   "lowContrast": [
+    {
+     "cls": "fp-crumb",
+     "fg": "rgb(143, 143, 143)",
+     "bg": "color(srgb 0.201412 0.201412 0.201412)",
+     "ratio": 3.89,
+     "need": 4.5,
+     "count": 2,
+     "sample": "C:"
+    },
+    {
+     "cls": "fp-count",
+     "fg": "rgb(143, 143, 143)",
+     "bg": "color(srgb 0.201412 0.201412 0.201412)",
+     "ratio": 3.89,
+     "need": 4.5,
+     "count": 1,
+     "sample": "39 项"
+    },
+    {
+     "cls": "sz",
+     "fg": "rgb(143, 143, 143)",
+     "bg": "color(srgb 0.201412 0.201412 0.201412)",
+     "ratio": 3.89,
+     "need": 4.5,
+     "count": 39,
+     "sample": "—"
+    },
+    {
+     "cls": "tm",
+     "fg": "rgb(143, 143, 143)",
+     "bg": "color(srgb 0.201412 0.201412 0.201412)",
+     "ratio": 3.89,
+     "need": 4.5,
+     "count": 39,
+     "sample": "11-12 14:05"
+    }
+   ],
+   "lowContrastN": 4,
+   "lowContrastElsN": 81,
+   "overflow": [],
+   "overflowN": 0,
+   "selfOver": [],
+   "clipped": [
+    {
+     "el": "label",
+     "txt": "文件 · 远端与本机 未",
+     "count": 1
+    },
+    {
+     "el": "nm",
+     "txt": "NTUSER.DAT{a",
+     "count": 7
+    }
+   ],
+   "clippedN": 2,
+   "interN": 48,
+   "noName": [
+    "div.fp-list#remote-list"
+   ],
+   "noNameN": 1,
+   "small": [
+    {
+     "n": "btn-quick",
+     "w": 16,
+     "h": 30
+    },
+    {
+     "n": "/",
+     "w": 10,
+     "h": 13
+    },
+    {
+     "n": "remote-browse",
+     "w": 22,
+     "h": 22
+    },
+    {
+     "n": "C:\\",
+     "w": 17,
+     "h": 13
+    },
+    {
+     "n": "C:\\Users",
+     "w": 36,
+     "h": 13
+    },
+    {
+     "n": "C:\\Users\\Tyler Zhang",
+     "w": 75,
+     "h": 13
+    },
+    {
+     "n": "local-browse",
+     "w": 22,
+     "h": 22
+    },
+    {
+     "n": "local-filter",
+     "w": 86,
+     "h": 22
+    },
+    {
+     "n": "btn-settings",
+     "w": 22,
+     "h": 22
+    }
+   ],
+   "smallN": 9,
+   "noRing": [
+    "btn-forward",
+    "btn-term-dir",
+    "btn-files-sync",
+    "btn-remote-fav",
+    "local-filter"
+   ],
+   "noRingN": 5,
+   "geo": {
+    "vw": 1180,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     40,
+     280,
+     622
+    ],
+    "rail": [
+     0,
+     40,
+     0,
+     622
+    ],
+    "sessMain": [
+     0,
+     40,
+     279,
+     622
+    ],
+    "stage": [
+     280,
+     40,
+     900,
+     622
+    ],
+    "status": [
+     0,
+     662,
+     1180,
+     28
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     55,
+     0,
+     38
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   }
+  },
+  "fluent-dark-fold": {
+   "toks": {
+    "--panel-pad": "16px",
+    "--pad-x": "",
+    "--panel-rail": "48px",
+    "--panel-tile-bg": "color-mix(in srgb,#f5f5f5 5%,transparent)",
+    "--panel-tile-hover": "color-mix(in srgb,#f5f5f5 13%,transparent)",
+    "--panel-hover": "color-mix(in srgb,#f5f5f5 7%,transparent)",
+    "--panel-pill-w": "40px",
+    "--panel-pill-h": "32px",
+    "--inset-row": "6px",
+    "--panel-gap": "",
+    "--text": "#f5f5f5",
+    "--text-2": "#c7c7c7",
+    "--text-3": "#8f8f8f",
+    "--accent": "#2fb39a",
+    "--surface": "#272727",
+    "--surface-2": "#2d2d2d",
+    "--surface-3": "#333333"
+   },
+   "tileTok": {
+    "bg": "color(srgb 0.960784 0.960784 0.960784 / 0.05)",
+    "a": 0.05,
+    "w": "40px",
+    "h": "32px",
+    "r": "4px"
+   },
+   "rowA11y": [
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    },
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    },
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    }
+   ],
+   "lowContrast": [
+    {
+     "cls": "fp-crumb",
+     "fg": "rgb(143, 143, 143)",
+     "bg": "color(srgb 0.201412 0.201412 0.201412)",
+     "ratio": 3.89,
+     "need": 4.5,
+     "count": 2,
+     "sample": "C:"
+    },
+    {
+     "cls": "fp-count",
+     "fg": "rgb(143, 143, 143)",
+     "bg": "color(srgb 0.201412 0.201412 0.201412)",
+     "ratio": 3.89,
+     "need": 4.5,
+     "count": 1,
+     "sample": "39 项"
+    },
+    {
+     "cls": "sz",
+     "fg": "rgb(143, 143, 143)",
+     "bg": "color(srgb 0.201412 0.201412 0.201412)",
+     "ratio": 3.89,
+     "need": 4.5,
+     "count": 39,
+     "sample": "—"
+    },
+    {
+     "cls": "tm",
+     "fg": "rgb(143, 143, 143)",
+     "bg": "color(srgb 0.201412 0.201412 0.201412)",
+     "ratio": 3.89,
+     "need": 4.5,
+     "count": 39,
+     "sample": "11-12 14:05"
+    }
+   ],
+   "lowContrastN": 4,
+   "lowContrastElsN": 81,
+   "overflow": [],
+   "overflowN": 0,
+   "selfOver": [
+    {
+     "el": "rail",
+     "d": 4
+    }
+   ],
+   "clipped": [
+    {
+     "el": "label",
+     "txt": "文件 · 远端与本机 未",
+     "count": 1
+    },
+    {
+     "el": "nm",
+     "txt": "NTUSER.DAT{a",
+     "count": 7
+    }
+   ],
+   "clippedN": 2,
+   "interN": 52,
+   "noName": [
+    "div.fp-list#remote-list"
+   ],
+   "noNameN": 1,
+   "small": [
+    {
+     "n": "/",
+     "w": 10,
+     "h": 13
+    },
+    {
+     "n": "remote-browse",
+     "w": 22,
+     "h": 22
+    },
+    {
+     "n": "C:\\",
+     "w": 17,
+     "h": 13
+    },
+    {
+     "n": "C:\\Users",
+     "w": 36,
+     "h": 13
+    },
+    {
+     "n": "C:\\Users\\Tyler Zhang",
+     "w": 75,
+     "h": 13
+    },
+    {
+     "n": "local-browse",
+     "w": 22,
+     "h": 22
+    },
+    {
+     "n": "local-filter",
+     "w": 86,
+     "h": 22
+    },
+    {
+     "n": "btn-settings",
+     "w": 22,
+     "h": 22
+    }
+   ],
+   "smallN": 8,
+   "noRing": [
+    "btn-forward",
+    "btn-term-dir",
+    "btn-files-sync",
+    "btn-remote-fav",
+    "local-filter"
+   ],
+   "noRingN": 5,
+   "geo": {
+    "vw": 1180,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     40,
+     48,
+     622
+    ],
+    "rail": [
+     -1,
+     40,
+     48,
+     622
+    ],
+    "sessMain": [
+     47,
+     40,
+     0,
+     622
+    ],
+    "stage": [
+     48,
+     40,
+     1132,
+     622
+    ],
+    "status": [
+     0,
+     662,
+     1180,
+     28
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     -1,
+     115,
+     48,
+     38
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "hoverBefore": {
+    "bg": "color(srgb 0.960784 0.960784 0.960784 / 0.05)",
+    "w": "40px"
+   }
+  },
+  "fluent-light-open": {
+   "toks": {
+    "--panel-pad": "16px",
+    "--pad-x": "",
+    "--panel-rail": "48px",
+    "--panel-tile-bg": "color-mix(in srgb,#1b1b1b 5%,transparent)",
+    "--panel-tile-hover": "color-mix(in srgb,#1b1b1b 13%,transparent)",
+    "--panel-hover": "color-mix(in srgb,#1b1b1b 7%,transparent)",
+    "--panel-pill-w": "40px",
+    "--panel-pill-h": "32px",
+    "--inset-row": "6px",
+    "--panel-gap": "",
+    "--text": "#1b1b1b",
+    "--text-2": "#5c5c5c",
+    "--text-3": "#8a8a8a",
+    "--accent": "#12897a",
+    "--surface": "#ffffff",
+    "--surface-2": "#fafafa",
+    "--surface-3": "#f0f0f0"
+   },
+   "tileTok": null,
+   "rowA11y": [
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    },
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    },
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    }
+   ],
+   "lowContrast": [
+    {
+     "cls": "fp-crumb",
+     "fg": "rgb(138, 138, 138)",
+     "bg": "color(srgb 0.946353 0.946353 0.946353)",
+     "ratio": 3.07,
+     "need": 4.5,
+     "count": 2,
+     "sample": "C:"
+    },
+    {
+     "cls": "fp-count",
+     "fg": "rgb(138, 138, 138)",
+     "bg": "color(srgb 0.946353 0.946353 0.946353)",
+     "ratio": 3.07,
+     "need": 4.5,
+     "count": 1,
+     "sample": "39 项"
+    },
+    {
+     "cls": "sz",
+     "fg": "rgb(138, 138, 138)",
+     "bg": "color(srgb 0.946353 0.946353 0.946353)",
+     "ratio": 3.07,
+     "need": 4.5,
+     "count": 39,
+     "sample": "—"
+    },
+    {
+     "cls": "tm",
+     "fg": "rgb(138, 138, 138)",
+     "bg": "color(srgb 0.946353 0.946353 0.946353)",
+     "ratio": 3.07,
+     "need": 4.5,
+     "count": 39,
+     "sample": "11-12 14:05"
+    },
+    {
+     "cls": "SPAN",
+     "fg": "rgb(138, 138, 138)",
+     "bg": "rgb(243, 243, 243)",
+     "ratio": 3.11,
+     "need": 4.5,
+     "count": 4,
+     "sample": "· 未连接"
+    },
+    {
+     "cls": "lbl",
+     "fg": "rgb(138, 138, 138)",
+     "bg": "rgb(243, 243, 243)",
+     "ratio": 3.11,
+     "need": 4.5,
+     "count": 1,
+     "sample": "转发"
+    },
+    {
+     "cls": "tile-glyph",
+     "fg": "rgb(138, 138, 138)",
+     "bg": "color(srgb 1 1 1 / 0.96)",
+     "ratio": 3.45,
+     "need": 4.5,
+     "count": 8,
+     "sample": "测试"
+    },
+    {
+     "cls": "glabel",
+     "fg": "rgb(138, 138, 138)",
+     "bg": "color(srgb 1 1 1 / 0.96)",
+     "ratio": 3.45,
+     "need": 4.5,
+     "count": 2,
+     "sample": "最近使用"
+    },
+    {
+     "cls": "meta",
+     "fg": "rgb(138, 138, 138)",
+     "bg": "color(srgb 1 1 1 / 0.96)",
+     "ratio": 3.45,
+     "need": 4.5,
+     "count": 8,
+     "sample": "key"
+    },
+    {
+     "cls": "SPAN",
+     "fg": "rgb(138, 138, 138)",
+     "bg": "rgb(255, 255, 255)",
+     "ratio": 3.45,
+     "need": 4.5,
+     "count": 2,
+     "sample": "80×23"
+    },
+    {
+     "cls": "sz",
+     "fg": "rgb(138, 138, 138)",
+     "bg": "rgb(255, 255, 255)",
+     "ratio": 3.45,
+     "need": 4.5,
+     "count": 1,
+     "sample": "大小"
+    },
+    {
+     "cls": "tm",
+     "fg": "rgb(138, 138, 138)",
+     "bg": "rgb(255, 255, 255)",
+     "ratio": 3.45,
+     "need": 4.5,
+     "count": 1,
+     "sample": "修改时间"
+    },
+    {
+     "cls": "lbl",
+     "fg": "rgb(255, 255, 255)",
+     "bg": "rgb(18, 137, 122)",
+     "ratio": 4.3,
+     "need": 4.5,
+     "count": 1,
+     "sample": "新建连接"
+    },
+    {
+     "cls": "nm on",
+     "fg": "rgb(18, 137, 122)",
+     "bg": "rgb(255, 255, 255)",
+     "ratio": 4.3,
+     "need": 4.5,
+     "count": 1,
+     "sample": "名称"
+    }
+   ],
+   "lowContrastN": 14,
+   "lowContrastElsN": 110,
+   "overflow": [],
+   "overflowN": 0,
+   "selfOver": [],
+   "clipped": [
+    {
+     "el": "label",
+     "txt": "文件 · 远端与本机 未",
+     "count": 1
+    },
+    {
+     "el": "nm",
+     "txt": "NTUSER.DAT{a",
+     "count": 7
+    }
+   ],
+   "clippedN": 2,
+   "interN": 48,
+   "noName": [
+    "div.fp-list#remote-list"
+   ],
+   "noNameN": 1,
+   "small": [
+    {
+     "n": "btn-quick",
+     "w": 16,
+     "h": 30
+    },
+    {
+     "n": "/",
+     "w": 10,
+     "h": 13
+    },
+    {
+     "n": "remote-browse",
+     "w": 22,
+     "h": 22
+    },
+    {
+     "n": "C:\\",
+     "w": 17,
+     "h": 13
+    },
+    {
+     "n": "C:\\Users",
+     "w": 36,
+     "h": 13
+    },
+    {
+     "n": "C:\\Users\\Tyler Zhang",
+     "w": 75,
+     "h": 13
+    },
+    {
+     "n": "local-browse",
+     "w": 22,
+     "h": 22
+    },
+    {
+     "n": "local-filter",
+     "w": 86,
+     "h": 22
+    },
+    {
+     "n": "btn-settings",
+     "w": 22,
+     "h": 22
+    }
+   ],
+   "smallN": 9,
+   "noRing": [
+    "btn-forward",
+    "btn-term-dir",
+    "btn-files-sync",
+    "btn-remote-fav",
+    "local-filter"
+   ],
+   "noRingN": 5,
+   "geo": {
+    "vw": 1180,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     40,
+     280,
+     622
+    ],
+    "rail": [
+     0,
+     40,
+     0,
+     622
+    ],
+    "sessMain": [
+     0,
+     40,
+     279,
+     622
+    ],
+    "stage": [
+     280,
+     40,
+     900,
+     622
+    ],
+    "status": [
+     0,
+     662,
+     1180,
+     28
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     55,
+     0,
+     38
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   }
+  },
+  "fluent-light-fold": {
+   "toks": {
+    "--panel-pad": "16px",
+    "--pad-x": "",
+    "--panel-rail": "48px",
+    "--panel-tile-bg": "color-mix(in srgb,#1b1b1b 5%,transparent)",
+    "--panel-tile-hover": "color-mix(in srgb,#1b1b1b 13%,transparent)",
+    "--panel-hover": "color-mix(in srgb,#1b1b1b 7%,transparent)",
+    "--panel-pill-w": "40px",
+    "--panel-pill-h": "32px",
+    "--inset-row": "6px",
+    "--panel-gap": "",
+    "--text": "#1b1b1b",
+    "--text-2": "#5c5c5c",
+    "--text-3": "#8a8a8a",
+    "--accent": "#12897a",
+    "--surface": "#ffffff",
+    "--surface-2": "#fafafa",
+    "--surface-3": "#f0f0f0"
+   },
+   "tileTok": {
+    "bg": "color(srgb 0.105882 0.105882 0.105882 / 0.05)",
+    "a": 0.05,
+    "w": "40px",
+    "h": "32px",
+    "r": "4px"
+   },
+   "rowA11y": [
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    },
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    },
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    }
+   ],
+   "lowContrast": [
+    {
+     "cls": "fp-crumb",
+     "fg": "rgb(138, 138, 138)",
+     "bg": "color(srgb 0.946353 0.946353 0.946353)",
+     "ratio": 3.07,
+     "need": 4.5,
+     "count": 2,
+     "sample": "C:"
+    },
+    {
+     "cls": "fp-count",
+     "fg": "rgb(138, 138, 138)",
+     "bg": "color(srgb 0.946353 0.946353 0.946353)",
+     "ratio": 3.07,
+     "need": 4.5,
+     "count": 1,
+     "sample": "39 项"
+    },
+    {
+     "cls": "sz",
+     "fg": "rgb(138, 138, 138)",
+     "bg": "color(srgb 0.946353 0.946353 0.946353)",
+     "ratio": 3.07,
+     "need": 4.5,
+     "count": 39,
+     "sample": "—"
+    },
+    {
+     "cls": "tm",
+     "fg": "rgb(138, 138, 138)",
+     "bg": "color(srgb 0.946353 0.946353 0.946353)",
+     "ratio": 3.07,
+     "need": 4.5,
+     "count": 39,
+     "sample": "11-12 14:05"
+    },
+    {
+     "cls": "SPAN",
+     "fg": "rgb(138, 138, 138)",
+     "bg": "rgb(243, 243, 243)",
+     "ratio": 3.11,
+     "need": 4.5,
+     "count": 4,
+     "sample": "· 未连接"
+    },
+    {
+     "cls": "lbl",
+     "fg": "rgb(138, 138, 138)",
+     "bg": "rgb(243, 243, 243)",
+     "ratio": 3.11,
+     "need": 4.5,
+     "count": 1,
+     "sample": "转发"
+    },
+    {
+     "cls": "tile-glyph",
+     "fg": "rgb(138, 138, 138)",
+     "bg": "rgb(255, 255, 255)",
+     "ratio": 3.45,
+     "need": 4.5,
+     "count": 8,
+     "sample": "测试"
+    },
+    {
+     "cls": "SPAN",
+     "fg": "rgb(138, 138, 138)",
+     "bg": "rgb(255, 255, 255)",
+     "ratio": 3.45,
+     "need": 4.5,
+     "count": 2,
+     "sample": "114×23"
+    },
+    {
+     "cls": "sz",
+     "fg": "rgb(138, 138, 138)",
+     "bg": "rgb(255, 255, 255)",
+     "ratio": 3.45,
+     "need": 4.5,
+     "count": 1,
+     "sample": "大小"
+    },
+    {
+     "cls": "tm",
+     "fg": "rgb(138, 138, 138)",
+     "bg": "rgb(255, 255, 255)",
+     "ratio": 3.45,
+     "need": 4.5,
+     "count": 1,
+     "sample": "修改时间"
+    },
+    {
+     "cls": "nm on",
+     "fg": "rgb(18, 137, 122)",
+     "bg": "rgb(255, 255, 255)",
+     "ratio": 4.3,
+     "need": 4.5,
+     "count": 1,
+     "sample": "名称"
+    }
+   ],
+   "lowContrastN": 11,
+   "lowContrastElsN": 99,
+   "overflow": [],
+   "overflowN": 0,
+   "selfOver": [
+    {
+     "el": "rail",
+     "d": 4
+    }
+   ],
+   "clipped": [
+    {
+     "el": "label",
+     "txt": "文件 · 远端与本机 未",
+     "count": 1
+    },
+    {
+     "el": "nm",
+     "txt": "NTUSER.DAT{a",
+     "count": 7
+    }
+   ],
+   "clippedN": 2,
+   "interN": 52,
+   "noName": [
+    "div.fp-list#remote-list"
+   ],
+   "noNameN": 1,
+   "small": [
+    {
+     "n": "/",
+     "w": 10,
+     "h": 13
+    },
+    {
+     "n": "remote-browse",
+     "w": 22,
+     "h": 22
+    },
+    {
+     "n": "C:\\",
+     "w": 17,
+     "h": 13
+    },
+    {
+     "n": "C:\\Users",
+     "w": 36,
+     "h": 13
+    },
+    {
+     "n": "C:\\Users\\Tyler Zhang",
+     "w": 75,
+     "h": 13
+    },
+    {
+     "n": "local-browse",
+     "w": 22,
+     "h": 22
+    },
+    {
+     "n": "local-filter",
+     "w": 86,
+     "h": 22
+    },
+    {
+     "n": "btn-settings",
+     "w": 22,
+     "h": 22
+    }
+   ],
+   "smallN": 8,
+   "noRing": [
+    "btn-forward",
+    "btn-term-dir",
+    "btn-files-sync",
+    "btn-remote-fav",
+    "local-filter"
+   ],
+   "noRingN": 5,
+   "geo": {
+    "vw": 1180,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     40,
+     48,
+     622
+    ],
+    "rail": [
+     -1,
+     40,
+     48,
+     622
+    ],
+    "sessMain": [
+     47,
+     40,
+     0,
+     622
+    ],
+    "stage": [
+     48,
+     40,
+     1132,
+     622
+    ],
+    "status": [
+     0,
+     662,
+     1180,
+     28
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     -1,
+     115,
+     48,
+     38
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "hoverBefore": {
+    "bg": "color(srgb 0.105882 0.105882 0.105882 / 0.05)",
+    "w": "40px"
+   }
+  },
+  "m3-dark-open": {
+   "toks": {
+    "--panel-pad": "16px",
+    "--pad-x": "",
+    "--panel-rail": "48px",
+    "--panel-tile-bg": "color-mix(in srgb,#e2e6e4 8%,transparent)",
+    "--panel-tile-hover": "color-mix(in srgb,#e2e6e4 13%,transparent)",
+    "--panel-hover": "color-mix(in srgb,#e2e6e4 7%,transparent)",
+    "--panel-pill-w": "56px",
+    "--panel-pill-h": "32px",
+    "--inset-row": "6px",
+    "--panel-gap": "",
+    "--text": "#e2e6e4",
+    "--text-2": "#b3bcb9",
+    "--text-3": "#8b9693",
+    "--accent": "#2fb39a",
+    "--surface": "#191f1e",
+    "--surface-2": "#1f2524",
+    "--surface-3": "#262c2b"
+   },
+   "tileTok": null,
+   "rowA11y": [
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    },
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    },
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    }
+   ],
+   "lowContrast": [
+    {
+     "cls": "lbl",
+     "fg": "rgb(47, 179, 154)",
+     "bg": "color(srgb 0.120471 0.272471 0.244078)",
+     "ratio": 4.04,
+     "need": 4.5,
+     "count": 1,
+     "sample": "新建连接"
+    }
+   ],
+   "lowContrastN": 1,
+   "lowContrastElsN": 1,
+   "overflow": [],
+   "overflowN": 0,
+   "selfOver": [],
+   "clipped": [
+    {
+     "el": "nm",
+     "txt": "NTUSER.DAT{a",
+     "count": 7
+    }
+   ],
+   "clippedN": 1,
+   "interN": 48,
+   "noName": [
+    "div.fp-list#remote-list"
+   ],
+   "noNameN": 1,
+   "small": [
+    {
+     "n": "btn-quick",
+     "w": 16,
+     "h": 30
+    },
+    {
+     "n": "/",
+     "w": 10,
+     "h": 13
+    },
+    {
+     "n": "remote-browse",
+     "w": 22,
+     "h": 22
+    },
+    {
+     "n": "C:\\",
+     "w": 17,
+     "h": 13
+    },
+    {
+     "n": "C:\\Users",
+     "w": 36,
+     "h": 13
+    },
+    {
+     "n": "C:\\Users\\Tyler Zhang",
+     "w": 75,
+     "h": 13
+    },
+    {
+     "n": "local-browse",
+     "w": 22,
+     "h": 22
+    },
+    {
+     "n": "local-filter",
+     "w": 86,
+     "h": 22
+    },
+    {
+     "n": "btn-settings",
+     "w": 22,
+     "h": 22
+    }
+   ],
+   "smallN": 9,
+   "noRing": [
+    "btn-forward",
+    "btn-term-dir",
+    "btn-files-sync",
+    "btn-remote-fav",
+    "local-filter"
+   ],
+   "noRingN": 5,
+   "geo": {
+    "vw": 1180,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     280,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     612
+    ],
+    "sessMain": [
+     0,
+     52,
+     279,
+     612
+    ],
+    "stage": [
+     280,
+     52,
+     900,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1180,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": true,
+     "w": 32,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     81,
+     0,
+     56
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   }
+  },
+  "m3-dark-fold": {
+   "toks": {
+    "--panel-pad": "16px",
+    "--pad-x": "",
+    "--panel-rail": "48px",
+    "--panel-tile-bg": "color-mix(in srgb,#e2e6e4 8%,transparent)",
+    "--panel-tile-hover": "color-mix(in srgb,#e2e6e4 13%,transparent)",
+    "--panel-hover": "color-mix(in srgb,#e2e6e4 7%,transparent)",
+    "--panel-pill-w": "56px",
+    "--panel-pill-h": "32px",
+    "--inset-row": "6px",
+    "--panel-gap": "",
+    "--text": "#e2e6e4",
+    "--text-2": "#b3bcb9",
+    "--text-3": "#8b9693",
+    "--accent": "#2fb39a",
+    "--surface": "#191f1e",
+    "--surface-2": "#1f2524",
+    "--surface-3": "#262c2b"
+   },
+   "tileTok": {
+    "bg": "color(srgb 0.886275 0.901961 0.894118 / 0.08)",
+    "a": 0.08,
+    "w": "40px",
+    "h": "32px",
+    "r": "16px"
+   },
+   "rowA11y": [
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    },
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    },
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    }
+   ],
+   "lowContrast": [],
+   "lowContrastN": 0,
+   "lowContrastElsN": 0,
+   "overflow": [],
+   "overflowN": 0,
+   "selfOver": [],
+   "clipped": [
+    {
+     "el": "nm",
+     "txt": "NTUSER.DAT{a",
+     "count": 7
+    }
+   ],
+   "clippedN": 1,
+   "interN": 52,
+   "noName": [
+    "div.fp-list#remote-list"
+   ],
+   "noNameN": 1,
+   "small": [
+    {
+     "n": "/",
+     "w": 10,
+     "h": 13
+    },
+    {
+     "n": "remote-browse",
+     "w": 22,
+     "h": 22
+    },
+    {
+     "n": "C:\\",
+     "w": 17,
+     "h": 13
+    },
+    {
+     "n": "C:\\Users",
+     "w": 36,
+     "h": 13
+    },
+    {
+     "n": "C:\\Users\\Tyler Zhang",
+     "w": 75,
+     "h": 13
+    },
+    {
+     "n": "local-browse",
+     "w": 22,
+     "h": 22
+    },
+    {
+     "n": "local-filter",
+     "w": 86,
+     "h": 22
+    },
+    {
+     "n": "btn-settings",
+     "w": 22,
+     "h": 22
+    }
+   ],
+   "smallN": 8,
+   "noRing": [
+    "btn-forward",
+    "btn-term-dir",
+    "btn-files-sync",
+    "btn-remote-fav",
+    "local-filter"
+   ],
+   "noRingN": 5,
+   "geo": {
+    "vw": 1180,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "rail": [
+     -1,
+     52,
+     48,
+     612
+    ],
+    "sessMain": [
+     47,
+     52,
+     0,
+     612
+    ],
+    "stage": [
+     48,
+     52,
+     1132,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1180,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": true,
+     "w": 32,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     -1,
+     145,
+     48,
+     56
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "hoverBefore": {
+    "bg": "color(srgb 0.886275 0.901961 0.894118 / 0.08)",
+    "w": "40px"
+   }
+  },
+  "m3-light-open": {
+   "toks": {
+    "--panel-pad": "16px",
+    "--pad-x": "",
+    "--panel-rail": "48px",
+    "--panel-tile-bg": "color-mix(in srgb,#161d1b 8%,transparent)",
+    "--panel-tile-hover": "color-mix(in srgb,#161d1b 13%,transparent)",
+    "--panel-hover": "color-mix(in srgb,#161d1b 7%,transparent)",
+    "--panel-pill-w": "56px",
+    "--panel-pill-h": "32px",
+    "--inset-row": "6px",
+    "--panel-gap": "",
+    "--text": "#161d1b",
+    "--text-2": "#46524e",
+    "--text-3": "#67736f",
+    "--accent": "#12897a",
+    "--surface": "#ffffff",
+    "--surface-2": "#f2f7f5",
+    "--surface-3": "#e8efec"
+   },
+   "tileTok": null,
+   "rowA11y": [
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    },
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    },
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    }
+   ],
+   "lowContrast": [
+    {
+     "cls": "lbl",
+     "fg": "rgb(18, 137, 122)",
+     "bg": "color(srgb 0.758353 0.879686 0.864392)",
+     "ratio": 3.07,
+     "need": 4.5,
+     "count": 1,
+     "sample": "新建连接"
+    },
+    {
+     "cls": "nm on",
+     "fg": "rgb(18, 137, 122)",
+     "bg": "rgb(255, 255, 255)",
+     "ratio": 4.3,
+     "need": 4.5,
+     "count": 1,
+     "sample": "名称"
+    },
+    {
+     "cls": "fp-crumb",
+     "fg": "rgb(103, 115, 111)",
+     "bg": "color(srgb 0.945176 0.946824 0.946353)",
+     "ratio": 4.38,
+     "need": 4.5,
+     "count": 2,
+     "sample": "C:"
+    },
+    {
+     "cls": "fp-count",
+     "fg": "rgb(103, 115, 111)",
+     "bg": "color(srgb 0.945176 0.946824 0.946353)",
+     "ratio": 4.38,
+     "need": 4.5,
+     "count": 1,
+     "sample": "39 项"
+    },
+    {
+     "cls": "sz",
+     "fg": "rgb(103, 115, 111)",
+     "bg": "color(srgb 0.945176 0.946824 0.946353)",
+     "ratio": 4.38,
+     "need": 4.5,
+     "count": 39,
+     "sample": "—"
+    },
+    {
+     "cls": "tm",
+     "fg": "rgb(103, 115, 111)",
+     "bg": "color(srgb 0.945176 0.946824 0.946353)",
+     "ratio": 4.38,
+     "need": 4.5,
+     "count": 39,
+     "sample": "11-12 14:05"
+    }
+   ],
+   "lowContrastN": 6,
+   "lowContrastElsN": 83,
+   "overflow": [],
+   "overflowN": 0,
+   "selfOver": [],
+   "clipped": [
+    {
+     "el": "nm",
+     "txt": "NTUSER.DAT{a",
+     "count": 7
+    }
+   ],
+   "clippedN": 1,
+   "interN": 48,
+   "noName": [
+    "div.fp-list#remote-list"
+   ],
+   "noNameN": 1,
+   "small": [
+    {
+     "n": "btn-quick",
+     "w": 16,
+     "h": 30
+    },
+    {
+     "n": "/",
+     "w": 10,
+     "h": 13
+    },
+    {
+     "n": "remote-browse",
+     "w": 22,
+     "h": 22
+    },
+    {
+     "n": "C:\\",
+     "w": 17,
+     "h": 13
+    },
+    {
+     "n": "C:\\Users",
+     "w": 36,
+     "h": 13
+    },
+    {
+     "n": "C:\\Users\\Tyler Zhang",
+     "w": 75,
+     "h": 13
+    },
+    {
+     "n": "local-browse",
+     "w": 22,
+     "h": 22
+    },
+    {
+     "n": "local-filter",
+     "w": 86,
+     "h": 22
+    },
+    {
+     "n": "btn-settings",
+     "w": 22,
+     "h": 22
+    }
+   ],
+   "smallN": 9,
+   "noRing": [
+    "btn-forward",
+    "btn-term-dir",
+    "btn-files-sync",
+    "btn-remote-fav",
+    "local-filter"
+   ],
+   "noRingN": 5,
+   "geo": {
+    "vw": 1180,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     280,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     612
+    ],
+    "sessMain": [
+     0,
+     52,
+     279,
+     612
+    ],
+    "stage": [
+     280,
+     52,
+     900,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1180,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": true,
+     "w": 32,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     81,
+     0,
+     56
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   }
+  },
+  "m3-light-fold": {
+   "toks": {
+    "--panel-pad": "16px",
+    "--pad-x": "",
+    "--panel-rail": "48px",
+    "--panel-tile-bg": "color-mix(in srgb,#161d1b 8%,transparent)",
+    "--panel-tile-hover": "color-mix(in srgb,#161d1b 13%,transparent)",
+    "--panel-hover": "color-mix(in srgb,#161d1b 7%,transparent)",
+    "--panel-pill-w": "56px",
+    "--panel-pill-h": "32px",
+    "--inset-row": "6px",
+    "--panel-gap": "",
+    "--text": "#161d1b",
+    "--text-2": "#46524e",
+    "--text-3": "#67736f",
+    "--accent": "#12897a",
+    "--surface": "#ffffff",
+    "--surface-2": "#f2f7f5",
+    "--surface-3": "#e8efec"
+   },
+   "tileTok": {
+    "bg": "color(srgb 0.0862745 0.113725 0.105882 / 0.08)",
+    "a": 0.08,
+    "w": "40px",
+    "h": "32px",
+    "r": "16px"
+   },
+   "rowA11y": [
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    },
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    },
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    }
+   ],
+   "lowContrast": [
+    {
+     "cls": "nm on",
+     "fg": "rgb(18, 137, 122)",
+     "bg": "rgb(255, 255, 255)",
+     "ratio": 4.3,
+     "need": 4.5,
+     "count": 1,
+     "sample": "名称"
+    },
+    {
+     "cls": "fp-crumb",
+     "fg": "rgb(103, 115, 111)",
+     "bg": "color(srgb 0.945176 0.946824 0.946353)",
+     "ratio": 4.38,
+     "need": 4.5,
+     "count": 2,
+     "sample": "C:"
+    },
+    {
+     "cls": "fp-count",
+     "fg": "rgb(103, 115, 111)",
+     "bg": "color(srgb 0.945176 0.946824 0.946353)",
+     "ratio": 4.38,
+     "need": 4.5,
+     "count": 1,
+     "sample": "39 项"
+    },
+    {
+     "cls": "sz",
+     "fg": "rgb(103, 115, 111)",
+     "bg": "color(srgb 0.945176 0.946824 0.946353)",
+     "ratio": 4.38,
+     "need": 4.5,
+     "count": 39,
+     "sample": "—"
+    },
+    {
+     "cls": "tm",
+     "fg": "rgb(103, 115, 111)",
+     "bg": "color(srgb 0.945176 0.946824 0.946353)",
+     "ratio": 4.38,
+     "need": 4.5,
+     "count": 39,
+     "sample": "11-12 14:05"
+    }
+   ],
+   "lowContrastN": 5,
+   "lowContrastElsN": 82,
+   "overflow": [],
+   "overflowN": 0,
+   "selfOver": [],
+   "clipped": [
+    {
+     "el": "nm",
+     "txt": "NTUSER.DAT{a",
+     "count": 7
+    }
+   ],
+   "clippedN": 1,
+   "interN": 52,
+   "noName": [
+    "div.fp-list#remote-list"
+   ],
+   "noNameN": 1,
+   "small": [
+    {
+     "n": "/",
+     "w": 10,
+     "h": 13
+    },
+    {
+     "n": "remote-browse",
+     "w": 22,
+     "h": 22
+    },
+    {
+     "n": "C:\\",
+     "w": 17,
+     "h": 13
+    },
+    {
+     "n": "C:\\Users",
+     "w": 36,
+     "h": 13
+    },
+    {
+     "n": "C:\\Users\\Tyler Zhang",
+     "w": 75,
+     "h": 13
+    },
+    {
+     "n": "local-browse",
+     "w": 22,
+     "h": 22
+    },
+    {
+     "n": "local-filter",
+     "w": 86,
+     "h": 22
+    },
+    {
+     "n": "btn-settings",
+     "w": 22,
+     "h": 22
+    }
+   ],
+   "smallN": 8,
+   "noRing": [
+    "btn-forward",
+    "btn-term-dir",
+    "btn-files-sync",
+    "btn-remote-fav",
+    "local-filter"
+   ],
+   "noRingN": 5,
+   "geo": {
+    "vw": 1180,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "rail": [
+     -1,
+     52,
+     48,
+     612
+    ],
+    "sessMain": [
+     47,
+     52,
+     0,
+     612
+    ],
+    "stage": [
+     48,
+     52,
+     1132,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1180,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": true,
+     "w": 32,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     -1,
+     145,
+     48,
+     56
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "hoverBefore": {
+    "bg": "color(srgb 0.0862745 0.113725 0.105882 / 0.08)",
+    "w": "40px"
+   }
+  },
+  "ant-dark-open": {
+   "toks": {
+    "--panel-pad": "16px",
+    "--pad-x": "",
+    "--panel-rail": "48px",
+    "--panel-tile-bg": "color-mix(in srgb,#e6e6e6 6%,transparent)",
+    "--panel-tile-hover": "color-mix(in srgb,#e6e6e6 13%,transparent)",
+    "--panel-hover": "color-mix(in srgb,#e6e6e6 7%,transparent)",
+    "--panel-pill-w": "44px",
+    "--panel-pill-h": "32px",
+    "--inset-row": "6px",
+    "--panel-gap": "",
+    "--text": "#e6e6e6",
+    "--text-2": "#a6a6a6",
+    "--text-3": "#737373",
+    "--accent": "#2fb39a",
+    "--surface": "#1f1f1f",
+    "--surface-2": "#262626",
+    "--surface-3": "#2e2e2e"
+   },
+   "tileTok": null,
+   "rowA11y": [
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    },
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    },
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    }
+   ],
+   "lowContrast": [
+    {
+     "cls": "fp-crumb",
+     "fg": "rgb(115, 115, 115)",
+     "bg": "color(srgb 0.168392 0.168392 0.168392)",
+     "ratio": 2.99,
+     "need": 4.5,
+     "count": 2,
+     "sample": "C:"
+    },
+    {
+     "cls": "fp-count",
+     "fg": "rgb(115, 115, 115)",
+     "bg": "color(srgb 0.168392 0.168392 0.168392)",
+     "ratio": 2.99,
+     "need": 4.5,
+     "count": 1,
+     "sample": "39 项"
+    },
+    {
+     "cls": "sz",
+     "fg": "rgb(115, 115, 115)",
+     "bg": "color(srgb 0.168392 0.168392 0.168392)",
+     "ratio": 2.99,
+     "need": 4.5,
+     "count": 39,
+     "sample": "—"
+    },
+    {
+     "cls": "tm",
+     "fg": "rgb(115, 115, 115)",
+     "bg": "color(srgb 0.168392 0.168392 0.168392)",
+     "ratio": 2.99,
+     "need": 4.5,
+     "count": 39,
+     "sample": "11-12 14:05"
+    },
+    {
+     "cls": "tile-glyph",
+     "fg": "rgb(115, 115, 115)",
+     "bg": "color(srgb 0.121569 0.121569 0.121569 / 0.96)",
+     "ratio": 3.48,
+     "need": 4.5,
+     "count": 8,
+     "sample": "测试"
+    },
+    {
+     "cls": "glabel",
+     "fg": "rgb(115, 115, 115)",
+     "bg": "color(srgb 0.121569 0.121569 0.121569 / 0.96)",
+     "ratio": 3.48,
+     "need": 4.5,
+     "count": 2,
+     "sample": "最近使用"
+    },
+    {
+     "cls": "meta",
+     "fg": "rgb(115, 115, 115)",
+     "bg": "color(srgb 0.121569 0.121569 0.121569 / 0.96)",
+     "ratio": 3.48,
+     "need": 4.5,
+     "count": 8,
+     "sample": "key"
+    },
+    {
+     "cls": "SPAN",
+     "fg": "rgb(115, 115, 115)",
+     "bg": "rgb(31, 31, 31)",
+     "ratio": 3.48,
+     "need": 4.5,
+     "count": 2,
+     "sample": "89×23"
+    },
+    {
+     "cls": "sz",
+     "fg": "rgb(115, 115, 115)",
+     "bg": "rgb(31, 31, 31)",
+     "ratio": 3.48,
+     "need": 4.5,
+     "count": 1,
+     "sample": "大小"
+    },
+    {
+     "cls": "tm",
+     "fg": "rgb(115, 115, 115)",
+     "bg": "rgb(31, 31, 31)",
+     "ratio": 3.48,
+     "need": 4.5,
+     "count": 1,
+     "sample": "修改时间"
+    },
+    {
+     "cls": "SPAN",
+     "fg": "rgb(115, 115, 115)",
+     "bg": "rgb(20, 20, 20)",
+     "ratio": 3.89,
+     "need": 4.5,
+     "count": 4,
+     "sample": "· 未连接"
+    },
+    {
+     "cls": "lbl",
+     "fg": "rgb(115, 115, 115)",
+     "bg": "rgb(20, 20, 20)",
+     "ratio": 3.89,
+     "need": 4.5,
+     "count": 1,
+     "sample": "转发"
+    }
+   ],
+   "lowContrastN": 12,
+   "lowContrastElsN": 108,
+   "overflow": [],
+   "overflowN": 0,
+   "selfOver": [],
+   "clipped": [
+    {
+     "el": "name",
+     "txt": "ubuntu@192.1",
+     "count": 1
+    },
+    {
+     "el": "name",
+     "txt": "deploy@web-p",
+     "count": 1
+    },
+    {
+     "el": "label",
+     "txt": "文件 · 远端与本机 未",
+     "count": 1
+    },
+    {
+     "el": "nm",
+     "txt": "NTUSER.DAT{a",
+     "count": 7
+    }
+   ],
+   "clippedN": 4,
+   "interN": 48,
+   "noName": [
+    "div.fp-list#remote-list"
+   ],
+   "noNameN": 1,
+   "small": [
+    {
+     "n": "btn-quick",
+     "w": 16,
+     "h": 30
+    },
+    {
+     "n": "/",
+     "w": 10,
+     "h": 13
+    },
+    {
+     "n": "remote-browse",
+     "w": 22,
+     "h": 22
+    },
+    {
+     "n": "C:\\",
+     "w": 17,
+     "h": 13
+    },
+    {
+     "n": "C:\\Users",
+     "w": 36,
+     "h": 13
+    },
+    {
+     "n": "C:\\Users\\Tyler Zhang",
+     "w": 75,
+     "h": 13
+    },
+    {
+     "n": "local-browse",
+     "w": 22,
+     "h": 22
+    },
+    {
+     "n": "local-filter",
+     "w": 86,
+     "h": 22
+    },
+    {
+     "n": "btn-settings",
+     "w": 22,
+     "h": 22
+    }
+   ],
+   "smallN": 9,
+   "noRing": [
+    "btn-forward",
+    "btn-term-dir",
+    "btn-files-sync",
+    "btn-remote-fav",
+    "local-filter"
+   ],
+   "noRingN": 5,
+   "geo": {
+    "vw": 1180,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     216,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     612
+    ],
+    "sessMain": [
+     0,
+     52,
+     215,
+     612
+    ],
+    "stage": [
+     216,
+     52,
+     964,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1180,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     67,
+     0,
+     40
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   }
+  },
+  "ant-dark-fold": {
+   "toks": {
+    "--panel-pad": "16px",
+    "--pad-x": "",
+    "--panel-rail": "48px",
+    "--panel-tile-bg": "color-mix(in srgb,#e6e6e6 6%,transparent)",
+    "--panel-tile-hover": "color-mix(in srgb,#e6e6e6 13%,transparent)",
+    "--panel-hover": "color-mix(in srgb,#e6e6e6 7%,transparent)",
+    "--panel-pill-w": "44px",
+    "--panel-pill-h": "32px",
+    "--inset-row": "6px",
+    "--panel-gap": "",
+    "--text": "#e6e6e6",
+    "--text-2": "#a6a6a6",
+    "--text-3": "#737373",
+    "--accent": "#2fb39a",
+    "--surface": "#1f1f1f",
+    "--surface-2": "#262626",
+    "--surface-3": "#2e2e2e"
+   },
+   "tileTok": {
+    "bg": "color(srgb 0.901961 0.901961 0.901961 / 0.06)",
+    "a": 0.06,
+    "w": "40px",
+    "h": "32px",
+    "r": "6px"
+   },
+   "rowA11y": [
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    },
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    },
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    }
+   ],
+   "lowContrast": [
+    {
+     "cls": "fp-crumb",
+     "fg": "rgb(115, 115, 115)",
+     "bg": "color(srgb 0.168392 0.168392 0.168392)",
+     "ratio": 2.99,
+     "need": 4.5,
+     "count": 2,
+     "sample": "C:"
+    },
+    {
+     "cls": "fp-count",
+     "fg": "rgb(115, 115, 115)",
+     "bg": "color(srgb 0.168392 0.168392 0.168392)",
+     "ratio": 2.99,
+     "need": 4.5,
+     "count": 1,
+     "sample": "39 项"
+    },
+    {
+     "cls": "sz",
+     "fg": "rgb(115, 115, 115)",
+     "bg": "color(srgb 0.168392 0.168392 0.168392)",
+     "ratio": 2.99,
+     "need": 4.5,
+     "count": 39,
+     "sample": "—"
+    },
+    {
+     "cls": "tm",
+     "fg": "rgb(115, 115, 115)",
+     "bg": "color(srgb 0.168392 0.168392 0.168392)",
+     "ratio": 2.99,
+     "need": 4.5,
+     "count": 39,
+     "sample": "11-12 14:05"
+    },
+    {
+     "cls": "tile-glyph",
+     "fg": "rgb(115, 115, 115)",
+     "bg": "rgb(31, 31, 31)",
+     "ratio": 3.48,
+     "need": 4.5,
+     "count": 8,
+     "sample": "测试"
+    },
+    {
+     "cls": "SPAN",
+     "fg": "rgb(115, 115, 115)",
+     "bg": "rgb(31, 31, 31)",
+     "ratio": 3.48,
+     "need": 4.5,
+     "count": 2,
+     "sample": "114×23"
+    },
+    {
+     "cls": "sz",
+     "fg": "rgb(115, 115, 115)",
+     "bg": "rgb(31, 31, 31)",
+     "ratio": 3.48,
+     "need": 4.5,
+     "count": 1,
+     "sample": "大小"
+    },
+    {
+     "cls": "tm",
+     "fg": "rgb(115, 115, 115)",
+     "bg": "rgb(31, 31, 31)",
+     "ratio": 3.48,
+     "need": 4.5,
+     "count": 1,
+     "sample": "修改时间"
+    },
+    {
+     "cls": "SPAN",
+     "fg": "rgb(115, 115, 115)",
+     "bg": "rgb(20, 20, 20)",
+     "ratio": 3.89,
+     "need": 4.5,
+     "count": 4,
+     "sample": "· 未连接"
+    },
+    {
+     "cls": "lbl",
+     "fg": "rgb(115, 115, 115)",
+     "bg": "rgb(20, 20, 20)",
+     "ratio": 3.89,
+     "need": 4.5,
+     "count": 1,
+     "sample": "转发"
+    }
+   ],
+   "lowContrastN": 10,
+   "lowContrastElsN": 98,
+   "overflow": [],
+   "overflowN": 0,
+   "selfOver": [],
+   "clipped": [
+    {
+     "el": "label",
+     "txt": "文件 · 远端与本机 未",
+     "count": 1
+    },
+    {
+     "el": "nm",
+     "txt": "NTUSER.DAT{a",
+     "count": 7
+    }
+   ],
+   "clippedN": 2,
+   "interN": 52,
+   "noName": [
+    "div.fp-list#remote-list"
+   ],
+   "noNameN": 1,
+   "small": [
+    {
+     "n": "/",
+     "w": 10,
+     "h": 13
+    },
+    {
+     "n": "remote-browse",
+     "w": 22,
+     "h": 22
+    },
+    {
+     "n": "C:\\",
+     "w": 17,
+     "h": 13
+    },
+    {
+     "n": "C:\\Users",
+     "w": 36,
+     "h": 13
+    },
+    {
+     "n": "C:\\Users\\Tyler Zhang",
+     "w": 75,
+     "h": 13
+    },
+    {
+     "n": "local-browse",
+     "w": 22,
+     "h": 22
+    },
+    {
+     "n": "local-filter",
+     "w": 86,
+     "h": 22
+    },
+    {
+     "n": "btn-settings",
+     "w": 22,
+     "h": 22
+    }
+   ],
+   "smallN": 8,
+   "noRing": [
+    "btn-forward",
+    "btn-term-dir",
+    "btn-files-sync",
+    "btn-remote-fav",
+    "local-filter"
+   ],
+   "noRingN": 5,
+   "geo": {
+    "vw": 1180,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "rail": [
+     -1,
+     52,
+     48,
+     612
+    ],
+    "sessMain": [
+     47,
+     52,
+     0,
+     612
+    ],
+    "stage": [
+     48,
+     52,
+     1132,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1180,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     -1,
+     131,
+     48,
+     40
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "hoverBefore": {
+    "bg": "color(srgb 0.901961 0.901961 0.901961 / 0.06)",
+    "w": "40px"
+   }
+  },
+  "ant-light-open": {
+   "toks": {
+    "--panel-pad": "16px",
+    "--pad-x": "",
+    "--panel-rail": "48px",
+    "--panel-tile-bg": "color-mix(in srgb,#1f1f1f 6%,transparent)",
+    "--panel-tile-hover": "color-mix(in srgb,#1f1f1f 13%,transparent)",
+    "--panel-hover": "color-mix(in srgb,#1f1f1f 7%,transparent)",
+    "--panel-pill-w": "44px",
+    "--panel-pill-h": "32px",
+    "--inset-row": "6px",
+    "--panel-gap": "",
+    "--text": "#1f1f1f",
+    "--text-2": "#595959",
+    "--text-3": "#8c8c8c",
+    "--accent": "#12897a",
+    "--surface": "#ffffff",
+    "--surface-2": "#fafafa",
+    "--surface-3": "#f0f0f0"
+   },
+   "tileTok": null,
+   "rowA11y": [
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    },
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    },
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    }
+   ],
+   "lowContrast": [
+    {
+     "cls": "fp-crumb",
+     "fg": "rgb(140, 140, 140)",
+     "bg": "color(srgb 0.947294 0.947294 0.947294)",
+     "ratio": 2.99,
+     "need": 4.5,
+     "count": 2,
+     "sample": "C:"
+    },
+    {
+     "cls": "fp-count",
+     "fg": "rgb(140, 140, 140)",
+     "bg": "color(srgb 0.947294 0.947294 0.947294)",
+     "ratio": 2.99,
+     "need": 4.5,
+     "count": 1,
+     "sample": "39 项"
+    },
+    {
+     "cls": "sz",
+     "fg": "rgb(140, 140, 140)",
+     "bg": "color(srgb 0.947294 0.947294 0.947294)",
+     "ratio": 2.99,
+     "need": 4.5,
+     "count": 39,
+     "sample": "—"
+    },
+    {
+     "cls": "tm",
+     "fg": "rgb(140, 140, 140)",
+     "bg": "color(srgb 0.947294 0.947294 0.947294)",
+     "ratio": 2.99,
+     "need": 4.5,
+     "count": 39,
+     "sample": "11-12 14:05"
+    },
+    {
+     "cls": "SPAN",
+     "fg": "rgb(140, 140, 140)",
+     "bg": "rgb(245, 245, 245)",
+     "ratio": 3.08,
+     "need": 4.5,
+     "count": 4,
+     "sample": "· 未连接"
+    },
+    {
+     "cls": "lbl",
+     "fg": "rgb(140, 140, 140)",
+     "bg": "rgb(245, 245, 245)",
+     "ratio": 3.08,
+     "need": 4.5,
+     "count": 1,
+     "sample": "转发"
+    },
+    {
+     "cls": "tile-glyph",
+     "fg": "rgb(140, 140, 140)",
+     "bg": "color(srgb 1 1 1 / 0.96)",
+     "ratio": 3.36,
+     "need": 4.5,
+     "count": 8,
+     "sample": "测试"
+    },
+    {
+     "cls": "glabel",
+     "fg": "rgb(140, 140, 140)",
+     "bg": "color(srgb 1 1 1 / 0.96)",
+     "ratio": 3.36,
+     "need": 4.5,
+     "count": 2,
+     "sample": "最近使用"
+    },
+    {
+     "cls": "meta",
+     "fg": "rgb(140, 140, 140)",
+     "bg": "color(srgb 1 1 1 / 0.96)",
+     "ratio": 3.36,
+     "need": 4.5,
+     "count": 8,
+     "sample": "key"
+    },
+    {
+     "cls": "SPAN",
+     "fg": "rgb(140, 140, 140)",
+     "bg": "rgb(255, 255, 255)",
+     "ratio": 3.36,
+     "need": 4.5,
+     "count": 2,
+     "sample": "89×23"
+    },
+    {
+     "cls": "sz",
+     "fg": "rgb(140, 140, 140)",
+     "bg": "rgb(255, 255, 255)",
+     "ratio": 3.36,
+     "need": 4.5,
+     "count": 1,
+     "sample": "大小"
+    },
+    {
+     "cls": "tm",
+     "fg": "rgb(140, 140, 140)",
+     "bg": "rgb(255, 255, 255)",
+     "ratio": 3.36,
+     "need": 4.5,
+     "count": 1,
+     "sample": "修改时间"
+    },
+    {
+     "cls": "lbl",
+     "fg": "rgb(255, 255, 255)",
+     "bg": "rgb(18, 137, 122)",
+     "ratio": 4.3,
+     "need": 4.5,
+     "count": 1,
+     "sample": "新建连接"
+    },
+    {
+     "cls": "nm on",
+     "fg": "rgb(18, 137, 122)",
+     "bg": "rgb(255, 255, 255)",
+     "ratio": 4.3,
+     "need": 4.5,
+     "count": 1,
+     "sample": "名称"
+    }
+   ],
+   "lowContrastN": 14,
+   "lowContrastElsN": 110,
+   "overflow": [],
+   "overflowN": 0,
+   "selfOver": [],
+   "clipped": [
+    {
+     "el": "name",
+     "txt": "ubuntu@192.1",
+     "count": 1
+    },
+    {
+     "el": "name",
+     "txt": "deploy@web-p",
+     "count": 1
+    },
+    {
+     "el": "label",
+     "txt": "文件 · 远端与本机 未",
+     "count": 1
+    },
+    {
+     "el": "nm",
+     "txt": "NTUSER.DAT{a",
+     "count": 7
+    }
+   ],
+   "clippedN": 4,
+   "interN": 48,
+   "noName": [
+    "div.fp-list#remote-list"
+   ],
+   "noNameN": 1,
+   "small": [
+    {
+     "n": "btn-quick",
+     "w": 16,
+     "h": 30
+    },
+    {
+     "n": "/",
+     "w": 10,
+     "h": 13
+    },
+    {
+     "n": "remote-browse",
+     "w": 22,
+     "h": 22
+    },
+    {
+     "n": "C:\\",
+     "w": 17,
+     "h": 13
+    },
+    {
+     "n": "C:\\Users",
+     "w": 36,
+     "h": 13
+    },
+    {
+     "n": "C:\\Users\\Tyler Zhang",
+     "w": 75,
+     "h": 13
+    },
+    {
+     "n": "local-browse",
+     "w": 22,
+     "h": 22
+    },
+    {
+     "n": "local-filter",
+     "w": 86,
+     "h": 22
+    },
+    {
+     "n": "btn-settings",
+     "w": 22,
+     "h": 22
+    }
+   ],
+   "smallN": 9,
+   "noRing": [
+    "btn-forward",
+    "btn-term-dir",
+    "btn-files-sync",
+    "btn-remote-fav",
+    "local-filter"
+   ],
+   "noRingN": 5,
+   "geo": {
+    "vw": 1180,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     216,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     612
+    ],
+    "sessMain": [
+     0,
+     52,
+     215,
+     612
+    ],
+    "stage": [
+     216,
+     52,
+     964,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1180,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     67,
+     0,
+     40
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   }
+  },
+  "ant-light-fold": {
+   "toks": {
+    "--panel-pad": "16px",
+    "--pad-x": "",
+    "--panel-rail": "48px",
+    "--panel-tile-bg": "color-mix(in srgb,#1f1f1f 6%,transparent)",
+    "--panel-tile-hover": "color-mix(in srgb,#1f1f1f 13%,transparent)",
+    "--panel-hover": "color-mix(in srgb,#1f1f1f 7%,transparent)",
+    "--panel-pill-w": "44px",
+    "--panel-pill-h": "32px",
+    "--inset-row": "6px",
+    "--panel-gap": "",
+    "--text": "#1f1f1f",
+    "--text-2": "#595959",
+    "--text-3": "#8c8c8c",
+    "--accent": "#12897a",
+    "--surface": "#ffffff",
+    "--surface-2": "#fafafa",
+    "--surface-3": "#f0f0f0"
+   },
+   "tileTok": {
+    "bg": "color(srgb 0.121569 0.121569 0.121569 / 0.06)",
+    "a": 0.06,
+    "w": "40px",
+    "h": "32px",
+    "r": "6px"
+   },
+   "rowA11y": [
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    },
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    },
+    {
+     "ti": 0,
+     "role": "button",
+     "label": null,
+     "sel": null,
+     "tab": "0"
+    }
+   ],
+   "lowContrast": [
+    {
+     "cls": "fp-crumb",
+     "fg": "rgb(140, 140, 140)",
+     "bg": "color(srgb 0.947294 0.947294 0.947294)",
+     "ratio": 2.99,
+     "need": 4.5,
+     "count": 2,
+     "sample": "C:"
+    },
+    {
+     "cls": "fp-count",
+     "fg": "rgb(140, 140, 140)",
+     "bg": "color(srgb 0.947294 0.947294 0.947294)",
+     "ratio": 2.99,
+     "need": 4.5,
+     "count": 1,
+     "sample": "39 项"
+    },
+    {
+     "cls": "sz",
+     "fg": "rgb(140, 140, 140)",
+     "bg": "color(srgb 0.947294 0.947294 0.947294)",
+     "ratio": 2.99,
+     "need": 4.5,
+     "count": 39,
+     "sample": "—"
+    },
+    {
+     "cls": "tm",
+     "fg": "rgb(140, 140, 140)",
+     "bg": "color(srgb 0.947294 0.947294 0.947294)",
+     "ratio": 2.99,
+     "need": 4.5,
+     "count": 39,
+     "sample": "11-12 14:05"
+    },
+    {
+     "cls": "SPAN",
+     "fg": "rgb(140, 140, 140)",
+     "bg": "rgb(245, 245, 245)",
+     "ratio": 3.08,
+     "need": 4.5,
+     "count": 4,
+     "sample": "· 未连接"
+    },
+    {
+     "cls": "lbl",
+     "fg": "rgb(140, 140, 140)",
+     "bg": "rgb(245, 245, 245)",
+     "ratio": 3.08,
+     "need": 4.5,
+     "count": 1,
+     "sample": "转发"
+    },
+    {
+     "cls": "tile-glyph",
+     "fg": "rgb(140, 140, 140)",
+     "bg": "rgb(255, 255, 255)",
+     "ratio": 3.36,
+     "need": 4.5,
+     "count": 8,
+     "sample": "测试"
+    },
+    {
+     "cls": "SPAN",
+     "fg": "rgb(140, 140, 140)",
+     "bg": "rgb(255, 255, 255)",
+     "ratio": 3.36,
+     "need": 4.5,
+     "count": 2,
+     "sample": "114×23"
+    },
+    {
+     "cls": "sz",
+     "fg": "rgb(140, 140, 140)",
+     "bg": "rgb(255, 255, 255)",
+     "ratio": 3.36,
+     "need": 4.5,
+     "count": 1,
+     "sample": "大小"
+    },
+    {
+     "cls": "tm",
+     "fg": "rgb(140, 140, 140)",
+     "bg": "rgb(255, 255, 255)",
+     "ratio": 3.36,
+     "need": 4.5,
+     "count": 1,
+     "sample": "修改时间"
+    },
+    {
+     "cls": "nm on",
+     "fg": "rgb(18, 137, 122)",
+     "bg": "rgb(255, 255, 255)",
+     "ratio": 4.3,
+     "need": 4.5,
+     "count": 1,
+     "sample": "名称"
+    }
+   ],
+   "lowContrastN": 11,
+   "lowContrastElsN": 99,
+   "overflow": [],
+   "overflowN": 0,
+   "selfOver": [],
+   "clipped": [
+    {
+     "el": "label",
+     "txt": "文件 · 远端与本机 未",
+     "count": 1
+    },
+    {
+     "el": "nm",
+     "txt": "NTUSER.DAT{a",
+     "count": 7
+    }
+   ],
+   "clippedN": 2,
+   "interN": 52,
+   "noName": [
+    "div.fp-list#remote-list"
+   ],
+   "noNameN": 1,
+   "small": [
+    {
+     "n": "/",
+     "w": 10,
+     "h": 13
+    },
+    {
+     "n": "remote-browse",
+     "w": 22,
+     "h": 22
+    },
+    {
+     "n": "C:\\",
+     "w": 17,
+     "h": 13
+    },
+    {
+     "n": "C:\\Users",
+     "w": 36,
+     "h": 13
+    },
+    {
+     "n": "C:\\Users\\Tyler Zhang",
+     "w": 75,
+     "h": 13
+    },
+    {
+     "n": "local-browse",
+     "w": 22,
+     "h": 22
+    },
+    {
+     "n": "local-filter",
+     "w": 86,
+     "h": 22
+    },
+    {
+     "n": "btn-settings",
+     "w": 22,
+     "h": 22
+    }
+   ],
+   "smallN": 8,
+   "noRing": [
+    "btn-forward",
+    "btn-term-dir",
+    "btn-files-sync",
+    "btn-remote-fav",
+    "local-filter"
+   ],
+   "noRingN": 5,
+   "geo": {
+    "vw": 1180,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "rail": [
+     -1,
+     52,
+     48,
+     612
+    ],
+    "sessMain": [
+     47,
+     52,
+     0,
+     612
+    ],
+    "stage": [
+     48,
+     52,
+     1132,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1180,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     -1,
+     131,
+     48,
+     40
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "hoverBefore": {
+    "bg": "color(srgb 0.121569 0.121569 0.121569 / 0.06)",
+    "w": "40px"
+   }
+  }
+ },
+ "C": {
+  "1180x690-breakpoint": {
+   "geo": {
+    "vw": 1180,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     240,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     612
+    ],
+    "sessMain": [
+     0,
+     52,
+     239,
+     612
+    ],
+    "stage": [
+     240,
+     52,
+     940,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1180,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     67,
+     0,
+     42
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   }
+  },
+  "1180x690-hig-open": {
+   "geo": {
+    "vw": 1180,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     240,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     612
+    ],
+    "sessMain": [
+     0,
+     52,
+     239,
+     612
+    ],
+    "stage": [
+     240,
+     52,
+     940,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1180,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     67,
+     0,
+     42
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "1180x690-hig-fold": {
+   "geo": {
+    "vw": 1180,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "sessMain": [
+     48,
+     52,
+     0,
+     612
+    ],
+    "stage": [
+     48,
+     52,
+     1132,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1180,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     127,
+     48,
+     42
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "1180x690-fluent-open": {
+   "geo": {
+    "vw": 1180,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     40,
+     280,
+     622
+    ],
+    "rail": [
+     0,
+     40,
+     0,
+     622
+    ],
+    "sessMain": [
+     0,
+     40,
+     279,
+     622
+    ],
+    "stage": [
+     280,
+     40,
+     900,
+     622
+    ],
+    "status": [
+     0,
+     662,
+     1180,
+     28
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     55,
+     0,
+     38
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "1180x690-fluent-fold": {
+   "geo": {
+    "vw": 1180,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     40,
+     48,
+     622
+    ],
+    "rail": [
+     0,
+     40,
+     48,
+     622
+    ],
+    "sessMain": [
+     48,
+     40,
+     0,
+     622
+    ],
+    "stage": [
+     48,
+     40,
+     1132,
+     622
+    ],
+    "status": [
+     0,
+     662,
+     1180,
+     28
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     115,
+     48,
+     38
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "1180x690-m3-open": {
+   "geo": {
+    "vw": 1180,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     280,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     612
+    ],
+    "sessMain": [
+     0,
+     52,
+     279,
+     612
+    ],
+    "stage": [
+     280,
+     52,
+     900,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1180,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": true,
+     "w": 32,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     81,
+     0,
+     56
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "1180x690-m3-fold": {
+   "geo": {
+    "vw": 1180,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "sessMain": [
+     48,
+     52,
+     0,
+     612
+    ],
+    "stage": [
+     48,
+     52,
+     1132,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1180,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": true,
+     "w": 32,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     145,
+     48,
+     56
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "1180x690-ant-open": {
+   "geo": {
+    "vw": 1180,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     216,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     612
+    ],
+    "sessMain": [
+     0,
+     52,
+     215,
+     612
+    ],
+    "stage": [
+     216,
+     52,
+     964,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1180,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     67,
+     0,
+     40
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "1180x690-ant-fold": {
+   "geo": {
+    "vw": 1180,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "sessMain": [
+     48,
+     52,
+     0,
+     612
+    ],
+    "stage": [
+     48,
+     52,
+     1132,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1180,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     131,
+     48,
+     40
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "1120x690-breakpoint": {
+   "geo": {
+    "vw": 1120,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     240,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     612
+    ],
+    "sessMain": [
+     0,
+     52,
+     239,
+     612
+    ],
+    "stage": [
+     240,
+     52,
+     880,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1120,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     67,
+     0,
+     42
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   }
+  },
+  "1120x690-hig-open": {
+   "geo": {
+    "vw": 1120,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     240,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     612
+    ],
+    "sessMain": [
+     0,
+     52,
+     239,
+     612
+    ],
+    "stage": [
+     240,
+     52,
+     880,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1120,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     67,
+     0,
+     42
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "1120x690-hig-fold": {
+   "geo": {
+    "vw": 1120,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "sessMain": [
+     48,
+     52,
+     0,
+     612
+    ],
+    "stage": [
+     48,
+     52,
+     1072,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1120,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     127,
+     48,
+     42
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "1120x690-fluent-open": {
+   "geo": {
+    "vw": 1120,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     40,
+     280,
+     622
+    ],
+    "rail": [
+     0,
+     40,
+     0,
+     622
+    ],
+    "sessMain": [
+     0,
+     40,
+     279,
+     622
+    ],
+    "stage": [
+     280,
+     40,
+     840,
+     622
+    ],
+    "status": [
+     0,
+     662,
+     1120,
+     28
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     55,
+     0,
+     38
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "1120x690-fluent-fold": {
+   "geo": {
+    "vw": 1120,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     40,
+     48,
+     622
+    ],
+    "rail": [
+     0,
+     40,
+     48,
+     622
+    ],
+    "sessMain": [
+     48,
+     40,
+     0,
+     622
+    ],
+    "stage": [
+     48,
+     40,
+     1072,
+     622
+    ],
+    "status": [
+     0,
+     662,
+     1120,
+     28
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     115,
+     48,
+     38
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "1120x690-m3-open": {
+   "geo": {
+    "vw": 1120,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     280,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     612
+    ],
+    "sessMain": [
+     0,
+     52,
+     279,
+     612
+    ],
+    "stage": [
+     280,
+     52,
+     840,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1120,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": true,
+     "w": 32,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     81,
+     0,
+     56
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "1120x690-m3-fold": {
+   "geo": {
+    "vw": 1120,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "sessMain": [
+     48,
+     52,
+     0,
+     612
+    ],
+    "stage": [
+     48,
+     52,
+     1072,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1120,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": true,
+     "w": 32,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     145,
+     48,
+     56
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "1120x690-ant-open": {
+   "geo": {
+    "vw": 1120,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     216,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     612
+    ],
+    "sessMain": [
+     0,
+     52,
+     215,
+     612
+    ],
+    "stage": [
+     216,
+     52,
+     904,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1120,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     67,
+     0,
+     40
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "1120x690-ant-fold": {
+   "geo": {
+    "vw": 1120,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "sessMain": [
+     48,
+     52,
+     0,
+     612
+    ],
+    "stage": [
+     48,
+     52,
+     1072,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1120,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     131,
+     48,
+     40
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "1100x690-breakpoint": {
+   "geo": {
+    "vw": 1100,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     240,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     612
+    ],
+    "sessMain": [
+     0,
+     52,
+     239,
+     612
+    ],
+    "stage": [
+     240,
+     52,
+     860,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1100,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     67,
+     0,
+     42
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   }
+  },
+  "1100x690-hig-open": {
+   "geo": {
+    "vw": 1100,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     240,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     612
+    ],
+    "sessMain": [
+     0,
+     52,
+     239,
+     612
+    ],
+    "stage": [
+     240,
+     52,
+     860,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1100,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     67,
+     0,
+     42
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "1100x690-hig-fold": {
+   "geo": {
+    "vw": 1100,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "sessMain": [
+     48,
+     52,
+     0,
+     612
+    ],
+    "stage": [
+     48,
+     52,
+     1052,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1100,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     127,
+     48,
+     42
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "1100x690-fluent-open": {
+   "geo": {
+    "vw": 1100,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     40,
+     280,
+     622
+    ],
+    "rail": [
+     0,
+     40,
+     0,
+     622
+    ],
+    "sessMain": [
+     0,
+     40,
+     279,
+     622
+    ],
+    "stage": [
+     280,
+     40,
+     820,
+     622
+    ],
+    "status": [
+     0,
+     662,
+     1100,
+     28
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     55,
+     0,
+     38
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "1100x690-fluent-fold": {
+   "geo": {
+    "vw": 1100,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     40,
+     48,
+     622
+    ],
+    "rail": [
+     0,
+     40,
+     48,
+     622
+    ],
+    "sessMain": [
+     48,
+     40,
+     0,
+     622
+    ],
+    "stage": [
+     48,
+     40,
+     1052,
+     622
+    ],
+    "status": [
+     0,
+     662,
+     1100,
+     28
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     115,
+     48,
+     38
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "1100x690-m3-open": {
+   "geo": {
+    "vw": 1100,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     280,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     612
+    ],
+    "sessMain": [
+     0,
+     52,
+     279,
+     612
+    ],
+    "stage": [
+     280,
+     52,
+     820,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1100,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": true,
+     "w": 32,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     81,
+     0,
+     56
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "1100x690-m3-fold": {
+   "geo": {
+    "vw": 1100,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "sessMain": [
+     48,
+     52,
+     0,
+     612
+    ],
+    "stage": [
+     48,
+     52,
+     1052,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1100,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": true,
+     "w": 32,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     145,
+     48,
+     56
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "1100x690-ant-open": {
+   "geo": {
+    "vw": 1100,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     216,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     612
+    ],
+    "sessMain": [
+     0,
+     52,
+     215,
+     612
+    ],
+    "stage": [
+     216,
+     52,
+     884,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1100,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     67,
+     0,
+     40
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "1100x690-ant-fold": {
+   "geo": {
+    "vw": 1100,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "sessMain": [
+     48,
+     52,
+     0,
+     612
+    ],
+    "stage": [
+     48,
+     52,
+     1052,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1100,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     131,
+     48,
+     40
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "1099x690-breakpoint": {
+   "geo": {
+    "vw": 1099,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "sessMain": [
+     48,
+     52,
+     0,
+     612
+    ],
+    "stage": [
+     48,
+     52,
+     1051,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1099,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     127,
+     48,
+     42
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   }
+  },
+  "1099x690-hig-open": {
+   "geo": {
+    "vw": 1099,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     240,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     612
+    ],
+    "sessMain": [
+     0,
+     52,
+     239,
+     612
+    ],
+    "stage": [
+     240,
+     52,
+     859,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1099,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     67,
+     0,
+     42
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "1099x690-hig-fold": {
+   "geo": {
+    "vw": 1099,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "sessMain": [
+     48,
+     52,
+     0,
+     612
+    ],
+    "stage": [
+     48,
+     52,
+     1051,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1099,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     127,
+     48,
+     42
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "1099x690-fluent-open": {
+   "geo": {
+    "vw": 1099,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     40,
+     280,
+     622
+    ],
+    "rail": [
+     0,
+     40,
+     0,
+     622
+    ],
+    "sessMain": [
+     0,
+     40,
+     279,
+     622
+    ],
+    "stage": [
+     280,
+     40,
+     819,
+     622
+    ],
+    "status": [
+     0,
+     662,
+     1099,
+     28
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     55,
+     0,
+     38
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "1099x690-fluent-fold": {
+   "geo": {
+    "vw": 1099,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     40,
+     48,
+     622
+    ],
+    "rail": [
+     0,
+     40,
+     48,
+     622
+    ],
+    "sessMain": [
+     48,
+     40,
+     0,
+     622
+    ],
+    "stage": [
+     48,
+     40,
+     1051,
+     622
+    ],
+    "status": [
+     0,
+     662,
+     1099,
+     28
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     115,
+     48,
+     38
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "1099x690-m3-open": {
+   "geo": {
+    "vw": 1099,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     280,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     612
+    ],
+    "sessMain": [
+     0,
+     52,
+     279,
+     612
+    ],
+    "stage": [
+     280,
+     52,
+     819,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1099,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     81,
+     0,
+     56
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "1099x690-m3-fold": {
+   "geo": {
+    "vw": 1099,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "sessMain": [
+     48,
+     52,
+     0,
+     612
+    ],
+    "stage": [
+     48,
+     52,
+     1051,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1099,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     145,
+     48,
+     56
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "1099x690-ant-open": {
+   "geo": {
+    "vw": 1099,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     216,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     612
+    ],
+    "sessMain": [
+     0,
+     52,
+     215,
+     612
+    ],
+    "stage": [
+     216,
+     52,
+     883,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1099,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     67,
+     0,
+     40
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "1099x690-ant-fold": {
+   "geo": {
+    "vw": 1099,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "sessMain": [
+     48,
+     52,
+     0,
+     612
+    ],
+    "stage": [
+     48,
+     52,
+     1051,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1099,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     131,
+     48,
+     40
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "1040x690-breakpoint": {
+   "geo": {
+    "vw": 1040,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "sessMain": [
+     48,
+     52,
+     0,
+     612
+    ],
+    "stage": [
+     48,
+     52,
+     992,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1040,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     127,
+     48,
+     42
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   }
+  },
+  "1040x690-hig-open": {
+   "geo": {
+    "vw": 1040,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     240,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     612
+    ],
+    "sessMain": [
+     0,
+     52,
+     239,
+     612
+    ],
+    "stage": [
+     240,
+     52,
+     800,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1040,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     67,
+     0,
+     42
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "1040x690-hig-fold": {
+   "geo": {
+    "vw": 1040,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "sessMain": [
+     48,
+     52,
+     0,
+     612
+    ],
+    "stage": [
+     48,
+     52,
+     992,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1040,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     127,
+     48,
+     42
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "1040x690-fluent-open": {
+   "geo": {
+    "vw": 1040,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     40,
+     280,
+     622
+    ],
+    "rail": [
+     0,
+     40,
+     0,
+     622
+    ],
+    "sessMain": [
+     0,
+     40,
+     279,
+     622
+    ],
+    "stage": [
+     280,
+     40,
+     760,
+     622
+    ],
+    "status": [
+     0,
+     662,
+     1040,
+     28
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     55,
+     0,
+     38
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "1040x690-fluent-fold": {
+   "geo": {
+    "vw": 1040,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     40,
+     48,
+     622
+    ],
+    "rail": [
+     0,
+     40,
+     48,
+     622
+    ],
+    "sessMain": [
+     48,
+     40,
+     0,
+     622
+    ],
+    "stage": [
+     48,
+     40,
+     992,
+     622
+    ],
+    "status": [
+     0,
+     662,
+     1040,
+     28
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     115,
+     48,
+     38
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "1040x690-m3-open": {
+   "geo": {
+    "vw": 1040,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     280,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     612
+    ],
+    "sessMain": [
+     0,
+     52,
+     279,
+     612
+    ],
+    "stage": [
+     280,
+     52,
+     760,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1040,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     81,
+     0,
+     56
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "1040x690-m3-fold": {
+   "geo": {
+    "vw": 1040,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "sessMain": [
+     48,
+     52,
+     0,
+     612
+    ],
+    "stage": [
+     48,
+     52,
+     992,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1040,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     145,
+     48,
+     56
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "1040x690-ant-open": {
+   "geo": {
+    "vw": 1040,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     216,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     612
+    ],
+    "sessMain": [
+     0,
+     52,
+     215,
+     612
+    ],
+    "stage": [
+     216,
+     52,
+     824,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1040,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     67,
+     0,
+     40
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "1040x690-ant-fold": {
+   "geo": {
+    "vw": 1040,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "sessMain": [
+     48,
+     52,
+     0,
+     612
+    ],
+    "stage": [
+     48,
+     52,
+     992,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     1040,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     131,
+     48,
+     40
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "980x690-breakpoint": {
+   "geo": {
+    "vw": 980,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "sessMain": [
+     48,
+     52,
+     0,
+     612
+    ],
+    "stage": [
+     48,
+     52,
+     932,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     980,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     127,
+     48,
+     42
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   }
+  },
+  "980x690-hig-open": {
+   "geo": {
+    "vw": 980,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     240,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     612
+    ],
+    "sessMain": [
+     0,
+     52,
+     239,
+     612
+    ],
+    "stage": [
+     240,
+     52,
+     740,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     980,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     67,
+     0,
+     42
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "980x690-hig-fold": {
+   "geo": {
+    "vw": 980,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "sessMain": [
+     48,
+     52,
+     0,
+     612
+    ],
+    "stage": [
+     48,
+     52,
+     932,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     980,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     127,
+     48,
+     42
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "980x690-fluent-open": {
+   "geo": {
+    "vw": 980,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     40,
+     280,
+     622
+    ],
+    "rail": [
+     0,
+     40,
+     0,
+     622
+    ],
+    "sessMain": [
+     0,
+     40,
+     279,
+     622
+    ],
+    "stage": [
+     280,
+     40,
+     700,
+     622
+    ],
+    "status": [
+     0,
+     662,
+     980,
+     28
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     55,
+     0,
+     38
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "980x690-fluent-fold": {
+   "geo": {
+    "vw": 980,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     40,
+     48,
+     622
+    ],
+    "rail": [
+     0,
+     40,
+     48,
+     622
+    ],
+    "sessMain": [
+     48,
+     40,
+     0,
+     622
+    ],
+    "stage": [
+     48,
+     40,
+     932,
+     622
+    ],
+    "status": [
+     0,
+     662,
+     980,
+     28
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     115,
+     48,
+     38
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "980x690-m3-open": {
+   "geo": {
+    "vw": 980,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     280,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     612
+    ],
+    "sessMain": [
+     0,
+     52,
+     279,
+     612
+    ],
+    "stage": [
+     280,
+     52,
+     700,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     980,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     81,
+     0,
+     56
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "980x690-m3-fold": {
+   "geo": {
+    "vw": 980,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "sessMain": [
+     48,
+     52,
+     0,
+     612
+    ],
+    "stage": [
+     48,
+     52,
+     932,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     980,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     145,
+     48,
+     56
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "980x690-ant-open": {
+   "geo": {
+    "vw": 980,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     216,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     612
+    ],
+    "sessMain": [
+     0,
+     52,
+     215,
+     612
+    ],
+    "stage": [
+     216,
+     52,
+     764,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     980,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     67,
+     0,
+     40
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "980x690-ant-fold": {
+   "geo": {
+    "vw": 980,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "sessMain": [
+     48,
+     52,
+     0,
+     612
+    ],
+    "stage": [
+     48,
+     52,
+     932,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     980,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     131,
+     48,
+     40
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "900x690-breakpoint": {
+   "geo": {
+    "vw": 900,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "sessMain": [
+     48,
+     52,
+     0,
+     612
+    ],
+    "stage": [
+     48,
+     52,
+     852,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     900,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     127,
+     48,
+     42
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   }
+  },
+  "900x690-hig-open": {
+   "geo": {
+    "vw": 900,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     240,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     612
+    ],
+    "sessMain": [
+     0,
+     52,
+     239,
+     612
+    ],
+    "stage": [
+     240,
+     52,
+     660,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     900,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     67,
+     0,
+     42
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "900x690-hig-fold": {
+   "geo": {
+    "vw": 900,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "sessMain": [
+     48,
+     52,
+     0,
+     612
+    ],
+    "stage": [
+     48,
+     52,
+     852,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     900,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     127,
+     48,
+     42
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "900x690-fluent-open": {
+   "geo": {
+    "vw": 900,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     40,
+     280,
+     622
+    ],
+    "rail": [
+     0,
+     40,
+     0,
+     622
+    ],
+    "sessMain": [
+     0,
+     40,
+     279,
+     622
+    ],
+    "stage": [
+     280,
+     40,
+     620,
+     622
+    ],
+    "status": [
+     0,
+     662,
+     900,
+     28
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     55,
+     0,
+     38
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "900x690-fluent-fold": {
+   "geo": {
+    "vw": 900,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     40,
+     48,
+     622
+    ],
+    "rail": [
+     0,
+     40,
+     48,
+     622
+    ],
+    "sessMain": [
+     48,
+     40,
+     0,
+     622
+    ],
+    "stage": [
+     48,
+     40,
+     852,
+     622
+    ],
+    "status": [
+     0,
+     662,
+     900,
+     28
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     115,
+     48,
+     38
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "900x690-m3-open": {
+   "geo": {
+    "vw": 900,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     280,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     612
+    ],
+    "sessMain": [
+     0,
+     52,
+     279,
+     612
+    ],
+    "stage": [
+     280,
+     52,
+     620,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     900,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     81,
+     0,
+     56
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "900x690-m3-fold": {
+   "geo": {
+    "vw": 900,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "sessMain": [
+     48,
+     52,
+     0,
+     612
+    ],
+    "stage": [
+     48,
+     52,
+     852,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     900,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     145,
+     48,
+     56
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "900x690-ant-open": {
+   "geo": {
+    "vw": 900,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     216,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     612
+    ],
+    "sessMain": [
+     0,
+     52,
+     215,
+     612
+    ],
+    "stage": [
+     216,
+     52,
+     684,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     900,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     67,
+     0,
+     40
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "900x690-ant-fold": {
+   "geo": {
+    "vw": 900,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "sessMain": [
+     48,
+     52,
+     0,
+     612
+    ],
+    "stage": [
+     48,
+     52,
+     852,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     900,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     131,
+     48,
+     40
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "899x690-breakpoint": {
+   "geo": {
+    "vw": 899,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "sessMain": [
+     48,
+     52,
+     0,
+     612
+    ],
+    "stage": [
+     48,
+     52,
+     851,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     899,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     127,
+     48,
+     42
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   }
+  },
+  "899x690-hig-open": {
+   "geo": {
+    "vw": 899,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     240,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     612
+    ],
+    "sessMain": [
+     0,
+     52,
+     239,
+     612
+    ],
+    "stage": [
+     240,
+     52,
+     659,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     899,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     67,
+     0,
+     42
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "899x690-hig-fold": {
+   "geo": {
+    "vw": 899,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "sessMain": [
+     48,
+     52,
+     0,
+     612
+    ],
+    "stage": [
+     48,
+     52,
+     851,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     899,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     127,
+     48,
+     42
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "899x690-fluent-open": {
+   "geo": {
+    "vw": 899,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     40,
+     280,
+     622
+    ],
+    "rail": [
+     0,
+     40,
+     0,
+     622
+    ],
+    "sessMain": [
+     0,
+     40,
+     279,
+     622
+    ],
+    "stage": [
+     280,
+     40,
+     619,
+     622
+    ],
+    "status": [
+     0,
+     662,
+     899,
+     28
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     55,
+     0,
+     38
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "899x690-fluent-fold": {
+   "geo": {
+    "vw": 899,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     40,
+     48,
+     622
+    ],
+    "rail": [
+     0,
+     40,
+     48,
+     622
+    ],
+    "sessMain": [
+     48,
+     40,
+     0,
+     622
+    ],
+    "stage": [
+     48,
+     40,
+     851,
+     622
+    ],
+    "status": [
+     0,
+     662,
+     899,
+     28
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     115,
+     48,
+     38
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "899x690-m3-open": {
+   "geo": {
+    "vw": 899,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     280,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     612
+    ],
+    "sessMain": [
+     0,
+     52,
+     279,
+     612
+    ],
+    "stage": [
+     280,
+     52,
+     619,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     899,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     81,
+     0,
+     56
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "899x690-m3-fold": {
+   "geo": {
+    "vw": 899,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "sessMain": [
+     48,
+     52,
+     0,
+     612
+    ],
+    "stage": [
+     48,
+     52,
+     851,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     899,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     145,
+     48,
+     56
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "899x690-ant-open": {
+   "geo": {
+    "vw": 899,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     216,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     612
+    ],
+    "sessMain": [
+     0,
+     52,
+     215,
+     612
+    ],
+    "stage": [
+     216,
+     52,
+     683,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     899,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     67,
+     0,
+     40
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "899x690-ant-fold": {
+   "geo": {
+    "vw": 899,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "sessMain": [
+     48,
+     52,
+     0,
+     612
+    ],
+    "stage": [
+     48,
+     52,
+     851,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     899,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     131,
+     48,
+     40
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "820x690-breakpoint": {
+   "geo": {
+    "vw": 820,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "sessMain": [
+     48,
+     52,
+     0,
+     612
+    ],
+    "stage": [
+     48,
+     52,
+     772,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     820,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     127,
+     48,
+     42
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   }
+  },
+  "820x690-hig-open": {
+   "geo": {
+    "vw": 820,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     240,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     612
+    ],
+    "sessMain": [
+     0,
+     52,
+     239,
+     612
+    ],
+    "stage": [
+     240,
+     52,
+     580,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     820,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     67,
+     0,
+     42
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "820x690-hig-fold": {
+   "geo": {
+    "vw": 820,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "sessMain": [
+     48,
+     52,
+     0,
+     612
+    ],
+    "stage": [
+     48,
+     52,
+     772,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     820,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     127,
+     48,
+     42
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "820x690-fluent-open": {
+   "geo": {
+    "vw": 820,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     40,
+     280,
+     622
+    ],
+    "rail": [
+     0,
+     40,
+     0,
+     622
+    ],
+    "sessMain": [
+     0,
+     40,
+     279,
+     622
+    ],
+    "stage": [
+     280,
+     40,
+     540,
+     622
+    ],
+    "status": [
+     0,
+     662,
+     820,
+     28
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     55,
+     0,
+     38
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "820x690-fluent-fold": {
+   "geo": {
+    "vw": 820,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     40,
+     48,
+     622
+    ],
+    "rail": [
+     0,
+     40,
+     48,
+     622
+    ],
+    "sessMain": [
+     48,
+     40,
+     0,
+     622
+    ],
+    "stage": [
+     48,
+     40,
+     772,
+     622
+    ],
+    "status": [
+     0,
+     662,
+     820,
+     28
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     115,
+     48,
+     38
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "820x690-m3-open": {
+   "geo": {
+    "vw": 820,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     280,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     612
+    ],
+    "sessMain": [
+     0,
+     52,
+     279,
+     612
+    ],
+    "stage": [
+     280,
+     52,
+     540,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     820,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     81,
+     0,
+     56
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "820x690-m3-fold": {
+   "geo": {
+    "vw": 820,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "sessMain": [
+     48,
+     52,
+     0,
+     612
+    ],
+    "stage": [
+     48,
+     52,
+     772,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     820,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     145,
+     48,
+     56
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "820x690-ant-open": {
+   "geo": {
+    "vw": 820,
+    "vh": 690,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     216,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     612
+    ],
+    "sessMain": [
+     0,
+     52,
+     215,
+     612
+    ],
+    "stage": [
+     216,
+     52,
+     604,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     820,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     67,
+     0,
+     40
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "820x690-ant-fold": {
+   "geo": {
+    "vw": 820,
+    "vh": 690,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "rail": [
+     0,
+     52,
+     48,
+     612
+    ],
+    "sessMain": [
+     48,
+     52,
+     0,
+     612
+    ],
+    "stage": [
+     48,
+     52,
+     772,
+     612
+    ],
+    "status": [
+     0,
+     664,
+     820,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": false,
+     "w": 0,
+     "hidden": true,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "none"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     131,
+     48,
+     40
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "1180x560-breakpoint": {
+   "geo": {
+    "vw": 1180,
+    "vh": 560,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     240,
+     482
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     482
+    ],
+    "sessMain": [
+     0,
+     52,
+     239,
+     482
+    ],
+    "stage": [
+     240,
+     52,
+     940,
+     482
+    ],
+    "status": [
+     0,
+     534,
+     1180,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     67,
+     0,
+     42
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   }
+  },
+  "1180x560-hig-open": {
+   "geo": {
+    "vw": 1180,
+    "vh": 560,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     240,
+     482
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     482
+    ],
+    "sessMain": [
+     0,
+     52,
+     239,
+     482
+    ],
+    "stage": [
+     240,
+     52,
+     940,
+     482
+    ],
+    "status": [
+     0,
+     534,
+     1180,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     67,
+     0,
+     42
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "1180x560-hig-fold": {
+   "geo": {
+    "vw": 1180,
+    "vh": 560,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     482
+    ],
+    "rail": [
+     0,
+     52,
+     48,
+     482
+    ],
+    "sessMain": [
+     48,
+     52,
+     0,
+     482
+    ],
+    "stage": [
+     48,
+     52,
+     1132,
+     482
+    ],
+    "status": [
+     0,
+     534,
+     1180,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     127,
+     48,
+     42
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "1180x560-fluent-open": {
+   "geo": {
+    "vw": 1180,
+    "vh": 560,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     40,
+     280,
+     492
+    ],
+    "rail": [
+     0,
+     40,
+     0,
+     492
+    ],
+    "sessMain": [
+     0,
+     40,
+     279,
+     492
+    ],
+    "stage": [
+     280,
+     40,
+     900,
+     492
+    ],
+    "status": [
+     0,
+     532,
+     1180,
+     28
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     55,
+     0,
+     38
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "1180x560-fluent-fold": {
+   "geo": {
+    "vw": 1180,
+    "vh": 560,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     40,
+     48,
+     492
+    ],
+    "rail": [
+     0,
+     40,
+     48,
+     492
+    ],
+    "sessMain": [
+     48,
+     40,
+     0,
+     492
+    ],
+    "stage": [
+     48,
+     40,
+     1132,
+     492
+    ],
+    "status": [
+     0,
+     532,
+     1180,
+     28
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     115,
+     48,
+     38
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "1180x560-m3-open": {
+   "geo": {
+    "vw": 1180,
+    "vh": 560,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     280,
+     482
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     482
+    ],
+    "sessMain": [
+     0,
+     52,
+     279,
+     482
+    ],
+    "stage": [
+     280,
+     52,
+     900,
+     482
+    ],
+    "status": [
+     0,
+     534,
+     1180,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": true,
+     "w": 32,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     81,
+     0,
+     56
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "1180x560-m3-fold": {
+   "geo": {
+    "vw": 1180,
+    "vh": 560,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     482
+    ],
+    "rail": [
+     0,
+     52,
+     48,
+     482
+    ],
+    "sessMain": [
+     48,
+     52,
+     0,
+     482
+    ],
+    "stage": [
+     48,
+     52,
+     1132,
+     482
+    ],
+    "status": [
+     0,
+     534,
+     1180,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": true,
+     "w": 32,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     145,
+     48,
+     56
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "1180x560-ant-open": {
+   "geo": {
+    "vw": 1180,
+    "vh": 560,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     216,
+     482
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     482
+    ],
+    "sessMain": [
+     0,
+     52,
+     215,
+     482
+    ],
+    "stage": [
+     216,
+     52,
+     964,
+     482
+    ],
+    "status": [
+     0,
+     534,
+     1180,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     67,
+     0,
+     40
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "1180x560-ant-fold": {
+   "geo": {
+    "vw": 1180,
+    "vh": 560,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     482
+    ],
+    "rail": [
+     0,
+     52,
+     48,
+     482
+    ],
+    "sessMain": [
+     48,
+     52,
+     0,
+     482
+    ],
+    "stage": [
+     48,
+     52,
+     1132,
+     482
+    ],
+    "status": [
+     0,
+     534,
+     1180,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     131,
+     48,
+     40
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "1180x559-breakpoint": {
+   "geo": {
+    "vw": 1180,
+    "vh": 559,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     240,
+     481
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     481
+    ],
+    "sessMain": [
+     0,
+     52,
+     239,
+     481
+    ],
+    "stage": [
+     240,
+     52,
+     940,
+     481
+    ],
+    "status": [
+     0,
+     533,
+     1180,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     67,
+     0,
+     42
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   }
+  },
+  "1180x559-hig-open": {
+   "geo": {
+    "vw": 1180,
+    "vh": 559,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     240,
+     481
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     481
+    ],
+    "sessMain": [
+     0,
+     52,
+     239,
+     481
+    ],
+    "stage": [
+     240,
+     52,
+     940,
+     481
+    ],
+    "status": [
+     0,
+     533,
+     1180,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     67,
+     0,
+     42
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "1180x559-hig-fold": {
+   "geo": {
+    "vw": 1180,
+    "vh": 559,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     481
+    ],
+    "rail": [
+     0,
+     52,
+     48,
+     481
+    ],
+    "sessMain": [
+     48,
+     52,
+     0,
+     481
+    ],
+    "stage": [
+     48,
+     52,
+     1132,
+     481
+    ],
+    "status": [
+     0,
+     533,
+     1180,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     127,
+     48,
+     42
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "1180x559-fluent-open": {
+   "geo": {
+    "vw": 1180,
+    "vh": 559,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     40,
+     280,
+     491
+    ],
+    "rail": [
+     0,
+     40,
+     0,
+     491
+    ],
+    "sessMain": [
+     0,
+     40,
+     279,
+     491
+    ],
+    "stage": [
+     280,
+     40,
+     900,
+     491
+    ],
+    "status": [
+     0,
+     531,
+     1180,
+     28
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     55,
+     0,
+     38
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "1180x559-fluent-fold": {
+   "geo": {
+    "vw": 1180,
+    "vh": 559,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     40,
+     48,
+     491
+    ],
+    "rail": [
+     0,
+     40,
+     48,
+     491
+    ],
+    "sessMain": [
+     48,
+     40,
+     0,
+     491
+    ],
+    "stage": [
+     48,
+     40,
+     1132,
+     491
+    ],
+    "status": [
+     0,
+     531,
+     1180,
+     28
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     115,
+     48,
+     38
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "1180x559-m3-open": {
+   "geo": {
+    "vw": 1180,
+    "vh": 559,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     280,
+     481
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     481
+    ],
+    "sessMain": [
+     0,
+     52,
+     279,
+     481
+    ],
+    "stage": [
+     280,
+     52,
+     900,
+     481
+    ],
+    "status": [
+     0,
+     533,
+     1180,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": true,
+     "w": 32,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     81,
+     0,
+     56
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "1180x559-m3-fold": {
+   "geo": {
+    "vw": 1180,
+    "vh": 559,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     481
+    ],
+    "rail": [
+     0,
+     52,
+     48,
+     481
+    ],
+    "sessMain": [
+     48,
+     52,
+     0,
+     481
+    ],
+    "stage": [
+     48,
+     52,
+     1132,
+     481
+    ],
+    "status": [
+     0,
+     533,
+     1180,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": true,
+     "w": 32,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     145,
+     48,
+     56
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  },
+  "1180x559-ant-open": {
+   "geo": {
+    "vw": 1180,
+    "vh": 559,
+    "cls": "main",
+    "pinned": "true",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     216,
+     481
+    ],
+    "rail": [
+     0,
+     52,
+     0,
+     481
+    ],
+    "sessMain": [
+     0,
+     52,
+     215,
+     481
+    ],
+    "stage": [
+     216,
+     52,
+     964,
+     481
+    ],
+    "status": [
+     0,
+     533,
+     1180,
+     26
+    ],
+    "railCss": "0px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     67,
+     0,
+     40
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": false,
+   "actualFold": false
+  },
+  "1180x559-ant-fold": {
+   "geo": {
+    "vw": 1180,
+    "vh": 559,
+    "cls": "main collapsed",
+    "pinned": "false",
+    "open": "false",
+    "sidebar": [
+     0,
+     52,
+     48,
+     481
+    ],
+    "rail": [
+     0,
+     52,
+     48,
+     481
+    ],
+    "sessMain": [
+     48,
+     52,
+     0,
+     481
+    ],
+    "stage": [
+     48,
+     52,
+     1132,
+     481
+    ],
+    "status": [
+     0,
+     533,
+     1180,
+     26
+    ],
+    "railCss": "48px",
+    "pins": {
+     "vis": true,
+     "w": 28,
+     "hidden": false,
+     "tabIndex": 0,
+     "ariaHidden": null,
+     "display": "grid"
+    },
+    "count": {
+     "txt": "8",
+     "disp": "none",
+     "w": 0,
+     "ariaHidden": null
+    },
+    "geats": {
+     "top": [
+      26,
+      24
+     ],
+     "bottom": [
+      22,
+      22
+     ]
+    },
+    "tiles": 8,
+    "tile0": [
+     0,
+     131,
+     48,
+     40
+    ],
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "more": null
+   },
+   "wantFold": true,
+   "actualFold": true
+  }
+ },
+ "D": {
+  "0-hig-open": {
+   "d": {
+    "tiles": 0,
+    "rows": 0,
+    "rowH": null,
+    "more": null,
+    "moreVis": false,
+    "sessH": 612,
+    "scrollY": 0,
+    "tileKids": [],
+    "tileUniq": 0,
+    "moreCount": 0,
+    "over": [
+     0,
+     24,
+     0
+    ]
+   },
+   "actualFold": false
+  },
+  "0-hig-fold": {
+   "d": {
+    "tiles": 0,
+    "rows": 0,
+    "rowH": null,
+    "more": null,
+    "moreVis": false,
+    "sessH": 612,
+    "scrollY": 0,
+    "tileKids": [],
+    "tileUniq": 0,
+    "moreCount": 0,
+    "over": [
+     1,
+     0,
+     24
+    ]
+   },
+   "actualFold": true
+  },
+  "0-fluent-open": {
+   "d": {
+    "tiles": 0,
+    "rows": 0,
+    "rowH": null,
+    "more": null,
+    "moreVis": false,
+    "sessH": 622,
+    "scrollY": 0,
+    "tileKids": [],
+    "tileUniq": 0,
+    "moreCount": 0,
+    "over": [
+     0,
+     28,
+     0
+    ]
+   },
+   "actualFold": false
+  },
+  "0-fluent-fold": {
+   "d": {
+    "tiles": 0,
+    "rows": 0,
+    "rowH": null,
+    "more": null,
+    "moreVis": false,
+    "sessH": 622,
+    "scrollY": 0,
+    "tileKids": [],
+    "tileUniq": 0,
+    "moreCount": 0,
+    "over": [
+     1,
+     4,
+     24
+    ]
+   },
+   "actualFold": true
+  },
+  "0-m3-open": {
+   "d": {
+    "tiles": 0,
+    "rows": 0,
+    "rowH": null,
+    "more": null,
+    "moreVis": false,
+    "sessH": 612,
+    "scrollY": 0,
+    "tileKids": [],
+    "tileUniq": 0,
+    "moreCount": 0,
+    "over": [
+     0,
+     26,
+     0
+    ]
+   },
+   "actualFold": false
+  },
+  "0-m3-fold": {
+   "d": {
+    "tiles": 0,
+    "rows": 0,
+    "rowH": null,
+    "more": null,
+    "moreVis": false,
+    "sessH": 612,
+    "scrollY": 0,
+    "tileKids": [],
+    "tileUniq": 0,
+    "moreCount": 0,
+    "over": [
+     1,
+     2,
+     26
+    ]
+   },
+   "actualFold": true
+  },
+  "0-ant-open": {
+   "d": {
+    "tiles": 0,
+    "rows": 0,
+    "rowH": null,
+    "more": null,
+    "moreVis": false,
+    "sessH": 612,
+    "scrollY": 0,
+    "tileKids": [],
+    "tileUniq": 0,
+    "moreCount": 0,
+    "over": [
+     0,
+     26,
+     0
+    ]
+   },
+   "actualFold": false
+  },
+  "0-ant-fold": {
+   "d": {
+    "tiles": 0,
+    "rows": 0,
+    "rowH": null,
+    "more": null,
+    "moreVis": false,
+    "sessH": 612,
+    "scrollY": 0,
+    "tileKids": [],
+    "tileUniq": 0,
+    "moreCount": 0,
+    "over": [
+     1,
+     2,
+     24
+    ]
+   },
+   "actualFold": true
+  },
+  "1-hig-open": {
+   "d": {
+    "tiles": 1,
+    "rows": 1,
+    "rowH": 34,
+    "more": null,
+    "moreVis": false,
+    "sessH": 612,
+    "scrollY": 0,
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "tileUniq": 1,
+    "moreCount": 0,
+    "over": [
+     0,
+     24,
+     0
+    ]
+   },
+   "actualFold": false
+  },
+  "1-hig-fold": {
+   "d": {
+    "tiles": 1,
+    "rows": 1,
+    "rowH": 38,
+    "more": null,
+    "moreVis": false,
+    "sessH": 612,
+    "scrollY": 0,
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "tileUniq": 1,
+    "moreCount": 0,
+    "over": [
+     1,
+     0,
+     38
+    ]
+   },
+   "actualFold": true
+  },
+  "1-fluent-open": {
+   "d": {
+    "tiles": 1,
+    "rows": 1,
+    "rowH": 32,
+    "more": null,
+    "moreVis": false,
+    "sessH": 622,
+    "scrollY": 0,
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "tileUniq": 1,
+    "moreCount": 0,
+    "over": [
+     0,
+     28,
+     0
+    ]
+   },
+   "actualFold": false
+  },
+  "1-fluent-fold": {
+   "d": {
+    "tiles": 1,
+    "rows": 1,
+    "rowH": 38,
+    "more": null,
+    "moreVis": false,
+    "sessH": 622,
+    "scrollY": 0,
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "tileUniq": 1,
+    "moreCount": 0,
+    "over": [
+     1,
+     4,
+     38
+    ]
+   },
+   "actualFold": true
+  },
+  "1-m3-open": {
+   "d": {
+    "tiles": 1,
+    "rows": 1,
+    "rowH": 40,
+    "more": null,
+    "moreVis": false,
+    "sessH": 612,
+    "scrollY": 0,
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "tileUniq": 1,
+    "moreCount": 0,
+    "over": [
+     0,
+     26,
+     0
+    ]
+   },
+   "actualFold": false
+  },
+  "1-m3-fold": {
+   "d": {
+    "tiles": 1,
+    "rows": 1,
+    "rowH": 38,
+    "more": null,
+    "moreVis": false,
+    "sessH": 612,
+    "scrollY": 0,
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "tileUniq": 1,
+    "moreCount": 0,
+    "over": [
+     1,
+     2,
+     38
+    ]
+   },
+   "actualFold": true
+  },
+  "1-ant-open": {
+   "d": {
+    "tiles": 1,
+    "rows": 1,
+    "rowH": 40,
+    "more": null,
+    "moreVis": false,
+    "sessH": 612,
+    "scrollY": 0,
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "tileUniq": 1,
+    "moreCount": 0,
+    "over": [
+     0,
+     26,
+     0
+    ]
+   },
+   "actualFold": false
+  },
+  "1-ant-fold": {
+   "d": {
+    "tiles": 1,
+    "rows": 1,
+    "rowH": 38,
+    "more": null,
+    "moreVis": false,
+    "sessH": 612,
+    "scrollY": 0,
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "tileUniq": 1,
+    "moreCount": 0,
+    "over": [
+     1,
+     2,
+     38
+    ]
+   },
+   "actualFold": true
+  },
+  "8-hig-open": {
+   "d": {
+    "tiles": 8,
+    "rows": 8,
+    "rowH": 34,
+    "more": null,
+    "moreVis": false,
+    "sessH": 612,
+    "scrollY": 0,
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "tileUniq": 8,
+    "moreCount": 0,
+    "over": [
+     0,
+     24,
+     0
+    ]
+   },
+   "actualFold": false
+  },
+  "8-hig-fold": {
+   "d": {
+    "tiles": 8,
+    "rows": 8,
+    "rowH": 38,
+    "more": null,
+    "moreVis": false,
+    "sessH": 612,
+    "scrollY": 0,
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "tileUniq": 8,
+    "moreCount": 0,
+    "over": [
+     1,
+     0,
+     38
+    ]
+   },
+   "actualFold": true
+  },
+  "8-fluent-open": {
+   "d": {
+    "tiles": 8,
+    "rows": 8,
+    "rowH": 32,
+    "more": null,
+    "moreVis": false,
+    "sessH": 622,
+    "scrollY": 0,
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "tileUniq": 8,
+    "moreCount": 0,
+    "over": [
+     0,
+     28,
+     0
+    ]
+   },
+   "actualFold": false
+  },
+  "8-fluent-fold": {
+   "d": {
+    "tiles": 8,
+    "rows": 8,
+    "rowH": 38,
+    "more": null,
+    "moreVis": false,
+    "sessH": 622,
+    "scrollY": 0,
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "tileUniq": 8,
+    "moreCount": 0,
+    "over": [
+     1,
+     4,
+     38
+    ]
+   },
+   "actualFold": true
+  },
+  "8-m3-open": {
+   "d": {
+    "tiles": 8,
+    "rows": 8,
+    "rowH": 36,
+    "more": null,
+    "moreVis": false,
+    "sessH": 612,
+    "scrollY": 0,
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "tileUniq": 8,
+    "moreCount": 0,
+    "over": [
+     0,
+     26,
+     0
+    ]
+   },
+   "actualFold": false
+  },
+  "8-m3-fold": {
+   "d": {
+    "tiles": 8,
+    "rows": 8,
+    "rowH": 38,
+    "more": null,
+    "moreVis": false,
+    "sessH": 612,
+    "scrollY": 0,
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "tileUniq": 8,
+    "moreCount": 0,
+    "over": [
+     1,
+     2,
+     38
+    ]
+   },
+   "actualFold": true
+  },
+  "8-ant-open": {
+   "d": {
+    "tiles": 8,
+    "rows": 8,
+    "rowH": 36,
+    "more": null,
+    "moreVis": false,
+    "sessH": 612,
+    "scrollY": 0,
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "tileUniq": 8,
+    "moreCount": 0,
+    "over": [
+     0,
+     26,
+     0
+    ]
+   },
+   "actualFold": false
+  },
+  "8-ant-fold": {
+   "d": {
+    "tiles": 8,
+    "rows": 8,
+    "rowH": 38,
+    "more": null,
+    "moreVis": false,
+    "sessH": 612,
+    "scrollY": 0,
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "tileUniq": 8,
+    "moreCount": 0,
+    "over": [
+     1,
+     2,
+     38
+    ]
+   },
+   "actualFold": true
+  },
+  "30-hig-open": {
+   "d": {
+    "tiles": 10,
+    "rows": 30,
+    "rowH": 16,
+    "more": "+20",
+    "moreVis": true,
+    "sessH": 612,
+    "scrollY": 156,
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "tileUniq": 10,
+    "moreCount": 20,
+    "over": [
+     0,
+     24,
+     0
+    ]
+   },
+   "actualFold": false
+  },
+  "30-hig-fold": {
+   "d": {
+    "tiles": 10,
+    "rows": 30,
+    "rowH": 15,
+    "more": "+20",
+    "moreVis": true,
+    "sessH": 612,
+    "scrollY": 13,
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "tileUniq": 10,
+    "moreCount": 20,
+    "over": [
+     1,
+     0,
+     38
+    ]
+   },
+   "actualFold": true
+  },
+  "30-fluent-open": {
+   "d": {
+    "tiles": 10,
+    "rows": 30,
+    "rowH": 16,
+    "more": "+20",
+    "moreVis": true,
+    "sessH": 622,
+    "scrollY": 166,
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "tileUniq": 10,
+    "moreCount": 20,
+    "over": [
+     0,
+     28,
+     0
+    ]
+   },
+   "actualFold": false
+  },
+  "30-fluent-fold": {
+   "d": {
+    "tiles": 10,
+    "rows": 30,
+    "rowH": 16,
+    "more": "+20",
+    "moreVis": true,
+    "sessH": 622,
+    "scrollY": 22,
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "tileUniq": 10,
+    "moreCount": 20,
+    "over": [
+     1,
+     4,
+     38
+    ]
+   },
+   "actualFold": true
+  },
+  "30-m3-open": {
+   "d": {
+    "tiles": 10,
+    "rows": 30,
+    "rowH": 16,
+    "more": "+20",
+    "moreVis": true,
+    "sessH": 612,
+    "scrollY": 164,
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "tileUniq": 10,
+    "moreCount": 20,
+    "over": [
+     0,
+     26,
+     0
+    ]
+   },
+   "actualFold": false
+  },
+  "30-m3-fold": {
+   "d": {
+    "tiles": 10,
+    "rows": 30,
+    "rowH": 15,
+    "more": "+20",
+    "moreVis": true,
+    "sessH": 612,
+    "scrollY": 17,
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "tileUniq": 10,
+    "moreCount": 20,
+    "over": [
+     1,
+     2,
+     38
+    ]
+   },
+   "actualFold": true
+  },
+  "30-ant-open": {
+   "d": {
+    "tiles": 10,
+    "rows": 30,
+    "rowH": 16,
+    "more": "+20",
+    "moreVis": true,
+    "sessH": 612,
+    "scrollY": 176,
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "tileUniq": 10,
+    "moreCount": 20,
+    "over": [
+     0,
+     26,
+     0
+    ]
+   },
+   "actualFold": false
+  },
+  "30-ant-fold": {
+   "d": {
+    "tiles": 10,
+    "rows": 30,
+    "rowH": 16,
+    "more": "+20",
+    "moreVis": true,
+    "sessH": 612,
+    "scrollY": 28,
+    "tileKids": [
+     "tile-glyph"
+    ],
+    "tileUniq": 10,
+    "moreCount": 20,
+    "over": [
+     1,
+     2,
+     38
+    ]
+   },
+   "actualFold": true
+  }
+ },
+ "bad": [],
+ "errs": []
+}
