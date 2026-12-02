@@ -5331,11 +5331,8 @@ function renderRailTiles(list) {
     taken.add(g);
     glyph.textContent = g;
     btn.append(glyph);
-    // M3 轨是「图标 + 一行标签」，光一个方块读不出是哪台机；80px 的轨放得下主机名，放不下 user@host
-    const cap = document.createElement("span");
-    cap.className = "rail-tile-label";
-    cap.textContent = s.host || label;
-    btn.append(cap);
+    // v6.5：轨里只放字形。v5 给 M3 塞过一行主机名标签（那时轨是 80 宽），
+    // 到 48 宽轨后那行字横着压到终端上，已在 P-17 里删掉，别再加回来。
     btn.addEventListener("click", () => {
       // 折叠态下点图标要能立刻用：直接打开连接框（等同列表里单击）
       openConnect(s);
@@ -5969,6 +5966,14 @@ if (location.hash.startsWith("#panels-demo")) {
           const out = { bg: cs.backgroundColor, w: parseFloat(cs.width) };
           probe.remove();
           return out;
+        })(),
+        // 缩略格里只许有字形（P-17）：v5 的轨内主机名标签在 48 轨里会横向压到终端
+        tileKids: (() => {
+          const box = document.getElementById("rail-tiles");
+          const t = box ? box.querySelector(".rail-tile") : null;
+          if (!t) return null;
+          const kids = [...t.children].map((e) => e.className.split(" ")[0]);
+          return { kids, over: t.scrollWidth - t.clientWidth };
         })(),
         newBtnLblOp: (() => {
           const l = document.querySelector("#btn-new-rail-icon .lbl");

@@ -214,6 +214,11 @@ def check(state: str, tk: dict[str, float], m: dict, fails: list[str], tag: str 
         tb = m.get("tileBg") or {}
         want("缩略格有常驻底块（alpha ≥ 0.03）", alpha_of(tb.get("bg")) >= 0.03, True)
         want("缩略格底块钳在轨内（≤ rail - 4）", tb.get("w", 999) <= rail - 4, True)
+        # v6.5 P-17：格内只许有字形，v5 的轨内主机名标签会横着压到终端
+        tkg = m.get("tileKids") or {}
+        kids = tkg.get("kids") or []
+        want("缩略格子元素只有字形", kids, ["tile-glyph"])
+        want("缩略格内无横向溢出", tkg.get("over", 999) <= 0, True)
 
     if state == "armed":
         want("armed 左提示线 = --cue-armed", m["cueSessOp"], tk["cue-armed"])

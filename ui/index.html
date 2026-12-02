@@ -1496,17 +1496,6 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
         color:var(--text-3);font-family:var(--mono);font-size:var(--gfs-10);cursor:pointer;
         transition:color var(--panel-close) var(--panel-ease),background var(--panel-close) var(--panel-ease)}
   .rail-more:hover{background:var(--panel-tile-hover);color:var(--text-2)}
-  .rail-tile-label{
-  grid-area:2/1/3/2;
-  display:none;
-  font-size:var(--panel-label-size);
-  line-height:1.1;
-  color:inherit;
-  overflow:hidden;
-  text-overflow:ellipsis;
-  white-space:nowrap;
-}
-  html[data-skin="m3"] .rail-tile-label{display:block}
   .rail-tile:hover{color:var(--text-2)}
   .rail-tile:hover::before{background:var(--panel-tile-hover)}
   .rail-tile[data-active="true"]{color:var(--panel-selected-fg)}
@@ -1725,9 +1714,8 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
         padding:0 var(--gsp-4);border-radius:var(--r-4);background:color-mix(in srgb,var(--text) 7%,transparent)}
   .terminal .xterm-cursor,.xterm .xterm-cursor-layer{opacity:.85}
 
-  /* 图标轨里的标签只能占一格宽：80px 的轨装不下 user@host，截断成省略号 */
+  /* 图标轨里只放字形（v6.5 P-17）：v5 时代的轨内标签已删，这里只留裁剪兜底 */
   .rail-tile{overflow:hidden}
-  .rail-tile-label{justify-self:center;text-align:center;width:100%;max-width:100%;padding:0 var(--gsp-2);box-sizing:border-box}
   /* 浅色主题不能照搬深色那层环境光：青雾一浓就像玻璃上有块污渍 */
   html[data-theme="light"] .main{background-image:
       linear-gradient(180deg, var(--sheen-40), transparent 22%)}
