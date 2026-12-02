@@ -1785,18 +1785,52 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   /* v6：面板从 .main 顶边起、铺满到底，提示线也跟着铺满（--panel-top 只属于 v5 浮层） */
   body #cue-sess{top:0}
   body .main > .sidebar > .rail{margin-top:0}
+  body .main > .sidebar{
+    /* 方块边长一律钳进图标列：M3 的 --panel-fab 是 56（移动端大 FAB），
+       放进 48 的轨会从左缘出血，取 min(fab, rail - 8) 后四套都落在轨内 */
+    --fab-rail:min(var(--panel-fab), calc(var(--panel-rail) - var(--gsp-8)));
+  }
   body .main > .sidebar > .rail{
     grid-column:auto;grid-row:auto;flex:0 0 var(--panel-rail);width:var(--panel-rail);
-    border-right:0;background:transparent;
+    border-right:0;background:transparent;position:relative;
+    /* 头部那颗 + 已经挂在 .sidebar 上，这里只把图标列往下让出它的高度 */
+    padding-top:calc(var(--panel-pad) + var(--fab-rail) + var(--gsp-8));
   }
   body .main.collapsed > .sidebar > .rail{border-right:0}
+  /* v6.3：折叠态那颗大 + 就是面板的第一行。同一个按钮，展开时连续变宽成整行入口，
+     图标原地不动、文字随宽度淡入——不再是「一个 + 消失、另一个新建按钮冒出来」。
+     它挂在 .sidebar 下（而不是 .rail 里），否则 48 的图标列会把变宽后的按钮裁回方块。 */
+  body .main > .sidebar > .rail-new{
+    position:absolute;z-index:7;top:var(--panel-pad);
+    left:calc((var(--panel-rail) - var(--fab-rail)) / 2);
+    width:var(--fab-rail);height:var(--fab-rail);
+    display:flex;align-items:center;justify-content:flex-start;
+    padding:0 0 0 calc((var(--fab-rail) - var(--panel-icon)) / 2);
+    gap:0;overflow:hidden;
+    transition:width var(--panel-close) var(--panel-ease),left var(--panel-close) var(--panel-ease),
+               gap var(--panel-close) var(--panel-ease),background var(--panel-close) var(--panel-ease);
+  }
+  body .main > .sidebar > .rail-new .lbl{
+    font-size:inherit;font-weight:600;white-space:nowrap;opacity:0;
+    transition:opacity calc(var(--panel-close) * .7) var(--panel-ease);
+  }
+  body .main:not(.collapsed) > .sidebar > .rail-new{
+    left:var(--panel-pad);
+    width:calc(var(--sidebar) - var(--panel-pad) * 2);
+    gap:var(--gsp-8);
+  }
+  body .main:not(.collapsed) > .sidebar > .rail-new .lbl{opacity:1}
+  /* 头部那颗 + 已经是唯一入口，列表区里那个同名的「新建连接」行是重复的；
+     保留节点（#btn-new 仍是真正的打开动作），只是不再显示。 */
+  body .sess-actions > .new-session{display:none}
   .sess-main{
     flex:1 1 auto;min-width:0;display:flex;flex-direction:column;
-    padding:var(--inset-panel) var(--inset-panel) var(--gsp-8);
-    overflow-y:auto;overflow-x:hidden;
-    opacity:1;transition:opacity var(--panel-close) var(--panel-ease);
+    /* 顶部让开那颗 + ，标题行紧接在它下面 —— 整条栏读作「一个按钮 + 一份列表」 */
+    padding:calc(var(--panel-pad) + var(--panel-fab) + var(--gsp-8)) var(--inset-panel) var(--gsp-8);
+    overflow-y:auto;overflow-x:hidden;opacity:1;
   }
-  body .main.collapsed > .sidebar > .sess-main{width:0;min-width:0;padding:0;opacity:0;pointer-events:none;overflow:hidden}
+  /* 展开不靠淡入：内容恒定不透明，跟着栏一起被推出来（同一个元素变宽，不是换一屏） */
+  body .main.collapsed > .sidebar > .sess-main{width:0;min-width:0;padding:0;pointer-events:none;overflow:hidden}
   /* 右栏：同一块 0 ↔ 面板宽；折叠态不占槽、不画左边线，只剩窗口右缘那条热区 */
   body .split{transition:grid-template-columns var(--panel-close) var(--panel-ease)}
   body .split > .pane.files{overflow:hidden;border-left:1px solid var(--line);border-radius:var(--panel-radius) var(--panel-radius) 0 0;box-shadow:none}
@@ -1865,10 +1899,12 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
     <!-- 折叠态：一列图标。新建连接固定在第一个（不进标题栏），下面按会话出图标 -->
     <!-- 面板 v6：折叠态就是这条轨本身，展开是同一个 .sidebar 变宽（不再有独立 #rail 兄弟节点） -->
     <aside class="sidebar" id="sidebar" aria-label="会话栏">
+      <!-- 头部那颗 + 直接挂在 .sidebar 上：展开时它要变宽越过图标列 48 的边界，
+           留在 .rail（overflow:hidden）里会被裁成 40 方块。 -->
+      <button class="rail-new" id="btn-new-rail-icon" type="button" title="新建连接（Ctrl+T）" aria-label="新建连接">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="lbl">新建连接</span>
+      </button>
       <nav class="rail" id="rail" aria-label="会话">
-        <button class="rail-new" id="btn-new-rail-icon" type="button" title="新建连接（Ctrl+T）" aria-label="新建连接">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-        </button>
         <div class="rail-sep2" aria-hidden="true"></div>
         <div class="rail-tiles" id="rail-tiles"></div>
       </nav>
@@ -1880,9 +1916,6 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.2V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.8a2 2 0 0 0-1.1-1.8l-1.8-.9A2 2 0 0 1 15 10.8V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
           </button>
         </div>
-        <button class="btn primary rail-new-main rail-actions-hidden" id="btn-new-rail" type="button" title="新建连接（Ctrl+T）">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="lbl">新建连接</span>
-        </button>
         <div class="sess-actions rail-actions-hidden" id="sess-actions">
           <button class="btn primary new-session" id="btn-new">新建连接</button>
           <div class="sess-import" id="sess-import">

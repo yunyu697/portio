@@ -75,6 +75,7 @@ def read_tokens() -> dict[str, dict[str, float]]:
             "cue-box": num("--cue-w", skin) + num("--cue-glow", skin),
             "panel-gutter": num("--gap", skin),
             "panel-radius": num("--r-card", skin),
+            "pad-x": num("--pad-x", skin),
         }
         for sel, body in blocks:
             if sel == "html" or sel == f'html[data-skin="{skin}"]':
@@ -164,6 +165,21 @@ def check(state: str, tk: dict[str, float], m: dict, fails: list[str], tag: str 
     # 提示线本体尺寸 = --cue-box（线芯 + 单侧光晕），所有态都一样
     want("cue 宽 = --cue-box", cs[2], box)
     want("cue 高铺满", cs[3] > 0, True)
+
+    # ==== 头部那颗 + 是同一元素、两种宽（SPEC-v6.3）====
+    # 折叠：方块在 --panel-rail 里水平居中；展开：整行入口，左右各让 --pad-x。
+    # 两态的 top 必须一样——它就是同一个按钮在原地变宽，不是换了一个按钮。
+    nb = m["newBtn"]
+    padx = tk["pad-x"]
+    want("+ 上沿：两态都从栏内边距开始", nb[1] - s[1], padx)
+    if state in ("collapsed",):
+        want("折叠态 + 水平居中于图标列", nb[0] + nb[2] / 2, rail / 2)
+        want("折叠态 + 不显示文字", m["newBtnLblOp"], 0)
+    if state in ("sess",):
+        want("展开态 + 左缘 = --pad-x", nb[0] - s[0], padx)
+        want("展开态 + 右缘 = 栏右缘 - --pad-x", s[0] + s[2] - (nb[0] + nb[2]), padx)
+        want("展开态 + 显示文字", m["newBtnLblOp"], 1)
+        want("会话标题在 + 之下（不再和它抢第一行）", m["head"][1] > nb[1] + nb[3], True)
 
     # 不常驻：折叠 / pin 两侧都必须灭
     # ==== 面板 v6：折叠 = 这根栏本身窄到 48；展开 = 同一元素变宽（SPEC-v6.1 P-15）====

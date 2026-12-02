@@ -5864,6 +5864,13 @@ if (location.hash.startsWith("#panels-demo")) {
         sideRadius: parseFloat(getComputedStyle(sidebarPane).borderTopLeftRadius) || 0,
         filesRadius: filesPane ? parseFloat(getComputedStyle(filesPane).borderTopLeftRadius) || 0 : 0,
         rSide: r4(sidebarPane), rFiles: r4(filesPane), rTerm: r4(document.querySelector(".pane.term")),
+        // 头部那颗 + ：折叠是方块、展开是整行，两态同一元素（v6.3）
+        newBtn: R(document.getElementById("btn-new-rail-icon")),
+        head: R(document.querySelector(".sess-main .rail-head")),
+        newBtnLblOp: (() => {
+          const l = document.querySelector("#btn-new-rail-icon .lbl");
+          return l ? +(+getComputedStyle(l).opacity).toFixed(2) : -1;
+        })(),
         gapTermBottom: Math.round(stageEl.getBoundingClientRect().bottom - document.querySelector(".pane.term").getBoundingClientRect().bottom),
         gapFilesBottom: filesPane ? Math.round(stageEl.getBoundingClientRect().bottom - filesPane.getBoundingClientRect().bottom) : 0,
         sideZ: getComputedStyle(sidebarPane).zIndex,

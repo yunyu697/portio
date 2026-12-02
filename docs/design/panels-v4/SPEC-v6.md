@@ -258,6 +258,24 @@ onPointerMove(e):
 
 断言：`rSide=[0,0,0,0]`、`rTerm=[r,r,0,0]`、`rFiles=[r,r,0,0]`、`gapTermBottom=0`（`scripts/check_panels.py`）。
 
+### 6.2 头部那颗 +（2026-12-02 定，v6.3）
+
+折叠态看到的那个大方块不是「折叠态的装饰」，**它就是面板的第一行**。展开时同一元素在原地变宽成整行入口，不是「一个 + 消失、另一个新建连接按钮冒出来」。
+
+| 状态 | 几何 | 文字 |
+| --- | --- | --- |
+| 折叠 | 边长 = `min(--panel-fab, --panel-rail - 8)`，在轨道内水平居中；`top = --panel-pad` | 不显示（opacity 0） |
+| 展开 | 左缘 = `--pad-x`，右缘 = 栏右缘 - `--pad-x`；`top` 不变 | 「新建连接」随宽度淡入 |
+
+三条硬约束：
+1. **同一个节点**，挂在 `.sidebar` 下而不是 `.rail` 里——轨道有 `overflow:hidden`，放里面变宽会被裁回方块。
+2. **top 与图标位置不变**，只有宽、左缘、gap 插值；180ms / 各皮肤 `--panel-close`。
+3. **入口唯一**：列表区不再出现第二个「新建连接」行（`#btn-new` 保留为动作节点、不显示）。
+
+M3 的 `--panel-fab` 是 56（移动端大 FAB），放进 48 的轨会左缘出血到 -4，所以边长统一钳到 `rail - 8 = 40`；这是 P-03（四套轨道统一 48）优先于单皮肤 FAB 值。
+
+断言：折叠 `btn.left + btn.w/2 = rail/2`、`btn.top - 栏顶 = --pad-x`、`lbl.opacity = 0`；展开 `btn.left - 栏左 = --pad-x`、`栏右 - btn.right = --pad-x`、`lbl.opacity = 1`、`rail-head.top > btn.bottom`。
+
 ---
 
 ## 7 项目裁决台账（规范未规定 / 与桌面端冲突，由本项目定值）

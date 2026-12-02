@@ -374,7 +374,7 @@ html{
 html[data-skin="fluent"]{
   --panel-rail:48px; --panel-rail-tile:36px; --panel-icon:16px;
   --panel-w-sess:280px; --panel-w-files:320px;
-  --panel-radius:8px; --panel-gutter:8px;
+  --panel-radius:8px; --panel-gutter:8px; --panel-pad:16px;
   --panel-open:150ms; --panel-close:120ms;
   --panel-ease:cubic-bezier(0,0,0,1);
 }
