@@ -2,6 +2,50 @@
   "note": "每一版交付出去的各平台安装包都记一条：哪来的、哪个平台、多大、sha256 多少、包体内写的哪个版本。scripts/check_artifact_manifest.py（A48）拿它逐项对——记录写错了、盘上那份换成了别的版本、Release 上挂着的大小对不上，都当场判红。本机盘上没有的 dmg / deb / AppImage，字节与 sha256 这轮只能核到 Release 资产大小那一层。路径按仓库目录解（交付文件都在仓库外）。",
   "artifacts": [
     {
+      "version": "1.2.4-RC5",
+      "platform": "windows-x64",
+      "source": "ci",
+      "tag": "v1.2.4-RC5",
+      "asset": "Portio_1.2.4-RC5_x64-setup.exe",
+      "file": "../Portio_1.2.4-RC5_x64-setup.exe",
+      "bytes": 5133307,
+      "sha256": "9b97d557002bbbcc60e00286262a9af101dffc8c0a3142475f16db3cf6d12bca",
+      "delivered": "2026-12-02"
+    },
+    {
+      "version": "1.2.4-RC5",
+      "platform": "macos-universal",
+      "source": "ci",
+      "tag": "v1.2.4-RC5",
+      "asset": "Portio_1.2.4-RC5_universal.dmg",
+      "file": "../Portio_1.2.4-RC5_universal.dmg",
+      "bytes": 14241882,
+      "sha256": "9ae7f9dfa0b6e8c48012a58b87e73de1e294de27ce49356fe8f418ca12ec2989",
+      "delivered": "2026-12-02"
+    },
+    {
+      "version": "1.2.4-RC5",
+      "platform": "linux-deb",
+      "source": "ci",
+      "tag": "v1.2.4-RC5",
+      "asset": "Portio_1.2.4-RC5_amd64.deb",
+      "file": "../Portio_1.2.4-RC5_amd64.deb",
+      "bytes": 8972118,
+      "sha256": "f3dacedabbaa287c438ee37cb583ba537624e0a15f89577c159359fc3c683685",
+      "delivered": "2026-12-02"
+    },
+    {
+      "version": "1.2.4-RC5",
+      "platform": "linux-appimage",
+      "source": "ci",
+      "tag": "v1.2.4-RC5",
+      "asset": "Portio_1.2.4-RC5_amd64.AppImage",
+      "file": "../Portio_1.2.4-RC5_amd64.AppImage",
+      "bytes": 86747640,
+      "sha256": "89c57df9d3b0b9455f264b9736b5838faae73a1c5017527b7197f314ecb4e46e",
+      "delivered": "2026-12-02"
+    },
+    {
       "version": "1.1.1-RC4",
       "platform": "windows-x64",
       "source": "ci",
