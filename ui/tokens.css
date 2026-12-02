@@ -31,7 +31,7 @@
   --r-4:4px; --r-5:5px; --r-6:6px; --r-7:7px; --r-8:8px; --r-12:12px;
   /* 大圆角胶囊与发丝圆角，避免组件里出现 999 / 2 这类裸数字 */
   --r-full:999px; --r-hair:2px;
-  --fs-11:11px; --fs-12:12px; --fs-13:13px; --fs-14:14px; --fs-16:16px; --fs-20:20px;
+  --fs-11:12px; --fs-12:13px; --fs-13:14px; --fs-14:15px; --fs-16:18px; --fs-20:22px;
   --row:28px; --titlebar:38px; --statusbar:26px; --sidebar:264px; --drawer:172px; --split:50%;
   /* 控件高度三档：小控件 / 主按钮与会话行 / 表单输入。行与标题条一律 --row */
   --ctl:26px; --ctl-2:30px; --ctl-3:32px;
@@ -157,7 +157,7 @@ html[data-skin="fluent"][data-density="comfortable"]{ --row:36px; }
    只放大正文会跟标题脱档。终端字号另有一套（存 localStorage，见 ui/app.js），
    两套互不影响：调界面字号不许把终端里的字挤小。 */
 html[data-ui-font="large"]{
-  --fs-11:12px; --fs-12:13px; --fs-13:14px; --fs-14:15px; --fs-16:18px; --fs-20:22px;
+  --fs-11:13px; --fs-12:14px; --fs-13:15px; --fs-14:16px; --fs-16:20px; --fs-20:24px;
 }
 
 /* ---------- 等宽字体（终端字体族） ----------
@@ -245,9 +245,9 @@ html[data-skin][data-term="nord"]{
 
 /* 尺度令牌：按现有渲染值收编为独立命名空间，避免撞 --sp/--fs 语义档 */
 :root{
-  --gfs-10:10px;
-  --gfs-11-5:11.5px;
-  --gfs-15:15px;
+  --gfs-10:11px;
+  --gfs-11-5:12.5px;
+  --gfs-15:16px;
   --gh-1:1px;
   --gh-12:12px;
   --gh-13:13px;

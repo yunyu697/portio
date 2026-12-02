@@ -278,6 +278,39 @@ pub fn run() {
                     return Err(e.into());
                 }
             };
+            // Windows 11 的窗口圆角必须显式要：无装饰窗口（WS_POPUP）DWM 给的是
+            // DWMWCP_DEFAULT，实测读回来就是 0、画出来是直角。2 = DWMWCP_ROUND，
+            // 半径与系统主题一致（11 上是 8px），最大化时由 DWM 自动取消。
+            // 不引 windows crate，直接链 dwmapi，省一份依赖。
+            #[cfg(target_os = "windows")]
+            unsafe {
+                #[link(name = "dwmapi")]
+                extern "system" {
+                    fn DwmSetWindowAttribute(
+                        hwnd: isize,
+                        attr: u32,
+                        pv: *const core::ffi::c_void,
+                        cb: u32,
+                    ) -> i32;
+                }
+                if let Ok(h) = win.hwnd() {
+                    let pref: i32 = 2; // DWMWCP_ROUND
+                    let hr = DwmSetWindowAttribute(
+                        h.0 as isize,
+                        33, // DWMWA_WINDOW_CORNER_PREFERENCE
+                        &pref as *const i32 as *const core::ffi::c_void,
+                        4,
+                    );
+                    if hr != 0 {
+                        diag::write_entry(
+                            app.handle(),
+                            "warn",
+                            "setup",
+                            &format!("设置窗口圆角失败：hr={hr}"),
+                        );
+                    }
+                }
+            }
             // 调试时想开 devtools 就设 PORTIO_DEVTOOLS=1，默认不自动弹，免得挡住窗口截图与演示。
             // 注意 open_devtools 只在 debug 构建里存在，所以用属性宏而不是 cfg! 宏：
             // cfg! 是运行期布尔，Release 编译时这行代码仍然要参与编译，会直接报 E0599。
