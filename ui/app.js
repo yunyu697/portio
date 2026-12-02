@@ -35,7 +35,7 @@ const ICO_DOWN = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 4v8M5 
   const t = params.get("theme");
   if (t === "light" || t === "dark" || t === "system") localStorage.setItem("portio.theme", t);
   const sk = params.get("skin");
-  if (sk === "hig" || sk === "fluent" || sk === "m3") localStorage.setItem("portio.skin", sk);
+  if (["hig", "fluent", "m3", "ant"].includes(sk)) localStorage.setItem("portio.skin", sk);
   // 面板 v3 的截图档位（collapsed / sess / files / pinned），只有 #panels-demo 会读
   const st = params.get("state");
   if (st) window.__PANEL_STATE = st;
@@ -1032,8 +1032,8 @@ function applyTheme(pref) {
 // 两套外观不是两套主题：skin 决定几何 / 字体 / 控件形态，theme 决定亮暗。
 // 所以四种组合都要成立，改一个不许把另一个顺手改掉。
 const SKIN_KEY = "portio.skin";
-const SKINS = ["hig", "fluent", "m3"];
-const SKIN_NAME = { hig: "HIG", fluent: "Fluent 2", m3: "Material 3" };
+const SKINS = ["hig", "fluent", "m3", "ant"];
+const SKIN_NAME = { hig: "HIG", fluent: "Fluent 2", m3: "Material 3", ant: "Ant Design" };
 function readSkin() {
   const v = localStorage.getItem(SKIN_KEY);
   return SKINS.includes(v) ? v : "hig"; // 没存过就按 Apple HIG：现有界面的默认
@@ -1043,6 +1043,12 @@ function applySkin(skin) {
   localStorage.setItem(SKIN_KEY, root.dataset.skin);
   // 外观换了中性表面与终端底色：终端若选「跟界面」，要跟着刷一遍；锁了预设的不动。
   if (readTerm() === "auto") eachTerm((t) => { t.options.theme = terminalTheme(); });
+  // 面板 v6：宽度跟随皮肤规范值（用户手动拖过的文件栏不抢；会话栏只在「用默认」时重置）
+  if (!window.__filesWManual) {
+    const fw = (getComputedStyle(root).getPropertyValue("--panel-w-files") || "").trim();
+    if (fw) root.style.setProperty("--files-w", fw);
+  }
+  if (readLayoutMode() === "default" && !sidebarFolded) setSidebarUI(readDefWidth());
   syncSegs();
 }
 const DENSITIES = ["compact", "standard", "comfortable"];
@@ -1503,10 +1509,28 @@ const LAYOUT_KEY = "portio.bootLayout";
 const LAYOUT_MODES = ["remember", "default"];
 const LAYOUT_NAME = { remember: "记住上次", default: "用默认" };
 const DEFW_KEY = "portio.defWidth";
-// 三档都落在 180–420 的拖拽区间里，且是 4px 的整数倍（对应规范 §1 的 4px 刻度）
-const DEFW_MODES = [200, 264, 328];
-const DEFW_NAME = { 200: "窄", 264: "标准", 328: "宽" };
-const DEFW_FALLBACK = 264;
+// 面板 v6：三档不再写死像素 —— 基准取当前皮肤的 --panel-w-sess（SPEC-v6.1 §3.1），
+// 窄/宽 = 基准 ∓64。存档只存档位名，换皮肤后同一档自动落到那套规范值。
+const DEFW_OFFSET = 64;
+const DEFW_MODES = ["narrow", "std", "wide"];
+const DEFW_NAME = { narrow: "窄", std: "标准", wide: "宽" };
+function defwBase() {
+  const v = parseFloat(getComputedStyle(root).getPropertyValue("--panel-w-sess"));
+  return Number.isFinite(v) && v > 0 ? v : 264;
+}
+function defwPx(mode) {
+  return defwBase() + (mode === "narrow" ? -DEFW_OFFSET : mode === "wide" ? DEFW_OFFSET : 0);
+}
+function readDefMode() {
+  const v = localStorage.getItem(DEFW_KEY);
+  if (DEFW_MODES.includes(v)) return v;
+  const n = Number(v); // 老存档是像素：按当前皮肤基准就近归档，别把用户宽度丢了
+  if (Number.isFinite(n) && n > 0) {
+    const d = n - defwBase();
+    return d < -32 ? "narrow" : d > 32 ? "wide" : "std";
+  }
+  return "std";
+}
 function readLayoutMode() {
   const v = localStorage.getItem(LAYOUT_KEY);
   return LAYOUT_MODES.includes(v) ? v : "remember"; // 认不出的值回「记住上次」：别让人一开机就丢了自己刚拖的宽度
@@ -1516,12 +1540,11 @@ function applyLayoutMode(id) {
   syncSegs();
 }
 function readDefWidth() {
-  const n = Number(localStorage.getItem(DEFW_KEY));
-  return DEFW_MODES.includes(n) ? n : DEFW_FALLBACK; // 认不出的值回「标准」，别把侧栏开成个怪宽度
+  return defwPx(readDefMode()); // 认不出的值回「标准」，别把侧栏开成个怪宽度
 }
-function applyDefWidth(px) {
-  const n = Number(px);
-  localStorage.setItem(DEFW_KEY, String(DEFW_MODES.includes(n) ? n : DEFW_FALLBACK));
+function applyDefWidth(mode) {
+  const m = DEFW_MODES.includes(String(mode)) ? String(mode) : "std";
+  localStorage.setItem(DEFW_KEY, m);
   syncSegs();
 }
 function syncSegs() {
@@ -1539,7 +1562,7 @@ function syncSegs() {
   markSeg("seg-xfer-rate", String(readXferRate()));
   markSeg("seg-panes", readPanes());
   markSeg("seg-layout", readLayoutMode());
-  markSeg("seg-defw", String(readDefWidth()));
+  markSeg("seg-defw", readDefMode());
   syncAccentDots();
   const font = document.getElementById("set-font");
   if (font) font.value = String(readFontSize());
@@ -1955,7 +1978,7 @@ document.getElementById("seg-defw").addEventListener("click", (e) => {
   const btn = e.target.closest("button");
   if (!btn) return;
   applyDefWidth(btn.dataset.v);
-  toast(`默认会话栏宽度：${DEFW_NAME[Number(btn.dataset.v)] ?? DEFW_NAME[DEFW_FALLBACK]}（下次打开生效）`);
+  toast(`默认会话栏宽度：${DEFW_NAME[btn.dataset.v] ?? DEFW_NAME.std}（下次打开生效）`);
 });
 document.getElementById("acc-row").addEventListener("click", (e) => {
   const dot = e.target.closest(".acc-dot");
@@ -2143,10 +2166,10 @@ let sidebarPeek = false; // 从 56px 图标坞临时拉开：点内容、失焦�
 let sidebarFitTimer = 0;
 // 面板 v5 的悬停时序（与 docs/design/panels-v4/README.md 一致）：
 // 左栏整条图标轨都是触发区，停留 220ms 才浮出；右栏热区只有 12px，给得快一点
-const PANEL_HOVER_DELAY = 220;
-const PANEL_HIDE_DELAY = 240;
-const FILES_HOVER_DELAY = 110;
-const FILES_HIDE_DELAY = 200;
+const PANEL_HOVER_DELAY = 0;   // SPEC-v6.1 §2.3：指针压到即浮出，不再等
+const PANEL_HIDE_DELAY = 140;  // SPEC-v6.1 §2.3：离开 140ms 收回
+const FILES_HOVER_DELAY = 0;
+const FILES_HIDE_DELAY = 140;
 let sidebarHoverTimer = 0;
 let sidebarHideTimer = 0;
 let sessPinHidden = false; // 窄窗时 pin 不出现
@@ -2170,9 +2193,10 @@ function syncSidebarFoldUI() {
   const wasCollapsed = mainEl.dataset.prevSessCollapsed === "true";
   const nowCollapsed = !pinned && !open;
   mainEl.dataset.prevSessCollapsed = String(nowCollapsed);
-  // 老的 --sidebar 跟着走：折叠必须是 0（自检按这个判），展开就用记忆宽度
+  // 面板 v6：折叠态不再是 0 占位 —— 栏本身窄到图标轨宽（48），展开用记忆宽度
   const keepW = (getComputedStyle(root).getPropertyValue("--sess-w") || "").trim() || `${Math.round(layoutWidth())}px`;
-  root.style.setProperty("--sidebar", pinned ? keepW : "0px");
+  const railW = (getComputedStyle(root).getPropertyValue("--panel-rail") || "").trim() || "48px";
+  root.style.setProperty("--sidebar", (pinned || open) ? keepW : railW);
   // 宽度过渡结束再 fit 一次，避免终端按中间宽度算列数
   if (wasCollapsed !== nowCollapsed) {
     clearTimeout(sidebarFitTimer);
@@ -2317,13 +2341,15 @@ function syncFilesFoldUI() {
   if (pane && isSplit) {
     const raw = parseFloat(getComputedStyle(document.getElementById("main") || document.body).getPropertyValue("--files-w"));
     const w = Math.round(Math.min(480, Math.max(300, Number.isFinite(raw) ? raw : 340)));
-    splitEl.style.gridTemplateColumns = `minmax(0,1fr) ${pinned ? w + "px" : "0px"}`;
-    pane.style.position = pinned ? "relative" : "absolute";
-    pane.style.transform = pinned || open ? "none" : "translateX(104%)";
-    pane.style.opacity = pinned || open ? "1" : "0";
-    pane.style.pointerEvents = pinned || open ? "auto" : "none";
-    pane.style.width = pinned ? "auto" : w + "px";
-    pane.style.boxShadow = pinned ? "none" : "";
+    // 面板 v6：右栏也是同一块变宽 —— 列宽 0 ↔ 面板宽，不再让面板绝对定位浮起来
+    const shown = pinned || open;
+    splitEl.style.gridTemplateColumns = `minmax(0,1fr) ${shown ? w + "px" : "0px"}`;
+    pane.style.position = "relative";
+    pane.style.transform = "none";
+    pane.style.opacity = "1";
+    pane.style.pointerEvents = "auto";
+    pane.style.width = "auto";
+    pane.style.boxShadow = "none";
   } else {
     clearGeom();
   }
@@ -2357,7 +2383,10 @@ function openFilesPeek() {
 }
 function applyBootFiles() {
   // 面板宽度必须有实数：--files-w 留空会让 clamp()/var() 在那个元素上整体失效
-  if (!root.style.getPropertyValue("--files-w")) root.style.setProperty("--files-w", "340px");
+  if (!root.style.getPropertyValue("--files-w")) {
+    const fw = (getComputedStyle(root).getPropertyValue("--panel-w-files") || "").trim() || "320px";
+    root.style.setProperty("--files-w", fw);
+  }
   setFilesFoldUI(bootFold(readBoot(BOOT_FILES_KEY), localStorage.getItem(FFOLD_KEY) === "1"));
 }
 
@@ -2388,8 +2417,18 @@ function applyResponsive() {
     setFilesFoldUI(localStorage.getItem(FFOLD_KEY) === "1");
     bpFilesForced = false;
   }
+  syncEdgeHotzone();
   syncSidebarFoldUI();
   syncFilesFoldUI();
+}
+// 右缘热区要真贴窗口最右缘：.split 右边还留着卡片外边距，差值按实测矩形算，
+// 不写死像素（四套皮肤的 gutter / 外边距不一样）。
+function syncEdgeHotzone() {
+  const sp = document.querySelector(".split");
+  const hz = document.getElementById("hz-files");
+  if (!sp || !hz) return;
+  const over = Math.max(0, Math.round(window.innerWidth - sp.getBoundingClientRect().right));
+  hz.style.setProperty("--hz-overhang", `${over}px`);
 }
 window.addEventListener("resize", () => {
   if (bpRaf) return;
@@ -2452,6 +2491,7 @@ document.getElementById("gutter-split").addEventListener("pointerdown", dragWith
   const box = splitEl.getBoundingClientRect();
   const px = splitEl.classList.contains("flip") ? ev.clientX - box.left : box.right - ev.clientX;
   const w = Math.min(480, Math.max(300, px));
+  window.__filesWManual = true;
   root.style.setProperty("--files-w", `${Math.round(w)}px`);
   requestAnimationFrame(() => fitQuietly());
 }));
@@ -5700,7 +5740,7 @@ if (location.hash.startsWith("#sess-demo") || location.hash.startsWith("#import-
   loadSessions();
 }
 
-// 核验用：#panels-demo?skin=hig|fluent|m3&theme=dark|light&state=collapsed|sess|files|pinned
+// 核验用：#panels-demo?skin=hig|fluent|m3|ant&theme=dark|light&state=collapsed|sess|files|pinned
 // 走的是产品自己的 applyFold / applyFilesFold / openSidebarPeek / openFilesPeek，不另摆一套假状态。
 if (location.hash.startsWith("#panels-demo")) {
   const state = window.__PANEL_STATE || "collapsed";
@@ -5798,6 +5838,8 @@ if (location.hash.startsWith("#panels-demo")) {
         railDisplay: railEl ? getComputedStyle(railEl).display : "none",
         railOp: railEl ? getComputedStyle(railEl).opacity : "?",
         railZ: railEl ? getComputedStyle(railEl).zIndex : "?",
+        vw: window.innerWidth,
+        hzFiles: R(document.querySelector(".hz-files")),
         sideZ: getComputedStyle(sidebarPane).zIndex,
         sideTop: getComputedStyle(sidebarPane).top,
       };
@@ -10882,6 +10924,10 @@ if (location.hash.includes("skin-test")) {
     if (!t || !f) { bad.push("量不到终端 / 文件面板"); return [0, 0]; }
     return [Math.round(t.getBoundingClientRect().width), Math.round(f.getBoundingClientRect().width)];
   };
+  // 量几何时把过渡停掉：换皮会触发列宽过渡，中途取值只会量到中间帧（DT-30 同源坑）
+  const killAnim = document.createElement("style");
+  killAnim.textContent = "*,*::before,*::after{transition:none!important;animation:none!important}";
+  document.head.append(killAnim);
   const seen = {};
   for (const sk of SKINS) {
     for (const th of ["dark", "light"]) {
@@ -10894,11 +10940,13 @@ if (location.hash.includes("skin-test")) {
       if (localStorage.getItem("portio.skin") !== sk) bad.push(`${key} 外观没落盘`);
       if ((localStorage.getItem("portio.theme") || "dark") !== th) bad.push(`${key} 主题没落盘`);
       const [tw, fw] = view();
-      if (tw < 200 || fw < 200) bad.push(`${key} 面板被压没：终端 ${tw} / 文件 ${fw}`);
+      // v6：文件栏折叠就是 0 宽（不再留 2px 残条），展开才 ≥200；终端永远得留着
+      if (tw < 200 || !(fw <= 1 || fw >= 200)) bad.push(`${key} 面板宽度不合 v6：终端 ${tw} / 文件 ${fw}`);
       const tBox = document.querySelector(".pane.term").getBoundingClientRect();
       const fBox = document.querySelector(".pane.files").getBoundingClientRect();
       seen[key] = {
         r4: token("--r-4"), ctl: token("--ctl"), ui: token("--ui").slice(0, 24), tw, fw,
+        rail: token("--panel-rail"), rad: token("--panel-radius"), sess: token("--panel-w-sess"),
         box: [Math.round(tBox.top), Math.round(tBox.height), Math.round(fBox.top), Math.round(fBox.height)],
       };
     }
@@ -10934,18 +10982,30 @@ if (location.hash.includes("skin-test")) {
       }
     }
   }
-  // 两套外观必须真的不同：控件圆角与字体两处都得拉开
-  if (!(seen["hig-dark"].r4 !== seen["fluent-dark"].r4)) bad.push("两套外观的控件圆角一样，等于没换皮");
-  if (!(seen["hig-dark"].ui !== seen["fluent-dark"].ui)) bad.push("两套外观的字体一样，等于没换皮");
+  // 四套外观的几何必须按 SPEC-v6.1 §3.1 各自落地（不许四套共用骨架只换色）
+  const NEED = {
+    hig: { rail: "48px", rad: "10px", sess: "240px" },
+    fluent: { rail: "48px", rad: "8px", sess: "280px" },
+    m3: { rail: "48px", rad: "12px", sess: "280px" },
+    ant: { rail: "48px", rad: "8px", sess: "216px" },
+  };
+  for (const sk of SKINS) {
+    const got = seen[`${sk}-dark`];
+    for (const [k, v] of Object.entries(NEED[sk])) {
+      if (got[k] !== v) bad.push(`${sk} 的 ${k} 应为 ${v}，实为 ${got[k]}`);
+    }
+  }
+  const uis = new Set(SKINS.map((sk) => seen[`${sk}-dark`].ui));
+  if (uis.size < SKINS.length - 1) bad.push(`四套外观的字体只有 ${uis.size} 种，等于没换皮`);
   // 独立性：先换外观再换主题，外观得留在原地
   applySkin("fluent"); applyTheme("dark");
   applyTheme("light");
   if (root.dataset.skin !== "fluent") bad.push("切主题后外观被带走了");
   applySkin("hig");
   if (root.dataset.theme !== "light") bad.push("切外观后主题被带走了");
-  // 设置项：三个按钮、恰好一个选中、右侧名称跟着走
+  // 设置项：四个按钮、恰好一个选中、右侧名称跟着走
   const seg = document.getElementById("seg-skin");
-  if (!seg || seg.querySelectorAll("button").length !== 3) bad.push("设置里没有三个外观按钮");
+  if (!seg || seg.querySelectorAll("button").length !== SKINS.length) bad.push(`设置里没有 ${SKINS.length} 个外观按钮`);
   else if (seg.querySelectorAll("button.on").length !== 1) bad.push("外观选中态不是恰好一个");
   const note = document.getElementById("skin-note");
   const fluentBtn = seg && seg.querySelector('button[data-v="fluent"]');
@@ -10960,20 +11020,23 @@ if (location.hash.includes("skin-test")) {
   if (higBtn) higBtn.click();
   if (root.dataset.skin !== "hig") bad.push("点 HIG 按钮后外观没切回来");
   if (note && note.textContent !== "HIG") bad.push(`点 HIG 后名称是 ${note.textContent}`);
-  if (m3Btn) {
-    m3Btn.click();
-    if (root.dataset.skin !== "m3") bad.push("点 Material 3 按钮后外观没切过去");
-    if (note && note.textContent !== "Material 3") bad.push(`点 M3 后名称是 ${note.textContent}`);
+  for (const sk of ["m3", "ant"]) {
+    const b = seg && seg.querySelector(`button[data-v="${sk}"]`);
+    if (!b) { bad.push(`找不到 ${SKIN_NAME[sk]} 外观按钮`); continue; }
+    b.click();
+    if (root.dataset.skin !== sk) bad.push(`点 ${SKIN_NAME[sk]} 按钮后外观没切过去`);
+    if (note && note.textContent !== SKIN_NAME[sk]) bad.push(`点 ${SKIN_NAME[sk]} 后名称是 ${note.textContent}`);
     const cs = getComputedStyle(document.documentElement);
     const rail = cs.getPropertyValue("--panel-rail").trim();
     const rad = cs.getPropertyValue("--panel-radius").trim();
-    if (rail !== "80px") bad.push(`M3 轨道宽应为 80px，实为 ${rail}`);
-    if (rad !== "16px") bad.push(`M3 面板圆角应为 16px，实为 ${rad}`);
-  } else bad.push("找不到 Material 3 外观按钮");
+    if (rail !== NEED[sk].rail) bad.push(`${sk} 轨道宽应为 ${NEED[sk].rail}，实为 ${rail}`);
+    if (rad !== NEED[sk].rad) bad.push(`${sk} 面板圆角应为 ${NEED[sk].rad}，实为 ${rad}`);
+  }
   if (higBtn) higBtn.click();
   applySkin("fluent");
   if (note && note.textContent !== "Fluent 2") bad.push(`切到 Fluent 后名称是 ${note.textContent}`);
   rows.tokens = seen;
+  killAnim.remove();
   applySkin(prevSkin);
   applyTheme(prevTheme);
   document.title = bad.length === 0

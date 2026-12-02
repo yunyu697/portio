@@ -1,4 +1,4 @@
-"""面板 v5（Edge Peek）几何验收：期望值全部从 ui/tokens.css 读，不手写。
+"""面板几何验收（v6 单元素变宽）：几何期望值全部从 SPEC-v6.md §3.1 读，不手写、也不从被检文件读。
 
 对三套皮肤各跑六态（collapsed / armed / sess / pinned / armed-files / files），
 从 #panels-demo?state=…&measure=1 拿实测矩形，逐条比对令牌值。
@@ -29,61 +29,62 @@ from shots import find_chrome  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 UI = ROOT / "ui" / "index.html"
 TOKENS = ROOT / "ui" / "tokens.css"
-SKINS = ("hig", "fluent", "m3")
+SPEC = ROOT / "docs" / "design" / "panels-v4" / "SPEC-v6.md"
+SKINS = ("hig", "fluent", "m3", "ant")
 STATES = ("collapsed", "armed", "sess", "pinned", "armed-files", "files")
-EPS = 1.0
+EPS = 0.5
 
 TOKEN_RE = re.compile(r"--([a-z0-9-]+)\s*:\s*([^;{}]+);")
 
 
 def read_tokens() -> dict[str, dict[str, float]]:
-    """按皮肤取 --panel-* / --cue-* 的 px 值。只认 px 和简单 calc(a + b)。"""
-    text = TOKENS.read_text(encoding="utf-8")
-    # 切块：html{...} 是默认（hig），html[data-skin="x"]{...} 覆盖
-    blocks: list[tuple[str, str]] = []
-    for m in re.finditer(r"(html(?:\[[^\]]+\])*)\s*\{([^}]*)\}", text):
-        blocks.append((m.group(1), m.group(2)))
+    """几何期望值来自 docs/design/panels-v4/SPEC-v6.md §3.1（唯一真值源）。
 
-    def px_of(raw: str, env: dict[str, float]) -> float | None:
-        """px 值、无单位数值、以及 var/px 组成的 calc 求值。"""
-        raw = raw.strip()
+    DT-32 的教训：以前这里直接解析被检文件 ui/tokens.css，把 --panel-rail 改坏它照样全绿。
+    现在规范表是期望，tokens.css 是实况，两边对不上就红。
+    不透明度（--cue-armed / --cue-open）不是几何量，规范表也没有，仍从主题令牌读。
+    """
+    from check_panels_spec import read_spec_table
+
+    spec = read_spec_table(str(SPEC))
+
+    def num(name: str, skin: str) -> float:
+        row = spec.get(name)
+        if not row:
+            raise SystemExit(f"SPEC §3.1 缺行：{name}")
+        raw = row[skin].replace("`", "").strip()
         if raw.endswith("px"):
-            try:
-                return float(raw[:-2])
-            except ValueError:
-                return None
-        if raw.startswith("calc(") and raw.endswith(")"):
-            inner = raw[5:-1]
-            total = 0.0
-            terms = re.findall(r"([+-]?)\s*(var\(--[a-z0-9-]+\)|[0-9.]+px)", inner)
-            if not terms:
-                return None
-            for sign, term in terms:
-                mul = -1.0 if sign == "-" else 1.0
-                if term.startswith("var(--"):
-                    key = term[6:-1]
-                    if key not in env:
-                        return None
-                    total += mul * env[key]
-                else:
-                    total += mul * float(term[:-2])
-            return total
+            raw = raw[:-2]
         try:
-            return float(raw)  # --cue-armed:.95 这类无单位数
+            return float(raw)
         except ValueError:
-            return None
+            raise SystemExit(f"SPEC §3.1 的 {name}/{skin} 不是数值：{row[skin]!r}")
+
+    # 不透明度：仍是主题令牌的取值（.95 / 1 这类），只读这两个
+    css = TOKENS.read_text(encoding="utf-8")
+    blocks: list[tuple[str, str]] = []
+    for m in re.finditer(r"(html(?:\[[^\]]+\])*)\s*\{([^}]*)\}", css):
+        blocks.append((m.group(1), m.group(2)))
 
     out: dict[str, dict[str, float]] = {}
     for skin in SKINS:
-        env: dict[str, float] = {}
+        env: dict[str, float] = {
+            "panel-rail": num("--rail", skin),
+            "panel-w-sess": num("--side-w", skin),
+            "panel-w-files": num("--files-w", skin),
+            "cue-box": num("--cue-w", skin) + num("--cue-glow", skin),
+        }
         for sel, body in blocks:
             if sel == "html" or sel == f'html[data-skin="{skin}"]':
                 for k, v in TOKEN_RE.findall(body):
-                    if not (k.startswith("panel-") or k.startswith("cue-")):
-                        continue
-                    val = px_of(v, env)
-                    if val is not None:
-                        env[k] = val
+                    if k in ("cue-armed", "cue-open"):
+                        try:
+                            env[k] = float(v.strip())
+                        except ValueError:
+                            pass
+        for need in ("cue-armed", "cue-open"):
+            if need not in env:
+                raise SystemExit(f"{skin} 的 --{need} 读不到")
         out[skin] = env
     return out
 
@@ -129,16 +130,22 @@ def check(state: str, tk: dict[str, float], m: dict, fails: list[str], tag: str 
 
     s, sf, cs, cf = m["sidebar"], m["files"], m["cueSess"], m["cueFiles"]
 
+    # 右热区必须真的贴窗口右缘（右边还有 --panel-gutter 的卡片外边距，right:0 会留死带）
+    want("右热区贴窗口右缘", m["hzFiles"][0] + m["hzFiles"][2], m["vw"])
+    want("右热区够厚", m["hzFiles"][2] >= tk["cue-box"], True)
+
     # 提示线本体尺寸 = --cue-box（线芯 + 单侧光晕），所有态都一样
     want("cue 宽 = --cue-box", cs[2], box)
     want("cue 高铺满", cs[3] > 0, True)
 
     # 不常驻：折叠 / pin 两侧都必须灭
+    # ==== 面板 v6：折叠 = 这根栏本身窄到 48；展开 = 同一元素变宽（SPEC-v6.1 P-15）====
     if state in ("collapsed",):
         want("左提示线不常驻", m["cueSessOp"], 0)
         want("右提示线不常驻", m["cueFilesOp"], 0)
         want("折叠左列 = --panel-rail", m["cols"][0], rail)
-        want("折叠面板不占宽", s[2], 0)
+        want("折叠面板宽 = --panel-rail（不再归 0）", s[2], rail)
+        want("折叠右栏零宽", sf[2], 0)
         want("图标轨可见", m["railDisplay"], "flex")
         want("轨宽 = --panel-rail", m["rail"][2], rail)
         want("终端从轨之后起", m["stage"][0], rail)
@@ -147,24 +154,25 @@ def check(state: str, tk: dict[str, float], m: dict, fails: list[str], tag: str 
         want("armed 左提示线 = --cue-armed", m["cueSessOp"], tk["cue-armed"])
         want("armed 右提示线灭", m["cueFilesOp"], 0)
         want("armed 线芯贴轨外缘", cs[0], rail)
-        want("armed 面板仍不占宽", s[2], 0)
+        want("armed 面板仍是轨宽", s[2], rail)
 
     if state == "sess":
-        want("浮出面板从 x=0 起（盖住轨）", s[0], 0)
+        want("浮出面板从 x=0 起（轨在栏内，不位移）", s[0], 0)
         want("浮出面板宽 = --panel-w-sess", s[2], ws)
-        # "同一块"：轨与面板必须同一个矩形起点与高度，不是并排两块
+        # "同一块"：轨与面板同一个矩形起点与高度，不是并排两块
         want("轨与面板同一个 x", m["rail"][0], s[0])
         want("轨与面板同一条上沿", m["rail"][1], s[1])
         want("轨与面板同一条下沿", m["rail"][3], s[3])
-        want("浮出时轨本体隐去（不让图标透过玻璃）", m["railOp"], 0)
+        want("轨常驻可见（v6 不再隐去）", m["railOp"], 1)
+        want("轨宽仍是 --panel-rail", m["rail"][2], rail)
         want("浮出态提示线 = --cue-open", m["cueSessOp"], tk["cue-open"])
         want("线芯贴面板外缘", cs[0], s[0] + s[2])
         want("提示线整块在面板之外", cs[0] >= s[0] + s[2] - EPS, True)
         want("提示线与面板同高", cs[3], s[3])
 
     if state == "pinned":
-        want("pin 后左列归 0", m["cols"][0], 0)
-        want("pin 后图标轨隐藏", m["railDisplay"], "none")
+        want("pin 后左列 = --panel-w-sess（栏即面板）", m["cols"][0], ws)
+        want("pin 后图标轨仍可见", m["railDisplay"], "flex")
         want("pin 面板从 0 起", s[0], 0)
         want("pin 面板宽 = --panel-w-sess", s[2], ws)
         want("pin 后舞台让位", m["stage"][0], ws)

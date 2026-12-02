@@ -336,12 +336,13 @@ html[data-skin][data-term="nord"]{
    否则 docs/design/panels-v3/audit.py 的对表口径会和实现悄悄分叉。
    组件只引 --panel-*，不按 skin 写裸值。 */
 html{
-  --panel-rail:56px;        /* 折叠态一列图标的宽度 */
-  --panel-rail-tile:38px;   /* 图标命中块 */
-  --panel-icon:18px;
-  --panel-w-sess:264px;     /* 会话面板宽 */
-  --panel-w-files:340px;    /* 文件面板宽 */
-  --panel-radius:var(--r-12);
+  /* 折叠轨 48 四套统一、面板宽度按 docs/design/panels-v4/SPEC-v6.md §3.1（P-03 / P-06） */
+  --panel-rail:48px;        /* 折叠态一列图标的宽度 */
+  --panel-rail-tile:36px;   /* 图标命中块 */
+  --panel-icon:16px;
+  --panel-w-sess:240px;     /* 会话面板宽（SPEC-v6.1 §3.1；三档 = 本值 ±64） */
+  --panel-w-files:300px;    /* 文件面板宽（SPEC-v6.1 §3.1） */
+  --panel-radius:10px;      /* SPEC-v6.1 P-01：HIG 卡面 10 / 控件 6 */
   --panel-pin:28px;         /* pin 命中区 */
   --panel-gutter:12px;      /* 终端卡片外边距 / 组件间距 */
   --panel-pad:12px;
@@ -372,6 +373,7 @@ html{
 /* HIG 就是默认那套，上面已经写好；这两条只覆盖差异项 */
 html[data-skin="fluent"]{
   --panel-rail:48px; --panel-rail-tile:36px; --panel-icon:16px;
+  --panel-w-sess:280px; --panel-w-files:320px;
   --panel-radius:8px; --panel-gutter:8px;
   --panel-open:150ms; --panel-close:120ms;
   --panel-ease:cubic-bezier(0,0,0,1);
@@ -382,10 +384,24 @@ html[data-skin="m3"]{
   --r-4:4px; --r-6:8px; --r-8:12px; --r-12:16px;
   --ctl:32px; --ctl-2:36px; --ctl-3:40px;
   --ui:"HarmonyOS Sans SC","Roboto","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
-  --panel-rail:80px; --panel-rail-tile:56px; --panel-icon:24px;
-  --panel-radius:16px; --panel-pin:32px; --panel-pad:16px;
+  --panel-rail:48px; --panel-rail-tile:32px; --panel-icon:20px;
+  --panel-w-sess:280px; --panel-w-files:340px;
+  --panel-radius:12px; --panel-pin:32px; --panel-pad:16px;
   --panel-open:250ms; --panel-close:200ms;
   --panel-ease:cubic-bezier(.2,0,0,1);
+}
+
+/* Ant Design 5：卡面 8 / 控件 6、controlHeight 32、行高 40；会话栏 216、文件栏 320（SPEC-v6.1 §3.1） */
+html[data-skin="ant"]{
+  --r-1:4px; --r-2:8px; --r-3:8px;
+  --r-4:6px; --r-5:6px; --r-6:6px; --r-7:6px; --r-8:8px; --r-12:8px;
+  --ctl:32px; --ctl-2:32px; --ctl-3:36px;
+  --ui:-apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif;
+  --panel-rail:48px; --panel-rail-tile:32px; --panel-icon:16px;
+  --panel-w-sess:216px; --panel-w-files:320px;
+  --panel-radius:8px; --panel-pin:28px; --panel-pad:16px; --panel-gutter:8px;
+  --panel-open:200ms; --panel-close:160ms;
+  --panel-ease:cubic-bezier(.4,0,.2,1);
 }
 
 /* ---------- 面板 v3.1：质感层（表面阶梯 / 指示器 / 字阶） ----------
@@ -446,6 +462,18 @@ html[data-skin="m3"]{
   --panel-selected:color-mix(in srgb,var(--accent) 22%,transparent);
   --panel-label-show:1;
 }
+html[data-skin="ant"]{
+  --panel-row:40px;
+  --panel-tile-h:40px;
+  --panel-pill-w:44px;
+  --panel-pill-h:32px;
+  --panel-pill-radius:6px;
+  --panel-tile-gap:2px;
+  --panel-label-show:1;
+  --panel-fab:40px;
+  --panel-fab-radius:6px;
+  --panel-selected:color-mix(in srgb,var(--accent) 14%,transparent);
+}
 html[data-skin="m3"][data-theme="dark"]{
   --bg:#0e1312; --rail:#141a19; --surface:#191f1e;
   --surface-2:#1f2524; --surface-3:#262c2b;
@@ -469,29 +497,60 @@ html[data-skin="m3"][data-theme="light"]{
   --shadow-2:0 6px 14px rgba(0,0,0,.10);
   --shadow-3:0 12px 24px rgba(0,0,0,.14);
 }
+/* Ant Design 5 的中性色：深色 #141414 底 / #1f1f1f 容器 / #262626 浮层；
+   浅色 #f5f5f5 底 / #ffffff 容器 / #d9d9d9 描边。主色仍由 data-accent 决定。 */
+html[data-skin="ant"][data-theme="dark"]{
+  --bg:#141414; --rail:#1f1f1f; --surface:#1f1f1f;
+  --surface-2:#262626; --surface-3:#2e2e2e;
+  --line:#303030; --line-soft:rgba(255,255,255,.07); --line-strong:#424242;
+  --text:#e6e6e6; --text-2:#a6a6a6; --text-3:#737373;
+  --term-bg:#141414; --term-fg:#e6e6e6; --term-selection:#1f3b5c;
+  --mark-body:#1f1f1f; --mark-line:#464646; --mark-accent:#1677ff;
+  --overlay:rgba(0,0,0,.55);
+  --shadow-1:0 2px 4px rgba(0,0,0,.28);
+  --shadow-2:0 6px 16px rgba(0,0,0,.34);
+  --shadow-3:0 12px 32px rgba(0,0,0,.42);
+}
+html[data-skin="ant"][data-theme="light"]{
+  --bg:#f5f5f5; --rail:#fafafa; --surface:#ffffff;
+  --surface-2:#fafafa; --surface-3:#f0f0f0;
+  --line:#d9d9d9; --line-soft:rgba(0,0,0,.06); --line-strong:#bfbfbf;
+  --text:#1f1f1f; --text-2:#595959; --text-3:#8c8c8c;
+  --term-bg:#ffffff; --term-fg:#1f1f1f; --term-selection:#bae0ff;
+  --mark-body:#eaf3ff; --mark-line:#a3c9f7; --mark-accent:#1677ff;
+  --overlay:rgba(0,0,0,.30);
+  --shadow-1:0 1px 2px rgba(0,0,0,.06);
+  --shadow-2:0 6px 16px rgba(0,0,0,.08);
+  --shadow-3:0 12px 32px rgba(0,0,0,.12);
+}
 
 /* ---------- 面板 v5：Edge Peek 的外发光提示线 ----------
    线芯贴面板外缘，光晕只往内容侧溢，整块落在面板之外（面板本身不被覆盖）。
    alpha 由中心向两端归零；常态为 0，只有取到焦点才亮。 */
+/* 线芯/光晕按皮肤分档（SPEC-v6.1 §3.1 P-09）：HIG 3+7 / Fluent 2+6 / M3 4+8 / Ant 2+6。
+   光晕里的色标写成 glow 的比例，换档后衰减形状不变。 */
+html[data-skin="fluent"]{ --cue-w:2px; --cue-glow:6px; }
+html[data-skin="m3"]{ --cue-w:4px; --cue-glow:8px; }
+html[data-skin="ant"]{ --cue-w:2px; --cue-glow:6px; }
 html{
-  /* 光晕 7px：3+7=10px，正好停在终端卡片边线（离轨 12px）之外 */
   --cue-w:3px; --cue-glow:7px; --cue-box:calc(var(--cue-w) + var(--cue-glow));
   --cue-halo-r:linear-gradient(90deg,
     var(--accent) 0, var(--accent) var(--cue-w),
-    color-mix(in srgb,var(--accent) 42%,transparent) calc(var(--cue-w) + 1px),
-    color-mix(in srgb,var(--accent) 19%,transparent) calc(var(--cue-w) + 3px),
-    color-mix(in srgb,var(--accent) 7%,transparent) calc(var(--cue-w) + 6px),
+    color-mix(in srgb,var(--accent) 42%,transparent) calc(var(--cue-w) + var(--cue-glow) * .15),
+    color-mix(in srgb,var(--accent) 19%,transparent) calc(var(--cue-w) + var(--cue-glow) * .43),
+    color-mix(in srgb,var(--accent) 7%,transparent) calc(var(--cue-w) + var(--cue-glow) * .86),
     transparent 100%);
   --cue-halo-l:linear-gradient(270deg,
     var(--accent) 0, var(--accent) var(--cue-w),
-    color-mix(in srgb,var(--accent) 42%,transparent) calc(var(--cue-w) + 1px),
-    color-mix(in srgb,var(--accent) 19%,transparent) calc(var(--cue-w) + 3px),
-    color-mix(in srgb,var(--accent) 7%,transparent) calc(var(--cue-w) + 6px),
+    color-mix(in srgb,var(--accent) 42%,transparent) calc(var(--cue-w) + var(--cue-glow) * .15),
+    color-mix(in srgb,var(--accent) 19%,transparent) calc(var(--cue-w) + var(--cue-glow) * .43),
+    color-mix(in srgb,var(--accent) 7%,transparent) calc(var(--cue-w) + var(--cue-glow) * .86),
     transparent 100%);
   --cue-mask:linear-gradient(180deg,transparent 0,#000 38%,#000 62%,transparent 100%);
   --cue-idle:0; --cue-armed:.95; --cue-open:.8;
   --cue-fade:150ms; --cue-fade-out:120ms;
-  --panel-zone-files:12px;
+  /* 右栏热区 = 提示线整块 + 8（SPEC-v6.1 P-07），不再固定 12px */
+  --panel-zone-files:calc(var(--cue-box) + 8px);
 }
 
 /* ========== 间距语义层（DPP-1.1 §7：共用层只放结构，数值只在这里给） ==========

@@ -13,7 +13,7 @@
     document.documentElement.dataset.theme = t === "light" ? "light"
       : t === "system" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : "dark";
     const sk = localStorage.getItem("portio.skin");
-    document.documentElement.dataset.skin = sk === "fluent" ? "fluent" : "hig";
+    document.documentElement.dataset.skin = ["hig", "fluent", "m3", "ant"].includes(sk) ? sk : "hig";
   } catch (e) {}
 </script>
 <link rel="stylesheet" href="tokens.css">
@@ -1756,7 +1756,58 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   .split[data-files-pinned="true"] #cue-files{opacity:0}
   /* 右栏热区收到 12px，原来那条 2px 硬线退场，改由提示线表达 */
   .hz-files{width:var(--panel-zone-files)}
-  .hz::after{display:none}</style>
+  .hz::after{display:none}
+  /* ================= 面板 v6：单元素变宽（SPEC-v6.1） =================
+     折叠态 = 这条栏本身窄到 --panel-rail（48），展开 = 同一个 .sidebar 变宽到 --sess-w。
+     不再有独立的 #rail 兄弟节点，也不再"折叠 0 占位 + 浮层"两套模型。
+     栏内分两列：始终可见的图标轨 + 只在展开时露出的内容层 .sess-main。 */
+  body .main{grid-template-columns:var(--sidebar) 0 minmax(0,1fr)}
+  body .main.collapsed{grid-template-columns:var(--panel-rail) 0 minmax(0,1fr)}
+  body .main > .sidebar{
+    grid-column:1;grid-row:1;
+    position:relative;left:auto;top:auto;bottom:auto;
+    display:flex;flex-direction:row;align-items:stretch;
+    width:var(--sidebar);min-width:0;
+    padding:0;border:0;border-right:1px solid var(--line);border-radius:0;
+    background:var(--rail);box-shadow:none;
+    transform:none;opacity:1;pointer-events:auto;overflow:hidden;z-index:6;
+    transition:width var(--panel-close) var(--panel-ease),opacity var(--panel-close) var(--panel-ease);
+  }
+  body .main.collapsed > .sidebar{display:flex;width:var(--panel-rail)}
+  /* 右栏热区要真的贴窗口右缘：.split 右边还留着 --panel-gutter 的卡片外边距，
+     只写 right:0 会在最右缘留一条 8–12px 的死带，鼠标顶到边上反而不展开 */
+  body .split > .hz-files{
+    right:calc(0px - var(--hz-overhang,0px));
+    width:calc(var(--panel-zone-files) + var(--hz-overhang,0px));
+  }
+  /* v6：面板从 .main 顶边起、铺满到底，提示线也跟着铺满（--panel-top 只属于 v5 浮层） */
+  body #cue-sess{top:0}
+  body .main > .sidebar > .rail{margin-top:0}
+  body .main > .sidebar > .rail{
+    grid-column:auto;grid-row:auto;flex:0 0 var(--panel-rail);width:var(--panel-rail);
+    border-right:1px solid var(--line);background:transparent;
+  }
+  body .main.collapsed > .sidebar > .rail{border-right:0}
+  .sess-main{
+    flex:1 1 auto;min-width:0;display:flex;flex-direction:column;
+    padding:var(--inset-panel) var(--inset-panel) var(--gsp-8);
+    overflow-y:auto;overflow-x:hidden;
+    opacity:1;transition:opacity var(--panel-close) var(--panel-ease);
+  }
+  body .main.collapsed > .sidebar > .sess-main{opacity:0;pointer-events:none}
+  /* 右栏：同一块 0 ↔ 面板宽；折叠态不占槽、不画左边线，只剩窗口右缘那条热区 */
+  body .split{transition:grid-template-columns var(--panel-close) var(--panel-ease)}
+  body .split > .pane.files{overflow:hidden;border-left:1px solid var(--line);border-radius:0;box-shadow:none}
+  body .split > .pane.files{min-width:0}
+  body .split[data-files-open="false"][data-files-pinned="false"] > .pane.files{border:0;min-width:0}
+  body .split.files-folded > .pane.files{border-left:0;box-shadow:none}
+  /* v5 的“浮出时把栏体左移一个轨宽、把轨藏掉”在 v6 里作废：同一块变宽，不位移、不藏轨 */
+  body .main[data-sess-open="true"]:not([data-sess-pinned="true"]) > .sidebar{left:auto;z-index:6}
+  body .main[data-sess-open="true"]:not([data-sess-pinned="true"]) > .sidebar > .rail{opacity:1;pointer-events:auto}
+  /* 展开态不再画阴影与圆角：它就是一块列，不是浮起来的卡片 */
+  body .main[data-sess-open="true"] > .sidebar,
+  body .main[data-sess-pinned="true"] > .sidebar{box-shadow:none;border-radius:0;transform:none;opacity:1}
+</style>
 </head>
 <body>
   <header class="titlebar" data-tauri-drag-region>
@@ -1805,52 +1856,55 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   <div class="main" id="main" data-sess-open="false" data-sess-pinned="false" data-sess-armed="false">
     <span class="edge-cue" id="cue-sess" aria-hidden="true"></span>
     <!-- 折叠态：一列图标。新建连接固定在第一个（不进标题栏），下面按会话出图标 -->
-    <nav class="rail" id="rail" aria-label="会话">
-      <button class="rail-new" id="btn-new-rail-icon" type="button" title="新建连接（Ctrl+T）" aria-label="新建连接">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-      </button>
-      <div class="rail-sep2" aria-hidden="true"></div>
-      <div class="rail-tiles" id="rail-tiles"></div>
-    </nav>
-    <aside class="sidebar" aria-label="会话栏">
-      <div class="rail-head">
-        <h2>会话 <span class="count" id="session-count">0</span></h2>
-        <button class="pin-btn" id="btn-sess-pin" type="button" aria-pressed="false"
-                aria-label="固定展开会话面板" title="固定展开（Ctrl+Shift+S）">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.2V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.8a2 2 0 0 0-1.1-1.8l-1.8-.9A2 2 0 0 1 15 10.8V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
+    <!-- 面板 v6：折叠态就是这条轨本身，展开是同一个 .sidebar 变宽（不再有独立 #rail 兄弟节点） -->
+    <aside class="sidebar" id="sidebar" aria-label="会话栏">
+      <nav class="rail" id="rail" aria-label="会话">
+        <button class="rail-new" id="btn-new-rail-icon" type="button" title="新建连接（Ctrl+T）" aria-label="新建连接">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         </button>
-      </div>
-      <button class="btn primary rail-new-main rail-actions-hidden" id="btn-new-rail" type="button" title="新建连接（Ctrl+T）">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="lbl">新建连接</span>
-      </button>
-      <div class="sess-actions rail-actions-hidden" id="sess-actions">
-        <button class="btn primary new-session" id="btn-new">新建连接</button>
-        <div class="sess-import" id="sess-import">
-          <button class="trigger" id="btn-import" aria-haspopup="menu" aria-expanded="false"
-                  title="从 SSH 配置或其它客户端导入会话">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6v10.8M8.4 10.8l3.6 3.6 3.6-3.6M4.4 16.2v2.4h15.2v-2.4"/></svg>
-            <span>导入会话</span>
-            <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.2l6 6 6-6"/></svg>
+        <div class="rail-sep2" aria-hidden="true"></div>
+        <div class="rail-tiles" id="rail-tiles"></div>
+      </nav>
+      <div class="sess-main">
+        <div class="rail-head">
+          <h2>会话 <span class="count" id="session-count">0</span></h2>
+          <button class="pin-btn" id="btn-sess-pin" type="button" aria-pressed="false"
+                  aria-label="固定展开会话面板" title="固定展开（Ctrl+Shift+S）">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.2V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.8a2 2 0 0 0-1.1-1.8l-1.8-.9A2 2 0 0 1 15 10.8V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
           </button>
-          <div class="menu" id="import-menu" role="menu" hidden>
-            <button class="item" role="menuitem" id="btn-import-ssh"><span class="lbl">从 SSH 配置</span><span class="path">~/.ssh/config</span></button>
-            <button class="item" role="menuitem" id="btn-import-xshell"><span class="lbl">从 Xshell</span><span class="path">Sessions</span></button>
-            <button class="item" role="menuitem" id="btn-import-winscp"><span class="lbl">从 WinSCP</span><span class="path">WinSCP.ini</span></button>
+        </div>
+        <button class="btn primary rail-new-main rail-actions-hidden" id="btn-new-rail" type="button" title="新建连接（Ctrl+T）">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="lbl">新建连接</span>
+        </button>
+        <div class="sess-actions rail-actions-hidden" id="sess-actions">
+          <button class="btn primary new-session" id="btn-new">新建连接</button>
+          <div class="sess-import" id="sess-import">
+            <button class="trigger" id="btn-import" aria-haspopup="menu" aria-expanded="false"
+                    title="从 SSH 配置或其它客户端导入会话">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6v10.8M8.4 10.8l3.6 3.6 3.6-3.6M4.4 16.2v2.4h15.2v-2.4"/></svg>
+              <span>导入会话</span>
+              <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.2l6 6 6-6"/></svg>
+            </button>
+            <div class="menu" id="import-menu" role="menu" hidden>
+              <button class="item" role="menuitem" id="btn-import-ssh"><span class="lbl">从 SSH 配置</span><span class="path">~/.ssh/config</span></button>
+              <button class="item" role="menuitem" id="btn-import-xshell"><span class="lbl">从 Xshell</span><span class="path">Sessions</span></button>
+              <button class="item" role="menuitem" id="btn-import-winscp"><span class="lbl">从 WinSCP</span><span class="path">WinSCP.ini</span></button>
+            </div>
           </div>
         </div>
+        <div class="sess-quick rail-actions-hidden">
+          <input id="quick-input" spellcheck="false" autocomplete="off"
+                 placeholder="user@host:port  回车直连" aria-label="快速连接">
+          <button id="btn-quick" title="按这个地址打开连接面板" aria-label="打开连接面板"><svg viewBox="0 0 16 16"><path d="M13 4v4.5A2.5 2.5 0 0 1 10.5 11H5M7 8.5 4 11.5 7 14.5"/></svg></button>
+        </div>
+        <input class="sess-search rail-actions-hidden" id="sess-search" type="search" spellcheck="false"
+               placeholder="搜主机 / 用户 / 备注" aria-label="搜索会话">
+        <div class="empty">还没有会话</div>
+        <div class="rail-sep"></div>
       </div>
-      <div class="sess-quick rail-actions-hidden">
-        <input id="quick-input" spellcheck="false" autocomplete="off"
-               placeholder="user@host:port  回车直连" aria-label="快速连接">
-        <button id="btn-quick" title="按这个地址打开连接面板" aria-label="打开连接面板"><svg viewBox="0 0 16 16"><path d="M13 4v4.5A2.5 2.5 0 0 1 10.5 11H5M7 8.5 4 11.5 7 14.5"/></svg></button>
-      </div>
-      <input class="sess-search rail-actions-hidden" id="sess-search" type="search" spellcheck="false"
-             placeholder="搜主机 / 用户 / 备注" aria-label="搜索会话">
-      <div class="empty">还没有会话</div>
-      <div class="rail-sep"></div>
     </aside>
     <!-- 左栏没有单独的贴边热区：整条图标轨本身就是触发区（见 app.js 的 wireNavPeek） -->
-    <div class="gutter-v" id="gutter-v" title="拖动调整会话栏宽度"><svg class="rail-arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 4l4 4-4 4"/></svg></div>
+    <div class="gutter-v" id="gutter-v" title="拖动调整会话栏宽度"></div>
 
     <section class="stage">
       <div class="stage-bar">
@@ -1912,7 +1966,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
           </div>
         </article>
         <span class="edge-cue" id="cue-files" aria-hidden="true"></span>
-    <div class="gutter-v" id="gutter-split" title="拖动调整终端与文件面板比例"><svg class="rail-arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 4l-4 4 4 4"/></svg></div>
+    <div class="gutter-v" id="gutter-split" title="拖动调整终端与文件面板比例"></div>
         <div class="hz hz-files" id="hz-files" aria-hidden="true"></div>
         <article class="pane files">
           <div class="pane-head"><span class="label"><b>文件</b> · 远端与本机 <span id="files-mode">未连接</span></span><span class="path" id="files-path">—</span>
@@ -2338,8 +2392,9 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
             <button data-v="hig">HIG</button>
             <button data-v="fluent">Fluent 2</button>
             <button data-v="m3">Material 3</button>
+            <button data-v="ant">Ant Design</button>
           </div>
-          <p class="hint">三套外观各带深浅两档，跟下面的「主题」互不影响：外观定几何与字体，主题定亮暗。</p>
+          <p class="hint">四套外观各带深浅两档，跟下面的「主题」互不影响：外观定几何与字体，主题定亮暗。</p>
         </div>
         <div class="field">
           <label>主题 <b id="theme-note">深色</b></label>
@@ -2450,9 +2505,9 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
         <div class="field">
           <label>默认会话栏宽度</label>
           <div class="seg" id="seg-defw">
-            <button data-v="200">窄</button>
-            <button data-v="264">标准</button>
-            <button data-v="328">宽</button>
+            <button data-v="narrow">窄</button>
+            <button data-v="std">标准</button>
+            <button data-v="wide">宽</button>
           </div>
         </div>
         <div class="set-group">文件列表</div>
