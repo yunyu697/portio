@@ -1684,6 +1684,50 @@
       "bytes": 86227448,
       "sha256": "091859aa20c06e709b4c0649e196e8959765cf218653505126e79af2247b6c85",
       "delivered": "2026-12-01"
+    },
+    {
+      "version": "1.2.4-RC7",
+      "platform": "windows-x64",
+      "source": "ci",
+      "tag": "v1.2.4-RC7",
+      "asset": "Portio_1.2.4-RC7_x64-setup.exe",
+      "file": "../Portio_1.2.4-RC7_x64-setup.exe",
+      "bytes": 8537945,
+      "sha256": "2749955dd2e49d6c7a5fd31b692a4261156855511dd5aec3111e0764af7cbf59",
+      "delivered": "2026-12-03"
+    },
+    {
+      "version": "1.2.4-RC7",
+      "platform": "macos-universal",
+      "source": "ci",
+      "tag": "v1.2.4-RC7",
+      "asset": "Portio_1.2.4-RC7_universal.dmg",
+      "file": "../Portio_1.2.4-RC7_universal.dmg",
+      "bytes": 21029774,
+      "sha256": "77f71eb55c6ab05fc91780d5ab46863e96b544209d467fd2fddc0bd1f9f80b9c",
+      "delivered": "2026-12-03"
+    },
+    {
+      "version": "1.2.4-RC7",
+      "platform": "linux-deb",
+      "source": "ci",
+      "tag": "v1.2.4-RC7",
+      "asset": "Portio_1.2.4-RC7_amd64.deb",
+      "file": "../Portio_1.2.4-RC7_amd64.deb",
+      "bytes": 12352254,
+      "sha256": "d100edafcddfa4dbc6266c128582a59bb5e9c78aa92c58c2860ebe864449baf4",
+      "delivered": "2026-12-03"
+    },
+    {
+      "version": "1.2.4-RC7",
+      "platform": "linux-appimage",
+      "source": "ci",
+      "tag": "v1.2.4-RC7",
+      "asset": "Portio_1.2.4-RC7_amd64.AppImage",
+      "file": "../Portio_1.2.4-RC7_amd64.AppImage",
+      "bytes": 90130936,
+      "sha256": "7962cac741681683e43ee2d06b4f9260a808c4808b4aa38b9095b62869d93f1b",
+      "delivered": "2026-12-03"
     }
   ]
 }
