@@ -5129,12 +5129,17 @@ function renderSessions() {
       const head = document.createElement("div");
       head.className = folded ? "sess-group folded" : "sess-group";
       head.dataset.group = g.tag ?? g.label;
-      head.append(caret(), document.createTextNode(g.label));
+      // 组名单行排、超出部分省略号：分组名可能很长（"华东生产环境 Kubernetes 主集群"），
+      // 让它换行会把组头撑成三行、caret 掉到第二行，下面的会话跟着错位。
+      const glabel = document.createElement("span");
+      glabel.className = "glabel";
+      glabel.textContent = g.label;
+      head.append(caret(), glabel);
       const count = document.createElement("span");
       count.className = "gcount";
       count.textContent = String(g.items.length);
       head.append(count);
-      head.title = folded ? "展开这组" : "收起这组";
+      head.title = `${g.label} · ${folded ? "展开这组" : "收起这组"}`;
       head.addEventListener("click", () => toggleFold(g.label));
       // 会话行拖到组头上就换组；拖回「未分组」或虚拟的最近/更早组等于清标签
       head.addEventListener("dragover", (ev) => {
@@ -5199,6 +5204,34 @@ function renderSessions() {
       sessDragClickLock = false;
     });
     row.title = `${sessionKey(s)} · 双击连上，单击编辑`;
+    // 键盘要能走通：行本身进 Tab 序列，↑↓ 在行间移动，Enter 打开（等同单击），Delete 移出列表。
+    // 之前所有行都是 tabIndex=-1，鼠标之外的路径一条都走不到。
+    row.tabIndex = 0;
+    row.setAttribute("role", "button");
+    row.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        openConnect(s);
+        return;
+      }
+      if (ev.key === "Delete") {
+        ev.preventDefault();
+        const idx = [...document.querySelectorAll(".sess-row")].indexOf(row);
+        removeSession(sessionKey(s));
+        requestAnimationFrame(() => {
+          const rows = [...document.querySelectorAll(".sess-row")];
+          const next = rows[idx] || rows[idx - 1] || document.getElementById("sess-search");
+          if (next) next.focus();
+        });
+        return;
+      }
+      if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+        ev.preventDefault();
+        const rows = [...document.querySelectorAll(".sess-row")];
+        const next = rows[rows.indexOf(row) + (ev.key === "ArrowDown" ? 1 : -1)];
+        if (next) next.focus();
+      }
+    });
     row.dataset.short = (s.name || `${s.user}@${s.host}`).trim().slice(0, 1).toUpperCase();
     const dot = document.createElement("span");
     dot.className = "dot";
@@ -5269,14 +5302,18 @@ function renderSessions() {
   renderRailTiles(list);
 }
 
-// rail 图标栏：折叠态只剩这一列，点一下就是把这条会话填进连接框
-// 用首字母当字形（同老 rail 的 data-short），不画假的状态点——连没连上只有终端知道。
+// rail 图标栏：折叠态只剩这一列，它就是同一份会话清单的缩略形态。
+// 规则：一条会话一个方块，字形取备注名/主机名首字——全用同一个服务器图标等于全都认不出，
+// 缩略形态就失去意义；连没连上不画假状态点，那是终端才知道的事。
 function renderRailTiles(list) {
   const box = document.getElementById("rail-tiles");
   if (!box) return;
   box.textContent = "";
-  const items = (list || []).slice(0, 24);
-  for (const s of items) {
+  const all = list || [];
+  // 缩略格的字形在整列里得互不相同：两条「线上 Web」「线上 Web 备」取前两字会撞，
+  // 撞了就换这一格名的尾字，同一个字撞两次才认命用重复字形。
+  const taken = new Set();
+  for (const s of all) {
     const key = sessionKey(s);
     const label = s.name || `${s.user}@${s.host}`;
     const btn = document.createElement("button");
@@ -5285,10 +5322,15 @@ function renderRailTiles(list) {
     btn.dataset.key = key;
     btn.title = `${label} · ${key}`;
     btn.setAttribute("aria-label", label);
-    // 图标而不是首字母：折叠后这一列是"图标栏"，两三个字母在窄轨里读不出是哪台机
-    btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">'
-      + '<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/>'
-      + '<path d="M7 7.5h.01M7 16.5h.01"/></svg>';
+    const glyph = document.createElement("span");
+    glyph.className = "tile-glyph";
+    const raw = (s.name || s.host || "?").trim();
+    let g = raw.slice(0, 2).toUpperCase();
+    if (taken.has(g)) g = (raw.slice(-1) || g).toUpperCase();
+    if (taken.has(g)) g = raw.slice(0, 2).toUpperCase();
+    taken.add(g);
+    glyph.textContent = g;
+    btn.append(glyph);
     // M3 轨是「图标 + 一行标签」，光一个方块读不出是哪台机；80px 的轨放得下主机名，放不下 user@host
     const cap = document.createElement("span");
     cap.className = "rail-tile-label";
@@ -5304,7 +5346,46 @@ function renderRailTiles(list) {
     });
     box.append(btn);
   }
+  // 轨是 overflow:hidden，塞不下的会话必须在轨道里说出来：
+  // 「还剩 N 条」比静默截断诚实，点它就是把整条栏展开看全。
+  const rail = document.getElementById("rail");
+  if (!rail) return;
+  const limit = rail.getBoundingClientRect().bottom - 6;
+  const kids = [...box.children];
+  let firstCut = kids.length;
+  for (let i = 0; i < kids.length; i++) {
+    if (kids[i].getBoundingClientRect().bottom > limit) {
+      firstCut = i;
+      break;
+    }
+  }
+  if (firstCut < kids.length) {
+    for (let i = firstCut; i < kids.length; i++) kids[i].remove();
+    let hidden = kids.length - firstCut;
+    // 再让出一格给「+N」，否则计数本身也会被裁掉
+    if (box.lastElementChild) {
+      box.lastElementChild.remove();
+      hidden += 1;
+    }
+    const more = document.createElement("button");
+    more.type = "button";
+    more.className = "rail-more";
+    more.textContent = `+${hidden}`;
+    more.title = `还有 ${hidden} 条会话，展开面板查看`;
+    more.setAttribute("aria-label", `还有 ${hidden} 条会话，展开面板查看`);
+    more.addEventListener("click", () => applyFold(false));
+    box.append(more);
+  }
 }
+// 窗口变高变矮，能塞几条就变了——重算一次，别让计数停在旧值上
+let railFitTimer = 0;
+window.addEventListener("resize", () => {
+  clearTimeout(railFitTimer);
+  railFitTimer = setTimeout(() => {
+    const main = document.querySelector(".main");
+    if (main && main.classList.contains("collapsed")) renderSessions();
+  }, 180);
+});
 
 // 会话搜索：边打边筛，Esc 清空
 document.getElementById("sess-search").addEventListener("input", renderSessions);
@@ -5866,7 +5947,17 @@ if (location.hash.startsWith("#panels-demo")) {
         rSide: r4(sidebarPane), rFiles: r4(filesPane), rTerm: r4(document.querySelector(".pane.term")),
         // 头部那颗 + ：折叠是方块、展开是整行，两态同一元素（v6.3）
         newBtn: R(document.getElementById("btn-new-rail-icon")),
+        // 图标本体也要量：折叠态只有 40 宽，文字占位会把 svg 挤成 0（v6.3 回归过一次）
+        newBtnIcon: R(document.querySelector("#btn-new-rail-icon svg")),
         head: R(document.querySelector(".sess-main .rail-head")),
+        // 标题文字线：图标列收窄后应与 + 同一条内距线（v6.4）
+        headText: R(document.querySelector(".sess-main .rail-head h2")),
+        row0: R(document.querySelector(".sess-row")),
+        rowTab: (() => {
+          const el = document.querySelector(".sess-row");
+          return el ? el.tabIndex : -999;
+        })(),
+        moreBtn: R(document.querySelector("#rail-tiles .rail-more")),
         newBtnLblOp: (() => {
           const l = document.querySelector("#btn-new-rail-icon .lbl");
           return l ? +(+getComputedStyle(l).opacity).toFixed(2) : -1;

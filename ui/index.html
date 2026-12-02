@@ -1155,6 +1155,11 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   .sess-row .name{min-width:0;font-size:var(--fs-12);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .sess-row .meta{flex:none;font-size:var(--gfs-10);color:var(--text-3);font-family:var(--mono)}
   .sess-row .del{margin-left:0;color:var(--text-3);opacity:0}
+  .sess-row:focus-visible{outline:none;background:var(--surface-2);
+    box-shadow:0 0 0 2px var(--accent-ring),inset 0 0 0 1px var(--accent-line)}
+  /* 组名单行截断：长分组名换行会把组头撑成三行、caret 掉到第二行 */
+  .sess-group{min-width:0}
+  .sess-group .glabel{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .rail-sep{margin-top:auto;border-top:1px solid var(--line);padding-top:4px}
   .rail-foot{padding:var(--gsp-8) var(--gsp-6) 0;border-top:1px solid var(--line);font-size:var(--gfs-10);
     line-height:1.6;color:var(--text-3)}
@@ -1477,6 +1482,18 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
         background:transparent;transition:background var(--panel-close) var(--panel-ease)}
   .rail-tile svg{grid-area:1/1/2/2;align-self:center;justify-self:center;position:relative;z-index:1;
         width:var(--panel-icon);height:var(--panel-icon)}
+  /* 缩略形态用首字当字形：同一个服务器图标重复十几次，等于十几条会话全都认不出 */
+  .rail-tile .tile-glyph{grid-area:1/1/2/2;align-self:center;justify-self:center;position:relative;z-index:1;
+        font-size:var(--gfs-11-5);font-weight:600;line-height:1;letter-spacing:0;color:inherit}
+  /* 48 宽的轨放不下主机名：M3 那行 label 必须自己截断，否则会横着压到终端上 */
+  .rail-tile{grid-template-columns:minmax(0,1fr)}
+  .rail-tile-label{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* 轨道塞不下的会话：在轨道底部说「+N」，点它就是展开整条栏 */
+  .rail-more{flex:none;display:grid;place-items:center;width:var(--fab-rail);height:var(--panel-rail-tile);
+        margin:0 auto;padding:0;border:0;border-radius:var(--panel-pill-radius);background:transparent;
+        color:var(--text-3);font-family:var(--mono);font-size:var(--gfs-10);cursor:pointer;
+        transition:color var(--panel-close) var(--panel-ease),background var(--panel-close) var(--panel-ease)}
+  .rail-more:hover{background:var(--panel-hover);color:var(--text-2)}
   .rail-tile-label{
   grid-area:2/1/3/2;
   display:none;
@@ -1795,6 +1812,14 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
     border-right:0;background:transparent;position:relative;
     /* 头部那颗 + 已经挂在 .sidebar 上，这里只把图标列往下让出它的高度 */
     padding-top:calc(var(--panel-pad) + var(--fab-rail) + var(--gsp-8));
+    /* v6.4：图标列是同一份会话的缩略形态，展开时被完整列表取代——
+       不是"导航列常驻"，而是同一条数据的两档密度，所以它跟着宽度一起收到 0。 */
+    transition:flex-basis var(--panel-close) var(--panel-ease),
+               width var(--panel-close) var(--panel-ease),
+               padding-top var(--panel-close) var(--panel-ease);
+  }
+  body .main:not(.collapsed) > .sidebar > .rail{
+    flex-basis:0;width:0;padding-top:0;
   }
   body .main.collapsed > .sidebar > .rail{border-right:0}
   /* v6.3：折叠态那颗大 + 就是面板的第一行。同一个按钮，展开时连续变宽成整行入口，
@@ -1829,8 +1854,10 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   body .sess-actions > .new-session{display:none}
   .sess-main{
     flex:1 1 auto;min-width:0;display:flex;flex-direction:column;
-    /* 顶部让开那颗 + ，标题行紧接在它下面 —— 整条栏读作「一个按钮 + 一份列表」 */
-    padding:calc(var(--panel-pad) + var(--panel-fab) + var(--gsp-8)) var(--inset-panel) var(--gsp-8);
+    /* 顶部让开那颗 + ，标题行紧接在它下面 —— 整条栏读作「一个按钮 + 一份列表」。
+       用 --fab-rail 而不是 --panel-fab：M3 的 FAB 是 56，按钮本体被钳到 40，
+       按 56 让位会在标题和按钮之间多出 16px 的空档。 */
+    padding:calc(var(--panel-pad) + var(--fab-rail) + var(--gsp-8)) var(--panel-pad) var(--gsp-8);
     overflow-y:auto;overflow-x:hidden;opacity:1;
   }
   /* 展开不靠淡入：内容恒定不透明，跟着栏一起被推出来（同一个元素变宽，不是换一屏） */

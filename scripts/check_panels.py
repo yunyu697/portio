@@ -76,6 +76,7 @@ def read_tokens() -> dict[str, dict[str, float]]:
             "panel-gutter": num("--gap", skin),
             "panel-radius": num("--r-card", skin),
             "pad-x": num("--pad-x", skin),
+            "inset-row": num("--inset-row", skin),
         }
         for sel, body in blocks:
             if sel == "html" or sel == f'html[data-skin="{skin}"]':
@@ -175,11 +176,15 @@ def check(state: str, tk: dict[str, float], m: dict, fails: list[str], tag: str 
     if state in ("collapsed",):
         want("折叠态 + 水平居中于图标列", nb[0] + nb[2] / 2, rail / 2)
         want("折叠态 + 不显示文字", m["newBtnLblOp"], 0)
+        # 40 宽的方块里文字仍占位，图标必须锁住宽度，否则被 flex 收成 0（v6.3 回归）
+        want("折叠态 + 图标没被文字挤扁", m["newBtnIcon"][2] >= 12, True)
     if state in ("sess",):
         want("展开态 + 左缘 = --pad-x", nb[0] - s[0], padx)
         want("展开态 + 右缘 = 栏右缘 - --pad-x", s[0] + s[2] - (nb[0] + nb[2]), padx)
         want("展开态 + 显示文字", m["newBtnLblOp"], 1)
         want("会话标题在 + 之下（不再和它抢第一行）", m["head"][1] > nb[1] + nb[3], True)
+        # v6.4：图标列收起后，标题与 + 共用同一条文字线（都在面板内距里）
+        want("标题文字线 = 面板左缘 + pad-x + inset-row", m["headText"][0] - s[0], padx + tk["inset-row"])
 
     # 不常驻：折叠 / pin 两侧都必须灭
     # ==== 面板 v6：折叠 = 这根栏本身窄到 48；展开 = 同一元素变宽（SPEC-v6.1 P-15）====
@@ -207,7 +212,8 @@ def check(state: str, tk: dict[str, float], m: dict, fails: list[str], tag: str 
         want("轨与面板同一条上沿", m["rail"][1], s[1])
         want("轨与面板同一条下沿", m["rail"][3], s[3])
         want("轨常驻可见（v6 不再隐去）", m["railOp"], 1)
-        want("轨宽仍是 --panel-rail", m["rail"][2], rail)
+        want("图标列收窄到 0：缩略被完整列表取代（v6.4）", m["rail"][2], 0)
+        want("图标列不靠隐形退出（opacity 仍 1，纯宽度裁）", m["railOp"], 1)
         want("浮出态提示线 = --cue-open", m["cueSessOp"], tk["cue-open"])
         want("线芯贴面板外缘", cs[0], s[0] + s[2])
         want("提示线整块在面板之外", cs[0] >= s[0] + s[2] - EPS, True)
@@ -215,7 +221,7 @@ def check(state: str, tk: dict[str, float], m: dict, fails: list[str], tag: str 
 
     if state == "pinned":
         want("pin 后左列 = --panel-w-sess（栏即面板）", m["cols"][0], ws)
-        want("pin 后图标轨仍可见", m["railDisplay"], "flex")
+        want("pin 后图标列同样收窄到 0", m["rail"][2], 0)
         want("pin 面板从 0 起", s[0], 0)
         want("pin 面板宽 = --panel-w-sess", s[2], ws)
         want("pin 后舞台让位", m["stage"][0], ws)
