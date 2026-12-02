@@ -1550,6 +1550,8 @@ function readDefWidth() {
 }
 // 手拖过把手才记「这份宽度是我要的」：没拖过的老存档（RC4 之前的 240/264 像素）不该压住皮肤规范值
 window.__sessWManual = localStorage.getItem("portio.sessWManual") === "1";
+// 文件栏同理：手拖过就跟着手拖值走，换皮肤不许把它盖回规范值（否则拖完一换外观又"没调节"）
+window.__filesWManual = localStorage.getItem("portio.filesWManual") === "1";
 function applyDefWidth(mode) {
   const m = DEFW_MODES.includes(String(mode)) ? String(mode) : "std";
   localStorage.setItem(DEFW_KEY, m);
@@ -2313,6 +2315,24 @@ document.getElementById("gutter-v").addEventListener("pointerdown", dragWith("x"
 // 文件面板：折叠 = 0 占位（右侧只留 8px 热区），悬停滑出浮层，pin 之后占列。
 // 老键名沿用：1 = 未固定，升级后用户的偏好不丢。
 const FFOLD_KEY = "portio.filesFolded";
+// 文件栏宽度只认 --files-w（clamp 300–480），列宽是它的投影。
+// 内联 grid-template-columns 是「同步那一刻」的快照：拖动时只改变量不重写内联，
+// 变量变了、列宽还挂着旧值，手感就是"把手拖不动"。所有改宽度的路径都走 applyFilesCols。
+const FILES_W_KEY = "portio.filesW";
+const FILES_W_MANUAL_KEY = "portio.filesWManual";
+function filesColWidth() {
+  const raw = parseFloat(getComputedStyle(mainEl || document.body).getPropertyValue("--files-w"));
+  return Math.round(Math.min(480, Math.max(300, Number.isFinite(raw) ? raw : 340)));
+}
+function applyFilesCols(w) {
+  const width = Number.isFinite(w) ? Math.round(Math.min(480, Math.max(300, w))) : filesColWidth();
+  const shown = splitEl.dataset.filesPinned === "true" || splitEl.dataset.filesOpen === "true";
+  const col = shown ? `${width}px` : "0px";
+  splitEl.style.gridTemplateColumns = splitEl.classList.contains("flip")
+    ? `${col} minmax(0,1fr)`
+    : `minmax(0,1fr) ${col}`;
+  return width;
+}
 let filesFolded = localStorage.getItem(FFOLD_KEY) === "1";
 let filesPeek = false;
 // 有传输在跑时文件面板得露出来：队列就长在这个面板里，面板收着等于进度看不见
@@ -2351,11 +2371,8 @@ function syncFilesFoldUI() {
     if (pane) ["position", "transform", "opacity", "pointer-events", "width", "box-shadow"].forEach((k) => pane.style.removeProperty(k));
   };
   if (pane && isSplit) {
-    const raw = parseFloat(getComputedStyle(document.getElementById("main") || document.body).getPropertyValue("--files-w"));
-    const w = Math.round(Math.min(480, Math.max(300, Number.isFinite(raw) ? raw : 340)));
     // 面板 v6：右栏也是同一块变宽 —— 列宽 0 ↔ 面板宽，不再让面板绝对定位浮起来
-    const shown = pinned || open;
-    splitEl.style.gridTemplateColumns = `minmax(0,1fr) ${shown ? w + "px" : "0px"}`;
+    applyFilesCols(filesColWidth());
     pane.style.position = "relative";
     pane.style.transform = "none";
     pane.style.opacity = "1";
@@ -2395,7 +2412,11 @@ function openFilesPeek() {
 }
 function applyBootFiles() {
   // 面板宽度必须有实数：--files-w 留空会让 clamp()/var() 在那个元素上整体失效
-  if (!root.style.getPropertyValue("--files-w")) {
+  // 手拖过的宽度优先于皮肤规范值——否则每次启动都把用户拖出来的宽度抹回 300
+  const saved = parseFloat(localStorage.getItem(FILES_W_KEY) || "");
+  if (window.__filesWManual && Number.isFinite(saved)) {
+    root.style.setProperty("--files-w", `${Math.round(Math.min(480, Math.max(300, saved)))}px`);
+  } else if (!root.style.getPropertyValue("--files-w")) {
     const fw = (getComputedStyle(root).getPropertyValue("--panel-w-files") || "").trim() || "320px";
     root.style.setProperty("--files-w", fw);
   }
@@ -2502,11 +2523,19 @@ document.getElementById("gutter-split").addEventListener("pointerdown", dragWith
   if (filesFolded) return; // 只有 pin 之后的占位态才允许拖宽
   const box = splitEl.getBoundingClientRect();
   const px = splitEl.classList.contains("flip") ? ev.clientX - box.left : box.right - ev.clientX;
-  const w = Math.min(480, Math.max(300, px));
+  const w = applyFilesCols(px);
   window.__filesWManual = true;
-  root.style.setProperty("--files-w", `${Math.round(w)}px`);
+  window.__filesDragDirty = true;
+  try { localStorage.setItem(FILES_W_MANUAL_KEY, "1"); } catch (e) {}
+  root.style.setProperty("--files-w", `${w}px`);
   requestAnimationFrame(() => fitQuietly());
 }));
+// 松手才落盘：拖动中每帧写 localStorage 没必要，还会和皮肤切换抢同一份记忆
+window.addEventListener("pointerup", () => {
+  if (!window.__filesDragDirty) return;
+  window.__filesDragDirty = false;
+  try { localStorage.setItem(FILES_W_KEY, `${filesColWidth()}px`); } catch (e) {}
+});
 
 document.getElementById("gutter-drawer").addEventListener("pointerdown", dragWith("y", (ev) => {
   const box = stageEl.getBoundingClientRect();
@@ -13253,6 +13282,8 @@ if (location.hash === "#font-test") {
     splitBox.classList.toggle("flip", on);
     if (swapBtn) swapBtn.setAttribute("aria-pressed", String(on));
     if (save) localStorage.setItem(FLIP_KEY, on ? "1" : "0");
+    // 列宽是内联快照：换边后必须按新的列序重写，否则文件面板会落到 1fr 那一列、宽度失控
+    try { syncFilesFoldUI(); } catch (e) {}
     requestAnimationFrame(() => { try { fitQuietly(); } catch (e) {} });
   }
 
