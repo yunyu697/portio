@@ -1148,7 +1148,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   .sess-group{margin:var(--gsp-8) 0 var(--gsp-2);padding:0 var(--gsp-6);height:var(--gh-15);background:transparent;
     font-size:var(--gfs-10);letter-spacing:.6px;text-transform:uppercase;color:var(--text-3)}
   .sess-group:hover{color:var(--text-2);background:transparent}
-  .sess-row{display:grid;grid-template-columns:14px minmax(0,1fr) auto;align-items:center;
+  .sess-row{display:grid;grid-template-columns:14px minmax(0,1fr) auto auto;align-items:center;
     gap:var(--gsp-8);height:var(--gh-30);margin:0;padding:0 var(--gsp-8);border-radius:var(--r-6);color:var(--text-2);cursor:pointer;min-width:0}
   .sess-row:hover{background:var(--surface-2);color:var(--text)}
   .sess-row .dot{width:var(--gw-6);height:var(--gh-6);border-radius:50%;background:var(--text-3);flex:none}
@@ -1810,6 +1810,10 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
     transition:width var(--panel-close) var(--panel-ease),left var(--panel-close) var(--panel-ease),
                gap var(--panel-close) var(--panel-ease),background var(--panel-close) var(--panel-ease);
   }
+  /* 图标不许被文字挤扁：折叠态按钮只有 40 宽，文字（即便 opacity:0）仍占 53px，
+     不加这两行 svg 会被 flex 收成 0 宽 —— 方块里只剩一片绿，什么都没有。 */
+  body .main > .sidebar > .rail-new svg{flex:0 0 auto}
+  body .main > .sidebar > .rail-new .lbl{flex:0 1 auto;min-width:0;overflow:hidden}
   body .main > .sidebar > .rail-new .lbl{
     font-size:inherit;font-weight:600;white-space:nowrap;opacity:0;
     transition:opacity calc(var(--panel-close) * .7) var(--panel-ease);
