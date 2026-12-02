@@ -5838,6 +5838,13 @@ if (location.hash.startsWith("#panels-demo")) {
         return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)];
       };
       const op = (el) => (el ? +getComputedStyle(el).opacity : -1);
+      // 四角圆角：按 TL/TR/BR/BL 顺序，量的是真实计算值，不是令牌文本
+      const r4 = (el) => {
+        if (!el) return [0, 0, 0, 0];
+        const c = getComputedStyle(el);
+        return [c.borderTopLeftRadius, c.borderTopRightRadius, c.borderBottomRightRadius, c.borderBottomLeftRadius]
+          .map((v) => Math.round(parseFloat(v)) || 0);
+      };
       const cueS = document.getElementById("cue-sess");
       const cueF = document.getElementById("cue-files");
       const data = {
@@ -5856,6 +5863,9 @@ if (location.hash.startsWith("#panels-demo")) {
         hzFiles: R(document.querySelector(".hz-files")),
         sideRadius: parseFloat(getComputedStyle(sidebarPane).borderTopLeftRadius) || 0,
         filesRadius: filesPane ? parseFloat(getComputedStyle(filesPane).borderTopLeftRadius) || 0 : 0,
+        rSide: r4(sidebarPane), rFiles: r4(filesPane), rTerm: r4(document.querySelector(".pane.term")),
+        gapTermBottom: Math.round(stageEl.getBoundingClientRect().bottom - document.querySelector(".pane.term").getBoundingClientRect().bottom),
+        gapFilesBottom: filesPane ? Math.round(stageEl.getBoundingClientRect().bottom - filesPane.getBoundingClientRect().bottom) : 0,
         sideZ: getComputedStyle(sidebarPane).zIndex,
         sideTop: getComputedStyle(sidebarPane).top,
       };

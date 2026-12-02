@@ -74,6 +74,7 @@ def read_tokens() -> dict[str, dict[str, float]]:
             "panel-w-files": num("--files-w", skin),
             "cue-box": num("--cue-w", skin) + num("--cue-glow", skin),
             "panel-gutter": num("--gap", skin),
+            "panel-radius": num("--r-card", skin),
         }
         for sel, body in blocks:
             if sel == "html" or sel == f'html[data-skin="{skin}"]':
@@ -142,9 +143,18 @@ def check(state: str, tk: dict[str, float], m: dict, fails: list[str], tag: str 
     term_right = m["term"][0] + m["term"][2]
     files_shown = m["ds"].get("filesPinned") == "true" or m["ds"].get("filesOpen") == "true"
     want("终端左缘 = 左栏右缘 + --gap", m["term"][0] - (s[0] + s[2]), gap)
-    # 两栏都是「同一块列」：peek 与 pin 必须同一种圆角（都是 0），不许一个直角一个圆角
-    want("左栏圆角 = 0（折叠/展开同一块）", m["sideRadius"], 0)
-    want("右栏圆角 = 0（peek 与 pin 同一块）", m["filesRadius"], 0)
+    # 圆角只有一条规则：**有间隙的角才圆，贴死的边一律直角**。
+    # 左栏从窗口左边长出来、上下贴边 → 四角全直角；
+    # 终端与文件栏是内容区的卡片，上方是工具栏、外侧有 --gap → 上两角 = --panel-radius，
+    # 底边贴着状态栏（0 间隙）→ 下两角必须是 0，否则圆角悬空成「一尖一圆」。
+    rad = tk["panel-radius"]
+    want("左栏四角 = 0（贴窗口三边）", m["rSide"], [0, 0, 0, 0])
+    want("终端下部贴死 → 底两角 = 0", [m["rTerm"][2], m["rTerm"][3]], [0, 0])
+    want("终端有间隙 → 上两角 = --panel-radius", [m["rTerm"][0], m["rTerm"][1]], [round(rad), round(rad)])
+    if files_shown:
+        want("右栏顶部有间隙 → 上两角 = --panel-radius", [m["rFiles"][0], m["rFiles"][1]], [round(rad), round(rad)])
+        want("右栏底部贴死 → 底两角 = 0", [m["rFiles"][2], m["rFiles"][3]], [0, 0])
+    want("终端底边与状态栏间隙 = 0（圆角规则的前提）", m["gapTermBottom"], 0)
     if files_shown:
         want("展开态右栏右缘贴窗口右边距", m["vw"] - (sf[0] + sf[2]), gap)
         want("终端与右栏之间 = --gap", sf[0] - term_right, gap)

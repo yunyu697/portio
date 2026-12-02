@@ -1644,7 +1644,9 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
       border-radius:inherit;box-shadow:inset 0 0 0 1px var(--glass-edge)}
 
   /* 终端：最厚的一块玻璃，内容在最前面 */
-  .pane.term{border-radius:var(--panel-radius);
+  /* 圆角规则（全应用统一）：只给「有间隙的角」圆，贴死的边一律直角。
+     终端上方是工具栏(--gap)、左右是栏间隙，底部贴状态栏 0 间隙 → 上圆下平。 */
+  .pane.term{border-radius:var(--panel-radius) var(--panel-radius) 0 0;
       box-shadow:var(--glass-rim),0 0 0 1px var(--glass-edge),var(--panel-shadow)}
 
   /* ========== 面板 v4.1：让玻璃真的透出光 ==========
@@ -1797,16 +1799,15 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   body .main.collapsed > .sidebar > .sess-main{width:0;min-width:0;padding:0;opacity:0;pointer-events:none;overflow:hidden}
   /* 右栏：同一块 0 ↔ 面板宽；折叠态不占槽、不画左边线，只剩窗口右缘那条热区 */
   body .split{transition:grid-template-columns var(--panel-close) var(--panel-ease)}
-  body .split > .pane.files{overflow:hidden;border-left:1px solid var(--line);border-radius:0;box-shadow:none}
+  body .split > .pane.files{overflow:hidden;border-left:1px solid var(--line);border-radius:var(--panel-radius) var(--panel-radius) 0 0;box-shadow:none}
   body .split > .pane.files{min-width:0}
   body .split[data-files-open="false"][data-files-pinned="false"] > .pane.files{border:0;min-width:0}
   /* 折叠态不再给终端留「给文件栏让位」的那份 gutter：右栏没占列，留了就是窗口右边多一条空白带（左侧 60 = 轨 48 + 边距 12，右侧必须也是 12，不能 24）。 */
   body .split[data-files-open="false"][data-files-pinned="false"] > .pane.term{margin-right:0}
   body .split.flip[data-files-open="false"][data-files-pinned="false"] > .pane.term{margin-left:0}
   body .split.files-folded > .pane.files{border-left:0;box-shadow:none}
-  /* pin 态不许再走 v5 的「浮起卡片」圆角：peek 与 pin 是同一块列，圆角必须都是 0，
-     否则同一块面板自动展开是直角、点图钉变圆角（1322 行老规则还在给 --panel-radius）。 */
-  body .split[data-files-pinned="true"] > .pane.files{border-radius:0}
+  /* peek 与 pin 是同一块列：圆角紧跟上面同一条「上圆下平」，不再出现两态不一致 */
+  body .split[data-files-pinned="true"] > .pane.files{border-radius:var(--panel-radius) var(--panel-radius) 0 0}
   /* v5 的“浮出时把栏体左移一个轨宽、把轨藏掉”在 v6 里作废：同一块变宽，不位移、不藏轨 */
   body .main[data-sess-open="true"]:not([data-sess-pinned="true"]) > .sidebar{left:auto;z-index:6}
   body .main[data-sess-open="true"]:not([data-sess-pinned="true"]) > .sidebar > .rail{opacity:1;pointer-events:auto}
