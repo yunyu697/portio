@@ -1769,7 +1769,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
     display:flex;flex-direction:row;align-items:stretch;
     width:var(--sidebar);min-width:0;
     padding:0;border:0;border-right:1px solid var(--line);border-radius:0;
-    background:var(--rail);box-shadow:none;
+    background:var(--surface);box-shadow:none;
     transform:none;opacity:1;pointer-events:auto;overflow:hidden;z-index:6;
     transition:width var(--panel-close) var(--panel-ease),opacity var(--panel-close) var(--panel-ease);
   }
@@ -1785,7 +1785,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   body .main > .sidebar > .rail{margin-top:0}
   body .main > .sidebar > .rail{
     grid-column:auto;grid-row:auto;flex:0 0 var(--panel-rail);width:var(--panel-rail);
-    border-right:1px solid var(--line);background:transparent;
+    border-right:0;background:transparent;
   }
   body .main.collapsed > .sidebar > .rail{border-right:0}
   .sess-main{
@@ -1794,7 +1794,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
     overflow-y:auto;overflow-x:hidden;
     opacity:1;transition:opacity var(--panel-close) var(--panel-ease);
   }
-  body .main.collapsed > .sidebar > .sess-main{opacity:0;pointer-events:none}
+  body .main.collapsed > .sidebar > .sess-main{width:0;min-width:0;padding:0;opacity:0;pointer-events:none;overflow:hidden}
   /* 右栏：同一块 0 ↔ 面板宽；折叠态不占槽、不画左边线，只剩窗口右缘那条热区 */
   body .split{transition:grid-template-columns var(--panel-close) var(--panel-ease)}
   body .split > .pane.files{overflow:hidden;border-left:1px solid var(--line);border-radius:0;box-shadow:none}
@@ -1804,6 +1804,9 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   body .split[data-files-open="false"][data-files-pinned="false"] > .pane.term{margin-right:0}
   body .split.flip[data-files-open="false"][data-files-pinned="false"] > .pane.term{margin-left:0}
   body .split.files-folded > .pane.files{border-left:0;box-shadow:none}
+  /* pin 态不许再走 v5 的「浮起卡片」圆角：peek 与 pin 是同一块列，圆角必须都是 0，
+     否则同一块面板自动展开是直角、点图钉变圆角（1322 行老规则还在给 --panel-radius）。 */
+  body .split[data-files-pinned="true"] > .pane.files{border-radius:0}
   /* v5 的“浮出时把栏体左移一个轨宽、把轨藏掉”在 v6 里作废：同一块变宽，不位移、不藏轨 */
   body .main[data-sess-open="true"]:not([data-sess-pinned="true"]) > .sidebar{left:auto;z-index:6}
   body .main[data-sess-open="true"]:not([data-sess-pinned="true"]) > .sidebar > .rail{opacity:1;pointer-events:auto}

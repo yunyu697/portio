@@ -142,6 +142,9 @@ def check(state: str, tk: dict[str, float], m: dict, fails: list[str], tag: str 
     term_right = m["term"][0] + m["term"][2]
     files_shown = m["ds"].get("filesPinned") == "true" or m["ds"].get("filesOpen") == "true"
     want("终端左缘 = 左栏右缘 + --gap", m["term"][0] - (s[0] + s[2]), gap)
+    # 两栏都是「同一块列」：peek 与 pin 必须同一种圆角（都是 0），不许一个直角一个圆角
+    want("左栏圆角 = 0（折叠/展开同一块）", m["sideRadius"], 0)
+    want("右栏圆角 = 0（peek 与 pin 同一块）", m["filesRadius"], 0)
     if files_shown:
         want("展开态右栏右缘贴窗口右边距", m["vw"] - (sf[0] + sf[2]), gap)
         want("终端与右栏之间 = --gap", sf[0] - term_right, gap)

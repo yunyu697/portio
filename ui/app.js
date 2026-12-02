@@ -5854,6 +5854,8 @@ if (location.hash.startsWith("#panels-demo")) {
         railZ: railEl ? getComputedStyle(railEl).zIndex : "?",
         vw: window.innerWidth,
         hzFiles: R(document.querySelector(".hz-files")),
+        sideRadius: parseFloat(getComputedStyle(sidebarPane).borderTopLeftRadius) || 0,
+        filesRadius: filesPane ? parseFloat(getComputedStyle(filesPane).borderTopLeftRadius) || 0 : 0,
         sideZ: getComputedStyle(sidebarPane).zIndex,
         sideTop: getComputedStyle(sidebarPane).top,
       };
