@@ -3,8 +3,8 @@
 | 项 | 值 |
 | --- | --- |
 | 项目 | Portio |
-| 版本 / commit | `1.2.4-RC5` / `4758c17`（Q-19/Q-20/Q-23 修复）+ Q-24 与列表长名后续提交 |
-| 构建产物 | `Portio_1.2.4-RC4_x64-setup.exe`（18.45 MiB），已裸装到 `%LOCALAPPDATA%\Portio`（32,859,136 B） |
+| 版本 / commit | `1.2.4-RC5` / tag `v1.2.4-RC5`（`4758c17` 三条修复 → `dc3a96b` Q-24 与列表长名 → `b0c0d78`/`cc8bbbf` 文档与版本串同步） |
+| 构建产物 | Release 资产 `Portio_1.2.4-RC5_x64-setup.exe`（5,133,307 B / 4.90 MiB，sha256 `9b97d557…`），已静默安装到 `%LOCALAPPDATA%\Portio`（18,789,888 B） |
 | 运行环境 | MS-7B54 · Windows · WebView2 · 窗口 1180×690 · DPI 100% |
 | 采集方式 | 应用自带 CDP：DOM 度量 + 真实键盘/鼠标事件；截图仅作第二段人眼判读 |
 | 采集脚本 | `scripts/audit/portio-layers.py` `portio-matrix.py` `portio-entries.py` `portio-keys2.py` `portio-shots.py` |
@@ -13,6 +13,10 @@
 修订说明：本版把 v1 的抽样判读改为全量判读，**撤销 2 条误报（Q-03/Q-04）、并 1 条（Q-05→Q-23）、修正 1 条边界（Q-13 的 1120→1100）、新增 7 条（Q-19…Q-28）**。v1 的每条 open/deferred 已逐条复核，未复现的写明撤销依据。
 
 修订说明 v3（2026-12-02 21:2x，修复后复验）：用户对三条拍板后落地并真机复验——**Q-19 行高、Q-20 命名、Q-23 三级文字对比度 均转为 fixed**，台账由 25 条降为 22 条。复验同时修掉采集脚本自身的两处误判：`color(srgb … / a)` 的 alpha 未被解析导致白字判成白底（`cr=1`），以及未豁免 `opacity:0` 隐藏元素与禁用控件（WCAG 对 inactive 控件不要求对比度）。残余对比度只有 Q-24（on-accent 主按钮）1 项。
+
+修订说明 v5（2026-12-02 22:4x，发版收口）：Q-24 按 B 案落地（实心按钮单独一支 `--accent-solid` / `--accent-solid-fg`，`--accent` 与 `--on-accent` 不动）、列表默认名拆 `.nu`（可缩）/`.nh`（保住 `@主机`），四条修复全部转 fixed。版本进到 `1.2.4-RC5` 并已发版：CI 638 条单测绿、Release 四平台资产齐（exe 5,133,307 B / dmg 14,241,882 B / deb 8,972,118 B / AppImage 86,747,640 B），本机已用发布资产 `/S` 覆盖安装并核到标题栏 `1.2.4-RC5`。发版路径上补了三处同步：说明页四处版本串、说明页外观档位补 `AntDesign`（四套规范都得列）、CHANGELOG 段内多余空行。
+
+门禁口径变更（同上日期）：`scripts/check_panels_spec.py` 的被检对象原为交互稿 `ui/_design/v14.html`，该稿未入 git 且在清理临时文件时被删、无法恢复；现改为守 SPEC 表自洽（行齐、四皮肤有值、值是数字、`--gap = cue-w + cue-glow`、主色合法且四套不撞车，121 项），「实现是否等于规范」由 `check_panels.py` 的 488 条实测指标承担（期望同源 SPEC-v6）。
 
 | 复验项 | 实测（真机，`scripts/audit/verify-fixes.py`，端口 9731） |
 | --- | --- |
