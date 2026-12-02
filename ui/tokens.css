@@ -414,6 +414,11 @@ html{
   --panel-divider:var(--line-soft,var(--line));
   --panel-on-var:var(--text-2);
   --panel-hover:color-mix(in srgb,var(--text) 7%,transparent);
+  /* 缩略格常驻底块：48 宽的轨里只有裸字，读起来像一列散字；一层极淡的中性填充让它成为「格」。
+     四皮肤各自一档（见 SPEC §6.4 P-16），不是同一个值换配色。 */
+  --panel-tile-bg:color-mix(in srgb,var(--text) 6%,transparent);
+  /* 底块常驻后 hover 必须跳一档：7% 的 --panel-hover 叠在 6% 上等于没反应 */
+  --panel-tile-hover:color-mix(in srgb,var(--text) 13%,transparent);
   --panel-selected:color-mix(in srgb,var(--accent) 15%,transparent);
   --panel-selected-fg:var(--accent);
   --panel-row:34px;
@@ -444,6 +449,7 @@ html[data-skin="fluent"]{
   --panel-fab:36px;
   --panel-fab-radius:4px;
   --panel-selected:color-mix(in srgb,var(--accent) 12%,transparent);
+  --panel-tile-bg:color-mix(in srgb,var(--text) 5%,transparent);
 }
 html[data-skin="m3"]{
   --panel-row:40px;
@@ -460,6 +466,7 @@ html[data-skin="m3"]{
   --panel-fab-bg:color-mix(in srgb,var(--accent) 26%,var(--surface));
   --panel-fab-fg:var(--accent);
   --panel-selected:color-mix(in srgb,var(--accent) 22%,transparent);
+  --panel-tile-bg:color-mix(in srgb,var(--text) 8%,transparent);
   --panel-label-show:1;
 }
 html[data-skin="ant"]{
@@ -473,6 +480,7 @@ html[data-skin="ant"]{
   --panel-fab:40px;
   --panel-fab-radius:6px;
   --panel-selected:color-mix(in srgb,var(--accent) 14%,transparent);
+  --panel-tile-bg:color-mix(in srgb,var(--text) 6%,transparent);
 }
 html[data-skin="m3"][data-theme="dark"]{
   --bg:#0e1312; --rail:#141a19; --surface:#191f1e;

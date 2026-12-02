@@ -5958,6 +5958,18 @@ if (location.hash.startsWith("#panels-demo")) {
           return el ? el.tabIndex : -999;
         })(),
         moreBtn: R(document.querySelector("#rail-tiles .rail-more")),
+        // 缩略格底块：库里没会话时也能量——临时插一个同 class 的元素读 ::before
+        tileBg: (() => {
+          const box = document.getElementById("rail-tiles");
+          if (!box) return null;
+          const probe = document.createElement("div");
+          probe.className = "rail-tile";
+          box.append(probe);
+          const cs = getComputedStyle(probe, "::before");
+          const out = { bg: cs.backgroundColor, w: parseFloat(cs.width) };
+          probe.remove();
+          return out;
+        })(),
         newBtnLblOp: (() => {
           const l = document.querySelector("#btn-new-rail-icon .lbl");
           return l ? +(+getComputedStyle(l).opacity).toFixed(2) : -1;

@@ -37,6 +37,19 @@ EPS = 0.5
 TOKEN_RE = re.compile(r"--([a-z0-9-]+)\s*:\s*([^;{}]+);")
 
 
+def alpha_of(css_color) -> float:
+    """从 computed color 里取 alpha。Chrome 对 color-mix 会给 `color(srgb r g b / a)`，
+    对普通写法则给 `rgba(r, g, b, a)`；两种都要认。"""
+    c = (css_color or "").strip()
+    if not c:
+        return 0.0
+    if c.startswith("rgba"):
+        return float(c.rsplit(",", 1)[1].rstrip(") "))
+    if "/" in c:
+        return float(c.rsplit("/", 1)[1].rstrip(") "))
+    return 1.0
+
+
 def read_tokens() -> dict[str, dict[str, float]]:
     """几何期望值来自 docs/design/panels-v4/SPEC-v6.md §3.1（唯一真值源）。
 
@@ -197,6 +210,10 @@ def check(state: str, tk: dict[str, float], m: dict, fails: list[str], tag: str 
         want("图标轨可见", m["railDisplay"], "flex")
         want("轨宽 = --panel-rail", m["rail"][2], rail)
         want("终端从轨之后起", m["stage"][0], rail)
+        # v6.5：缩略格是「格」，不是一列裸字（SPEC §6.4 / P-16）
+        tb = m.get("tileBg") or {}
+        want("缩略格有常驻底块（alpha ≥ 0.03）", alpha_of(tb.get("bg")) >= 0.03, True)
+        want("缩略格底块钳在轨内（≤ rail - 4）", tb.get("w", 999) <= rail - 4, True)
 
     if state == "armed":
         want("armed 左提示线 = --cue-armed", m["cueSessOp"], tk["cue-armed"])
