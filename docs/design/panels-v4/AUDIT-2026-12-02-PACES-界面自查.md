@@ -18,6 +18,8 @@
 
 门禁口径变更（同上日期）：`scripts/check_panels_spec.py` 的被检对象原为交互稿 `ui/_design/v14.html`，该稿未入 git 且在清理临时文件时被删、无法恢复；现改为守 SPEC 表自洽（行齐、四皮肤有值、值是数字、`--gap = cue-w + cue-glow`、主色合法且四套不撞车，121 项），「实现是否等于规范」由 `check_panels.py` 的 488 条实测指标承担（期望同源 SPEC-v6）。
 
+收尾 CI 状态：三次 push 的 `version rule`、`fmt / clippy / test`、`build (windows-latest)`、`build (ubuntu-22.04)` 均 success；`build (macos-latest)` 两次 attempt 都排队约 15 分钟未分配到 runner 即被 GitHub 取消（`steps` 为 0、`runner_name` 为空、日志不存在），属托管 runner 池问题而非代码失败——同一 tag 的 Release `build (macos-universal)` 为 success，macOS 编译与产包已实证。
+
 | 复验项 | 实测（真机，`scripts/audit/verify-fixes.py`，端口 9731） |
 | --- | --- |
 | Q-19 行高 | HIG 30 条 `rowH=[34] rowInner=[34]`、`client 612 / scroll 1323`、可滚；Fluent `rowH=[32] rowInner=[32]` 与 `--panel-row` 一致 |
