@@ -151,6 +151,8 @@
   .pane.term .pane-body{background:var(--term-bg)}
   .pane.files .pane-body{background:var(--surface-2)}
   .hint{color:var(--text-3);font-family:var(--ui);font-size:var(--fs-12)}
+  /* 表单标签后的「可选」：不抢主标签权重，只是把"可以不填"说清 */
+  .field label .opt{font-weight:400;color:var(--text-3);font-size:var(--fs-11);margin-left:var(--gsp-2)}
 
   .gutter-h{position:absolute;left:0;right:0;top:calc(100% - var(--drawer));height:var(--gh-9);margin-top:-4px;
           cursor:row-resize;z-index:6;background:none}
@@ -1540,9 +1542,17 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   .sess-search:focus{outline:none;box-shadow:inset 0 -1px 0 color-mix(in srgb,var(--accent) 55%,transparent)}
   .sess-group{height:auto;margin:var(--gap-inline) 0 var(--gsp-2);padding:var(--gap-inline) var(--inset-row);
         font-size:var(--gfs-10);letter-spacing:.08em;text-transform:none;color:var(--text-3)}
-  .sess-row{height:var(--panel-row);margin:0;padding:0 var(--inset-row);border-radius:var(--r-6);color:var(--text-2)}
+  /* 行是 flex 子项：不写 flex:0 0 auto 时默认 flex-shrink:1，条目一多（实测 30 条）
+     整列被压到 16px，第二行 host:port 被裁掉；让行保持原高、由 .sess-main 滚动。 */
+  .sess-row{height:var(--panel-row);min-height:var(--panel-row);flex:0 0 auto;
+        margin:0;padding:0 var(--inset-row);border-radius:var(--r-6);color:var(--text-2)}
   .sess-row .name{font-size:var(--fs-12);font-weight:500;color:var(--text)}
-  .sess-row .meta{font-size:var(--panel-label-size);color:var(--text-3);opacity:.9}
+  /* 行内改名：占住名称那一列，不把行撑高，也不让 meta 被挤走 */
+  .sess-row .name-edit{min-width:0;width:100%;height:calc(var(--panel-row) - var(--gsp-6));
+        font:inherit;font-size:var(--fs-12);color:var(--text);background:var(--surface-2);
+        border:1px solid var(--accent-line);border-radius:var(--r-4);padding:0 var(--gsp-6);
+        outline:none}
+  .sess-row .meta{font-size:var(--panel-label-size);color:var(--text-3)}
   .sess-row:hover{background:var(--panel-hover);color:var(--text)}
   .sess-row .dot{box-shadow:0 0 0 var(--gsp-2) color-mix(in srgb,currentColor 10%,transparent)}
   .sidebar .empty{margin:var(--gap-block) var(--inset-row);line-height:1.7;color:var(--text-3)}
@@ -2183,6 +2193,10 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
     <div class="sheet">
       <header>新建连接 <span class="sub" id="handshake-note"></span></header>
       <div class="body">
+        <!-- 名称可留空：留空就按「用户名@主机」显示，列表里右键还能改 -->
+        <div class="field"><label for="f-name">名称 <span class="opt">可选</span></label>
+          <input id="f-name" maxlength="24" autocomplete="off" placeholder="root@10.20.8.11">
+          <p class="hint">留空就用「用户名@主机」；连上后在列表里右键「重命名」也能改。</p></div>
         <div class="row">
           <div class="field"><label for="f-host">主机</label>
             <input id="f-host" placeholder="10.20.8.11 或 example.com" autocomplete="off"></div>

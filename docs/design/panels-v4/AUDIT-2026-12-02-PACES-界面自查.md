@@ -12,6 +12,27 @@
 
 修订说明：本版把 v1 的抽样判读改为全量判读，**撤销 2 条误报（Q-03/Q-04）、并 1 条（Q-05→Q-23）、修正 1 条边界（Q-13 的 1120→1100）、新增 7 条（Q-19…Q-28）**。v1 的每条 open/deferred 已逐条复核，未复现的写明撤销依据。
 
+修订说明 v3（2026-12-02 21:2x，修复后复验）：用户对三条拍板后落地并真机复验——**Q-19 行高、Q-20 命名、Q-23 三级文字对比度 均转为 fixed**，台账由 25 条降为 22 条。复验同时修掉采集脚本自身的两处误判：`color(srgb … / a)` 的 alpha 未被解析导致白字判成白底（`cr=1`），以及未豁免 `opacity:0` 隐藏元素与禁用控件（WCAG 对 inactive 控件不要求对比度）。残余对比度只有 Q-24（on-accent 主按钮）1 项。
+
+| 复验项 | 实测（真机，`scripts/audit/verify-fixes.py`，端口 9731） |
+| --- | --- |
+| Q-19 行高 | HIG 30 条 `rowH=[34] rowInner=[34]`、`client 612 / scroll 1323`、可滚；Fluent `rowH=[32] rowInner=[32]` 与 `--panel-row` 一致 |
+| Q-20 命名 | 表单 `placeholder="root@10.0.0.9"`、`label="名称 可选"`、`400×33`；列表默认名 `root@10.0.0.9`；缩略格 `RO/UB`；右键改名 `lastUsedKept:true`、清空回落默认名；行内改名 `"网关 A"` |
+| Q-23 对比度 | 深色三皮肤违例 **0**；浅色各 1 条（唯一 `.lbl 新建连接` = Q-24）；`fp-crumb/fp-count/.sz/.tm/.meta/.rail-more` 全部 ≥4.5 |
+| 门禁 | `check_panels.py` **488 / 0**；`check_panels_spec.py` **60 / 60** |
+
+| 构建 / 安装 | `npm run build -- --bundles nsis` → `Portio_1.2.4-RC4_x64-setup.exe` **21,219,130 B**；静默装后 `%LOCALAPPDATA%\Portio\portio-app.exe` = **34,723,328 B**（2026-12-02 21:19:58） |
+
+修复后真机截图（4 张，同一构建）：
+
+![30 条会话：行高保持、容器滚动](https://aka.doubaocdn.com/s/AmxjnWeHQy)
+
+![新建连接：名称字段在首位，留空占位为 用户名@主机](https://aka.doubaocdn.com/s/UNVKHWZUmX)
+
+![会话列表：默认名与缩略格首字同源](https://aka.doubaocdn.com/s/eT4Ve6MvNV)
+
+![列表内重命名生效](https://aka.doubaocdn.com/s/oytyqR35wj)
+
 ## 1. 概览
 
 | 项 | 实测规模 |
@@ -22,7 +43,7 @@
 | 会话规模 | 0 / 1 / 8 / 30 × 4 皮肤 × 2 折叠 = **32 态** |
 | 可交互元素 | **48 个**（8 会话态），逐个取真实监听器 |
 | 对比度 | 所有含直接文本节点的可见元素逐个计算，按（元素, 前景, 背景）聚合去重 |
-| 台账 | 未关闭 **25 条**（open 19 / deferred 6）；本轮新发现 7 条；本轮已修 0 条（只出账） |
+| 台账 | 未关闭 **22 条**（open 16 / deferred 6）；本轮新发现 7 条；**本轮已修 3 条（Q-19 / Q-20 / Q-23）** |
 
 PACES 覆盖率：
 
@@ -131,13 +152,13 @@ PACES 覆盖率：
 
 | ID | 状态 | 证据（实测） | 根因 | 修复方向 |
 | --- | --- | --- | --- | --- |
-| Q-19 | open | 30 条展开：`rowH=16`（8 条时 34/32/36/40），行内内容高 6px，`scrollHeight 768 / client 612`；截图第二行 host:port 完全消失，「节点 22」切半 | `.sess-row` 可收缩 + 容器高度固定，无 `min-height` 兜底 | 行设 `min-height`（≥32）与 `flex-shrink:0`，让容器滚而不是压行 |
+| Q-19 | **fixed** | 修复后 30 条：`rowH=[34]`（HIG，`--panel-row`=34）、`rowInner=[34]`、`boxClient 612 / boxScroll 1323`、`scrollable:true`；另一端 Fluent（`--panel-row`=32）实测 `rowH=[32]`、`rowInner=[32]`，内高与行高一致无裁切 | `.sess-row` 可收缩 + 容器高度固定，无 `min-height` 兜底 | 已改：`.sess-row{min-height:var(--panel-row);flex:0 0 auto}`，容器滚、行不压 |
 | Q-01 | open | `connect-modal` Esc `escClosed=false`、`escState={open:true}`；遮罩点击 `closed=false`；关闭路径只有 `btn-cancel`（app.js:4822） | 只绑了取消按钮 | 补 Esc + 遮罩，统一走 `closeConnect()` |
 | Q-02 | open | Tab 第 5 步 `inLayer=false` 落到 `btn-settings-top`；Shift+Tab 第 1 步即逃出；24 步仅 4 步在层内 | 无焦点循环 | 首尾哨兵或 keydown 拦截；关闭后焦点还 `+` |
 | Q-21 | open | `group-modal` Esc `open:true`、遮罩 `closed:false`；仅 `btn-group-cancel` 有效 | 同 Q-01 | 同 Q-01 |
 | Q-22 | open | `update-modal` Esc `open:true`、遮罩 `closed:false`、`upd-close.click()` 后仍 `open:true`（`closeBtnWorks=false`） | 关闭钮未绑或选择器失效 | 先修关闭钮，再补 Esc/遮罩 |
-| Q-23 | open | `fp-crumb/fp-count/sz/tm`：HIG 深 **2.88**、HIG 浅 **2.67**、Fluent 深 **3.89**、Fluent 浅 **3.07**、M3 浅 **4.38**、Ant 深/浅 **2.99**；单态最多 39 元素命中 | `--text-3` 被用于文件面板路径/大小/时间 | 换 `--text-2` 档，或抬 `--text-3` 至 ≥4.5 |
-| Q-24 | open | 「新建连接」白字 / M3 primary = **3.07**；M3 深色 4.04 亦低于 4.5 | 主色未按 on-primary 校验 | 主色块文字改深色，或压低主色亮度 |
+| Q-23 | **fixed** | 修复后按「最不利实底」（各皮肤 surface-3 / local 块）复算并真机复测：`fp-crumb/fp-count/sz/tm`、`.meta`、`.rail-more` 在 8 皮肤主题全部 ≥4.5；深色单态违例数 hig/fluent/ant = **0**；剩余见 Q-24 | `--text-3` 被用于文件面板路径/大小/时间 | 已改：`--text-3` 按最差底反解（hig `#a0a0a7`/`#616d7c`、fluent `#9e9e9e`/`#6b6b6b`、m3 `#8c9794`/`#606c68`、ant `#989898`/`#6b6b6b`），并去掉 `.sess-row .meta` 的 `opacity:.9` |
+| Q-24 | open | 「新建连接」on-accent：HIG/Fluent/Ant 白字 **4.30**（差 0.20）、M3 深 **4.04**、M3 浅 **3.07** | 主色未按 on-primary 校验；M3 用 tonal 底 + primary 文字，非 Filled 按钮形态 | 方案 A：M3 主按钮改 primary 实底 + on-primary（3.07→4.30，与其余皮肤齐平）；方案 B：`--accent` 压深 `#12897a→#11827a`，白字达 4.6，四皮肤统一 |
 
 ### P2
 
@@ -153,7 +174,7 @@ PACES 覆盖率：
 | Q-27 | open | 无焦点环：`btn-forward`（disabled）、`btn-term-dir`、`btn-files-sync`、`btn-remote-fav`、`local-filter` | `outline:none` 未补替代 | 统一 `:focus-visible` |
 | Q-13 | open | 1099 / 1040 / 980 / 900 / 899 / 820 六档：`pin.hidden=true`、`w=0`、`display:none`，只剩 hover 浮出；1100 及以上正常 | 断点只做"隐藏 pin" | 窄窗给常驻图标入口（与 pin 同位） |
 | Q-28 | open | `btn-sync` title「Ctrl+Shift+B」；代码 `mod=ctrl&&alt` 且绑定的是会话栏折叠，Ctrl+Shift+B 无监听 | 文案先于实现改写 | 改文案或补绑定，二者取一 |
-| Q-20 | open | 8 条中 4 条首字「19」「GI」「PV」「NA」（IP 段/英文名前两字符） | 取字取名称前 2 字符 | 拉丁词取首字母、IP 取末段数字，或允许自定义 |
+| Q-20 | **fixed** | 修复后：表单 `#f-name` 存在，`label="名称 可选"`、`placeholder="root@10.0.0.9"`、`w=400 h=33`；列表默认名 `["root@10.0.0.9","ubuntu@192.168.1.44"]`，缩略格 `["RO","UB"]`；行内改名 `inputShown:true → "网关 A"`；右键改名后 `lastUsedKept:true`、清空回落 `root@10.0.0.9`、顺序不变 | 原为取名称前 2 字符，IP 段无意义 | 已改：新建时可命名（留空默认 `用户名@IP`），列表右键「重命名」/行内双击改名；缩略格与列表同名 |
 
 ### P3 / deferred
 

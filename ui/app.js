@@ -4892,6 +4892,18 @@ async function refreshRemember() {
   el("f-password").placeholder = saved ? "已保存口令，留空沿用" : "不会落盘";
 }
 
+// 名称留空时的占位就是「用户名@主机」——用户不用先想名字也能看懂这条会叫什么。
+// 主机/用户名一改就跟着变，避免占位写着上一台机器的地址。
+function syncNamePlaceholder() {
+  const el = (id) => document.getElementById(id);
+  const user = el("f-user").value.trim() || "user";
+  const host = el("f-host").value.trim() || "host";
+  el("f-name").placeholder = `${user}@${host}`;
+}
+for (const id of ["f-host", "f-user"]) {
+  document.getElementById(id).addEventListener("input", syncNamePlaceholder);
+}
+
 function openConnect(prefill = null) {
   const el = (id) => document.getElementById(id);
   // 六项一律重写一遍：只写"有预填的"那几项，会让上一次的端口 / 认证方式 / 私钥路径留在框里，
@@ -4903,6 +4915,9 @@ function openConnect(prefill = null) {
   el("f-user").value = prefill
     ? (prefill.user ?? "")
     : (localStorage.getItem("portio.user") ?? "");
+  // 名称可以留空：空的时候列表按「用户名@主机」显示，这里只回填用户真起过的名字
+  el("f-name").value = prefill?.name ?? "";
+  syncNamePlaceholder();
   el("f-auth").value = auth;
   syncAuthUI();
   el("f-key").value = prefill?.keyfile ?? "";
@@ -4963,6 +4978,19 @@ function removeSession(key) {
   sessionStore.records = sessionStore.records.filter((s) => sessionKey(s) !== key);
   persistSessions();
   renderSessions();
+}
+// 改备注名不改连接参数，所以不走 saveSession：那条会把记录提到最前并刷新 last_used，
+// 改个名字就把「最近使用」顺序打乱是不对的。
+function renameSession(key, name) {
+  const rec = sessionStore.records.find((s) => sessionKey(s) === key);
+  if (!rec) return;
+  const next = String(name ?? "").trim().slice(0, 24);
+  // 清空就回退到「用户名@主机」：删字段而不是存空串，下次打开表单不会带着一个空名字
+  if (next) rec.name = next;
+  else delete rec.name;
+  persistSessions();
+  renderSessions();
+  toast(next ? `已重命名为「${next}」` : "名称已清空，显示回「用户名@主机」");
 }
 // 启动时从磁盘拉一次；老版本留在 localStorage 里的记录顺手迁过来
 // 两条失败要分开处理：读不出来（文件系统/权限）说什么都没用，只能照着 toast 去查；
@@ -5067,6 +5095,45 @@ function caret() {
 
 let sessDragKey = "";
 let sessDragClickLock = false;
+
+// 行内改名：直接把 .name 换成一个输入框，Enter/失焦落盘，Esc 放弃。
+// 不用 window.prompt —— 桌面端那个框既脱离四皮肤、又会抢前台。
+function startRename(row, s) {
+  const key = sessionKey(s);
+  const nameEl = row.querySelector(".name");
+  if (!nameEl) return;
+  const input = document.createElement("input");
+  input.className = "name-edit";
+  input.value = s.name || `${s.user}@${s.host}`;
+  input.maxLength = 24;
+  input.setAttribute("aria-label", "会话名称");
+  nameEl.replaceWith(input);
+  // 行是可拖的，编辑期间先关掉，免得选字变成拖拽
+  row.draggable = false;
+  input.focus();
+  input.select();
+  let done = false;
+  const commit = (save) => {
+    if (done) return;
+    done = true;
+    if (save) renameSession(key, input.value);
+    else renderSessions();
+  };
+  input.addEventListener("keydown", (ev) => {
+    // 行本身绑了 ↑↓/Enter/Delete：不拦住就会一边打字一边删会话
+    ev.stopPropagation();
+    if (ev.key === "Enter") {
+      ev.preventDefault();
+      commit(true);
+    } else if (ev.key === "Escape") {
+      ev.preventDefault();
+      commit(false);
+    }
+  });
+  input.addEventListener("blur", () => commit(true));
+  input.addEventListener("click", (ev) => ev.stopPropagation());
+  input.addEventListener("dblclick", (ev) => ev.stopPropagation());
+}
 
 function renderSessions() {
   const sidebar = document.querySelector(".sidebar");
@@ -5272,6 +5339,7 @@ function renderSessions() {
           run: () => (s.auth === "key" ? connectWith({ ...s, keyfile: s.keyfile }) : openConnect(s)),
         },
         { label: "编辑连接参数", run: () => openConnect(s) },
+        { label: "重命名", hint: s.name ? "" : "默认 用户名@主机", run: () => startRename(row, s) },
         { sep: true },
         { label: "分到分组…", hint: groupsOf(key) || "未分组", run: () => openGroupModal(s) },
         ...[...new Set(all.map((x) => groupsOf(sessionKey(x))).filter(Boolean))]
@@ -5324,7 +5392,8 @@ function renderRailTiles(list) {
     btn.setAttribute("aria-label", label);
     const glyph = document.createElement("span");
     glyph.className = "tile-glyph";
-    const raw = (s.name || s.host || "?").trim();
+    // 字形跟着「显示名」走：起过名取名字，没起名取「用户名@主机」，和列表里的第一行永远同名
+    const raw = (s.name || `${s.user}@${s.host}` || "?").trim();
     let g = raw.slice(0, 2).toUpperCase();
     if (taken.has(g)) g = (raw.slice(-1) || g).toUpperCase();
     if (taken.has(g)) g = raw.slice(0, 2).toUpperCase();
@@ -5518,6 +5587,8 @@ async function connectWith(spec) {
     if (!password) return toast("密码没填");
   }
   const keyfile = auth === "key" ? String(spec.keyfile ?? "").trim() : null;
+  // 名称留空不编假名字：渲染层按「用户名@主机」回退，用户起过名才落盘
+  const name = String(spec.name ?? "").trim().slice(0, 24);
   if (auth === "key" && !keyfile) return toast("私钥路径没填");
 
   let jump = null;
@@ -5552,7 +5623,7 @@ async function connectWith(spec) {
     });
     modal.classList.remove("open");
     setStatus(`已连接 ${user}@${host}:${port}`, "ok");
-    saveSession({ host, port, user, auth, keyfile }); // 会话清单仍不存密码，密码走加密的凭据文件
+    saveSession({ host, port, user, auth, keyfile, ...(name ? { name } : {}) }); // 会话清单仍不存密码，密码走加密的凭据文件
     // 记住口令：勾了就存密文；取消勾选就把旧的那份删掉——别留一条用户以为已经删了口令
     if (auth === "password") {
       if (remember && typed) await call("cred_set", { key: credKeyId, password: typed });
@@ -5675,6 +5746,7 @@ document.getElementById("btn-connect").addEventListener("click", async () => {
   const user = document.getElementById("f-user").value.trim();
   if (user) localStorage.setItem("portio.user", user);
   await connectWith({
+    name: document.getElementById("f-name").value,
     host: document.getElementById("f-host").value,
     port: Number(document.getElementById("f-port").value || 22),
     user,

@@ -2,7 +2,7 @@
 :root{
   --bg:#0d1014; --surface:#131820; --rail:var(--surface); --surface-2:#1a2029; --surface-3:#222a35;
   --line:#262e3a; --line-soft:rgba(255,255,255,.055); --line-strong:#333e4d;
-  --text:#dfe5ec; --text-2:#8b96a5; --text-3:#5e6875;
+  --text:#dfe5ec; --text-2:#8b96a5; --text-3:#a0a0a7;
   --accent:#2fb39a; --info:#6fa8dc; --warn:#c99a4e; --danger:#d2655f;
   --term-bg:#090c10;
   /* 规则标色与发丝描边、面板高光、输入井底色：组件只引这些，不写裸色值 */
@@ -75,7 +75,7 @@ html[data-skin="fluent"]{
 html[data-theme="light"]{
   --bg:#f4f6f8; --surface:#ffffff; --surface-2:#f7f9fa; --surface-3:#eef2f5;
   --line:#d5dde5; --line-soft:rgba(13,16,20,.09); --line-strong:#bcc9d5;
-  --text:#1a222c; --text-2:#5a6673; --text-3:#8b96a5;
+  --text:#1a222c; --text-2:#5a6673; --text-3:#616d7c;
   /* 浅色下的强调色色片：同一批色相各压暗一档，色片在白底上才看得清 */
   --acc-teal:#12897a; --acc-azure:#1f6db5; --acc-violet:#6b4fb5;
   --acc-amber:#9a6a15; --acc-rose:#b04a63; --acc-lime:#5f8f2a;
@@ -99,7 +99,7 @@ html[data-theme="light"]{
 html[data-skin="fluent"][data-theme="dark"]{
   --bg:#1f1f1f; --surface:#272727; --surface-2:#2d2d2d; --surface-3:#333333;
   --line:#3d3d3d; --line-soft:rgba(255,255,255,.06); --line-strong:#4a4a4a;
-  --text:#f5f5f5; --text-2:#c7c7c7; --text-3:#8f8f8f;
+  --text:#f5f5f5; --text-2:#c7c7c7; --text-3:#9e9e9e;
   --term-bg:#141414; --term-fg:#f5f5f5; --term-selection:#3a3a3a;
   --overlay:rgba(0,0,0,.55);
   --shadow-1:0 2px 4px rgba(0,0,0,.28);
@@ -109,7 +109,7 @@ html[data-skin="fluent"][data-theme="dark"]{
 html[data-skin="fluent"][data-theme="light"]{
   --bg:#f3f3f3; --surface:#ffffff; --surface-2:#fafafa; --surface-3:#f0f0f0;
   --line:#d1d1d1; --line-soft:rgba(0,0,0,.08); --line-strong:#bdbdbd;
-  --text:#1b1b1b; --text-2:#5c5c5c; --text-3:#8a8a8a;
+  --text:#1b1b1b; --text-2:#5c5c5c; --text-3:#6b6b6b;
   --term-bg:#ffffff; --term-fg:#1b1b1b; --term-selection:#d6e6f5;
   --overlay:rgba(0,0,0,.30);
   --shadow-1:0 2px 4px rgba(0,0,0,.08);
@@ -123,7 +123,7 @@ html[data-skin="hig"][data-theme="dark"]{
   --bg:#1b1b1d; --surface:#242428; --rail:#202024;
   --surface-2:#2c2c31; --surface-3:#35353b;
   --line:#37373d; --line-soft:rgba(255,255,255,.055); --line-strong:#404046;
-  --text:#ececef; --text-2:#a3a3ab; --text-3:#75757e;
+  --text:#ececef; --text-2:#a3a3ab; --text-3:#a0a0a7;
   --term-bg:#242428; --term-fg:#ececef; --term-selection:#3a3a40;
   --ansi-black:#2c2c31; --ansi-red:#d9736c; --ansi-green:#2fb39a; --ansi-yellow:#d8a35a;
   --ansi-blue:#8fc9ee; --ansi-magenta:#b39ad6; --ansi-cyan:#62c2cf; --ansi-white:#ececef;
@@ -486,7 +486,7 @@ html[data-skin="m3"][data-theme="dark"]{
   --bg:#0e1312; --rail:#141a19; --surface:#191f1e;
   --surface-2:#1f2524; --surface-3:#262c2b;
   --line:#394340; --line-soft:rgba(255,255,255,.06); --line-strong:#4a5551;
-  --text:#e2e6e4; --text-2:#b3bcb9; --text-3:#8b9693;
+  --text:#e2e6e4; --text-2:#b3bcb9; --text-3:#8c9794;
   --term-bg:#0b100f; --term-fg:#e2e6e4; --term-selection:#33403c;
   --overlay:rgba(0,0,0,.60);
   --shadow-1:0 4px 10px rgba(0,0,0,.30);
@@ -497,7 +497,7 @@ html[data-skin="m3"][data-theme="light"]{
   --bg:#f6faf8; --rail:#eef3f1; --surface:#ffffff;
   --surface-2:#f2f7f5; --surface-3:#e8efec;
   --line:#cfd8d4; --line-soft:rgba(0,0,0,.06); --line-strong:#b8c3be;
-  --text:#161d1b; --text-2:#46524e; --text-3:#67736f;
+  --text:#161d1b; --text-2:#46524e; --text-3:#606c68;
   --term-bg:#ffffff; --term-fg:#161d1b; --term-selection:#cfe8e3;
   --accent:#12897a;
   --overlay:rgba(0,0,0,.32);
@@ -511,7 +511,7 @@ html[data-skin="ant"][data-theme="dark"]{
   --bg:#141414; --rail:#1f1f1f; --surface:#1f1f1f;
   --surface-2:#262626; --surface-3:#2e2e2e;
   --line:#303030; --line-soft:rgba(255,255,255,.07); --line-strong:#424242;
-  --text:#e6e6e6; --text-2:#a6a6a6; --text-3:#737373;
+  --text:#e6e6e6; --text-2:#a6a6a6; --text-3:#989898;
   --term-bg:#141414; --term-fg:#e6e6e6; --term-selection:#1f3b5c;
   --mark-body:#1f1f1f; --mark-line:#464646; --mark-accent:#1677ff;
   --overlay:rgba(0,0,0,.55);
@@ -523,7 +523,7 @@ html[data-skin="ant"][data-theme="light"]{
   --bg:#f5f5f5; --rail:#fafafa; --surface:#ffffff;
   --surface-2:#fafafa; --surface-3:#f0f0f0;
   --line:#d9d9d9; --line-soft:rgba(0,0,0,.06); --line-strong:#bfbfbf;
-  --text:#1f1f1f; --text-2:#595959; --text-3:#8c8c8c;
+  --text:#1f1f1f; --text-2:#595959; --text-3:#6b6b6b;
   --term-bg:#ffffff; --term-fg:#1f1f1f; --term-selection:#bae0ff;
   --mark-body:#eaf3ff; --mark-line:#a3c9f7; --mark-accent:#1677ff;
   --overlay:rgba(0,0,0,.30);

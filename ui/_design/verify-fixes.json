@@ -1,0 +1,181 @@
+{
+ "rows30": {
+  "rows": 30,
+  "rowH": [
+   34
+  ],
+  "rowInner": [
+   34
+  ],
+  "nameH": 16,
+  "metaText": "key",
+  "metaH": 12,
+  "boxClient": 612,
+  "boxScroll": 1323,
+  "scrollable": true,
+  "lastRowBottom": 1350,
+  "boxBottom": 664
+ },
+ "contrast": {
+  "hig-dark": {
+   "total": 0,
+   "bottom": []
+  },
+  "hig-light": {
+   "total": 1,
+   "bottom": [
+    {
+     "el": ".lbl",
+     "txt": "新建连接",
+     "cr": 4.3,
+     "fg": [
+      255,
+      255,
+      255
+     ],
+     "bg": [
+      18,
+      137,
+      122
+     ]
+    }
+   ]
+  },
+  "fluent-dark": {
+   "total": 0,
+   "bottom": []
+  },
+  "fluent-light": {
+   "total": 1,
+   "bottom": [
+    {
+     "el": ".lbl",
+     "txt": "新建连接",
+     "cr": 4.3,
+     "fg": [
+      255,
+      255,
+      255
+     ],
+     "bg": [
+      18,
+      137,
+      122
+     ]
+    }
+   ]
+  },
+  "m3-dark": {
+   "total": 1,
+   "bottom": [
+    {
+     "el": ".lbl",
+     "txt": "新建连接",
+     "cr": 4.04,
+     "fg": [
+      47,
+      179,
+      154
+     ],
+     "bg": [
+      31,
+      69,
+      62
+     ]
+    }
+   ]
+  },
+  "m3-light": {
+   "total": 1,
+   "bottom": [
+    {
+     "el": ".lbl",
+     "txt": "新建连接",
+     "cr": 3.07,
+     "fg": [
+      18,
+      137,
+      122
+     ],
+     "bg": [
+      193,
+      224,
+      220
+     ]
+    }
+   ]
+  },
+  "ant-dark": {
+   "total": 0,
+   "bottom": []
+  },
+  "ant-light": {
+   "total": 1,
+   "bottom": [
+    {
+     "el": ".lbl",
+     "txt": "新建连接",
+     "cr": 4.3,
+     "fg": [
+      255,
+      255,
+      255
+     ],
+     "bg": [
+      18,
+      137,
+      122
+     ]
+    }
+   ]
+  }
+ },
+ "nameForm": {
+  "exists": true,
+  "value": "",
+  "placeholder": "root@10.0.0.9",
+  "w": 400,
+  "h": 33,
+  "label": "名称 可选",
+  "hint": "留空就用「用户名@主机」；连上后在列表里右键「重命名」也能改。"
+ },
+ "nameList": {
+  "names": [
+   "root@10.0.0.9",
+   "ubuntu@192.168.1.44"
+  ],
+  "keys": [
+   "root@10.0.0.9:22",
+   "ubuntu@192.168.1.44:2222"
+  ],
+  "short": [
+   "R",
+   "U"
+  ],
+  "tiles": [
+   "RO",
+   "UB"
+  ],
+  "titles": [
+   "root@10.0.0.9:22 · 双击连上，单击编辑",
+   "ubuntu@192.168.1.44:2222 · 双击连上，单击编辑"
+  ]
+ },
+ "rename": {
+  "lastUsedKept": true,
+  "rowText": "生产网关",
+  "cleared": false,
+  "rowTextAfterClear": "root@10.0.0.9",
+  "order": [
+   "root@10.0.0.9",
+   "ubuntu@192.168.1.44"
+  ]
+ },
+ "inlineEdit": {
+  "inputShown": true,
+  "inputW": 0,
+  "nameAfter": "网关 A",
+  "rowText": "网关 A",
+  "stillEditing": false
+ }
+}
