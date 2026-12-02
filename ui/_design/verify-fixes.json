@@ -22,112 +22,32 @@
    "bottom": []
   },
   "hig-light": {
-   "total": 1,
-   "bottom": [
-    {
-     "el": ".lbl",
-     "txt": "新建连接",
-     "cr": 4.3,
-     "fg": [
-      255,
-      255,
-      255
-     ],
-     "bg": [
-      18,
-      137,
-      122
-     ]
-    }
-   ]
+   "total": 0,
+   "bottom": []
   },
   "fluent-dark": {
    "total": 0,
    "bottom": []
   },
   "fluent-light": {
-   "total": 1,
-   "bottom": [
-    {
-     "el": ".lbl",
-     "txt": "新建连接",
-     "cr": 4.3,
-     "fg": [
-      255,
-      255,
-      255
-     ],
-     "bg": [
-      18,
-      137,
-      122
-     ]
-    }
-   ]
+   "total": 0,
+   "bottom": []
   },
   "m3-dark": {
-   "total": 1,
-   "bottom": [
-    {
-     "el": ".lbl",
-     "txt": "新建连接",
-     "cr": 4.04,
-     "fg": [
-      47,
-      179,
-      154
-     ],
-     "bg": [
-      31,
-      69,
-      62
-     ]
-    }
-   ]
+   "total": 0,
+   "bottom": []
   },
   "m3-light": {
-   "total": 1,
-   "bottom": [
-    {
-     "el": ".lbl",
-     "txt": "新建连接",
-     "cr": 3.07,
-     "fg": [
-      18,
-      137,
-      122
-     ],
-     "bg": [
-      193,
-      224,
-      220
-     ]
-    }
-   ]
+   "total": 0,
+   "bottom": []
   },
   "ant-dark": {
    "total": 0,
    "bottom": []
   },
   "ant-light": {
-   "total": 1,
-   "bottom": [
-    {
-     "el": ".lbl",
-     "txt": "新建连接",
-     "cr": 4.3,
-     "fg": [
-      255,
-      255,
-      255
-     ],
-     "bg": [
-      18,
-      137,
-      122
-     ]
-    }
-   ]
+   "total": 0,
+   "bottom": []
   }
  },
  "nameForm": {

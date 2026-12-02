@@ -5304,7 +5304,19 @@ function renderSessions() {
     dot.className = "dot";
     const name = document.createElement("span");
     name.className = "name";
-    name.textContent = s.name || `${s.user}@${s.host}`;
+    if (s.name) {
+      name.textContent = s.name;
+    } else {
+      // 默认名 = 用户名@主机。名字列放不下时先缩用户名、保住主机：
+      // 尾部省略号会把 IP 吃掉，列表里只剩 "ubuntu@192.168.1...." 认不出是哪台。
+      const nu = document.createElement("span");
+      nu.className = "nu";
+      nu.textContent = s.user;
+      const nh = document.createElement("span");
+      nh.className = "nh";
+      nh.textContent = `@${s.host}`;
+      name.append(nu, nh);
+    }
     const meta = document.createElement("span");
     meta.className = "meta";
     meta.textContent = s.port && Number(s.port) !== 22 ? `:${s.port}` : s.auth === "key" ? "key" : "";

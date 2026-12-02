@@ -3,7 +3,7 @@
 | 项 | 值 |
 | --- | --- |
 | 项目 | Portio |
-| 版本 / commit | `1.2.4-RC4` / `057a845` |
+| 版本 / commit | `1.2.4-RC5` / `4758c17`（Q-19/Q-20/Q-23 修复）+ Q-24 与列表长名后续提交 |
 | 构建产物 | `Portio_1.2.4-RC4_x64-setup.exe`（18.45 MiB），已裸装到 `%LOCALAPPDATA%\Portio`（32,859,136 B） |
 | 运行环境 | MS-7B54 · Windows · WebView2 · 窗口 1180×690 · DPI 100% |
 | 采集方式 | 应用自带 CDP：DOM 度量 + 真实键盘/鼠标事件；截图仅作第二段人眼判读 |
@@ -21,7 +21,15 @@
 | Q-23 对比度 | 深色三皮肤违例 **0**；浅色各 1 条（唯一 `.lbl 新建连接` = Q-24）；`fp-crumb/fp-count/.sz/.tm/.meta/.rail-more` 全部 ≥4.5 |
 | 门禁 | `check_panels.py` **488 / 0**；`check_panels_spec.py` **60 / 60** |
 
-| 构建 / 安装 | `npm run build -- --bundles nsis` → `Portio_1.2.4-RC4_x64-setup.exe` **21,219,130 B**；静默装后 `%LOCALAPPDATA%\Portio\portio-app.exe` = **34,723,328 B**（2026-12-02 21:19:58） |
+修订说明 v4（2026-12-02 21:5x，Q-24 收口）：对比度最后一项落地——新增 `--accent-solid` / `--accent-solid-fg` 两支「实心按钮专用」令牌，`--accent` 与 `--on-accent` 都不动，因此文字、描边、选中底的观感不变。HIG/Fluent/Ant 实底压到 `#128376` 配白字（4.63），M3 保留 tonal 淡底、按钮文字改走 `var(--text)`（深色 7.75 / 浅色 12.5）。复测 **8 皮肤主题全部 0 违例**。同时修掉列表长默认名被截掉 IP 的问题：默认名拆成「用户名可缩 + `@主机` 不缩」两段，宽度不足时只缩用户名。
+
+| 记分 | 值 |
+| --- | --- |
+| 台账 | 未关闭 **21 条**（open 15 / deferred 6）；Q-19 / Q-20 / Q-23 / Q-24 四条已修 |
+| 对比度复测 | 8 皮肤主题 **0 违例**（含 `.lbl 新建连接`、`.rail-more`、`.meta`、文件面板三处） |
+| 门禁 | `check_panels` 488 / 0；`check_panels_spec` 60 / 60 |
+
+| 构建 / 安装 | `Portio_1.2.4-RC5_x64-setup.exe` **21,223,173 B** → 已装 `34,730,496 B`（2026-12-02 22:02:12） |
 
 修复后真机截图（4 张，同一构建）：
 
@@ -158,7 +166,7 @@ PACES 覆盖率：
 | Q-21 | open | `group-modal` Esc `open:true`、遮罩 `closed:false`；仅 `btn-group-cancel` 有效 | 同 Q-01 | 同 Q-01 |
 | Q-22 | open | `update-modal` Esc `open:true`、遮罩 `closed:false`、`upd-close.click()` 后仍 `open:true`（`closeBtnWorks=false`） | 关闭钮未绑或选择器失效 | 先修关闭钮，再补 Esc/遮罩 |
 | Q-23 | **fixed** | 修复后按「最不利实底」（各皮肤 surface-3 / local 块）复算并真机复测：`fp-crumb/fp-count/sz/tm`、`.meta`、`.rail-more` 在 8 皮肤主题全部 ≥4.5；深色单态违例数 hig/fluent/ant = **0**；剩余见 Q-24 | `--text-3` 被用于文件面板路径/大小/时间 | 已改：`--text-3` 按最差底反解（hig `#a0a0a7`/`#616d7c`、fluent `#9e9e9e`/`#6b6b6b`、m3 `#8c9794`/`#606c68`、ant `#989898`/`#6b6b6b`），并去掉 `.sess-row .meta` 的 `opacity:.9` |
-| Q-24 | open | 「新建连接」on-accent：HIG/Fluent/Ant 白字 **4.30**（差 0.20）、M3 深 **4.04**、M3 浅 **3.07** | 主色未按 on-primary 校验；M3 用 tonal 底 + primary 文字，非 Filled 按钮形态 | 方案 A：M3 主按钮改 primary 实底 + on-primary（3.07→4.30，与其余皮肤齐平）；方案 B：`--accent` 压深 `#12897a→#11827a`，白字达 4.6，四皮肤统一 |
+| Q-24 | **fixed** | 修复后 8 皮肤主题真机复测 **全部 0 违例**：HIG/Fluent/Ant 实底改 `--accent-solid:#128376` + 白字 4.63；M3 保留 tonal 淡底、文字改 `var(--text)`（深色 7.75 / 浅色 12.5） | 主色未按 on-primary 校验；M3 用 tonal 底 + primary 文字，非 Filled 按钮形态 | 已改：新增 `--accent-solid` / `--accent-solid-fg` 两支「实心按钮专用」令牌，`--accent` 本身不动（文字、描边、选中底观感不变）；M3 另配深字 |
 
 ### P2
 

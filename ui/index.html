@@ -638,7 +638,7 @@
   .btn:hover{color:var(--text);background:var(--surface-3);border-color:var(--line-strong)}
   .btn:active{background:var(--surface-3);border-color:var(--line-strong);transform:translateY(1px)}
   .btn:focus-visible{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-ring)}
-  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+  .btn.primary{background:var(--accent-solid);border-color:var(--accent-solid);color:var(--accent-solid-fg);font-weight:600}
   .btn.primary:hover{filter:brightness(1.06)}
   .btn.primary:active{filter:brightness(.97);transform:translateY(1px)}
   .btn:disabled{opacity:.55;cursor:default}
@@ -1546,7 +1546,10 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
      整列被压到 16px，第二行 host:port 被裁掉；让行保持原高、由 .sess-main 滚动。 */
   .sess-row{height:var(--panel-row);min-height:var(--panel-row);flex:0 0 auto;
         margin:0;padding:0 var(--inset-row);border-radius:var(--r-6);color:var(--text-2)}
-  .sess-row .name{font-size:var(--fs-12);font-weight:500;color:var(--text)}
+  .sess-row .name{font-size:var(--fs-12);font-weight:500;color:var(--text);display:flex;min-width:0}
+  /* 默认名的两段：用户名可缩（被截时出省略号），主机不缩 —— 宁可少显示用户名，也别把 IP 切掉。 */
+  .sess-row .name .nu{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sess-row .name .nh{flex:0 0 auto;white-space:nowrap}
   /* 行内改名：占住名称那一列，不把行撑高，也不让 meta 被挤走 */
   .sess-row .name-edit{min-width:0;width:100%;height:calc(var(--panel-row) - var(--gsp-6));
         font:inherit;font-size:var(--fs-12);color:var(--text);background:var(--surface-2);

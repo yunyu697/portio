@@ -4,6 +4,11 @@
   --line:#262e3a; --line-soft:rgba(255,255,255,.055); --line-strong:#333e4d;
   --text:#dfe5ec; --text-2:#8b96a5; --text-3:#a0a0a7;
   --accent:#2fb39a; --info:#6fa8dc; --warn:#c99a4e; --danger:#d2655f;
+  /* 实心按钮专用主色：只给"白字压在上面"的实底用（新建连接、主操作按钮）。
+     压深到白字 4.63:1，不动 --accent 本身——文字、描边、选中底仍用原主色，观感不变。 */
+  --accent-solid:#128376;
+  /* 压在这个实底上的字：统一白字（深绿底上白字 4.63）。M3 的实底是亮绿，另配深字，见其皮肤块。 */
+  --accent-solid-fg:#ffffff;
   --term-bg:#090c10;
   /* 规则标色与发丝描边、面板高光、输入井底色：组件只引这些，不写裸色值 */
   --rule-amber:#c4802a; --rule-rose:#c44c5c; --rule-green:#209678;
@@ -432,8 +437,8 @@ html{
   --panel-meta-size:11px;
   --panel-fab:40px;
   --panel-fab-radius:12px;
-  --panel-fab-bg:var(--accent);
-  --panel-fab-fg:var(--on-accent);
+  --panel-fab-bg:var(--accent-solid);
+  --panel-fab-fg:var(--accent-solid-fg);
   --panel-label-show:0;
   --panel-indicator:3px;
   /* 面板头/文件栏头条高：跟着 --row 走，密度三档 24/28/32 才连得起来（A16） */
@@ -463,8 +468,12 @@ html[data-skin="m3"]{
   --panel-meta-size:12px;
   --panel-fab:56px;
   --panel-fab-radius:16px;
+  /* M3 的 FAB 是 tonal 形态（淡主色底），文字改走正文色：
+     深色主题正文亮、浅色主题正文深，两侧都远高于 4.5；主色本身不压深，保住 M3 的鲜绿。 */
   --panel-fab-bg:color-mix(in srgb,var(--accent) 26%,var(--surface));
-  --panel-fab-fg:var(--accent);
+  --panel-fab-fg:var(--text);
+  --accent-solid:var(--accent);
+  --accent-solid-fg:var(--on-accent);
   --panel-selected:color-mix(in srgb,var(--accent) 22%,transparent);
   --panel-tile-bg:color-mix(in srgb,var(--text) 8%,transparent);
   --panel-label-show:1;
