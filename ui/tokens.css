@@ -344,7 +344,7 @@ html{
   --panel-w-files:300px;    /* 文件面板宽（SPEC-v6.1 §3.1） */
   --panel-radius:10px;      /* SPEC-v6.1 P-01：HIG 卡面 10 / 控件 6 */
   --panel-pin:28px;         /* pin 命中区 */
-  --panel-gutter:12px;      /* 终端卡片外边距 / 组件间距 */
+  --panel-gutter:10px;      /* 终端卡片外边距 / 组件间距（SPEC-v6.1 §3.1 HIG --gap = 10） */
   --panel-pad:12px;
   --panel-hotzone:8px;      /* 贴边热区 */
   --panel-hover-delay:120ms;
@@ -386,7 +386,7 @@ html[data-skin="m3"]{
   --ui:"HarmonyOS Sans SC","Roboto","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
   --panel-rail:48px; --panel-rail-tile:32px; --panel-icon:20px;
   --panel-w-sess:280px; --panel-w-files:340px;
-  --panel-radius:12px; --panel-pin:32px; --panel-pad:16px;
+  --panel-radius:12px; --panel-pin:32px; --panel-pad:16px; --panel-gutter:12px;
   --panel-open:250ms; --panel-close:200ms;
   --panel-ease:cubic-bezier(.2,0,0,1);
 }

@@ -1176,7 +1176,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   .main.collapsed .sess-row .dot{position:absolute;right:5px;bottom:5px;width:var(--gw-5);height:var(--gh-5);margin:0}
 
   .stage{display:grid;grid-template-rows:36px minmax(0,1fr);
-    min-width:0;min-height:0;padding:var(--gsp-10) var(--gsp-12) 0;overflow:hidden;background:var(--bg)}
+    min-width:0;min-height:0;padding:var(--gsp-10) var(--panel-gutter) 0;overflow:hidden;background:var(--bg)}
   .stage-bar{display:flex;align-items:center;gap:var(--gsp-10);min-width:0;padding:0 var(--gsp-2) var(--gsp-8)}
   .mode-seg{display:flex;flex:none;padding:var(--gsp-2);border-radius:var(--r-7);
     background:color-mix(in srgb,var(--text) 5%,transparent)}
@@ -1800,6 +1800,9 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   body .split > .pane.files{overflow:hidden;border-left:1px solid var(--line);border-radius:0;box-shadow:none}
   body .split > .pane.files{min-width:0}
   body .split[data-files-open="false"][data-files-pinned="false"] > .pane.files{border:0;min-width:0}
+  /* 折叠态不再给终端留「给文件栏让位」的那份 gutter：右栏没占列，留了就是窗口右边多一条空白带（左侧 60 = 轨 48 + 边距 12，右侧必须也是 12，不能 24）。 */
+  body .split[data-files-open="false"][data-files-pinned="false"] > .pane.term{margin-right:0}
+  body .split.flip[data-files-open="false"][data-files-pinned="false"] > .pane.term{margin-left:0}
   body .split.files-folded > .pane.files{border-left:0;box-shadow:none}
   /* v5 的“浮出时把栏体左移一个轨宽、把轨藏掉”在 v6 里作废：同一块变宽，不位移、不藏轨 */
   body .main[data-sess-open="true"]:not([data-sess-pinned="true"]) > .sidebar{left:auto;z-index:6}

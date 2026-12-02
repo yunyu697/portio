@@ -1048,7 +1048,13 @@ function applySkin(skin) {
     const fw = (getComputedStyle(root).getPropertyValue("--panel-w-files") || "").trim();
     if (fw) root.style.setProperty("--files-w", fw);
   }
-  if (readLayoutMode() === "default" && !sidebarFolded) setSidebarUI(readDefWidth());
+  // 会话栏宽度同样是皮肤的一部分：没手拖过就跟规范值走，否则换完皮肤左栏还是上一套的像素
+  if (!window.__sessWManual) setSidebarUI(defwPx(readDefMode()));
+  // 两块面板的内联列宽是「展开那一刻」算出来的：换皮肤不重落，就会一直挂着旧皮肤的数
+  if (window.__bootDone) {
+    syncSidebarFoldUI();
+    syncFilesFoldUI();
+  }
   syncSegs();
 }
 const DENSITIES = ["compact", "standard", "comfortable"];
@@ -1542,6 +1548,8 @@ function applyLayoutMode(id) {
 function readDefWidth() {
   return defwPx(readDefMode()); // 认不出的值回「标准」，别把侧栏开成个怪宽度
 }
+// 手拖过把手才记「这份宽度是我要的」：没拖过的老存档（RC4 之前的 240/264 像素）不该压住皮肤规范值
+window.__sessWManual = localStorage.getItem("portio.sessWManual") === "1";
 function applyDefWidth(mode) {
   const m = DEFW_MODES.includes(String(mode)) ? String(mode) : "std";
   localStorage.setItem(DEFW_KEY, m);
@@ -2128,7 +2136,9 @@ function layoutWidth() {
 // 开机落一次三处尺寸：只动界面、不写盘，记忆层原样留着
 function applyBootLayout() {
   const useDefault = readLayoutMode() === "default";
-  if (!sidebarFolded) setSidebarUI(useDefault ? readDefWidth() : readNum(PREF.sidebar.key, readDefWidth()));
+  // 没手拖过就没有「记忆宽度」这回事：老存档里的像素不参与，直接落当前皮肤的规范值
+  const sessPx = useDefault || !window.__sessWManual ? readDefWidth() : readNum(PREF.sidebar.key, readDefWidth());
+  if (!sidebarFolded) setSidebarUI(sessPx);
   setSplitUI(useDefault ? 0.5 : clampSplit(readNum(PREF.split.key, 0.5)));
   setDrawerUI(useDefault ? DEFAULT_DRAWER : readNum(PREF.drawer.key, DEFAULT_DRAWER));
 }
@@ -2295,6 +2305,8 @@ document.getElementById("gutter-v").addEventListener("pointerdown", dragWith("x"
   if (sidebarFolded) return; // 只有 pin 之后的占位态才允许拖宽
   const left = mainEl.getBoundingClientRect().left + parseFloat(getComputedStyle(root).getPropertyValue("--panel-rail")) || 0;
   const px = Math.min(PREF.sidebar.max, Math.max(PREF.sidebar.min, ev.clientX - left));
+  window.__sessWManual = true;
+  try { localStorage.setItem("portio.sessWManual", "1"); } catch (e) {}
   applySidebar(px);
 }));
 
@@ -2879,6 +2891,8 @@ applyBootLayout();
 applyBootFiles();
 // 断点最后判：窄窗会把两块的 pin 收掉，且不写记忆态
 applyResponsive();
+// 启动这一轮跑完：此后换皮肤才允许就地重落两块面板的列宽
+window.__bootDone = true;
 
 // 核验用：把两处「启动时」摆出来给截图看（#boot-demo / #boot-demo-light）——
 // 会话栏设成「总是收起」、文件面板设成「总是展开」，再按启动那一刻的口径落一遍，

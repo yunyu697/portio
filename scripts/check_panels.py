@@ -73,6 +73,7 @@ def read_tokens() -> dict[str, dict[str, float]]:
             "panel-w-sess": num("--side-w", skin),
             "panel-w-files": num("--files-w", skin),
             "cue-box": num("--cue-w", skin) + num("--cue-glow", skin),
+            "panel-gutter": num("--gap", skin),
         }
         for sel, body in blocks:
             if sel == "html" or sel == f'html[data-skin="{skin}"]':
@@ -133,6 +134,19 @@ def check(state: str, tk: dict[str, float], m: dict, fails: list[str], tag: str 
     # 右热区必须真的贴窗口右缘（右边还有 --panel-gutter 的卡片外边距，right:0 会留死带）
     want("右热区贴窗口右缘", m["hzFiles"][0] + m["hzFiles"][2], m["vw"])
     want("右热区够厚", m["hzFiles"][2] >= tk["cue-box"], True)
+
+    # ==== 右侧不许再长出空白带（用户反复指的那条）====
+    # 折叠态右栏零宽：终端右缘应当只让出 --gap 一份，跟左侧（轨 + --gap）对称；让两份就是 24px 死带。
+    # 展开态右栏占列：面板右缘同样只让 --gap，终端与面板之间也正好 --gap。
+    gap = tk["panel-gutter"]
+    term_right = m["term"][0] + m["term"][2]
+    files_shown = m["ds"].get("filesPinned") == "true" or m["ds"].get("filesOpen") == "true"
+    want("终端左缘 = 左栏右缘 + --gap", m["term"][0] - (s[0] + s[2]), gap)
+    if files_shown:
+        want("展开态右栏右缘贴窗口右边距", m["vw"] - (sf[0] + sf[2]), gap)
+        want("终端与右栏之间 = --gap", sf[0] - term_right, gap)
+    else:
+        want("折叠态终端右缘贴到窗口右边距", m["vw"] - term_right, gap)
 
     # 提示线本体尺寸 = --cue-box（线芯 + 单侧光晕），所有态都一样
     want("cue 宽 = --cue-box", cs[2], box)
