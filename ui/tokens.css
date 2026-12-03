@@ -33,6 +33,9 @@
   --r-full:999px; --r-hair:2px;
   --fs-11:12px; --fs-12:13px; --fs-13:14px; --fs-14:15px; --fs-16:18px; --fs-20:22px;
   --row:28px; --titlebar:38px; --statusbar:26px; --sidebar:264px; --drawer:172px; --split:50%;
+  /* 文件面板收起后留不留把手条：默认 0（收起即整条消失，HIG/Fluent/Ant 口径）；
+     M3 在自己的皮肤块里改成 68px，见 html[data-skin="m3"]。 */
+  --files-rail-w:0px;
   /* 控件高度三档：小控件 / 主按钮与会话行 / 表单输入。行与标题条一律 --row */
   --ctl:26px; --ctl-2:30px; --ctl-3:32px;
   /* 间距刻度：只用这七档，组件里不许再写 6 / 7 / 10 / 14 这类数 */
@@ -391,6 +394,9 @@ html[data-skin="m3"]{
   --ui:"HarmonyOS Sans SC","Roboto","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
   --panel-rail:48px; --panel-rail-tile:32px; --panel-icon:20px;
   --panel-w-sess:280px; --panel-w-files:340px;
+  /* 文件面板收起后留在右缘的把手条宽度（M3 专属；其余三套收起 = 0，整条消失）。
+     收起来也是同一块面板本身，只是窄到只剩「图标 + 字 + 展开箭头」，点一下变宽。 */
+  --files-rail-w:68px;
   --panel-radius:12px; --panel-pin:32px; --panel-pad:16px; --panel-gutter:12px;
   --panel-open:250ms; --panel-close:200ms;
   --panel-ease:cubic-bezier(.2,0,0,1);

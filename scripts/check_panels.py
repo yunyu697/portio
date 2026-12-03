@@ -85,6 +85,7 @@ def read_tokens() -> dict[str, dict[str, float]]:
             "panel-rail": num("--rail", skin),
             "panel-w-sess": num("--side-w", skin),
             "panel-w-files": num("--files-w", skin),
+            "files-rail": num("--files-rail-w", skin),
             "cue-box": num("--cue-w", skin) + num("--cue-glow", skin),
             "panel-gutter": num("--gap", skin),
             "panel-radius": num("--r-card", skin),
@@ -174,7 +175,17 @@ def check(state: str, tk: dict[str, float], m: dict, fails: list[str], tag: str 
         want("展开态右栏右缘贴窗口右边距", m["vw"] - (sf[0] + sf[2]), gap)
         want("终端与右栏之间 = --gap", sf[0] - term_right, gap)
     else:
-        want("折叠态终端右缘贴到窗口右边距", m["vw"] - term_right, gap)
+        # 收起态右栏宽 = --files-rail-w（HIG/Fluent/Ant 为 0 整条消失；M3 为 68 的把手条）。
+        # 终端右缘据此让位：窗口右 − gap − 收起宽，两侧仍对称。
+        # 变量名不能叫 rail：函数作用域里会遮蔽上面那句 rail = tk["panel-rail"]，把左轨断言一起带偏。
+        f_rail = tk["files-rail"]
+        # 右栏还在占位时，窗口右到终端右缘 = 右边距(gap) + 收起宽 + 中缝(gap)。
+        # 收起宽为 0 时右栏整条消失，中缝也不存在，只剩右边距。
+        span = gap + f_rail + (gap if f_rail else 0)
+        want("收起态终端右缘 = 窗口右 − gap − 收起宽", m["vw"] - term_right, span)
+        if f_rail:
+            want("收起态右栏宽 = --files-rail-w", sf[2], f_rail)
+            want("收起态右栏右缘贴窗口右边距", m["vw"] - (sf[0] + sf[2]), gap)
 
     # 提示线本体尺寸 = --cue-box（线芯 + 单侧光晕），所有态都一样
     want("cue 宽 = --cue-box", cs[2], box)
@@ -206,7 +217,7 @@ def check(state: str, tk: dict[str, float], m: dict, fails: list[str], tag: str 
         want("右提示线不常驻", m["cueFilesOp"], 0)
         want("折叠左列 = --panel-rail", m["cols"][0], rail)
         want("折叠面板宽 = --panel-rail（不再归 0）", s[2], rail)
-        want("折叠右栏零宽", sf[2], 0)
+        want("折叠右栏宽 = --files-rail-w", sf[2], tk["files-rail"])
         want("图标轨可见", m["railDisplay"], "flex")
         want("轨宽 = --panel-rail", m["rail"][2], rail)
         want("终端从轨之后起", m["stage"][0], rail)

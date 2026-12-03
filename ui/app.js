@@ -2327,7 +2327,11 @@ function filesColWidth() {
 function applyFilesCols(w) {
   const width = Number.isFinite(w) ? Math.round(Math.min(480, Math.max(300, w))) : filesColWidth();
   const shown = splitEl.dataset.filesPinned === "true" || splitEl.dataset.filesOpen === "true";
-  const col = shown ? `${width}px` : "0px";
+  // 收起态不一定零宽：M3 留 68px 把手条（--files-rail-w），其余三套仍是 0，整条消失。
+  // 收起宽也是令牌，不从代码里写死——换皮肤就换宽，门禁也照同一份令牌核。
+  const railRaw = parseFloat(getComputedStyle(splitEl).getPropertyValue("--files-rail-w"));
+  const rail = Number.isFinite(railRaw) && railRaw > 0 ? Math.round(railRaw) : 0;
+  const col = shown ? `${width}px` : `${rail}px`;
   splitEl.style.gridTemplateColumns = splitEl.classList.contains("flip")
     ? `${col} minmax(0,1fr)`
     : `minmax(0,1fr) ${col}`;
@@ -13259,6 +13263,14 @@ if (location.hash === "#font-test") {
   document.getElementById("btn-files-pin")?.addEventListener("click", (ev) => {
     ev.stopPropagation();
     applyFilesFold(!filesFolded);
+  });
+  // M3 把手条：收起态下整条就是展开入口（同一块面板从 68 变宽到 340）
+  document.getElementById("files-handle")?.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    if (filesFolded) applyFilesFold(false);
+  });
+  document.getElementById("files-handle")?.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); if (filesFolded) applyFilesFold(false); }
   });
 
   function setStageMode(mode, save) {
