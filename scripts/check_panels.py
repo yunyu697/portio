@@ -96,6 +96,7 @@ def read_tokens() -> dict[str, dict[str, float]]:
             "tab-h": num("--tab-h", skin),
             "tab-r": num("--tab-r", skin),
             "ctxbar-h": num("--ctxbar-h", skin),
+            "panehead-h": num("--panehead-h", skin),
         }
         for sel, body in blocks:
             if sel == "html" or sel == f'html[data-skin="{skin}"]':
@@ -169,6 +170,21 @@ def check(state: str, tk: dict[str, float], m: dict, fails: list[str], tag: str 
     if skin5 == "ant":
         # 页头自带 1px 下边框，页签贴在内容盒底边，所以允许 1px 差
         want("Ant 页签贴页头底边", m["tabs"][1] + m["tabs"][3], tb0[1] + tb0[3], 1)
+    # ==== 面板头：四套的高度与动作形态各不相同（HIG 极简 28 / Fluent 命令条 28 / M3 40 圆形 / Ant 页签式 40）====
+    ph = m["ph"]
+    want("面板头高 = --panehead-h", ph[3], tk["panehead-h"])
+    if skin5 == "hig":
+        want("HIG 面板头动作 24", (m["phIcon"][2], m["phIcon"][3]), (24, 24))
+        want("HIG 面板头只有 hairline", m["phBorder"], 1)
+    if skin5 == "fluent":
+        want("Fluent 面板头动作 28", (m["phIcon"][2], m["phIcon"][3]), (28, 28))
+        want("Fluent 命令条有下边框", m["phBorder"], 1)
+    if skin5 == "m3":
+        want("M3 面板头动作 36", (m["phIcon"][2], m["phIcon"][3]), (36, 36))
+        want("M3 面板头无下边框", m["phBorder"], 0)
+    if skin5 == "ant":
+        want("Ant 标题带 2px 下划线", m["phLblBorder"], 2)
+        want("Ant 标题占满面板头", abs(m["phLbl"][3] - (ph[3] - 1)) <= 1, True)
     # ==== 内容区工具条：四套不是同一根 bar（HIG 平滑条 / Fluent CommandBar / M3 56 图标条 / Ant PageHeader）====
     sb = m["stageBar"]
     want("内容区工具条高 = --ctxbar-h", sb[3], tk["ctxbar-h"])

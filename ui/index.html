@@ -141,7 +141,7 @@
   .split > .pane.files{grid-column:3}
   .split > #gutter-split{grid-column:2}
   .pane{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
-  .pane-head{display:flex;align-items:center;gap:var(--gsp-8);padding:0 var(--gsp-12);height:var(--row);flex:none;
+  .pane-head{display:flex;align-items:center;gap:var(--gsp-8);padding:0 var(--gsp-12);height:var(--panehead-h);flex:none;
              background:var(--surface);border-bottom:1px solid var(--line-strong);
              font-size:var(--fs-11);color:var(--text-3);letter-spacing:.04em}
   .pane-head .path{font-family:var(--mono);color:var(--text-2);letter-spacing:0}
@@ -1186,6 +1186,23 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   html[data-skin="ant"] .mode-seg{order:4;margin-left:auto;padding:0;gap:var(--gsp-4);border-radius:0;background:transparent}
   html[data-skin="ant"] .mode-seg button{border-radius:0;border-bottom:2px solid transparent;padding:0 var(--gsp-12)}
   html[data-skin="ant"] .mode-seg button.on{background:transparent;color:var(--accent);border-bottom-color:var(--accent);font-weight:400}
+
+  /* 面板头（终端 / 文件区那条细头）：四套各按自己平台的"内容区标题"做法。 */
+  /* HIG：极简 —— 无底色只留 hairline，动作是 24 的无框字形（macOS 的 inspector 头）。 */
+  html[data-skin="hig"] .pane-head{background:transparent;padding:0 var(--gsp-8)}
+  html[data-skin="hig"] .pane-head .icon-btn{border-color:transparent}
+  html[data-skin="hig"] .pane-head .icon-btn:hover{background:var(--surface-2);border-color:transparent}
+  /* Fluent：贴在 surface 上的命令条，动作方角 4。 */
+  html[data-skin="fluent"] .pane-head{background:var(--surface-2);padding:0 var(--gsp-12)}
+  html[data-skin="fluent"] .pane-head .icon-btn{border-radius:var(--r-4)}
+  /* M3：无下边框的 tonal 头，动作收成 36 的圆形（触控）。 */
+  html[data-skin="m3"] .pane-head{background:transparent;border-bottom:0;padding:0 var(--gsp-12)}
+  html[data-skin="m3"] .pane-head .label{font-size:var(--fs-12)}
+  html[data-skin="m3"] .pane-head .icon-btn{width:var(--ctl-2);height:var(--ctl-2);border:0;border-radius:50%}
+  /* Ant：标题做成页签 —— 占满头高、只在下沿留 2px accent 下划线。 */
+  html[data-skin="ant"] .pane-head{background:var(--surface);padding:0 var(--gsp-16);gap:var(--gsp-12)}
+  html[data-skin="ant"] .pane-head .label{display:inline-flex;align-items:center;height:100%;padding:0 var(--gsp-2);
+    border-bottom:2px solid var(--accent);font-size:var(--fs-12);color:var(--text)}
   /* 命令栏得真有命令：主题 / 密度 / 快捷键这三颗本来就是接好线的控件，只是 TitleBar 挤不下才藏起来，
      到了独占一行的命令栏就应当露出来（Fluent 2 的命令栏就是干这个的）。 */
   html[data-skin="fluent"] .cmd-row .util-hidden{display:inline-flex!important}
@@ -1301,7 +1318,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   .split.files-folded > .pane.files{display:flex}
   .split.flip.files-folded{grid-template-columns:var(--files-dock,0px) minmax(0,1fr)}
 
-  .pane-head{height:var(--row);padding:0 var(--gsp-10);gap:var(--gsp-8);border-bottom:1px solid var(--line);background:linear-gradient(var(--sheen-02),var(--sheen-02)),var(--surface)}
+  .pane-head{height:var(--panehead-h);padding:0 var(--gsp-10);gap:var(--gsp-8);border-bottom:1px solid var(--line);background:linear-gradient(var(--sheen-02),var(--sheen-02)),var(--surface)}
   body .pane{border:1px solid var(--line);border-radius:var(--r-12);background:var(--surface);box-shadow:none;overflow:hidden}
   .pane-head .label{font-size:var(--fs-11);color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .pane-head .label b{color:var(--text);font-weight:600}
