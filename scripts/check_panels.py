@@ -95,6 +95,7 @@ def read_tokens() -> dict[str, dict[str, float]]:
             "appbar-h": num("--appbar-h", skin),
             "tab-h": num("--tab-h", skin),
             "tab-r": num("--tab-r", skin),
+            "ctxbar-h": num("--ctxbar-h", skin),
         }
         for sel, body in blocks:
             if sel == "html" or sel == f'html[data-skin="{skin}"]':
@@ -168,6 +169,29 @@ def check(state: str, tk: dict[str, float], m: dict, fails: list[str], tag: str 
     if skin5 == "ant":
         # 页头自带 1px 下边框，页签贴在内容盒底边，所以允许 1px 差
         want("Ant 页签贴页头底边", m["tabs"][1] + m["tabs"][3], tb0[1] + tb0[3], 1)
+    # ==== 内容区工具条：四套不是同一根 bar（HIG 平滑条 / Fluent CommandBar / M3 56 图标条 / Ant PageHeader）====
+    sb = m["stageBar"]
+    want("内容区工具条高 = --ctxbar-h", sb[3], tk["ctxbar-h"])
+    if skin5 == "hig":
+        want("HIG 标题在段控之前", m["sbTitle"][0] < m["sbSeg"][0], True)
+        want("HIG 段控在动作之前", m["sbSeg"][0] < m["sbTools"][0], True)
+        want("HIG 只留一条 hairline", m["sbBorder"], 1)
+        want("HIG 不画竖分隔线", m["sbDivDisp"], "none")
+    if skin5 == "fluent":
+        want("Fluent 标题最左", m["sbTitle"][0] < m["sbTools"][0], True)
+        want("Fluent 命令按钮在段控之前", m["sbTools"][0] < m["sbSeg"][0], True)
+        want("Fluent 命令栏有下边框", m["sbBorder"], 1)
+        want("Fluent 段控推到最右", abs((m["sbSeg"][0] + m["sbSeg"][2]) - (sb[0] + sb[2])) <= 14, True)
+    if skin5 == "m3":
+        want("M3 动作宽 40（触控下限）", m["tool1"][2], 40)
+        want("M3 动作高 40（触控下限）", m["tool1"][3], 40)
+        want("M3 动作不写文字", m["toolLbl"][2], 0)
+        want("M3 工具条不画下边框", m["sbBorder"], 0)
+    if skin5 == "ant":
+        want("Ant 画竖分隔线", m["sbDivDisp"], "block")
+        want("Ant 分隔线宽 1", m["sbDiv"][2], 1)
+        want("Ant 分隔线紧跟标题", m["sbDiv"][0] > m["sbTitle"][0], True)
+        want("Ant 段控压在最右", m["sbSeg"][0] > m["sbTools"][0], True)
     if cb > 0:
         rows = [v for v in m["titleRows"].split() if v not in ("none", "")]
         want("标题区两行", len(rows), 2)
