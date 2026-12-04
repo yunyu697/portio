@@ -395,8 +395,10 @@ html[data-skin="m3"]{
   --panel-rail:48px; --panel-rail-tile:32px; --panel-icon:20px;
   --panel-w-sess:280px; --panel-w-files:340px;
   /* 文件面板收起后留在右缘的把手条宽度（M3 专属；其余三套收起 = 0，整条消失）。
-     收起来也是同一块面板本身，只是窄到只剩「图标 + 字 + 展开箭头」，点一下变宽。 */
-  --files-rail-w:68px;
+     收起来也是同一块面板本身，只是窄到只剩「图标 + 字 + 展开箭头」，点一下变宽。
+     取值 48 = 左轨 --panel-rail，两条轨同尺；内容实测只占 40（图标块 32 + 内边距 2×4），
+     48 留 8px 余量，也高于 HIG 44 的命中下限。别照抄设计稿的 68——那是抽屉高度（纵向），不是宽度。 */
+  --files-rail-w:48px;
   --panel-radius:12px; --panel-pin:32px; --panel-pad:16px; --panel-gutter:12px;
   --panel-open:250ms; --panel-close:200ms;
   --panel-ease:cubic-bezier(.2,0,0,1);
