@@ -183,3 +183,17 @@ PENDING  Portio  pending-baseline  cfg=n  contract=n  report=y  dev=n  kits=0/4
 `check_kit_baseline.py` 现为 通过 3 / 跳过 2 / 待批 2 / 失败 0，退出码 2（只剩 D-01 标题区、D-03 工具条等裁决）。全门禁：`check_panels` 1134/0、`check_panels_spec` 121/121、`check_ui_scale` / `check_design_tokens` / `check_versions` / `check_site` 退出码 0、`unittest` 638（skipped=1）。
 
 一处必须记住的口径：偏离一旦改入产品，`design-contract.json` 里该维度的 `deviation` 必须置空。否则门禁读到「已批准」会把未来的回归判成合法偏离——这是把签字变成护身符。
+
+### 13.2 收掉最后三项「容差内 / 自定值」（2026-12-05）
+
+用户口径：不接受 2px 容差判合格，也不接受「我们主动压缩所以保留偏离」。以下三项全部落到 kit 数值，产品代码同步改：
+
+| 维度 | kit 依据 | 改前 | 改后 | 结构改动 |
+| --- | --- | --- | --- | --- |
+| 标题区高 | `Windows/Expanded Toolbar without Title`：`Toolbar` 组 840×44 位于 y=32 → 32 + 44 = 76 | 52 | 76 | 标题区改两行网格；新增 `--windowbar-h`（HIG 44 / 其余 0）；页签绝对居中改为落在第二行 |
+| 内容区工具条高 | 同页 `Toolbar` 组 840×44 | 36 | 44 | 无（只换令牌） |
+| 会话行高 | `Sidebars/Medium` 行内 20×32 | 34 | 32 | 无（只换令牌） |
+
+`check_kit_baseline.py` 7 项：通过 5 / 跳过 2 / 待批 0 / 失败 0，退出码 0——能取到值的维度全部零差，跳过的仍是 kit 无读数的那两项（窗口圆角、面板头）。全门禁：`check_panels` 1152/0（HIG 六个状态各加三条层数断言）、`check_panels_spec` 121/121、其余四门禁退出码 0、`unittest` 638（skipped=1）。
+
+D-01 / D-03 转「批准（已改产品）」，合同里两处 `deviation` 同时置空。仍然挂着的是 D-05（面板头 28，kit 无对应组件）、D-06（窗口圆角，kit 路径点烘焙无读数）——这两项不是「差多少」，是「kit 里没有可比的数」，要用户单独签字才算闭环。

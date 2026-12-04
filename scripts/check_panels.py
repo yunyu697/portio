@@ -93,6 +93,7 @@ def read_tokens() -> dict[str, dict[str, float]]:
             "inset-row": num("--inset-row", skin),
             "cmdbar": num("--cmdbar", skin),
             "appbar-h": num("--appbar-h", skin),
+            "windowbar-h": num("--windowbar-h", skin),
             "tab-h": num("--tab-h", skin),
             "tab-r": num("--tab-r", skin),
             "ctxbar-h": num("--ctxbar-h", skin),
@@ -267,7 +268,17 @@ def check(state: str, tk: dict[str, float], m: dict, fails: list[str], tag: str 
         want("窗口按钮仍在第一行", wctl[1] + wctl[3] <= cc[1], True)
     else:
         want("没有命令栏这一层", m["cmdDisplay"], "contents")
-        want("标题区单行", m["titleRows"] in ("none", ""), True)
+        # 标题区层数按 --windowbar-h 判：HIG 是「标题带 + 窗口工具栏」两层，其余三套仍一层。
+        rows = [v for v in m["titleRows"].split() if v not in ("none", "")]
+        wb = tk["windowbar-h"]
+        if wb > 0:
+            sz = [float(v.rstrip("px")) for v in rows]
+            want("HIG 标题区两层", len(rows), 2)
+            want("窗口工具栏层 = --windowbar-h", sz[1] if len(sz) > 1 else -1, wb)
+            want("标题带层 = 总高 − 窗口工具栏", sz[0] if sz else -1, tk["appbar-h"] - wb)
+            want("页签落在窗口工具栏层", m["tabs"][1], tb0[1] + tk["appbar-h"] - wb)
+        else:
+            want("标题区单行", m["titleRows"] in ("none", ""), True)
         want("命令区不占位", cc[2], 0)
 
     # 右热区必须真的贴窗口右缘（右边还有 --panel-gutter 的卡片外边距，right:0 会留死带）

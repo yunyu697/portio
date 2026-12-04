@@ -1141,9 +1141,18 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   .win-ctl{flex:none;margin-left:2px}
   .win-ctl .tbtn{width:var(--gw-42)}
   /* ---------- 结构分叉：HIG / M3 / Ant 各按自己的规范重排标题区 ---------- */
-  /* HIG（macOS 统一工具栏）：标题与标签条居中，操作分列左右——macOS 的窗口标题和 segmented 控件都在中间。 */
-  html[data-skin="hig"] .titlebar{position:relative}
-  html[data-skin="hig"] .tabs{position:absolute;left:50%;transform:translateX(-50%);flex:0 1 auto;max-width:42vw}
+  /* HIG（macOS 统一工具栏）：标题带 32 + 工具栏 44 两层，标题与标签条居中，操作分列左右。 */
+  html[data-skin="hig"] .titlebar{position:relative;display:grid;
+    grid-template-columns:auto minmax(0,1fr) auto;
+    grid-template-rows:calc(var(--appbar-h) - var(--windowbar-h)) var(--windowbar-h);padding:0;
+    background-image:linear-gradient(var(--line),var(--line));
+    background-size:100% 1px;background-position:0 calc(var(--appbar-h) - var(--windowbar-h) - 1px);background-repeat:no-repeat}
+  html[data-skin="hig"] .titlebar .brand{grid-area:1/1;align-self:center;padding-left:12px}
+  html[data-skin="hig"] .win-ctl{grid-area:1/3;align-self:center;justify-self:end}
+  html[data-skin="hig"] .bar-right{position:absolute;right:12px;top:calc(var(--appbar-h) - var(--windowbar-h));height:var(--windowbar-h);margin:0}
+  html[data-skin="hig"] .tabs{position:absolute;left:50%;transform:translateX(-50%);
+    top:calc(var(--appbar-h) - var(--windowbar-h));height:var(--windowbar-h);align-items:center;
+    flex:0 1 auto;max-width:42vw}
   html[data-skin="hig"] .tab{border-radius:var(--tab-r) var(--tab-r) 0 0}
 
   /* M3（Top app bar 64dp）：整条更高，页签是 filled tonal 的整圆 chips，不再贴成方角块。 */

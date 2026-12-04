@@ -23,6 +23,8 @@
 - `scripts/check_panels.py` 862 → 1134 条：新增双栏容器的缝隙、圆角、描边、卡内缩进、分隔子宽、会话栏边界六组断言；原来的「有间隙才圆角」改为各套自己的 `--pane-r` / `--pane-r-b`。负向验证：把 Ant 手柄 4 改 1、M3 缩进 8 改 0，各自 12 / 6 条红，改回即绿。
 - 按 DPP-1.0 补上 HIG 的 kit 溯源与基线门禁：新增 `design/kit-registry.md`（Apple 官方 macOS kit 的版本、地址、sha256 与每条值的页面/图层名）、`design/design-contract.json`（7 个维度）、`design/parity.config.json`、`design/DEVIATIONS.md`（D-01…D-07）与 `scripts/check_kit_baseline.py`。实测 7 项里 1 项落在容差内（会话行高 34 vs 32）、4 项为真差待裁决（标题区 52 vs 76、页签 32 vs 28、工具条 36 vs 44、会话栏 240 vs 256）、2 项 kit 给不出值或没有对应组件。
 - 批准后把两项真差改入产品：HIG 页签高 `--tab-h` 32 → 28（= kit 分段控件 4 Lg 档 34×28）、会话栏展开宽 `--panel-w-sess` 240 → 256（= kit 侧栏画板 256×816），三档随之变 192/256/320；SPEC §3.1 与 P-06 同步改源，`check_panels` 1134 条、SPEC 令牌核对 121 项、单测 638 条全绿。`design/design-contract.json` 解除这两项的偏离挂载，防止后续回归被「已批准」吞掉。
+- HIG 剩下三项不再靠 2px 容差或自定值：标题区 52 → **76**（标题带 32 + 窗口工具栏 44 = kit `Windows/Expanded Toolbar without Title`，其中 `Toolbar` 组 840×44 位于 y=32），标题区改为两行网格、新增令牌 `--windowbar-h`（HIG 44、其余三套 0），`.tabs` 由「绝对居中于单行」改为落在第二行；内容区工具条 36 → **44**（同一个 `Toolbar` 组高）；会话行高 34 → **32**（kit `Sidebars/Medium` 行内 20×32）。kit 基线 7 项 → 5 项零差、2 项 kit 无读数，退出码 0。
+- `scripts/check_panels.py` 1134 → 1152 条：「标题区单行」改成按 `--windowbar-h` 分流——HIG 断两层（层高 = 总高 − 工具栏、第二层 = 工具栏、页签落在第二层），其余三套仍断单行；期望值全部由令牌推出，不写死像素。D-01 / D-03 转「批准（已改产品）」并解除合同挂载。
 ## [1.2.4-RC8] - 2026-12-04
 
 ### Added

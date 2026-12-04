@@ -56,7 +56,7 @@
         "confidence": "composite"
       },
       "tolerance": 2,
-      "deviation": "D-01",
+      "deviation": null,
       "dim": 3
     },
     {
@@ -82,7 +82,7 @@
         "confidence": "exact"
       },
       "tolerance": 2,
-      "deviation": "D-03",
+      "deviation": null,
       "dim": 3
     },
     {

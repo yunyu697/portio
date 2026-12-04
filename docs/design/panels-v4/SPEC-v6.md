@@ -148,7 +148,7 @@ onPointerMove(e):
 | `--files-w` 文件栏展开宽 | 300 | 320 | 340 | 320 | P-06 |
 | `--files-rail-w` 文件栏收起把手条宽 | 0 | 0 | 48 | 0 | M3：收起态留把手条（同一块面板变窄，点它展开）；其余三套收起即整条消失。取 48 = 左轨 `--panel-rail`，两轨同尺；把手内容实测占 40（图标块 32 + 内边距 2×4），48 留 8px 余量 |
 | `--panehead-h` 面板头高 | 28 | 28 | 40 | 40 | HIG：极简条，与 `--row` 同尺 28、只留 hairline；Fluent：贴 surface 的命令条 28；M3：40，容 36 圆形触控；Ant：40，标题做成占满头高的页签 |
-| `--ctxbar-h` 内容区工具条高 | 36 | 40 | 56 | 40 | HIG：与窗口工具栏同尺的平滑条，实测基线 36、只留 hairline；Fluent：CommandBar 40；M3：Contextual app bar 56（容 40 圆形触控）；Ant：PageHeader 40 |
+| `--ctxbar-h` 内容区工具条高 | 44 | 40 | 56 | 40 | HIG：44 = kit `Windows` 页 `Toolbar` 组高（840×44），2026-12-05 按 kit 对齐（原 36）；Fluent：CommandBar 40；M3：Contextual app bar 56（容 40 圆形触控）；Ant：PageHeader 40 |
 | `--split-gap` 双栏缝隙 | 0 | 0 | 12 | 8 | HIG：SplitView 是窗口的一部分，两栏贴死、只靠发丝分隔；Fluent：NavigationView 相邻面同样贴死；M3：两块独立 surface 卡之间取 medium 间距 12；Ant：Card 之间的 8 |
 | `--pane-r` 卡面上圆角 | 0 | 4 | 12 | 0 | HIG：分栏不单独成卡，四角全直角；Fluent：Win11 顶层容器 4（只给上两角，下边贴状态栏）；M3：medium 12 四角全圆；Ant：Splitter 容器层是直角盒，Card 的 8 只用于独立卡 |
 | `--pane-r-b` 卡面下圆角 | 0 | 0 | 12 | 0 | 只有 M3 是四角独立的卡；其余三套下边贴状态栏，按「圆角只给有间隙的角」保持直角 |
@@ -156,7 +156,8 @@ onPointerMove(e):
 | `--pane-inset` 卡内缩进（纵向） | 0 | 0 | 8 | 0 | M3：独立卡卡顶留 8，头自卡顶下沉、不贴缘；横向不缩进（缩进会把卡内分区画成卡里套卡）。其余三套卡头全宽贴边 |
 | `--panehead-line` 面板头下边线 | 0 | 1 | 0 | 1 | HIG：macOS 分栏没有 header rule；Fluent：命令条带 1px 下边线；M3：卡头靠留白分层，不画线；Ant：Card header 自带 1px 分隔 |
 | `--splitter-w` 分隔子宽 | 1 | 1 | 0 | 4 | HIG/Fluent：1px 发丝；M3：平时无线，缝隙本身是拖拽带、悬停浮 2×40 胶囊；Ant：`Splitter` 常显 4px 手柄 |
-| `--appbar-h` 标题区总高 | 52 | 72 | 64 | 48 | HIG：macOS 统一工具栏 52（与 `--titlebar` 同尺）；Fluent：标题行 40 + 命令栏 32 = 72；M3：Top app bar 64；Ant：ProLayout 紧凑页头 48 |
+| `--appbar-h` 标题区总高 | 76 | 72 | 64 | 48 | HIG：标题带 32 + 工具栏 44 = 76，取自 kit `Windows/Expanded Toolbar without Title`（`Toolbar` 组 840×44 位于 y=32）；Fluent：标题行 40 + 命令栏 32 = 72；M3：Top app bar 64；Ant：ProLayout 紧凑页头 48 |
+| `--windowbar-h` 标题区第二行（窗口工具栏）高 | 44 | 0 | 0 | 0 | HIG：44 = kit `Windows/Expanded Toolbar without Title` 的 `Toolbar` 组高（840×44，位于 y=32），所以标题区 = 32 标题带 + 44 工具栏 = 76；其余三套没有这一层，为 0 |
 | `--tab-h` 页签高 | 28 | 18 | 40 | 40 | HIG：28 = kit `Segmented Controls` 4 Lg 档（34×28），2026-12-05 按 kit 对齐（原 32，不在 16/20/24/28/36 任何一档）；Fluent：下划线页签实测 18（`--gh-24` 减去上下描边）；M3：filled tonal chip 40（触控下限）；Ant：页头内下划线页签 40 |
 | `--tab-r` 页签圆角 | 10 | 0 | 20 | 0 | HIG 取本套半径档 `--r-8` = 10，且只圆上两角（macOS 标签条）；M3 用整圆（40 高 → 20）；Fluent / Ant 是下划线页签，圆角 0 |
 | `--cmdbar` 标题区第二行（命令栏）高 | 0 | 32 | 0 | 0 | Fluent 2：标题区两层，上面标题行、下面命令栏；WinUI 3 的 CommandBar 默认高 32（与 `--ctl` 同档）。其余三套没有这一层——命令控件仍挤在标题行右侧，`.cmd-row` 为 `display:contents`，等于不存在 |
@@ -413,3 +414,4 @@ hover 用单独的 `--panel-tile-hover`（`--text` 13%），不能复用 `--pane
 | v6.8 | 2026-12-05 | 结构分叉第三刀：面板头四套分开（HIG 28 极简 / Fluent 命令条 28 / M3 40 圆形触控 / Ant 40 页签式下划线），新增 `--panehead-h`，`--panel-head-h` 改为引用它；`check_panels` 790 → 862 条，四套各加动作与形态断言 |
 | v6.9 | 2026-12-05 | 结构分叉第四刀：双栏容器四套按各自容器语义重排——HIG/Fluent 连续面（缝隙 0、无描边，HIG 无圆角无 header rule，Fluent 只圆上两角 4 且头带 1px 线）、M3 两块独立 surface 卡（缝隙 12、四角 12、卡头自卡顶下沉 8、无任何线条）、Ant 1px 直角边框盒（缝隙 8、四边描边、4px 常显分隔手柄）；令牌表增 `--split-gap`/`--pane-r`/`--pane-r-b`/`--pane-edge`/`--pane-inset`/`--panehead-line`/`--splitter-w`，裁决台账增 P-18；`check_panels` 862 → 1134 条，四套各加缝隙/圆角/描边/缩进/分隔子/会话栏边界断言，期望值取自实测 |
 | v6.10 | 2026-12-05 | 按 HIG kit 改两个真值：页签高 32 → 28（kit Segmented Controls 4 Lg 34×28）、会话栏展开宽 240 → 256（kit Sidebars 画板 256×816），三档随之为 192/256/320。check_panels 1134 条全绿、SPEC 令牌核对 121 项全绿；design/DEVIATIONS.md 的 D-02 / D-04 由「待批」转为「批准（已改产品）」，design/design-contract.json 同步解除这两项的偏离挂载，避免后续回归被当成已批准 |
+| v6.11 | 2026-12-05 | 收掉最后三项「靠容差或自定值撑着」的维度，全部落到 kit 数值：① 标题区 52 → **76** = 标题带 32 + 窗口工具栏 44（kit `Windows/Expanded Toolbar without Title` 的 `Toolbar` 组 840×44 位于 y=32），HIG 标题区改成两行网格，新增令牌 `--windowbar-h`（44，其余三套 0）；② 内容区工具条 36 → **44**（同一 `Toolbar` 组高）；③ 会话行高 34 → **32**（kit `Sidebars/Medium` 行内 20×32）。kit 基线 7 项变 **5 项零差 / 2 项 kit 无读数**，退出码 0；check_panels 1134 → 1152 条（HIG 六个状态各加三条层数断言，期望值由 `--appbar-h` 与 `--windowbar-h` 推出，不写死像素）；D-01 / D-03 转「批准（已改产品）」并解除合同挂载 |

@@ -33,6 +33,7 @@
   --r-full:999px; --r-hair:2px;
   --fs-11:12px; --fs-12:13px; --fs-13:14px; --fs-14:15px; --fs-16:18px; --fs-20:22px;
   --row:28px; --titlebar:38px;
+  --windowbar-h:0px;   /* 标题区内窗口工具栏那一层；只有 HIG 有，其余三套为 0 */
   --appbar-h:52px;         /* 标题区总高：HIG 52 / Fluent 72 / M3 64 / Ant 48 */
   --tab-h:32px;            /* 页签高：HIG 32 / Fluent 24 / M3 40（filled chip）/ Ant 40（下划线页签） */
   --tab-r:8px;             /* 页签圆角：M3 用整圆 20，Ant 压成 0 */
@@ -87,7 +88,10 @@ html[data-skin="hig"]{
   --ctl:28px; --ctl-2:32px; --ctl-3:34px;
   --ui:"HarmonyOS Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
 
-  --tab-h:28px; --tab-r:10px; --ctxbar-h:36px; --panehead-h:28px;   /* HIG 标签条：28 = kit Segmented Controls 4 Lg（34×28）；本套半径档 --r-8 = 10 */  --split-gap:0px; --pane-r:0px; --pane-r-b:0px; --pane-edge:0px; --pane-inset:0px; --panehead-line:0px; --splitter-w:1px;   /* HIG：连续三栏，无卡无描边，只留发丝分隔 */
+  --appbar-h:76px;         /* 标题带 32 + 工具栏 44 = kit Expanded Toolbar without Title（Toolbar y=32，840×44） */
+  --panel-row:32px;        /* 会话行高 = kit Sidebars/Medium 20×32 */
+  --windowbar-h:44px;      /* 窗口工具栏层高 = kit Windows/Toolbar 组 840×44，占标题区第二行 */
+  --tab-h:28px; --tab-r:10px; --ctxbar-h:44px; --panehead-h:28px;   /* HIG 标签条：28 = kit Segmented Controls 4 Lg（34×28）；本套半径档 --r-8 = 10 */  --split-gap:0px; --pane-r:0px; --pane-r-b:0px; --pane-edge:0px; --pane-inset:0px; --panehead-line:0px; --splitter-w:1px;   /* HIG：连续三栏，无卡无描边，只留发丝分隔 */
 }
 html[data-skin="fluent"]{
   --r-1:2px; --r-2:4px; --r-3:8px;
@@ -457,7 +461,7 @@ html{
   --panel-tile-hover:color-mix(in srgb,var(--text) 13%,transparent);
   --panel-selected:color-mix(in srgb,var(--accent) 15%,transparent);
   --panel-selected-fg:var(--accent);
-  --panel-row:34px;
+  --panel-row:34px; /* 已被 HIG 块覆盖为 32 */
   --panel-tile-h:42px;
   --panel-pill-w:44px;
   --panel-pill-h:28px;
