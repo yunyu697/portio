@@ -91,6 +91,7 @@ def read_tokens() -> dict[str, dict[str, float]]:
             "panel-radius": num("--r-card", skin),
             "pad-x": num("--pad-x", skin),
             "inset-row": num("--inset-row", skin),
+            "cmdbar": num("--cmdbar", skin),
         }
         for sel, body in blocks:
             if sel == "html" or sel == f'html[data-skin="{skin}"]':
@@ -147,6 +148,24 @@ def check(state: str, tk: dict[str, float], m: dict, fails: list[str], tag: str 
             fails.append(f"[{tag or state}] {label}: 实测 {got} ≠ 期望 {exp}")
 
     s, sf, cs, cf = m["sidebar"], m["files"], m["cueSess"], m["cueFiles"]
+
+    # ==== 标题区层数：结构差异必须被断言，否则四套同构也能全绿 ====
+    # Fluent 2 的标题区是两层（标题行 + 命令栏），其余三套只有一行、命令区 display:contents。
+    # 期望值全部由 --cmdbar 与实测矩形推出来，不写死像素。
+    cb = tk["cmdbar"]
+    tb0, cc, wctl = m["titlebar"], m["cmd"], m["winCtl"]
+    if cb > 0:
+        rows = [v for v in m["titleRows"].split() if v not in ("none", "")]
+        want("标题区两行", len(rows), 2)
+        want("命令栏是独立一行", m["cmdDisplay"], "flex")
+        want("命令栏高 = --cmdbar", cc[3], cb)
+        want("命令栏贴标题区底边", cc[1] + cc[3], tb0[1] + tb0[3])
+        want("命令栏整宽", cc[2], tb0[2])
+        want("窗口按钮仍在第一行", wctl[1] + wctl[3] <= cc[1], True)
+    else:
+        want("没有命令栏这一层", m["cmdDisplay"], "contents")
+        want("标题区单行", m["titleRows"] in ("none", ""), True)
+        want("命令区不占位", cc[2], 0)
 
     # 右热区必须真的贴窗口右缘（右边还有 --panel-gutter 的卡片外边距，right:0 会留死带）
     want("右热区贴窗口右缘", m["hzFiles"][0] + m["hzFiles"][2], m["vw"])

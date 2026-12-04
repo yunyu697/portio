@@ -32,7 +32,8 @@
   /* 大圆角胶囊与发丝圆角，避免组件里出现 999 / 2 这类裸数字 */
   --r-full:999px; --r-hair:2px;
   --fs-11:12px; --fs-12:13px; --fs-13:14px; --fs-14:15px; --fs-16:18px; --fs-20:22px;
-  --row:28px; --titlebar:38px; --statusbar:26px; --sidebar:264px; --drawer:172px; --split:50%;
+  --row:28px; --titlebar:38px;
+  --cmdbar:32px;            /* Fluent 标题区第二行（命令栏）的高度；别的皮肤没有这一行 */ --statusbar:26px; --sidebar:264px; --drawer:172px; --split:50%;
   /* 文件面板收起后留不留把手条：默认 0（收起即整条消失，HIG/Fluent/Ant 口径）；
      M3 在自己的皮肤块里改成 68px，见 html[data-skin="m3"]。 */
   --files-rail-w:0px;
@@ -77,6 +78,7 @@ html[data-skin="fluent"]{
   --r-1:2px; --r-2:4px; --r-3:8px;
   --r-4:4px; --r-6:4px; --r-8:8px; --r-12:8px;
   --ctl:32px; --ctl-2:32px; --ctl-3:36px;
+  --cmdbar:32px;           /* Fluent 2 标题区第二行：命令栏。别的皮肤是 0，没有这一行 */
   --ui:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei",system-ui,sans-serif;
 }
 

@@ -28,6 +28,8 @@
   /* ---------- 标题栏 ---------- */
   .titlebar{display:flex;align-items:center;gap:var(--gsp-8);padding-left:12px;padding-right:0;
             background:var(--bg);border-bottom:1px solid var(--line-strong);height:var(--titlebar)}
+  /* 命令区：默认是"没这层"，子项直接参与标题栏排版；Fluent 里它变成第二行命令栏。 */
+  .cmd-row{display:contents}
   .titlebar .brand{display:flex;align-items:center;gap:var(--gsp-8);font-weight:600;letter-spacing:-.01em;
                    padding-right:10px;border-right:1px solid var(--line);height:100%}
   .titlebar .brand img,.titlebar .brand .mark{width:var(--gw-18);height:var(--gh-18);flex:none;display:block}
@@ -1102,10 +1104,28 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
      会话栏 = 236/56 图标坞；
      终端与文件并排，各自有面板头；文件内部远端/本机左右两列。 */
   :root{--shell-title:52px;--shell-status:26px}
-  html[data-skin="fluent"]{--shell-title:40px;--shell-status:28px}
+  html[data-skin="fluent"]{--shell-title:72px;--shell-status:28px}
   body{grid-template-rows:var(--shell-title) minmax(0,1fr) var(--shell-status)}
   .titlebar{height:var(--shell-title);padding:0 var(--gsp-16);gap:var(--gsp-16);
     background:var(--bg);border-bottom:1px solid var(--line)}
+  /* Fluent 2 的标题区是两层：上面一行放标识、页签、窗口按钮，下面一条命令栏放命令。
+     别的皮肤没有这一层（.cmd-row 是 display:contents），结构差异就落在这里。 */
+  html[data-skin="fluent"] .titlebar{display:grid;
+    grid-template-columns:auto minmax(0,1fr) auto;
+    grid-template-rows:calc(var(--shell-title) - var(--cmdbar)) var(--cmdbar);
+    padding:0;gap:0;align-items:stretch}
+  html[data-skin="fluent"] .titlebar .brand{grid-row:1;grid-column:1;padding:0 var(--gsp-16)}
+  html[data-skin="fluent"] .tabs{grid-row:1;grid-column:2;align-self:center;justify-self:start}
+  html[data-skin="fluent"] .win-ctl{grid-row:1;grid-column:3;align-self:stretch}
+  html[data-skin="fluent"] .cmd-row{display:flex;align-items:center;gap:var(--gsp-8);
+    grid-row:2;grid-column:1/-1;padding:0 var(--gsp-16);
+    border-top:1px solid var(--line);
+    background:color-mix(in srgb,var(--text) 3%,transparent)}
+  html[data-skin="fluent"] .cmd-row .bar-right{margin-left:0}
+  /* 命令栏得真有命令：主题 / 密度 / 快捷键这三颗本来就是接好线的控件，只是 TitleBar 挤不下才藏起来，
+     到了独占一行的命令栏就应当露出来（Fluent 2 的命令栏就是干这个的）。 */
+  html[data-skin="fluent"] .cmd-row .util-hidden{display:inline-flex!important}
+  html[data-skin="fluent"] .cmd-row #btn-settings-top{margin-left:auto}
   .titlebar .brand{height:auto;padding-right:0;border-right:0;gap:var(--gsp-8);font-size:var(--gfs-15);font-weight:600}
   .titlebar .brand .mark{width:var(--gw-18);height:var(--gh-18)}
   .tabs{flex:0 1 auto;height:auto;padding:var(--gsp-2);gap:var(--gsp-2);border-radius:var(--r-8);
@@ -1932,6 +1952,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
     <!-- 标签条本身就是标题栏里最大的一片空白，之前没挂 drag 区域，
          于是整条中间地段都点不动窗口。挂上后：空白处可拖、可双击最大化，标签项照常点击。 -->
     <div class="tabs" id="tabs" data-tauri-drag-region></div>
+    <div class="cmd-row">
     <div class="bar-right" data-tauri-drag-region>
       <span class="conn"><i class="dot" id="conn-dot"></i><span id="conn-state">未连接</span></span>
       <button class="tbtn tl-gear" id="btn-settings-top" type="button" aria-label="设置" title="设置（外观 / 主题 / 密度 / 终端字号）">
@@ -1948,6 +1969,7 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
     <button class="tbtn icon-only util-hidden" id="btn-keys" aria-label="快捷键一览" title="快捷键一览（Ctrl + /）">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.4" y="6.4" width="19.2" height="11.2" rx="2"/><path d="M6.2 10h1.4M9.6 10h1.4M13 10h1.4M16.4 10h1.4M6.2 13.8h2.4M11 13.8h6.8"/></svg>
     </button>
+    </div>
     <div class="win-ctl">
       <button class="tbtn" id="btn-min" aria-label="最小化">&#8212;</button>
       <button class="tbtn" id="btn-max" aria-label="最大化">&#9723;</button>

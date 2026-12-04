@@ -6100,6 +6100,13 @@ if (location.hash.startsWith("#panels-demo")) {
         gapFilesBottom: filesPane ? Math.round(stageEl.getBoundingClientRect().bottom - filesPane.getBoundingClientRect().bottom) : 0,
         sideZ: getComputedStyle(sidebarPane).zIndex,
         sideTop: getComputedStyle(sidebarPane).top,
+        // 标题区的"层数"：结构差异不能只靠数值。Fluent 2 是两行（标题行 + 命令栏），
+        // 其余三套是一行——命令区 .cmd-row 在它们那里是 display:contents，等于没有这层。
+        titlebar: R(document.querySelector(".titlebar")),
+        titleRows: getComputedStyle(document.querySelector(".titlebar")).gridTemplateRows,
+        cmdDisplay: getComputedStyle(document.querySelector(".cmd-row")).display,
+        cmd: R(document.querySelector(".cmd-row")),
+        winCtl: R(document.querySelector(".win-ctl")),
       };
       const pre = document.createElement("pre");
       pre.id = "measure";
