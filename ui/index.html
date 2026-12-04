@@ -1993,6 +1993,64 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   /* 展开态不再画阴影与圆角：它就是一块列，不是浮起来的卡片 */
   body .main[data-sess-open="true"] > .sidebar,
   body .main[data-sess-pinned="true"] > .sidebar{box-shadow:none;border-radius:0;transform:none;opacity:1}
+
+/* ===== 第四刀：双栏容器（split 内部）四套按各自平台容器语义重排 =====
+HIG   连续三栏：无卡、无描边、无圆角，两栏只靠一条 1px 发丝分隔，面板头不带下边线（macOS SplitView）
+Fluent 连续面：只圆上两角 4，面板头带 1px 下边线，分隔同一条发丝（Windows NavigationView）
+M3    两块独立 surface 卡：缝隙 12、四角 12、卡头内嵌 8，无任何线条（Material 3 surface container）
+Ant   1px 直角边框盒：缝隙 8、四边描边、分隔子是 4px 常显手柄（Ant Design Card + Splitter） */
+body .split{gap:0}
+body .split > .pane.term,
+body .split > .pane.files{
+  border:var(--pane-edge) solid var(--line);
+  border-radius:var(--pane-r) var(--pane-r) var(--pane-r-b) var(--pane-r-b);
+  padding-block:var(--pane-inset);
+  box-shadow:none;
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+  background:var(--surface);
+}
+body .split[data-files-pinned="true"] > .pane.files{
+  border-radius:var(--pane-r) var(--pane-r) var(--pane-r-b) var(--pane-r-b);
+}
+body .split > .pane.files::before{box-shadow:none}
+body .split > .pane.term{margin-right:var(--split-gap);background:var(--term-bg)}
+body .split.flip > .pane.term{margin-right:0;margin-left:var(--split-gap)}
+body .split > .pane > .pane-head{border-bottom:var(--panehead-line) solid var(--line)}
+/* 终端宿主不再自成一卡：卡已经由 .pane 承担，里面再叠一层圆角就成卡里套卡 */
+body .split > .pane.term .term-host{border-radius:0;background:transparent}
+/* M3 卡内不铺第二层底：内缩 8 就是卡自己的留白 */
+html[data-skin="m3"] .pane.term .pane-body,
+html[data-skin="m3"] .pane.files .pane-body{background:transparent}
+/* 分隔子：视觉宽度由 --splitter-w 决定，居中压在缝隙上 */
+body .split > #gutter-split{width:var(--gw-9);margin-left:calc(var(--split-gap) / -2)}
+body .split > #gutter-split::before{
+  content:"";left:50%;transform:translateX(-50%);top:0;bottom:0;
+  width:var(--splitter-w);border-radius:var(--r-hair);background:var(--line);opacity:1;
+}
+body .split > #gutter-split::after{content:none;display:none}
+body .split > #gutter-split:hover::before{opacity:1;background:var(--line)}
+/* M3：缝隙本身就是拖拽带，平时没有线，悬停才浮一枚 2×40 胶囊 */
+html[data-skin="m3"] body .split > #gutter-split::before{width:0}
+html[data-skin="m3"] body .split > #gutter-split::after{
+  content:"";display:block;position:absolute;left:50%;top:50%;
+  transform:translate(-50%,-50%);width:var(--r-hair);height:var(--ctl-3);
+  border-radius:var(--r-full);background:var(--accent);opacity:0;
+  transition:opacity var(--dur-1,120ms) var(--ease-out,linear);
+}
+html[data-skin="m3"] body .split > #gutter-split:hover::after{opacity:.85}
+/* Ant：常显 4px 手柄，悬停转主色 */
+html[data-skin="ant"] body .split > #gutter-split::before{
+  top:50%;bottom:auto;transform:translate(-50%,-50%);height:var(--ctl-3);
+}
+html[data-skin="ant"] body .split > #gutter-split:hover::before{background:var(--accent)}
+/* 会话栏：三套是线分隔，M3 用底色分层 */
+body .sidebar{
+  border-right:1px solid var(--line);border-radius:0;
+  box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;
+  background:var(--surface);
+}
+html[data-skin="m3"] body .sidebar{background:var(--surface-2);border-right:0}
+
 </style>
 </head>
 <body>

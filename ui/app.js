@@ -6121,6 +6121,13 @@ if (location.hash.startsWith("#panels-demo")) {
         sbBorder: parseFloat(getComputedStyle(document.querySelector(".stage-bar")).borderBottomWidth) || 0,
         tool1: R(document.querySelector(".stage-bar .tools .ghost")),
         toolLbl: R(document.querySelector(".stage-bar .tools .ghost .lbl")),
+        // 双栏容器：四套的容器语义不同（连续面 / 独立卡 / 边框盒），只靠数值判不出来，得量缝隙与包边
+        splitGap: (() => parseFloat(getComputedStyle(document.querySelector(".pane.term")).marginRight) || 0)(),
+        paneR: (() => { const cs = getComputedStyle(document.querySelector(".pane.term")); return [parseFloat(cs.borderTopLeftRadius) || 0, parseFloat(cs.borderBottomLeftRadius) || 0]; })(),
+        paneEdge: (() => { const el = document.querySelector(".pane.term"); return el ? parseFloat(getComputedStyle(el).borderTopWidth) || 0 : -1; })(),
+        paneInset: (() => { const el = document.querySelector(".pane.term"); return el ? parseFloat(getComputedStyle(el).paddingTop) || 0 : -1; })(),
+        splitterW: (() => { const el = document.querySelector("#gutter-split"); return el ? parseFloat(getComputedStyle(el, "::before").width) || 0 : -1; })(),
+        sideEdge: (() => { const el = document.querySelector(".sidebar"); return el ? parseFloat(getComputedStyle(el).borderRightWidth) || 0 : -1; })(),
         tabs: R(document.querySelector(".tabs")),
         tab1: R(document.querySelector(".tab")),
         tab1R: (() => {

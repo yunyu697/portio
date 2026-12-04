@@ -149,6 +149,13 @@ onPointerMove(e):
 | `--files-rail-w` 文件栏收起把手条宽 | 0 | 0 | 48 | 0 | M3：收起态留把手条（同一块面板变窄，点它展开）；其余三套收起即整条消失。取 48 = 左轨 `--panel-rail`，两轨同尺；把手内容实测占 40（图标块 32 + 内边距 2×4），48 留 8px 余量 |
 | `--panehead-h` 面板头高 | 28 | 28 | 40 | 40 | HIG：极简条，与 `--row` 同尺 28、只留 hairline；Fluent：贴 surface 的命令条 28；M3：40，容 36 圆形触控；Ant：40，标题做成占满头高的页签 |
 | `--ctxbar-h` 内容区工具条高 | 36 | 40 | 56 | 40 | HIG：与窗口工具栏同尺的平滑条，实测基线 36、只留 hairline；Fluent：CommandBar 40；M3：Contextual app bar 56（容 40 圆形触控）；Ant：PageHeader 40 |
+| `--split-gap` 双栏缝隙 | 0 | 0 | 12 | 8 | HIG：SplitView 是窗口的一部分，两栏贴死、只靠发丝分隔；Fluent：NavigationView 相邻面同样贴死；M3：两块独立 surface 卡之间取 medium 间距 12；Ant：Card 之间的 8 |
+| `--pane-r` 卡面上圆角 | 0 | 4 | 12 | 0 | HIG：分栏不单独成卡，四角全直角；Fluent：Win11 顶层容器 4（只给上两角，下边贴状态栏）；M3：medium 12 四角全圆；Ant：Splitter 容器层是直角盒，Card 的 8 只用于独立卡 |
+| `--pane-r-b` 卡面下圆角 | 0 | 0 | 12 | 0 | 只有 M3 是四角独立的卡；其余三套下边贴状态栏，按「圆角只给有间隙的角」保持直角 |
+| `--pane-edge` 卡面描边 | 0 | 0 | 0 | 1 | Ant：`Card bordered` 的 1px 实框；M3 用底色分层不描边；HIG/Fluent 由分隔子承担边界 |
+| `--pane-inset` 卡内缩进（纵向） | 0 | 0 | 8 | 0 | M3：独立卡卡顶留 8，头自卡顶下沉、不贴缘；横向不缩进（缩进会把卡内分区画成卡里套卡）。其余三套卡头全宽贴边 |
+| `--panehead-line` 面板头下边线 | 0 | 1 | 0 | 1 | HIG：macOS 分栏没有 header rule；Fluent：命令条带 1px 下边线；M3：卡头靠留白分层，不画线；Ant：Card header 自带 1px 分隔 |
+| `--splitter-w` 分隔子宽 | 1 | 1 | 0 | 4 | HIG/Fluent：1px 发丝；M3：平时无线，缝隙本身是拖拽带、悬停浮 2×40 胶囊；Ant：`Splitter` 常显 4px 手柄 |
 | `--appbar-h` 标题区总高 | 52 | 72 | 64 | 48 | HIG：macOS 统一工具栏 52（与 `--titlebar` 同尺）；Fluent：标题行 40 + 命令栏 32 = 72；M3：Top app bar 64；Ant：ProLayout 紧凑页头 48 |
 | `--tab-h` 页签高 | 32 | 18 | 40 | 40 | HIG：52 − 6 的描边留白 32；Fluent：下划线页签实测 18（`--gh-24` 减去上下描边）；M3：filled tonal chip 40（触控下限）；Ant：页头内下划线页签 40 |
 | `--tab-r` 页签圆角 | 10 | 0 | 20 | 0 | HIG 取本套半径档 `--r-8` = 10，且只圆上两角（macOS 标签条）；M3 用整圆（40 高 → 20）；Fluent / Ant 是下划线页签，圆角 0 |
@@ -344,6 +351,7 @@ hover 用单独的 `--panel-tile-hover`（`--text` 13%），不能复用 `--pane
 | **P-15** | 浮出态的性质 | 纯临时态：点面板内部**不**固定，只有图钉（及键盘 S/F）能写 pinned；指针离开或焦点移出即收回 | 用户 2026-12-02 裁决：「固定只能点固定按钮，浮出态失焦之后自动收回」。混入「点击即常驻」会让固定按钮失去唯一性 | 点击语义、焦点管理、键盘路径 | 浮出态点内部后 `pinned` 仍为 false 且移开即收回；焦点移到面板外立即收回 |
 | **P-16** | 缩略格常驻底块 | `--text` 6 / 5 / 8 / 6 %，hover 13% | 四套规范都没写「48 宽的图标轨里单字格长什么样」：HIG 侧栏未选中行是空的，Fluent/M3/Ant 给的是 32–80 宽的图标轨。按各自填充阶梯取最近一档，HIG 无对应则按 quaternary 级自定 | 缩略格底色、hover、`+N` | 折叠态 `::before` alpha ≥ 0.03 且宽 ≤ `rail - 4`；hover 与静息相差 ≥ 0.05 |
 | **P-17** | 缩略格内容 | 只放 `.tile-glyph` 一个字，**不放**轨内主机名标签 | v5 时代轨是 80 宽，M3 给每格塞一行主机名；v6 轨只剩 48，那行字（`192.168.…`）横着压到终端上（A2 的第二次复发，真机 M3 折叠态才看得见） | 缩略格 DOM | 折叠态格内子元素恰为 `["tile-glyph"]`，且 `scrollWidth - clientWidth ≤ 0` |
+| **P-18** | 双栏容器的语义 | HIG/Fluent 连续面（缝隙 0、无描边）· M3 独立卡（12 缝、12 圆角、卡头下沉 8）· Ant 边框盒（8 缝、1px 描边、4px 常显手柄） | 四套规范对「两块内容区之间怎么分」的答案本来就不同：macOS 与 Windows 把分栏当窗口的一整块面，Material 用 surface container 分层，Ant 用带边框的 Card + Splitter。此前四套共用「10/8/12/8 缝隙 + 只圆上两角 + 1px 玻璃边」是把 HIG 的一套当通用解，属于同构 | 双栏容器、分隔子、会话栏边界 | `splitGap`/`paneR`/`paneEdge`/`paneInset`/`splitterW`/`sideEdge` 逐套比对（`check_panels` 第四节） |
 
 > 台账里的每一条都是**判断**，不是规范原文。要改就改这张表并更新版本号，不允许在代码里悄悄改数。
 
@@ -403,3 +411,4 @@ hover 用单独的 `--panel-tile-hover`（`--text` 13%），不能复用 `--pane
 | v6.6 | 2026-12-04 | 结构分叉第一刀（此前四套只有数值差异，`#split` 子节点数与类名完全相同）：Fluent 2 标题区改为两层——标题行（标识 / 页签 / 窗口按钮）+ 命令栏（连接状态 / 设置 / 主题 / 密度 / 快捷键），命令控件包进 `.cmd-row`，非 Fluent 为 `display:contents` 等价于没有这层；令牌表增 `--cmdbar`（0/32/0/0）；`check_panels` 从 496 条扩到 586 条，新增「行数 / 命令栏高 / 命令栏贴底 / 整宽 / 窗口按钮仍在第一行」五类结构断言，反证把 `--cmdbar` 改 0 立刻 14 条红 |
 | v6.7 | 2026-12-05 | 结构分叉第二刀：内容区工具条四套各按平台规范重排（HIG 36 平滑条 / Fluent CommandBar 40 / M3 Contextual app bar 56 + 40 圆形图标钮 / Ant PageHeader 40 + 竖分隔线 + 下划线段控），令牌表增 `--ctxbar-h`；`check_panels` 670 → 790 条，新增工具条高与四套摆位断言（先后次序、贴右、触控 40、文字宽 0、分隔线 1px），期望值取自实测；负向验证改 M3 触控 32 后 12 条红 |
 | v6.8 | 2026-12-05 | 结构分叉第三刀：面板头四套分开（HIG 28 极简 / Fluent 命令条 28 / M3 40 圆形触控 / Ant 40 页签式下划线），新增 `--panehead-h`，`--panel-head-h` 改为引用它；`check_panels` 790 → 862 条，四套各加动作与形态断言 |
+| v6.9 | 2026-12-05 | 结构分叉第四刀：双栏容器四套按各自容器语义重排——HIG/Fluent 连续面（缝隙 0、无描边，HIG 无圆角无 header rule，Fluent 只圆上两角 4 且头带 1px 线）、M3 两块独立 surface 卡（缝隙 12、四角 12、卡头自卡顶下沉 8、无任何线条）、Ant 1px 直角边框盒（缝隙 8、四边描边、4px 常显分隔手柄）；令牌表增 `--split-gap`/`--pane-r`/`--pane-r-b`/`--pane-edge`/`--pane-inset`/`--panehead-line`/`--splitter-w`，裁决台账增 P-18；`check_panels` 862 → 1134 条，四套各加缝隙/圆角/描边/缩进/分隔子/会话栏边界断言，期望值取自实测 |

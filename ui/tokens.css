@@ -38,6 +38,14 @@
   --tab-r:8px;             /* 页签圆角：M3 用整圆 20，Ant 压成 0 */
   --ctxbar-h:36px;         /* 内容区工具条：HIG 36 / Fluent 40 / M3 56 / Ant 40 */
   --panehead-h:28px;       /* 面板头：HIG 28 / Fluent 28 / M3 40 / Ant 40 */
+  /* 双栏容器（split 内部）：四套的容器语义不同，这些值各自一套 */
+  --split-gap:0px;         /* 双栏之间留白：HIG 0（连续面）/ Fluent 0（连续面）/ M3 12（独立卡）/ Ant 8（边框盒） */
+  --pane-r:0px;            /* 卡面圆角：HIG 0（无卡）/ Fluent 4（只圆上）/ M3 12（四角）/ Ant 0（直角盒） */
+  --pane-r-b:0px;          /* 下两角：只有 M3 是独立卡，四角都圆 */
+  --pane-edge:0px;         /* 卡面描边：HIG 0 / Fluent 0 / M3 0 / Ant 1 */
+  --pane-inset:0px;        /* 卡内缩进，面板头跟着内缩：只有 M3 的卡头是内嵌的 */
+  --panehead-line:0px;     /* 面板头下边线：HIG 0 / Fluent 1 / M3 0 / Ant 1 */
+  --splitter-w:1px;        /* 分隔子视觉宽度：HIG 1 发丝 / Fluent 1 / M3 0（悬停才出胶囊）/ Ant 4 常显手柄 */
   --cmdbar:0px;             /* Fluent 标题区第二行（命令栏）的高度；别的皮肤没有这一行 */ --statusbar:26px; --sidebar:264px; --drawer:172px; --split:50%;
   /* 文件面板收起后留不留把手条：默认 0（收起即整条消失，HIG/Fluent/Ant 口径）；
      M3 在自己的皮肤块里改成 68px，见 html[data-skin="m3"]。 */
@@ -79,7 +87,8 @@ html[data-skin="hig"]{
   --ctl:28px; --ctl-2:32px; --ctl-3:34px;
   --ui:"HarmonyOS Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
 
-  --tab-h:32px; --tab-r:10px; --ctxbar-h:36px; --panehead-h:28px;   /* HIG 标签条：52 − 上下留白 32；本套半径档 --r-8 = 10 */}
+  --tab-h:32px; --tab-r:10px; --ctxbar-h:36px; --panehead-h:28px;   /* HIG 标签条：52 − 上下留白 32；本套半径档 --r-8 = 10 */  --split-gap:0px; --pane-r:0px; --pane-r-b:0px; --pane-edge:0px; --pane-inset:0px; --panehead-line:0px; --splitter-w:1px;   /* HIG：连续三栏，无卡无描边，只留发丝分隔 */
+}
 html[data-skin="fluent"]{
   --r-1:2px; --r-2:4px; --r-3:8px;
   --r-4:4px; --r-6:4px; --r-8:8px; --r-12:8px;
@@ -87,6 +96,7 @@ html[data-skin="fluent"]{
   --cmdbar:32px;           /* Fluent 2 标题区第二行：命令栏。别的皮肤是 0，没有这一行 */
   --appbar-h:72px; --tab-h:18px; --tab-r:0px; --ctxbar-h:40px; --panehead-h:28px;   /* 实测：Fluent 页签是下划线式，高 18、无圆角 */
   --ui:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei",system-ui,sans-serif;
+  --split-gap:0px; --pane-r:4px; --pane-r-b:0px; --pane-edge:0px; --pane-inset:0px; --panehead-line:1px; --splitter-w:1px;  /* Fluent：连续面，只圆上两角 4，头带下边线 */
 }
 
 html[data-theme="light"]{
@@ -412,6 +422,7 @@ html[data-skin="m3"]{
   --panel-radius:12px; --panel-pin:32px; --panel-pad:16px; --panel-gutter:12px;
   --panel-open:250ms; --panel-close:200ms;
   --panel-ease:cubic-bezier(.2,0,0,1);
+  --split-gap:12px; --pane-r:12px; --pane-r-b:12px; --pane-edge:0px; --pane-inset:8px; --panehead-line:0px; --splitter-w:0px;  /* M3：两块独立 surface 卡，卡头内嵌 8 */
 }
 
 /* Ant Design 5：卡面 8 / 控件 6、controlHeight 32、行高 40；会话栏 216、文件栏 320（SPEC-v6.1 §3.1） */
@@ -426,6 +437,7 @@ html[data-skin="ant"]{
   --panel-radius:8px; --panel-pin:28px; --panel-pad:16px; --panel-gutter:8px;
   --panel-open:200ms; --panel-close:160ms;
   --panel-ease:cubic-bezier(.4,0,.2,1);
+  --split-gap:8px; --pane-r:0px; --pane-r-b:0px; --pane-edge:1px; --pane-inset:0px; --panehead-line:1px; --splitter-w:4px;    /* Ant：1px 直角边框盒 + 4px 常显分隔手柄 */
 }
 
 /* ---------- 面板 v3.1：质感层（表面阶梯 / 指示器 / 字阶） ----------

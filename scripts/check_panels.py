@@ -97,6 +97,13 @@ def read_tokens() -> dict[str, dict[str, float]]:
             "tab-r": num("--tab-r", skin),
             "ctxbar-h": num("--ctxbar-h", skin),
             "panehead-h": num("--panehead-h", skin),
+            "split-gap": num("--split-gap", skin),
+            "pane-r": num("--pane-r", skin),
+            "pane-r-b": num("--pane-r-b", skin),
+            "pane-edge": num("--pane-edge", skin),
+            "pane-inset": num("--pane-inset", skin),
+            "panehead-line": num("--panehead-line", skin),
+            "splitter-w": num("--splitter-w", skin),
         }
         for sel, body in blocks:
             if sel == "html" or sel == f'html[data-skin="{skin}"]':
@@ -175,7 +182,7 @@ def check(state: str, tk: dict[str, float], m: dict, fails: list[str], tag: str 
     want("面板头高 = --panehead-h", ph[3], tk["panehead-h"])
     if skin5 == "hig":
         want("HIG 面板头动作 24", (m["phIcon"][2], m["phIcon"][3]), (24, 24))
-        want("HIG 面板头只有 hairline", m["phBorder"], 1)
+        want("HIG 面板头不画 header rule", m["phBorder"], 0)
     if skin5 == "fluent":
         want("Fluent 面板头动作 28", (m["phIcon"][2], m["phIcon"][3]), (28, 28))
         want("Fluent 命令条有下边框", m["phBorder"], 1)
@@ -185,6 +192,48 @@ def check(state: str, tk: dict[str, float], m: dict, fails: list[str], tag: str 
     if skin5 == "ant":
         want("Ant 标题带 2px 下划线", m["phLblBorder"], 2)
         want("Ant 标题占满面板头", abs(m["phLbl"][3] - (ph[3] - 1)) <= 1, True)
+    # ==== 双栏容器：连续面（HIG/Fluent）/ 独立卡（M3）/ 边框盒（Ant）三种容器语义 ====
+    two_col = m["ds"].get("filesPinned") == "true" or m["ds"].get("filesOpen") == "true"
+    if two_col:
+        want("双栏缝隙 = --split-gap", m["splitGap"], tk["split-gap"], 1)
+    else:
+        # 单栏：HIG/Fluent/Ant 终端铺满；M3 收起态的把手条还在，终端照旧让一份 gutter
+        want("单栏模式终端让位 = M3 保 gutter / 其余 0", m["splitGap"], tk["panel-gutter"] if skin5 == "m3" else 0)
+    want("卡面圆角 = --pane-r", m["paneR"][0], tk["pane-r"])
+    want("卡面下角 = --pane-r-b", m["paneR"][1], tk["pane-r-b"])
+    want("卡面描边 = --pane-edge", m["paneEdge"], tk["pane-edge"])
+    want("卡内缩进（纵向）= --pane-inset", m["paneInset"], tk["pane-inset"])
+    want("分隔子宽 = --splitter-w", m["splitterW"], tk["splitter-w"])
+    want("面板头下边线 = --panehead-line", m["phBorder"], tk["panehead-line"], 0.5)
+    if skin5 == "hig":
+        if two_col:
+            want("HIG 两栏贴死无缝", m["splitGap"], 0)
+        want("HIG 无卡面无圆角", m["paneR"], [0, 0])
+        want("HIG 不描边", m["paneEdge"], 0)
+        want("HIG 用一条 1px 发丝分隔", m["splitterW"], 1)
+        want("HIG 会话栏靠线分隔", m["sideEdge"], 1)
+    if skin5 == "fluent":
+        if two_col:
+            want("Fluent 连续面无缝隙", m["splitGap"], 0)
+        want("Fluent 只圆上两角 4", m["paneR"], [4, 0])
+        want("Fluent 不描边", m["paneEdge"], 0)
+        want("Fluent 1px 发丝分隔", m["splitterW"], 1)
+    if skin5 == "m3":
+        if two_col:
+            want("M3 两块卡之间 12", m["splitGap"], 12)
+        want("M3 四角全圆 12", m["paneR"], [12, 12])
+        want("M3 不描边", m["paneEdge"], 0)
+        want("M3 卡头自卡顶下沉 8", m["paneInset"], 8)
+        want("M3 平时不画分隔线", m["splitterW"], 0)
+        want("M3 会话栏不用线条", m["sideEdge"], 0)
+    if skin5 == "ant":
+        if two_col:
+            want("Ant 边框盒缝隙 8", m["splitGap"], 8)
+        want("Ant 直角不圆", m["paneR"], [0, 0])
+        want("Ant 四边 1px 描边", m["paneEdge"], 1)
+        want("Ant 4px 常显分隔手柄", m["splitterW"], 4)
+        want("Ant 会话栏 1px 线", m["sideEdge"], 1)
+
     # ==== 内容区工具条：四套不是同一根 bar（HIG 平滑条 / Fluent CommandBar / M3 56 图标条 / Ant PageHeader）====
     sb = m["stageBar"]
     want("内容区工具条高 = --ctxbar-h", sb[3], tk["ctxbar-h"])
@@ -236,17 +285,20 @@ def check(state: str, tk: dict[str, float], m: dict, fails: list[str], tag: str 
     # 左栏从窗口左边长出来、上下贴边 → 四角全直角；
     # 终端与文件栏是内容区的卡片，上方是工具栏、外侧有 --gap → 上两角 = --panel-radius，
     # 底边贴着状态栏（0 间隙）→ 下两角必须是 0，否则圆角悬空成「一尖一圆」。
-    rad = tk["panel-radius"]
+    # 四刀的圆角不再由「有没有间隙」推，而是各套自己的 --pane-r / --pane-r-b：
+    # HIG 0/0、Fluent 4/0（只圆上）、M3 12/12（独立卡四角）、Ant 0/0（直角盒）。
+    prer = tk["pane-r"]
+    prer_b = tk["pane-r-b"]
     want("左栏四角 = 0（贴窗口三边）", m["rSide"], [0, 0, 0, 0])
-    want("终端下部贴死 → 底两角 = 0", [m["rTerm"][2], m["rTerm"][3]], [0, 0])
-    want("终端有间隙 → 上两角 = --panel-radius", [m["rTerm"][0], m["rTerm"][1]], [round(rad), round(rad)])
+    want("终端上两角 = --pane-r", [m["rTerm"][0], m["rTerm"][1]], [round(prer), round(prer)])
+    want("终端底两角 = --pane-r-b", [m["rTerm"][2], m["rTerm"][3]], [round(prer_b), round(prer_b)])
     if files_shown:
-        want("右栏顶部有间隙 → 上两角 = --panel-radius", [m["rFiles"][0], m["rFiles"][1]], [round(rad), round(rad)])
-        want("右栏底部贴死 → 底两角 = 0", [m["rFiles"][2], m["rFiles"][3]], [0, 0])
+        want("右栏上两角 = --pane-r", [m["rFiles"][0], m["rFiles"][1]], [round(prer), round(prer)])
+        want("右栏底两角 = --pane-r-b", [m["rFiles"][2], m["rFiles"][3]], [round(prer_b), round(prer_b)])
     want("终端底边与状态栏间隙 = 0（圆角规则的前提）", m["gapTermBottom"], 0)
     if files_shown:
         want("展开态右栏右缘贴窗口右边距", m["vw"] - (sf[0] + sf[2]), gap)
-        want("终端与右栏之间 = --gap", sf[0] - term_right, gap)
+        want("终端与右栏之间 = --split-gap", sf[0] - term_right, tk["split-gap"], 1)
     else:
         # 收起态右栏宽 = --files-rail-w（HIG/Fluent/Ant 为 0 整条消失；M3 为 68 的把手条）。
         # 终端右缘据此让位：窗口右 − gap − 收起宽，两侧仍对称。
