@@ -22,6 +22,7 @@
 - 双栏容器（split 内部）四套按各自容器语义重排：HIG/Fluent 连续面（缝隙 0、无描边，HIG 无圆角且面板头不画 header rule，Fluent 只圆上两角 4、头带 1px 线），M3 两块独立 surface 卡（缝隙 12、四角 12、卡头自卡顶下沉 8、无任何线条），Ant 1px 直角边框盒（缝隙 8、四边描边、4px 常显分隔手柄）。新增令牌 `--split-gap` / `--pane-r` / `--pane-r-b` / `--pane-edge` / `--pane-inset` / `--panehead-line` / `--splitter-w`，面板不再铺玻璃（内容层保持哑光）。
 - `scripts/check_panels.py` 862 → 1134 条：新增双栏容器的缝隙、圆角、描边、卡内缩进、分隔子宽、会话栏边界六组断言；原来的「有间隙才圆角」改为各套自己的 `--pane-r` / `--pane-r-b`。负向验证：把 Ant 手柄 4 改 1、M3 缩进 8 改 0，各自 12 / 6 条红，改回即绿。
 - 按 DPP-1.0 补上 HIG 的 kit 溯源与基线门禁：新增 `design/kit-registry.md`（Apple 官方 macOS kit 的版本、地址、sha256 与每条值的页面/图层名）、`design/design-contract.json`（7 个维度）、`design/parity.config.json`、`design/DEVIATIONS.md`（D-01…D-07）与 `scripts/check_kit_baseline.py`。实测 7 项里 1 项落在容差内（会话行高 34 vs 32）、4 项为真差待裁决（标题区 52 vs 76、页签 32 vs 28、工具条 36 vs 44、会话栏 240 vs 256）、2 项 kit 给不出值或没有对应组件。
+- 批准后把两项真差改入产品：HIG 页签高 `--tab-h` 32 → 28（= kit 分段控件 4 Lg 档 34×28）、会话栏展开宽 `--panel-w-sess` 240 → 256（= kit 侧栏画板 256×816），三档随之变 192/256/320；SPEC §3.1 与 P-06 同步改源，`check_panels` 1134 条、SPEC 令牌核对 121 项、单测 638 条全绿。`design/design-contract.json` 解除这两项的偏离挂载，防止后续回归被「已批准」吞掉。
 ## [1.2.4-RC8] - 2026-12-04
 
 ### Added

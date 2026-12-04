@@ -172,3 +172,14 @@ PENDING  Portio  pending-baseline  cfg=n  contract=n  report=y  dev=n  kits=0/4
 - HIG 七个维度里只有一个（会话行高）落在 kit 容差内，其余四项是真差，一项是 kit 没有对应组件，一项 kit 给不出数值。这些差不是取错值，是 Portio 当年为了「标题 + 页签合成一条」「工具条按内容压缩」做的结构选择，现在必须逐条签字才算数。
 - 页签 32 不在分段控件 16/20/24/28/36 任何一档，是这四项里最该改的一项：改 28 只动 `--tab-h`，不牵结构。
 - 会话栏 240 vs 256 差 16，改则牵动折行与最长主机名，先用真实最长样例验证再动。
+
+### 13.1 批准后落地的两项（2026-12-05）
+
+| 维度 | kit | 改前 | 改后 | 门禁 |
+| --- | --- | --- | --- | --- |
+| 页签高 | 28（Segmented Controls 4 Lg） | 32 | 28 | 差 0，OK |
+| 会话栏宽 | 256（Sidebars Examples） | 240 | 256 | 差 0，OK |
+
+`check_kit_baseline.py` 现为 通过 3 / 跳过 2 / 待批 2 / 失败 0，退出码 2（只剩 D-01 标题区、D-03 工具条等裁决）。全门禁：`check_panels` 1134/0、`check_panels_spec` 121/121、`check_ui_scale` / `check_design_tokens` / `check_versions` / `check_site` 退出码 0、`unittest` 638（skipped=1）。
+
+一处必须记住的口径：偏离一旦改入产品，`design-contract.json` 里该维度的 `deviation` 必须置空。否则门禁读到「已批准」会把未来的回归判成合法偏离——这是把签字变成护身符。

@@ -69,7 +69,7 @@
         "confidence": "nearest-tier"
       },
       "tolerance": 2,
-      "deviation": "D-02",
+      "deviation": null,
       "dim": 3
     },
     {
@@ -95,7 +95,7 @@
         "confidence": "exact"
       },
       "tolerance": 2,
-      "deviation": "D-04",
+      "deviation": null,
       "dim": 2
     },
     {
@@ -138,5 +138,5 @@
       "dim": 3
     }
   ],
-  "note": "本合同只覆盖 HIG 一套、且只覆盖已取到值的 7 个维度；四皮肤全量合同待另三套 kit 到位后补齐。产品侧数值一律由 measure 钩子实测，不在此文件手写。"
+  "note": "本合同只覆盖 HIG 一套、且只覆盖已取到值的 7 个维度；产品侧数值一律由 measure 钩子实测，不在此文件手写。2026-12-05 已把页签高（28）与会话栏宽（256）按 kit 改入产品并解除偏离挂载——偏离一旦落地就必须置空，否则门禁会把后续回归当成「已批准」。"
 }
