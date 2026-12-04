@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "project": "portio",
+  "platform": "tauri-webview",
+  "state": "pending-baseline",
+  "stateNote": "2026-12-05：HIG 一套已按官方 kit 取值并逐项比对（design/kit-registry.md、design/design-contract.json），Fluent 2 / M3 / Ant 三套本机未缓存，四皮肤全量对齐未完成，故仍记 pending-baseline。",
+  "standard": {
+    "id": "DPP-1.0",
+    "source": "本机 design-system 克隆的正文头部（<repoPath>/DESIGN-PARITY-STANDARD.md，repoPath 见 ~/.dpp/machine.json）；版本号不在项目里写死（§15.6），交付卡按 kits.py check 的输出注明核对时间"
+  },
+  "style": {
+    "confirmed": "four-skins",
+    "skins": ["hig", "fluent", "m3", "ant"],
+    "visualDirection": "四套规范各自独立成篇：HIG / Fluent 2 / Material 3 / Ant Design",
+    "confirmedWith": "用户 2026-12-05 明确要求四套皮肤在结构层分开、拒绝共用骨架；数值须各按官方 kit 溯源"
+  },
+  "design": {
+    "dir": "design",
+    "viewport": [1440, 900],
+    "root": "#split",
+    "files": {
+      "hig": "hig.html",
+      "fluent": "fluent.html",
+      "m3": "m3.html",
+      "ant": "ant.html"
+    },
+    "note": "design/*.html 停留在 2026-11-29，早于四刀结构分叉，不是当前基准；基准是产品令牌 + kit（见 DEVIATIONS D-07）"
+  },
+  "app": {
+    "url": "ui/index.html#panels-demo",
+    "viewport": [1440, 900],
+    "root": "#split",
+    "measureHook": "?skin=<skin>&theme=<light|dark>&state=<two_col|one_col>&measure=1"
+  },
+  "selectors": {
+    "sidebar": "#sess",
+    "paneHead": ".panehead",
+    "stageBar": ".stage-bar",
+    "tabs": ".tabs",
+    "tab": ".tab",
+    "split": "#split"
+  },
+  "gate": {
+    "command": "python scripts/check_kit_baseline.py",
+    "script": "scripts/check_kit_baseline.py",
+    "geometryTolerancePx": 2,
+    "approvalField": "design/DEVIATIONS.md 的「裁决」列"
+  },
+  "gates": {
+    "panels": "python scripts/check_panels.py",
+    "panelsSpec": "python scripts/check_panels_spec.py",
+    "uiScale": "python scripts/check_ui_scale.py",
+    "tokens": "python scripts/check_design_tokens.py",
+    "versions": "python scripts/check_versions.py",
+    "site": "python scripts/check_site.py"
+  },
+  "artifacts": {
+    "contract": "design/design-contract.json",
+    "kitRegistry": "design/kit-registry.md",
+    "report": "design/render-audit/audit.md",
+    "deviations": "design/DEVIATIONS.md"
+  }
+}
