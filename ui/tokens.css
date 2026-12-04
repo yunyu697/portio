@@ -33,7 +33,10 @@
   --r-full:999px; --r-hair:2px;
   --fs-11:12px; --fs-12:13px; --fs-13:14px; --fs-14:15px; --fs-16:18px; --fs-20:22px;
   --row:28px; --titlebar:38px;
-  --cmdbar:32px;            /* Fluent 标题区第二行（命令栏）的高度；别的皮肤没有这一行 */ --statusbar:26px; --sidebar:264px; --drawer:172px; --split:50%;
+  --appbar-h:52px;         /* 标题区总高：HIG 52 / Fluent 72 / M3 64 / Ant 48 */
+  --tab-h:32px;            /* 页签高：HIG 32 / Fluent 24 / M3 40（filled chip）/ Ant 40（下划线页签） */
+  --tab-r:8px;             /* 页签圆角：M3 用整圆 20，Ant 压成 0 */
+  --cmdbar:0px;             /* Fluent 标题区第二行（命令栏）的高度；别的皮肤没有这一行 */ --statusbar:26px; --sidebar:264px; --drawer:172px; --split:50%;
   /* 文件面板收起后留不留把手条：默认 0（收起即整条消失，HIG/Fluent/Ant 口径）；
      M3 在自己的皮肤块里改成 68px，见 html[data-skin="m3"]。 */
   --files-rail-w:0px;
@@ -73,12 +76,14 @@ html[data-skin="hig"]{
   --r-4:6px; --r-6:6px; --r-8:10px; --r-12:14px;
   --ctl:28px; --ctl-2:32px; --ctl-3:34px;
   --ui:"HarmonyOS Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
-}
+
+  --tab-h:32px; --tab-r:10px;   /* HIG 标签条：52 − 上下留白 32；本套半径档 --r-8 = 10 */}
 html[data-skin="fluent"]{
   --r-1:2px; --r-2:4px; --r-3:8px;
   --r-4:4px; --r-6:4px; --r-8:8px; --r-12:8px;
   --ctl:32px; --ctl-2:32px; --ctl-3:36px;
   --cmdbar:32px;           /* Fluent 2 标题区第二行：命令栏。别的皮肤是 0，没有这一行 */
+  --appbar-h:72px; --tab-h:18px; --tab-r:0px;   /* 实测：Fluent 页签是下划线式，高 18、无圆角 */
   --ui:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei",system-ui,sans-serif;
 }
 
@@ -390,6 +395,7 @@ html[data-skin="fluent"]{
 }
 html[data-skin="m3"]{
   /* Material 3：胶囊/大圆角、更大的图标块、更慢的缓动 */
+  --appbar-h:64px; --tab-h:40px; --tab-r:20px;
   --r-1:4px; --r-2:8px; --r-3:12px;
   --r-4:4px; --r-6:8px; --r-8:12px; --r-12:16px;
   --ctl:32px; --ctl-2:36px; --ctl-3:40px;
@@ -408,7 +414,8 @@ html[data-skin="m3"]{
 
 /* Ant Design 5：卡面 8 / 控件 6、controlHeight 32、行高 40；会话栏 216、文件栏 320（SPEC-v6.1 §3.1） */
 html[data-skin="ant"]{
-  --r-1:4px; --r-2:8px; --r-3:8px;
+
+  --appbar-h:48px; --tab-h:40px; --tab-r:0px;  --r-1:4px; --r-2:8px; --r-3:8px;
   --r-4:6px; --r-5:6px; --r-6:6px; --r-7:6px; --r-8:8px; --r-12:8px;
   --ctl:32px; --ctl-2:32px; --ctl-3:36px;
   --ui:-apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif;

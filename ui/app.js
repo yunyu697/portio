@@ -6107,6 +6107,12 @@ if (location.hash.startsWith("#panels-demo")) {
         cmdDisplay: getComputedStyle(document.querySelector(".cmd-row")).display,
         cmd: R(document.querySelector(".cmd-row")),
         winCtl: R(document.querySelector(".win-ctl")),
+        tabs: R(document.querySelector(".tabs")),
+        tab1: R(document.querySelector(".tab")),
+        tab1R: (() => {
+          const el = document.querySelector(".tab");
+          return el ? Math.round(parseFloat(getComputedStyle(el).borderTopLeftRadius)) || 0 : -1;
+        })(),
       };
       const pre = document.createElement("pre");
       pre.id = "measure";

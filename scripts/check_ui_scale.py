@@ -25,7 +25,8 @@ WIDTH = {1, 2, 3, 6, 8, 9, 10, 18, 26, 34, 44}
 # 只钉规范 §10 矩阵里写明档位的组件；未列出的圆角仍受"必须用令牌"约束。
 # 选择器 → 允许出现的圆角令牌集合。
 RADIUS_TIER = {
-    ".tab": {"--r-8"},
+    # 页签圆角自 v6.7 起是结构令牌 --tab-r（SPEC §3.1）：HIG 取本套 --r-8、M3 整圆 20、Fluent/Ant 0
+    ".tab": {"--r-8", "--tab-r"},
     ".find": {"--r-6"},
     ".find-btn": {"--r-4"},
     ".fp-block": {"--r-8"},
@@ -163,7 +164,7 @@ def scan_radius(text: str) -> list:
         decl = m.group(1)
         for key, allowed in sorted(RADIUS_TIER.items(), key=lambda kv: -len(kv[0])):
             if _sel_match(selector, key):
-                tokens = re.findall(r"var\((--r-[a-z0-9-]+)\)", decl)
+                tokens = re.findall(r"var\((--r-[a-z0-9-]+|--tab-r)\)", decl)
                 if tokens:
                     bad = [t for t in tokens if t not in allowed]
                     if bad:
@@ -171,7 +172,7 @@ def scan_radius(text: str) -> list:
                             f"{selector} 圆角档位应为 {sorted(allowed)}，实际 {tokens}"
                         )
                 else:
-                    bare = re.sub(r"var\(--r-[a-z0-9-]+\)", "", decl)
+                    bare = re.sub(r"var\(--r-[a-z0-9-]+|--tab-r\)", "", decl)
                     if not re.fullmatch(r"[\s0%]+", bare):
                         problems.append(f"{selector} 圆角未走令牌：{decl.strip()}")
                 break

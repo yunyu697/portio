@@ -92,6 +92,9 @@ def read_tokens() -> dict[str, dict[str, float]]:
             "pad-x": num("--pad-x", skin),
             "inset-row": num("--inset-row", skin),
             "cmdbar": num("--cmdbar", skin),
+            "appbar-h": num("--appbar-h", skin),
+            "tab-h": num("--tab-h", skin),
+            "tab-r": num("--tab-r", skin),
         }
         for sel, body in blocks:
             if sel == "html" or sel == f'html[data-skin="{skin}"]':
@@ -154,6 +157,17 @@ def check(state: str, tk: dict[str, float], m: dict, fails: list[str], tag: str 
     # 期望值全部由 --cmdbar 与实测矩形推出来，不写死像素。
     cb = tk["cmdbar"]
     tb0, cc, wctl = m["titlebar"], m["cmd"], m["winCtl"]
+    # 标题区三件套：总高、页签高、页签圆角——三套皮肤在这三个数上必须各按自己的规范。
+    want("标题区高 = --appbar-h", tb0[3], tk["appbar-h"])
+    want("页签高 = --tab-h", m["tab1"][3], tk["tab-h"])
+    want("页签圆角 = --tab-r", m["tab1R"], tk["tab-r"])
+    # 摆位也是结构：HIG 居中（macOS 统一工具栏），Ant 压到页头底边（下划线页签）。
+    skin5 = (tag or state).split("/")[0]
+    if skin5 == "hig":
+        want("HIG 页签条居中", abs((m["tabs"][0] + m["tabs"][2] / 2) - m["vw"] / 2) <= 2, True)
+    if skin5 == "ant":
+        # 页头自带 1px 下边框，页签贴在内容盒底边，所以允许 1px 差
+        want("Ant 页签贴页头底边", m["tabs"][1] + m["tabs"][3], tb0[1] + tb0[3], 1)
     if cb > 0:
         rows = [v for v in m["titleRows"].split() if v not in ("none", "")]
         want("标题区两行", len(rows), 2)

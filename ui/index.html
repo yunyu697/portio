@@ -1103,16 +1103,16 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
      顶栏 = 品牌 + 会话页签 + 连接状态 + 设置/窗口控制；新建连接留在会话栏顶部；
      会话栏 = 236/56 图标坞；
      终端与文件并排，各自有面板头；文件内部远端/本机左右两列。 */
-  :root{--shell-title:52px;--shell-status:26px}
-  html[data-skin="fluent"]{--shell-title:72px;--shell-status:28px}
-  body{grid-template-rows:var(--shell-title) minmax(0,1fr) var(--shell-status)}
-  .titlebar{height:var(--shell-title);padding:0 var(--gsp-16);gap:var(--gsp-16);
+  :root{--shell-status:26px}
+  html[data-skin="fluent"]{--shell-status:28px}
+  body{grid-template-rows:var(--appbar-h) minmax(0,1fr) var(--shell-status)}
+  .titlebar{height:var(--appbar-h);padding:0 var(--gsp-16);gap:var(--gsp-16);
     background:var(--bg);border-bottom:1px solid var(--line)}
   /* Fluent 2 的标题区是两层：上面一行放标识、页签、窗口按钮，下面一条命令栏放命令。
      别的皮肤没有这一层（.cmd-row 是 display:contents），结构差异就落在这里。 */
   html[data-skin="fluent"] .titlebar{display:grid;
     grid-template-columns:auto minmax(0,1fr) auto;
-    grid-template-rows:calc(var(--shell-title) - var(--cmdbar)) var(--cmdbar);
+    grid-template-rows:calc(var(--appbar-h) - var(--cmdbar)) var(--cmdbar);
     padding:0;gap:0;align-items:stretch}
   html[data-skin="fluent"] .titlebar .brand{grid-row:1;grid-column:1;padding:0 var(--gsp-16)}
   html[data-skin="fluent"] .tabs{grid-row:1;grid-column:2;align-self:center;justify-self:start}
@@ -1122,15 +1122,11 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
     border-top:1px solid var(--line);
     background:color-mix(in srgb,var(--text) 3%,transparent)}
   html[data-skin="fluent"] .cmd-row .bar-right{margin-left:0}
-  /* 命令栏得真有命令：主题 / 密度 / 快捷键这三颗本来就是接好线的控件，只是 TitleBar 挤不下才藏起来，
-     到了独占一行的命令栏就应当露出来（Fluent 2 的命令栏就是干这个的）。 */
-  html[data-skin="fluent"] .cmd-row .util-hidden{display:inline-flex!important}
-  html[data-skin="fluent"] .cmd-row #btn-settings-top{margin-left:auto}
   .titlebar .brand{height:auto;padding-right:0;border-right:0;gap:var(--gsp-8);font-size:var(--gfs-15);font-weight:600}
   .titlebar .brand .mark{width:var(--gw-18);height:var(--gh-18)}
   .tabs{flex:0 1 auto;height:auto;padding:var(--gsp-2);gap:var(--gsp-2);border-radius:var(--r-8);
     background:color-mix(in srgb,var(--text) 6%,transparent)}
-  .tab{height:var(--gh-24);max-width:var(--gw-200);padding:0 var(--gsp-10);border:0;border-radius:var(--r-8);
+  .tab{height:var(--tab-h);max-width:var(--gw-200);padding:0 var(--gsp-10);border:0;border-radius:var(--tab-r);
     background:transparent;color:var(--text-2);font-size:var(--fs-11)}
   .tab.active{background:color-mix(in srgb,var(--text) 10%,transparent);
     color:var(--text);box-shadow:none;font-weight:500}
@@ -1144,6 +1140,29 @@ background:var(--surface-3);color:var(--text-2);font:inherit;font-size:var(--fs-
   .util-hidden{display:none!important}
   .win-ctl{flex:none;margin-left:2px}
   .win-ctl .tbtn{width:var(--gw-42)}
+  /* ---------- 结构分叉：HIG / M3 / Ant 各按自己的规范重排标题区 ---------- */
+  /* HIG（macOS 统一工具栏）：标题与标签条居中，操作分列左右——macOS 的窗口标题和 segmented 控件都在中间。 */
+  html[data-skin="hig"] .titlebar{position:relative}
+  html[data-skin="hig"] .tabs{position:absolute;left:50%;transform:translateX(-50%);flex:0 1 auto;max-width:42vw}
+  html[data-skin="hig"] .tab{border-radius:var(--tab-r) var(--tab-r) 0 0}
+
+  /* M3（Top app bar 64dp）：整条更高，页签是 filled tonal 的整圆 chips，不再贴成方角块。 */
+  html[data-skin="m3"] .titlebar{height:var(--appbar-h);padding:0 var(--gsp-16);gap:var(--gsp-12)}
+  html[data-skin="m3"] .tabs{height:auto;gap:var(--gsp-8);flex:0 1 auto}
+  html[data-skin="m3"] .tab{height:var(--tab-h);border:0;border-radius:var(--tab-r);
+    background:var(--surface-3);padding:0 var(--gsp-16)}
+  html[data-skin="m3"] .tab.active{background:var(--accent);color:var(--on-accent)}
+
+  /* Ant（ProLayout 页头 + 下划线页签）：页签压到页头底边、与分割线齐平，选中项只用一条下划线。 */
+  html[data-skin="ant"] .titlebar{height:var(--appbar-h);padding:0 var(--gsp-16);gap:var(--gsp-16)}
+  html[data-skin="ant"] .tabs{align-self:flex-end;height:var(--tab-h);gap:0;flex:0 1 auto}
+  html[data-skin="ant"] .tab{height:var(--tab-h);border:0;border-radius:0;background:transparent;
+    padding:0 var(--gsp-16);border-bottom:2px solid transparent}
+  html[data-skin="ant"] .tab.active{background:transparent;color:var(--accent);border-bottom-color:var(--accent)}
+  /* 命令栏得真有命令：主题 / 密度 / 快捷键这三颗本来就是接好线的控件，只是 TitleBar 挤不下才藏起来，
+     到了独占一行的命令栏就应当露出来（Fluent 2 的命令栏就是干这个的）。 */
+  html[data-skin="fluent"] .cmd-row .util-hidden{display:inline-flex!important}
+  html[data-skin="fluent"] .cmd-row #btn-settings-top{margin-left:auto}
 
   body .main{grid-template-columns:var(--sidebar) 0 minmax(0,1fr);
     transition:grid-template-columns .18s ease}
