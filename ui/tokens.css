@@ -91,7 +91,7 @@ html[data-skin="hig"]{
   --appbar-h:76px;         /* 标题带 32 + 工具栏 44 = kit Expanded Toolbar without Title（Toolbar y=32，840×44） */
   --panel-row:32px;        /* 会话行高 = kit Sidebars/Medium 20×32 */
   --windowbar-h:44px;      /* 窗口工具栏层高 = kit Windows/Toolbar 组 840×44，占标题区第二行 */
-  --tab-h:28px; --tab-r:10px; --ctxbar-h:44px; --panehead-h:28px;   /* HIG 标签条：28 = kit Segmented Controls 4 Lg（34×28）；本套半径档 --r-8 = 10 */  --split-gap:0px; --pane-r:0px; --pane-r-b:0px; --pane-edge:0px; --pane-inset:0px; --panehead-line:0px; --splitter-w:1px;   /* HIG：连续三栏，无卡无描边，只留发丝分隔 */
+  --tab-h:28px; --tab-r:6px; --ctxbar-h:44px; --panehead-h:28px;   /* HIG 标签条：28 = kit Segmented Controls 4 Lg（34×28）；圆角 6 = 控件同档 */  --split-gap:0px; --pane-r:0px; --pane-r-b:0px; --pane-edge:0px; --pane-inset:0px; --panehead-line:0px; --splitter-w:1px;   /* HIG：连续三栏，无卡无描边，只留发丝分隔 */
 }
 html[data-skin="fluent"]{
   --r-1:2px; --r-2:4px; --r-3:8px;
@@ -616,3 +616,5 @@ html{
   --gap-inline:8px;     /* 块内元素之间（按钮之间、行之间） */
   --gap-icon:6px;       /* 图标与文字之间 */
 }
+
+

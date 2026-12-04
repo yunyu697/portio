@@ -171,10 +171,10 @@ def check(state: str, tk: dict[str, float], m: dict, fails: list[str], tag: str 
     want("标题区高 = --appbar-h", tb0[3], tk["appbar-h"])
     want("页签高 = --tab-h", m["tab1"][3], tk["tab-h"])
     want("页签圆角 = --tab-r", m["tab1R"], tk["tab-r"])
-    # 摆位也是结构：HIG 居中（macOS 统一工具栏），Ant 压到页头底边（下划线页签）。
+    # 摆位也是结构：HIG 页签从工具栏左缘起排（macOS 工具栏控件贴左边），Ant 压到页头底边（下划线页签）。
     skin5 = (tag or state).split("/")[0]
     if skin5 == "hig":
-        want("HIG 页签条居中", abs((m["tabs"][0] + m["tabs"][2] / 2) - m["vw"] / 2) <= 2, True)
+        want("HIG 页签贴工具栏左缘 + 14", m["tabs"][0], 14, 1)
     if skin5 == "ant":
         # 页头自带 1px 下边框，页签贴在内容盒底边，所以允许 1px 差
         want("Ant 页签贴页头底边", m["tabs"][1] + m["tabs"][3], tb0[1] + tb0[3], 1)
@@ -276,7 +276,8 @@ def check(state: str, tk: dict[str, float], m: dict, fails: list[str], tag: str 
             want("HIG 标题区两层", len(rows), 2)
             want("窗口工具栏层 = --windowbar-h", sz[1] if len(sz) > 1 else -1, wb)
             want("标题带层 = 总高 − 窗口工具栏", sz[0] if sz else -1, tk["appbar-h"] - wb)
-            want("页签落在窗口工具栏层", m["tabs"][1], tb0[1] + tk["appbar-h"] - wb)
+            want("页签垂直居中于窗口工具栏层",
+                 m["tabs"][1], tb0[1] + tk["appbar-h"] - wb + (wb - m["tabs"][3]) / 2, 1)
         else:
             want("标题区单行", m["titleRows"] in ("none", ""), True)
         want("命令区不占位", cc[2], 0)

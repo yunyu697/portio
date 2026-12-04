@@ -159,7 +159,7 @@ onPointerMove(e):
 | `--appbar-h` 标题区总高 | 76 | 72 | 64 | 48 | HIG：标题带 32 + 工具栏 44 = 76，取自 kit `Windows/Expanded Toolbar without Title`（`Toolbar` 组 840×44 位于 y=32）；Fluent：标题行 40 + 命令栏 32 = 72；M3：Top app bar 64；Ant：ProLayout 紧凑页头 48 |
 | `--windowbar-h` 标题区第二行（窗口工具栏）高 | 44 | 0 | 0 | 0 | HIG：44 = kit `Windows/Expanded Toolbar without Title` 的 `Toolbar` 组高（840×44，位于 y=32），所以标题区 = 32 标题带 + 44 工具栏 = 76；其余三套没有这一层，为 0 |
 | `--tab-h` 页签高 | 28 | 18 | 40 | 40 | HIG：28 = kit `Segmented Controls` 4 Lg 档（34×28），2026-12-05 按 kit 对齐（原 32，不在 16/20/24/28/36 任何一档）；Fluent：下划线页签实测 18（`--gh-24` 减去上下描边）；M3：filled tonal chip 40（触控下限）；Ant：页头内下划线页签 40 |
-| `--tab-r` 页签圆角 | 10 | 0 | 20 | 0 | HIG 取本套半径档 `--r-8` = 10，且只圆上两角（macOS 标签条）；M3 用整圆（40 高 → 20）；Fluent / Ant 是下划线页签，圆角 0 |
+| `--tab-r` 页签圆角 | 6 | 0 | 20 | 0 | HIG：页签高 28，圆角取控件同一档 6（工具栏按钮、搜索框、段控一致），四角全圆——kit 里没有只圆上两角的标签页；M3 用整圆（40 高 → 20）；Fluent / Ant 是下划线页签，圆角 0 |
 | `--cmdbar` 标题区第二行（命令栏）高 | 0 | 32 | 0 | 0 | Fluent 2：标题区两层，上面标题行、下面命令栏；WinUI 3 的 CommandBar 默认高 32（与 `--ctl` 同档）。其余三套没有这一层——命令控件仍挤在标题行右侧，`.cmd-row` 为 `display:contents`，等于不存在 |
 | `--cue-w` 线芯 | 3 | 2 | 4 | 2 | P-09 |
 | `--cue-glow` 光晕 | 7 | 6 | 8 | 6 | P-09 |
