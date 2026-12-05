@@ -171,28 +171,109 @@ def main():
         toast = cdp.eval("(()=>{const t=document.getElementById('toast');return t.hidden?'':t.textContent;})()")
         check("导入会给出结果提示", bool(toast), toast)
 
-        # 6) 提示条：长说明不能把动作钮挤成两行或挤出条外（指纹变更那条就是这么坏的）
+        # 6) 提示条：长说明不能把动作钮挤成两行或挤出条外；完整指纹能在条内核对、复制
+        fp_old = "SHA256:" + "a" * 43
+        fp_new = "SHA256:" + "b" * 43
         cdp.eval(
-            "(()=>{const m=document.getElementById('alert-msg');"
-            "m.textContent='10.0.2.22 的主机密钥变了。旧 v9SqupHy…s3jpi · 现 W9zFu7gX…WiB2k。只有你自己换过系统或重装过，才该信任它。';"
-            "const b=document.getElementById('alert-act');b.textContent='就是这台，信任并重连';b.hidden=false;"
-            "document.getElementById('alert').hidden=false;"
-            "document.documentElement.style.setProperty('--alert-h',document.getElementById('alert').offsetHeight+'px');})()"
+            (
+                "showAlert('10.0.2.22:22 的主机密钥变了，旧 v9SqupHy…s3jpi · 现 W9zFu7gX…WiB2k。"
+                "只有你自己换过系统或重装过，才该信任它。',"
+                "{label:'就是这台，信任并重连',title:'旧/新指纹',run:function(){},"
+                "facts:[{k:'地址',v:'10.0.2.22:22'},{k:'旧指纹',v:'%s'},{k:'新指纹',v:'%s'}],"
+                "copy:{label:'复制新指纹',value:'%s'}})"
+            )
+            % (fp_old, fp_new, fp_new)
         )
         bar = cdp.eval(
-            "(()=>{const a=document.getElementById('alert'),b=document.getElementById('alert-act'),x=document.getElementById('alert-x');"
-            "const ra=a.getBoundingClientRect(),rb=b.getBoundingClientRect(),rx=x.getBoundingClientRect();"
-            "return {one:rb.height<30,inside:rb.top>=ra.top-0.5&&rb.bottom<=ra.bottom+0.5&&rb.right<=ra.right+0.5,"
-            "noOverlap:rb.right<=rx.left+0.5,noScroll:a.scrollWidth<=a.clientWidth+1};})()"
+            "(()=>{const a=document.getElementById('alert'),b=document.getElementById('alert-act'),"
+            "m=document.getElementById('alert-more-btn'),x=document.getElementById('alert-x');"
+            "if(!a||a.hidden)return {hidden:true};"
+            "const ra=a.getBoundingClientRect(),rb=b.getBoundingClientRect(),"
+            "rm=m.getBoundingClientRect(),rx=x.getBoundingClientRect();"
+            "return {one:rb.height<30,"
+            "inside:rb.top>=ra.top-0.5&&rb.bottom<=ra.bottom+0.5&&rb.right<=ra.right+0.5,"
+            "noOverlap:rm.right<=rb.left+0.5&&rb.right<=rx.left+0.5,"
+            "noScroll:a.scrollWidth<=a.clientWidth+1};})()"
         )
         check(
-            "长说明时动作钮单行且留在条内",
-            bar and bar["one"] and bar["inside"] and bar["noOverlap"] and bar["noScroll"],
+            "长说明时动作钮单行、在条内、不压关闭钮",
+            bar and not bar.get("hidden") and bar["one"] and bar["inside"] and bar["noOverlap"] and bar["noScroll"],
             json.dumps(bar, ensure_ascii=False),
         )
-        cdp.eval("document.getElementById('alert').hidden=true;document.documentElement.style.setProperty('--alert-h','0px')")
 
-        # 7) 快捷键：Ctrl+N 打开新建
+        # 6b) 条内展开完整指纹：不用切到「已知主机」面板，展开后条不横向溢出、高度回写准确
+        cdp.eval("document.getElementById('alert-more-btn').click()")
+        time.sleep(0.3)
+        more = cdp.eval(
+            "(()=>{const a=document.getElementById('alert'),d=document.getElementById('alert-more'),"
+            "c=document.getElementById('alert-copy');"
+            "const h=document.documentElement.style.getPropertyValue('--alert-h');"
+            "const ra=a.getBoundingClientRect();"
+            "return {open:!d.hidden,copy:!c.hidden,noScroll:a.scrollWidth<=a.clientWidth+1,"
+            "inside:d.getBoundingClientRect().bottom<=ra.bottom+0.5,"
+            "hpx:parseFloat(h)||0,real:a.offsetHeight};})()"
+        )
+        check(
+            "提示条能展开完整指纹、可复制、高度自洽",
+            more
+            and more["open"]
+            and more["copy"]
+            and more["noScroll"]
+            and more["inside"]
+            and abs(more["hpx"] - more["real"]) <= 1,
+            json.dumps(more, ensure_ascii=False),
+        )
+        cdp.eval("hideAlert()")
+
+        # 7) 会话面板：终端里能直接换机器，不用退回门厅
+        check("顶栏会话按钮能接到鼠标", cdp.hit_ok("#btn-sessions"))
+        cdp.click("#btn-sessions")
+        time.sleep(0.9)
+        check("会话面板能开", cdp.eval("!document.getElementById('palette').hidden"))
+        box = cdp.eval(
+            "(()=>{const s=document.querySelector('#palette .p-search'),q=document.getElementById('p-q');"
+            "if(!s||!q)return null;const cs=getComputedStyle(s),r=s.getBoundingClientRect();"
+            "return {w:Math.round(r.width),b:parseFloat(cs.borderTopWidth)||0,"
+            "qw:Math.round(q.getBoundingClientRect().width)};})()"
+        )
+        check(
+            "会话面板搜索框看得见、占满宽",
+            box and box["b"] >= 1 and box["qw"] >= 300 and box["qw"] >= box["w"] - 60,
+            json.dumps(box, ensure_ascii=False),
+        )
+        cdp.eval(
+            "(()=>{const q=document.getElementById('p-q');q.value='zzz-没这台';"
+            "q.dispatchEvent(new Event('input'));})()"
+        )
+        empty = cdp.eval("(()=>{const e=document.querySelector('#p-list .p-empty');return e?e.textContent:'';})()")
+        check("会话面板搜不到时有明确空态", "没有匹配" in empty, empty)
+        cdp.eval(
+            "(()=>{const q=document.getElementById('p-q');q.value='';q.dispatchEvent(new Event('input'));"
+            "const ul=document.getElementById('p-list');const li=document.createElement('li');"
+            "li.className='p-item';li.dataset.plain='0';li.id='p-long';"
+            "const n=document.createElement('span');n.className='p-name';"
+            "n.textContent='生产环境广州机房核心数据库只读副本'.repeat(6);"
+            "const a=document.createElement('span');a.className='p-addr';a.textContent='root@10.0.2.22:22';"
+            "li.append(n,a);ul.append(li);})()"
+        )
+        trunc = cdp.eval(
+            "(()=>{const li=document.getElementById('p-long');if(!li)return null;"
+            "const n=li.querySelector('.p-name');const cs=getComputedStyle(n);"
+            "return {fit:li.scrollWidth<=li.clientWidth+1,ellipsis:cs.textOverflow==='ellipsis',"
+            "clipped:n.scrollWidth>n.clientWidth};})()"
+        )
+        check(
+            "会话面板长名字省略号收口、不撑宽",
+            trunc and trunc["fit"] and trunc["ellipsis"] and trunc["clipped"],
+            json.dumps(trunc, ensure_ascii=False),
+        )
+        for kind in ("keyDown", "keyUp"):
+            cdp.call("Input.dispatchKeyEvent", {
+                "type": kind, "key": "Escape", "code": "Escape", "windowsVirtualKeyCode": 27,
+            })
+        check("Esc 能关掉会话面板", cdp.eval("document.getElementById('palette').hidden"))
+
+        # 8) 快捷键：Ctrl+N 打开新建
         cdp.eval("document.getElementById('conn').hidden=true")
         for kind, extra in (("keyDown", {"text": "\x0e"}), ("keyUp", {})):
             cdp.call("Input.dispatchKeyEvent", {

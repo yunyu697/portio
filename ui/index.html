@@ -14,6 +14,9 @@
     <svg viewBox="0 0 16 16"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg>
   </button>
   <div class="tabs" id="tabs"></div>
+  <button class="btn btn-text bar-sess" id="btn-sessions" title="会话：已打开与已保存的机器（Ctrl+P）">
+    会话<svg viewBox="0 0 16 16"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg>
+  </button>
   <div class="bar-actions">
     <button class="btn btn-text" id="btn-files" hidden>文件</button>
     <button class="btn btn-text danger" id="btn-disc" hidden>断开</button>
@@ -27,9 +30,16 @@
 </div>
 
 <div class="alert" id="alert" hidden>
-  <span id="alert-msg"></span>
-  <button class="alert-act" id="alert-act" hidden></button>
-  <button class="icon-btn" id="alert-x" title="关闭"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
+  <div class="alert-row">
+    <span id="alert-msg"></span>
+    <button class="alert-link" id="alert-more-btn" hidden title="在条内展开，不用去「已知主机」面板">核对指纹</button>
+    <button class="alert-act" id="alert-act" hidden></button>
+    <button class="icon-btn" id="alert-x" title="关闭"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
+  </div>
+  <div class="alert-more" id="alert-more" hidden>
+    <dl id="alert-facts"></dl>
+    <button class="btn btn-sm btn-text" id="alert-copy" hidden></button>
+  </div>
 </div>
 
 <main class="stage">
@@ -54,7 +64,7 @@
         </span>
       </div>
       <ul class="list" id="recent"></ul>
-      <p class="verline"><span class="ver">1.2.5-RC1</span></p>
+      <p class="verline"><span class="ver">1.2.5-RC2</span></p>
     </div>
   </section>
 
@@ -92,6 +102,7 @@
 
 <!-- 更多菜单 -->
 <div class="menu" id="menu" hidden role="menu">
+  <button role="menuitem" data-act="sessions">会话<span class="kbd">Ctrl P</span></button>
   <button role="menuitem" data-act="new">新建连接<span class="kbd">Ctrl N</span></button>
   <button role="menuitem" data-act="settings">设置<span class="kbd">Ctrl ,</span></button>
   <button role="menuitem" data-act="hosts">已知主机</button>
@@ -227,6 +238,26 @@
       <p class="small muted">删掉一条后，下次连这台会重新记指纹。</p>
     </div>
     <div class="modal-foot"><button class="btn btn-primary" id="h-close">关闭</button></div>
+  </div>
+</div>
+
+<!-- 会话：已打开 + 已保存，在终端里直接换机器，不用回门厅 -->
+<div class="palette-wrap" id="palette" hidden>
+  <div class="palette" role="dialog" aria-modal="true" aria-labelledby="p-title">
+    <div class="p-head">
+      <h2 id="p-title" class="p-title">会话</h2>
+      <span class="p-count" id="p-count"></span>
+      <button class="icon-btn" id="p-close" title="关闭（Esc）"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
+    </div>
+    <div class="p-search">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.4"/><path d="M10.3 10.3L14 14"/></svg>
+      <input id="p-q" placeholder="搜索名字、主机或用户名" autocomplete="off" spellcheck="false">
+    </div>
+    <ul class="p-list" id="p-list" role="listbox"></ul>
+    <div class="p-foot">
+      <span class="p-note">↑↓ 选 · Enter 打开 · Ctrl+N 新建</span>
+      <button class="btn btn-sm btn-text" id="p-new">新建连接</button>
+    </div>
   </div>
 </div>
 

@@ -311,10 +311,16 @@ async function connect(t, password, keyfile, keep, jump, rememberPass) {
         return s.length > 18 ? `${s.slice(0, 8)}…${s.slice(-6)}` : s;
       };
       showAlert(
-        `${t.host}:${t.port} 的主机密钥变了。旧 ${shortFp(oldFp)} · 现 ${shortFp(newFp)}。只有你自己换过系统或重装过，才该信任它。`,
+        `${t.host}:${t.port} 的主机密钥变了，旧 ${shortFp(oldFp)} · 现 ${shortFp(newFp)}。只有你自己换过系统或重装过，才该信任它。`,
         {
           label: "就是这台，信任并重连",
           title: `旧：${oldFp}\n现：${newFp}`,
+          facts: [
+            { k: "地址", v: `${t.host}:${t.port}` },
+            { k: "旧指纹", v: oldFp },
+            { k: "新指纹", v: newFp },
+          ],
+          copy: { label: "复制新指纹", value: newFp },
           run: async () => {
             await call("hosts_trust", { host: t.host, port: t.port, fingerprint: newFp });
             await connect(t, password, keyfile, keep, jump, rememberPass);
@@ -705,10 +711,19 @@ function failXfer(s, err) {
 }
 
 let alertRun = null;
+let alertMoreOpen = false;
+let alertCopyValue = "";
 
-// act 可选：{ label, run, title }。断开这类"能自己修好"的错误直接给个动作钮，
-// 不用把用户扔回门厅重填一遍主机和口令。
-// 高度不写死：说明文字可能是两三行，动作钮必须留在条内、单行显示。
+// 条高跟着内容走：展开完整指纹后抽屉定位要跟着下移，所以每次都重新量一遍
+function syncAlertHeight() {
+  const box = $("alert");
+  if (box.hidden) { document.documentElement.style.setProperty("--alert-h", "0px"); return; }
+  document.documentElement.style.setProperty("--alert-h", box.offsetHeight + "px");
+}
+
+// act 可选：{ label, run, title, facts, copy }。
+// 断开这类"能自己修好"的错误直接给个动作钮，不用把用户扔回门厅重填一遍主机和口令。
+// facts/copy 给"要看、要抄"的东西（完整指纹）一条条内出路，不用切到「已知主机」面板。
 function showAlert(msg, act) {
   const box = $("alert"), el = $("alert-msg");
   el.textContent = msg;
@@ -717,16 +732,73 @@ function showAlert(msg, act) {
   alertRun = act && typeof act.run === "function" ? act.run : null;
   if (alertRun) { btn.textContent = act.label || "重试"; btn.hidden = false; }
   else { btn.hidden = true; btn.textContent = ""; }
+
+  const facts = (act && act.facts) || [];
+  const dl = $("alert-facts");
+  clearFacts();
+  const cp = $("alert-copy");
+  alertCopyValue = (act && act.copy && act.copy.value) || "";
+  cp.hidden = !alertCopyValue;
+  cp.textContent = (act && act.copy && act.copy.label) || "复制";
+  for (const f of facts) {
+    if (!f || !f.v) continue;
+    const dt = document.createElement("dt"); dt.textContent = f.k || "";
+    const dd = document.createElement("dd");
+    const v = document.createElement("span"); v.className = "v"; v.textContent = String(f.v);
+    dd.append(v);
+    dl.append(dt, dd);
+  }
+  // 复制钮贴在新指纹那一行的末尾，不另起一块
+  const lastDD = dl.querySelector("dd:last-of-type");
+  (lastDD || $("alert-more")).append(cp);
+  $("alert-more-btn").hidden = !facts.length;
+  $("alert-more").hidden = true;
+  alertMoreOpen = false;
   box.hidden = false;
-  // 量实际高度再交给抽屉定位，避免两行时抽屉被压在条下面
-  requestAnimationFrame(() => {
-    document.documentElement.style.setProperty("--alert-h", box.offsetHeight + "px");
-  });
+  requestAnimationFrame(syncAlertHeight);
 }
-function hideAlert() {
-  alertRun = null;
+
+function toggleAlertMore() {
+  if ($("alert-more-btn").hidden) return;
+  alertMoreOpen = !alertMoreOpen;
+  $("alert-more").hidden = !alertMoreOpen;
+  $("alert-more-btn").textContent = alertMoreOpen ? "收起" : "核对指纹";
+  requestAnimationFrame(syncAlertHeight);
+}
+
+async function copyAlertValue() {
+  if (!alertCopyValue) return;
+  try {
+    await navigator.clipboard.writeText(alertCopyValue);
+    toast("新指纹已复制");
+  } catch (_) {
+    // WebView 里偶尔没有剪贴板权限，退回"选中 + execCommand"
+    const ta = document.createElement("textarea");
+    ta.value = alertCopyValue;
+    ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.append(ta); ta.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch (_) { ok = false; }
+    ta.remove();
+    toast(ok ? "新指纹已复制" : "复制失败：展开详情后手动选中指纹");
+  }
+}
+
+// 只清 dt/dd，不动其中的复制钮
+function clearFacts() {
+  for (const n of $("alert-facts").querySelectorAll("dt,dd")) n.remove();
+}
+
+function hideAlert() {  alertRun = null;
+  alertMoreOpen = false;
+  alertCopyValue = "";
   const btn = $("alert-act");
   btn.hidden = true; btn.textContent = "";
+  $("alert-more").hidden = true;
+  $("alert-more-btn").hidden = true;
+  $("alert-more-btn").textContent = "核对指纹";
+  clearFacts();
+  $("alert-copy").hidden = true;
   $("alert").hidden = true;
   $("alert-msg").title = "";
   document.documentElement.style.setProperty("--alert-h", "0px");
@@ -1141,6 +1213,158 @@ async function openHosts() {
   }
 }
 
+/* ---------- 会话面板：已打开 + 已保存 ---------- */
+// 终端里换机器不该先关掉当前连接、退回门厅再找一遍。
+// 这里把「已经开着的」和「存过的」放在一张列表里，搜索 + 方向键 + 回车即可。
+
+let palRows = [];
+let palIdx = -1;
+
+const recLabel = (r) => String(r?.name || "").trim();
+const recAddr = (r) => `${r?.user || "?"}@${r?.host || "?"}${r?.port && r.port !== 22 ? ":" + r.port : ""}`;
+
+async function openSessions() {
+  $("palette").hidden = false;
+  $("btn-sessions").dataset.open = "1";
+  $("p-q").value = "";
+  palIdx = -1;
+  renderSessions("");
+  $("p-q").focus();
+  // 清单以磁盘为准：门厅那次读到的可能已经被别的窗口改过
+  try { await loadRecent(); } catch (_) {}
+  if (!$("palette").hidden) renderSessions($("p-q").value);
+}
+
+function closeSessions() {
+  $("palette").hidden = true;
+  delete $("btn-sessions").dataset.open;
+  if (cur) { try { cur.term.focus(); return; } catch (_) {} }
+  $("go")?.focus();
+}
+
+function renderSessions(q) {
+  const ul = $("p-list");
+  ul.textContent = "";
+  palRows = [];
+  palIdx = -1;
+
+  const needle = String(q || "").trim().toLowerCase();
+  const hit = (r) => !needle || `${recLabel(r)} ${recAddr(r)}`.toLowerCase().includes(needle);
+  const openKeys = new Set();
+  for (const s of S.values()) openKeys.add(key(s.t));
+  const opened = [...S.values()].filter((s) => hit(s.t));
+  const saved = [...store.values()].filter((r) => !openKeys.has(key(r)) && hit(r));
+
+  const group = (text, n) => {
+    const li = document.createElement("li");
+    li.className = "p-group";
+    li.textContent = `${text} · ${n}`;
+    ul.append(li);
+  };
+  $("p-count").textContent = needle
+    ? `${opened.length + saved.length} 个匹配`
+    : `${store.size} 台已保存`;
+
+  // 名字为空时只印一次地址，不把同一串并排写两遍
+  const mid = (r) => recLabel(r)
+    ? `<span class="p-name">${esc(recLabel(r))}</span><span class="p-addr">${esc(recAddr(r))}</span>`
+    : `<span class="p-addr">${esc(recAddr(r))}</span>`;
+
+  const add = (li, run) => {
+    li.dataset.plain = recLabel(li._rec || {}) ? "0" : "1";
+    ul.append(li);
+    palRows.push({ li, run });
+  };
+
+  if (opened.length) {
+    group("已打开", opened.length);
+    for (const s of opened) {
+      const li = document.createElement("li");
+      li.className = "p-item";
+      li._rec = s.t;
+      const tag = s === cur ? "当前" : (s.state === "closed" ? "已断开" : "");
+      li.innerHTML = `<i class="dot ${s.state === "closed" ? "off" : "on"}"></i>${mid(s.t)}
+        <span class="p-right"><span class="p-tag">${tag}</span></span>`;
+      const run = () => { closeSessions(); setActive(s); };
+      li.addEventListener("click", run);
+      add(li, run);
+    }
+  }
+
+  if (saved.length) {
+    group(opened.length ? "已保存" : "已保存的机器", saved.length);
+    for (const r of saved) {
+      const li = document.createElement("li");
+      li.className = "p-item";
+      li._rec = r;
+      li.innerHTML = `${mid(r)}
+        <span class="p-right">
+          <span class="p-meta">${esc(ago(r.last_used))}${r.remember ? " · 记住口令" : (r.auth === "key" ? " · 密钥" : "")}</span>
+          <span class="p-ops">
+            <button class="icon-btn" data-p="edit" title="编辑这台"><svg viewBox="0 0 16 16"><path d="M11.2 2.6l2.2 2.2-8 8-3 .8.8-3z"/></svg></button>
+            <button class="icon-btn" data-p="del" title="删除这台"><svg viewBox="0 0 16 16"><path d="M3 4.5h10M6.4 4.5V3h3.2v1.5M4.6 4.5l.6 8.4h5.6l.6-8.4"/></svg></button>
+          </span>
+        </span>`;
+      li.addEventListener("click", (e) => {
+        const op = e.target.closest("[data-p]");
+        if (op) {
+          e.stopPropagation();
+          if (op.dataset.p === "edit") { closeSessions(); openConn(r); }
+          else palDelete(li, r, op);
+          return;
+        }
+        openRecord(r);
+      });
+      add(li, () => openRecord(r));
+    }
+  }
+
+  if (!palRows.length) {
+    const li = document.createElement("li");
+    li.className = "p-empty";
+    li.textContent = needle ? `没有匹配「${q}」的会话` : "还没有保存过任何机器，点右下角「新建连接」";
+    ul.append(li);
+  }
+}
+
+// 删除同样两步：第一次变红、第二次真删，和门厅列表一致
+async function palDelete(li, r, btn) {
+  if (li.dataset.arm !== "1") {
+    li.dataset.arm = "1";
+    btn.style.color = "var(--error)";
+    btn.title = "再点一次删除";
+    setTimeout(() => {
+      if (li.isConnected) { li.dataset.arm = ""; btn.style.color = ""; btn.title = "删除这台"; }
+    }, 3000);
+    return;
+  }
+  await removeRecord(r);
+  if (!$("palette").hidden) renderSessions($("p-q").value);
+}
+
+function palMove(step) {
+  if (!palRows.length) return;
+  palIdx = (palIdx + step + palRows.length) % palRows.length;
+  palRows.forEach((r, i) => r.li.classList.toggle("sel", i === palIdx));
+  palRows[palIdx].li.scrollIntoView({ block: "nearest" });
+}
+
+// 打开一条已保存的会话：已经开着就直接切；有私钥直接连；记住过口令就用口令补全
+async function openRecord(r) {
+  closeSessions();
+  const same = [...S.values()].find((s) => key(s.t) === key(r));
+  if (same) { setActive(same); return; }
+  const t = { host: r.host, port: r.port || 22, user: r.user, keyfile: r.keyfile || "" };
+  if (r.keyfile) { await connect(t, "", r.keyfile, false, r.jump || null); return; }
+  if (r.remember) {
+    try {
+      const p = await call("cred_get", { key: ckey(t) });
+      if (p) { await connect(t, p, "", false, r.jump || null); return; }
+    } catch (_) {}
+  }
+  ask({ ...t, jump: r.jump || null });
+}
+
 /* ---------- 更多菜单 / 导入 ---------- */
 
 function openMenu() {
@@ -1251,7 +1475,8 @@ $("menu").addEventListener("click", (e) => {
   const act = e.target.closest("[data-act]")?.dataset.act;
   if (!act) return;
   closeMenu();
-  if (act === "new") openConn(null);
+  if (act === "sessions") openSessions();
+  else if (act === "new") openConn(null);
   else if (act === "settings") { $("settings").hidden = false; }
   else if (act === "hosts") openHosts();
   else if (act === "import-ssh") runImport("ssh");
@@ -1295,11 +1520,30 @@ $("crumb-row").addEventListener("click", (e) => {
   editPath();
 });
 $("alert-x").addEventListener("click", hideAlert);
+$("alert-more-btn").addEventListener("click", toggleAlertMore);
+$("alert-copy").addEventListener("click", copyAlertValue);
 $("alert-act").addEventListener("click", () => {
   const run = alertRun;
   hideAlert();
   if (run) Promise.resolve(run()).catch((err) => showAlert(String(err)));
 });
+
+// 会话面板
+$("btn-sessions").addEventListener("click", (e) => {
+  e.stopPropagation();
+  if ($("palette").hidden) openSessions(); else closeSessions();
+});
+$("p-close").addEventListener("click", closeSessions);
+$("p-new").addEventListener("click", () => { closeSessions(); openConn(null); });
+$("p-q").addEventListener("input", () => { palIdx = -1; renderSessions($("p-q").value); });
+$("p-q").addEventListener("keydown", (e) => {
+  e.stopPropagation();
+  if (e.key === "ArrowDown") { e.preventDefault(); palMove(1); }
+  else if (e.key === "ArrowUp") { e.preventDefault(); palMove(-1); }
+  else if (e.key === "Enter") { e.preventDefault(); (palRows[palIdx] || palRows[0])?.run(); }
+  else if (e.key === "Escape") { e.preventDefault(); closeSessions(); }
+});
+$("palette").addEventListener("click", (e) => { if (e.target === $("palette")) closeSessions(); });
 
 $("btn-min").addEventListener("click", () => call("window_control", { action: "minimize" }).catch(() => {}));
 $("btn-max").addEventListener("click", () => call("window_control", { action: "maximize" }).catch(() => {}));
@@ -1311,6 +1555,11 @@ window.addEventListener("keydown", (e) => {
   if (mod && !e.shiftKey && k === "n") {
     e.preventDefault();
     openConn(null);
+  }
+  // Ctrl+P：会话面板（终端里换机器，不退回门厅）
+  if (mod && !e.shiftKey && k === "p") {
+    e.preventDefault();
+    if ($("palette").hidden) openSessions(); else closeSessions();
   }
   if (mod && k === ",") {
     e.preventDefault();
@@ -1345,6 +1594,7 @@ window.addEventListener("keydown", (e) => {
   }
   if (e.key === "Escape") {
     if (!$("find").hidden) closeFind();
+    else if (!$("palette").hidden) closeSessions();
     else if (!$("menu").hidden) closeMenu();
     else if (!$("conn").hidden) closeConn();
     else if (!$("settings").hidden) $("settings").hidden = true;
