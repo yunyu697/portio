@@ -305,13 +305,22 @@ async function connect(t, password, keyfile, keep, jump, rememberPass) {
     if (hk) {
       const oldFp = hk[1].trim() || "（没有记录）";
       const newFp = hk[2].trim();
-      showAlert(`${t.host}:${t.port} 的主机密钥变了。旧 ${oldFp}，这次是 ${newFp}。确认这台机器是你换过系统或重装过，再信任它。`, {
-        label: "就是这台，信任并重连",
-        run: async () => {
-          await call("hosts_trust", { host: t.host, port: t.port, fingerprint: newFp });
-          await connect(t, password, keyfile, keep, jump, rememberPass);
-        },
-      });
+      // 两个完整 SHA256 摆在一行会把动作钮挤出条外；这里只留前 8 后 6，全量放 title
+      const shortFp = (v) => {
+        const s = String(v).replace(/^SHA256:/i, "").trim();
+        return s.length > 18 ? `${s.slice(0, 8)}…${s.slice(-6)}` : s;
+      };
+      showAlert(
+        `${t.host}:${t.port} 的主机密钥变了。旧 ${shortFp(oldFp)} · 现 ${shortFp(newFp)}。只有你自己换过系统或重装过，才该信任它。`,
+        {
+          label: "就是这台，信任并重连",
+          title: `旧：${oldFp}\n现：${newFp}`,
+          run: async () => {
+            await call("hosts_trust", { host: t.host, port: t.port, fingerprint: newFp });
+            await connect(t, password, keyfile, keep, jump, rememberPass);
+          },
+        }
+      );
     } else {
       showAlert(msg);
     }
@@ -697,22 +706,29 @@ function failXfer(s, err) {
 
 let alertRun = null;
 
-// act 可选：{ label, run }。断开这类"能自己修好"的错误直接给个动作钮，
+// act 可选：{ label, run, title }。断开这类"能自己修好"的错误直接给个动作钮，
 // 不用把用户扔回门厅重填一遍主机和口令。
+// 高度不写死：说明文字可能是两三行，动作钮必须留在条内、单行显示。
 function showAlert(msg, act) {
-  $("alert-msg").textContent = msg;
+  const box = $("alert"), el = $("alert-msg");
+  el.textContent = msg;
+  el.title = (act && act.title) || "";
   const btn = $("alert-act");
   alertRun = act && typeof act.run === "function" ? act.run : null;
   if (alertRun) { btn.textContent = act.label || "重试"; btn.hidden = false; }
   else { btn.hidden = true; btn.textContent = ""; }
-  $("alert").hidden = false;
-  document.documentElement.style.setProperty("--alert-h", "32px");
+  box.hidden = false;
+  // 量实际高度再交给抽屉定位，避免两行时抽屉被压在条下面
+  requestAnimationFrame(() => {
+    document.documentElement.style.setProperty("--alert-h", box.offsetHeight + "px");
+  });
 }
 function hideAlert() {
   alertRun = null;
   const btn = $("alert-act");
   btn.hidden = true; btn.textContent = "";
   $("alert").hidden = true;
+  $("alert-msg").title = "";
   document.documentElement.style.setProperty("--alert-h", "0px");
 }
 

@@ -171,7 +171,28 @@ def main():
         toast = cdp.eval("(()=>{const t=document.getElementById('toast');return t.hidden?'':t.textContent;})()")
         check("导入会给出结果提示", bool(toast), toast)
 
-        # 6) 快捷键：Ctrl+N 打开新建
+        # 6) 提示条：长说明不能把动作钮挤成两行或挤出条外（指纹变更那条就是这么坏的）
+        cdp.eval(
+            "(()=>{const m=document.getElementById('alert-msg');"
+            "m.textContent='10.0.2.22 的主机密钥变了。旧 v9SqupHy…s3jpi · 现 W9zFu7gX…WiB2k。只有你自己换过系统或重装过，才该信任它。';"
+            "const b=document.getElementById('alert-act');b.textContent='就是这台，信任并重连';b.hidden=false;"
+            "document.getElementById('alert').hidden=false;"
+            "document.documentElement.style.setProperty('--alert-h',document.getElementById('alert').offsetHeight+'px');})()"
+        )
+        bar = cdp.eval(
+            "(()=>{const a=document.getElementById('alert'),b=document.getElementById('alert-act'),x=document.getElementById('alert-x');"
+            "const ra=a.getBoundingClientRect(),rb=b.getBoundingClientRect(),rx=x.getBoundingClientRect();"
+            "return {one:rb.height<30,inside:rb.top>=ra.top-0.5&&rb.bottom<=ra.bottom+0.5&&rb.right<=ra.right+0.5,"
+            "noOverlap:rb.right<=rx.left+0.5,noScroll:a.scrollWidth<=a.clientWidth+1};})()"
+        )
+        check(
+            "长说明时动作钮单行且留在条内",
+            bar and bar["one"] and bar["inside"] and bar["noOverlap"] and bar["noScroll"],
+            json.dumps(bar, ensure_ascii=False),
+        )
+        cdp.eval("document.getElementById('alert').hidden=true;document.documentElement.style.setProperty('--alert-h','0px')")
+
+        # 7) 快捷键：Ctrl+N 打开新建
         cdp.eval("document.getElementById('conn').hidden=true")
         for kind, extra in (("keyDown", {"text": "\x0e"}), ("keyUp", {})):
             cdp.call("Input.dispatchKeyEvent", {

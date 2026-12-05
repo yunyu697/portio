@@ -193,30 +193,40 @@ h1, h2 { margin: 0; font-weight: 600; }
 /* ---------- 传输进度：只写在会话标上（百分比文字），不另画窗口级进度条 ---------- */
 
 /* ---------- 行内错误条：一次性 ---------- */
+/* 高度随内容走，不写死：指纹变更这类说明有两三行，写死 32px 会把动作钮挤出条外，
+   且按钮文字被挤成两行（「信任并／重连」），看着像坏掉的控件 */
 .alert {
   flex: none;
-  height: 32px;
+  min-height: 36px;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 4px 0 12px;
+  gap: 10px;
+  padding: 7px 6px 7px 12px;
   background: #fff2f0;
   border-bottom: 1px solid #ffccc7;
   color: #cf1322;
   font-size: 12px;
 }
-.alert .icon-btn { color: #cf1322; }
-/* 行内错误条上的动作（如「重连」）：右侧贴按钮组，文字风格、不抢关闭钮 */
+#alert-msg {
+  flex: 1 1 auto;
+  min-width: 0;
+  line-height: 18px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.alert .icon-btn { color: #cf1322; flex: 0 0 auto; align-self: center; }
+/* 行内错误条上的动作（如「信任并重连」）：右侧贴按钮组、单行、不抢关闭钮 */
 .alert .alert-act {
-  margin-left: auto;
-  height: 22px;
-  padding: 0 8px;
+  flex: 0 0 auto;
+  height: 24px;
+  padding: 0 10px;
   border: 1px solid currentColor;
-  border-radius: 2px;
+  border-radius: 4px;
   background: transparent;
   color: inherit;
   font-size: 12px;
-  line-height: 1;
+  line-height: 22px;
+  white-space: nowrap;
   cursor: pointer;
 }
 .alert .alert-act:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
