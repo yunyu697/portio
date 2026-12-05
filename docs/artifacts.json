@@ -1816,6 +1816,50 @@
       "bytes": 86079992,
       "sha256": "648fc69f9fc5e46219234b598a4adb9a67f352e26fa3616e3ed4d030a3006d1a",
       "delivered": "2026-12-05"
+    },
+    {
+      "version": "1.2.4-RC10",
+      "platform": "windows-x64",
+      "source": "ci",
+      "tag": "v1.2.4-RC10",
+      "asset": "Portio_1.2.4-RC10_x64-setup.exe",
+      "file": "../Portio_1.2.4-RC10_x64-setup.exe",
+      "bytes": 4422650,
+      "sha256": "40f96f5fa96f79bb13dd781af08c2fb91ef565cee08b35af7130ebeec4439b08",
+      "delivered": "2026-12-05"
+    },
+    {
+      "version": "1.2.4-RC10",
+      "platform": "macos-universal",
+      "source": "ci",
+      "tag": "v1.2.4-RC10",
+      "asset": "Portio_1.2.4-RC10_universal.dmg",
+      "file": "../Portio_1.2.4-RC10_universal.dmg",
+      "bytes": 12869884,
+      "sha256": "531f8d588a2eb06e9b3b7af4bad7f01bf92297cb9d0a34837a14f087099c0c78",
+      "delivered": "2026-12-05"
+    },
+    {
+      "version": "1.2.4-RC10",
+      "platform": "linux-deb",
+      "source": "ci",
+      "tag": "v1.2.4-RC10",
+      "asset": "Portio_1.2.4-RC10_amd64.deb",
+      "file": "../Portio_1.2.4-RC10_amd64.deb",
+      "bytes": 8271342,
+      "sha256": "72bc2a989ed0348909cd7897e03021e9b97edea6725b4287b80242295ab6c919",
+      "delivered": "2026-12-05"
+    },
+    {
+      "version": "1.2.4-RC10",
+      "platform": "linux-appimage",
+      "source": "ci",
+      "tag": "v1.2.4-RC10",
+      "asset": "Portio_1.2.4-RC10_amd64.AppImage",
+      "file": "../Portio_1.2.4-RC10_amd64.AppImage",
+      "bytes": 86079992,
+      "sha256": "1bf27d93586e25773aded3316233e1a93d63515d92a249206eb19f0e5b6750d1",
+      "delivered": "2026-12-05"
     }
   ]
 }
