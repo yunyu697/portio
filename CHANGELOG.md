@@ -27,6 +27,9 @@ A31 每轮只能报未验。这一版把出图脚本按新界面重写、十二�
 
 ### Changed
 
+- **A36 不再把「文档还没换过来」判成界面空壳**：target 的 url 已经是 `tauri.localhost`、文档却还是上一份
+  `about:blank` 的那个相位（`readyState=complete`、`bodyLen=0`、`title=''`），整跑里刚收完 A33/A50 的进程就
+  撞上过，第 5 秒读到空壳直接判红。改成「空壳不算读完」，接着等到达上限（`scripts/rc.py`）。
 - **A48 不再一条 tag 问一次 Release**：`gh release view <tag>` 一条四五秒，记录里二十来条 tag 就是一百多秒，
   把 `rc.py` 给的 180 秒上限顶穿（实测单项 103 秒，整跑直接超时崩在 A48）。改成两问：仓库 slug 一次、
   `releases?per_page=100` 一次，之后按 tag 查表；问不到就退回逐条问（问不到不等于没有）。

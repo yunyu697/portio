@@ -1498,7 +1498,13 @@ def probe_webview(exe: Path, version: str, wait: float = WEBVIEW_WAIT, port: int
                     exc = ((det.get("exception") or {}).get("description")) or det.get("text")
                     sig["exception"] = exc
                 # 导航到了不等于解析完了：这里会先看到 interactive，判早了就会假红
-                if sig.get("exception") or sig.get("ready") == "complete":
+                # 还有一种更早的相位：target 的 url 已经改成 tauri.localhost，可文档还是
+                # 上一份 about:blank —— readyState=complete、body 空、title 空。整跑里连着
+                # 起落好几个进程时实测撞到过（A33/A50 刚收完就来这里），第 5 秒读到空壳就判红。
+                # 所以「空壳」不算读完，接着等到 deadline 为止。
+                blank = not sig.get("exception") and not (sig.get("bodyLen") or 0) \
+                    and not str(sig.get("title") or "").strip()
+                if sig.get("exception") or (sig.get("ready") == "complete" and not blank):
                     break
                 if time.time() > deadline:
                     break
