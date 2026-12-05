@@ -49,12 +49,18 @@
 
 <aside class="drawer" id="drawer" hidden aria-label="文件">
   <div class="crumb-row">
+    <div class="seg" id="mode">
+      <button type="button" data-m="remote" class="on">远端</button><button type="button" data-m="local">本机</button>
+    </div>
     <nav class="crumb" id="crumb"></nav>
     <button class="icon-btn" id="d-close" title="关闭"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
   </div>
   <ul class="list files" id="files"></ul>
   <div class="drawer-foot">
+    <span class="foot-note" id="foot-note" hidden></span>
+    <button class="btn btn-sm btn-text" id="d-save" disabled>另存…</button>
     <button class="btn btn-sm btn-primary" id="d-down" disabled>下载</button>
+    <button class="btn btn-sm btn-primary" id="d-up" disabled hidden>上传</button>
   </div>
 </aside>
 

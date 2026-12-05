@@ -231,30 +231,37 @@ const ICO_UP = `<svg viewBox="0 0 16 16"><path d="M8 12.5V3.8M4.2 7.6L8 3.8l3.8 
 const ICO_DIR = `<svg viewBox="0 0 16 16"><path d="M2 4.2h4.4l1.3 1.6H14v6.4H2z"/></svg>`;
 const ICO_FILE = `<svg viewBox="0 0 16 16"><path d="M4.2 2h4.8L12 4.9V14H4.2z"/><path d="M9 2v3h3"/></svg>`;
 
+let fmode = "remote";   // 远端 / 本机，只影响抽屉内容，不影响会话
+let localCwd = "";
+let localPick = null;
+
 async function openFiles() {
   if (!cur) return;
+  $("foot-note").hidden = true;
   $("drawer").hidden = false;
   $("drawer").dataset.sid = String(cur.id);
-  await ls(cur.cwd || cur.home || ".");
+  setMode("remote");
 }
 function closeFiles() { $("drawer").hidden = true; delete $("drawer").dataset.sid; cur?.term.focus(); }
 
-function crumb(s, path) {
-  const parts = String(path).split("/").filter(Boolean);
+function crumb(path, isLocal) {
   const box = $("crumb");
   box.textContent = "";
+  const parts = String(path).split(/[\\/]/).filter(Boolean);
+  const drive = isLocal && /^[A-Za-z]:$/.test(parts[0] || "");
   const root = document.createElement("a");
-  root.textContent = "/";
-  root.addEventListener("click", () => ls("/"));
+  root.textContent = isLocal ? (drive ? parts[0] + "\\" : "\\") : "/";
+  root.addEventListener("click", () => (isLocal ? lsLocal(drive ? parts[0] + "\\" : "\\") : ls("/")));
   box.append(root);
-  let acc = "";
-  parts.forEach((p) => {
-    acc += "/" + p;
+  let acc = isLocal && drive ? parts[0] + "\\" : "";
+  parts.forEach((p, i) => {
+    if (drive && i === 0) return;
+    acc = isLocal ? acc.replace(/\\+$/, "") + "\\" + p : acc + "/" + p;
     const sep = document.createElement("span");
     sep.textContent = " › ";
     const a = document.createElement("a");
     a.textContent = p;
-    a.addEventListener("click", () => ls(acc));
+    a.addEventListener("click", () => (isLocal ? lsLocal(acc) : ls(acc)));
     box.append(sep, a);
   });
 }
@@ -265,28 +272,77 @@ async function ls(path) {
   if (s.demo) s.rows = demoRows(path);
   else { try { s.rows = await call("sftp_list", { id: s.id, path }); } catch (_) { s.rows = []; } }
   s.cwd = path; s.picked = -1;
-  crumb(s, path);
-  $("d-down").disabled = true;
+  if (fmode === "remote") { crumb(path, false); fill(s.rows); }
+}
+
+async function lsLocal(path) {
+  let dir = path || localCwd, items = [];
+  if (cur?.demo) {
+    dir = dir || "C:\\Users\\你\\Downloads\\Portio\\10.0.8.12";
+    items = demoLocal(dir);
+  } else {
+    try {
+      const r = await call("local_list", { path });
+      dir = r[0]; items = r[1];
+    } catch (err) { showAlert(String(err)); }
+  }
+  localCwd = dir; localPick = null;
+  if (fmode === "local") { crumb(dir, true); fill(items); }
+}
+
+/* 一张列表，两处来源：远端走 sftp_list，本机走 local_list，行样式完全一致 */
+function fill(rows) {
   const ul = $("files");
   ul.textContent = "";
+  const remote = fmode === "remote";
 
   const up = document.createElement("li");
   up.innerHTML = `<span class="f-ico">${ICO_UP}</span><span class="f-name">..</span><span class="f-size"></span>`;
-  up.addEventListener("click", () => ls(parent(path)));
+  up.addEventListener("click", () => (remote ? ls(parent(cur?.cwd || "/")) : lsLocal(parentDir(localCwd))));
   ul.append(up);
 
-  for (const f of s.rows) {
+  for (const f of rows) {
     const li = document.createElement("li");
     li.innerHTML = `<span class="f-ico ${f.is_dir ? "dir" : ""}">${f.is_dir ? ICO_DIR : ICO_FILE}</span>
       <span class="f-name">${esc(f.name)}</span><span class="f-size">${f.is_dir ? "" : size(f.size)}</span>`;
     li.addEventListener("click", () => {
       [...ul.children].forEach((n) => n.classList.toggle("sel", n === li));
-      s.picked = f.is_dir ? -1 : s.rows.indexOf(f);
-      $("d-down").disabled = !!f.is_dir;
+      if (remote) cur.picked = f.is_dir ? -1 : rows.indexOf(f);
+      else localPick = f.is_dir ? null : f;
+      $("d-down").disabled = !(remote && !f.is_dir);
+      $("d-save").disabled = !(remote && !f.is_dir);
+      $("d-up").disabled = !(!remote && !f.is_dir);
     });
-    li.addEventListener("dblclick", () => (f.is_dir ? ls(f.path) : download(f)));
+    li.addEventListener("dblclick", () => {
+      if (f.is_dir) { remote ? ls(f.path) : lsLocal(f.path); return; }
+      remote ? download(f) : upload(f);
+    });
     ul.append(li);
   }
+  $("d-down").disabled = true;
+  $("d-save").disabled = true;
+  $("d-up").disabled = true;
+}
+
+function setMode(m) {
+  fmode = m;
+  for (const b of $("mode").children) b.classList.toggle("on", b.dataset.m === m);
+  const remote = m === "remote";
+  $("d-save").hidden = !remote;
+  $("d-down").hidden = !remote;
+  $("d-up").hidden = remote;
+  $("foot-note").hidden = true;
+  if (!cur) return;
+  if (remote) ls(cur.cwd || cur.home || "."); else lsLocal(localCwd || null);
+}
+
+function parentDir(p) {
+  const t = String(p || "").replace(/[\\/]+$/, "");
+  if (/^[A-Za-z]:$/.test(t) || !t) return t || "\\";
+  const i = Math.max(t.lastIndexOf("/"), t.lastIndexOf("\\"));
+  if (i < 0) return t;
+  if (i === 2 && /^[A-Za-z]:/.test(t)) return t.slice(0, 3);
+  return t.slice(0, i) || "/";
 }
 
 function parent(p) {
@@ -303,16 +359,82 @@ function size(n) {
 
 async function download(f) {
   const s = cur;
-  if (!s || s.demo) return;
+  if (!s || !f) return;
+  if (s.demo) { note(`（演示）${f.name} → ~\\Downloads\\Portio\\${s.t.host}`); return; }
   try {
-    const dir = await call("local_pick_dir");
-    if (!dir) return;
-    const local = /[\\/]$/.test(dir) ? dir + f.name : `${dir}\\${f.name}`;
+    if (!s.localDir) s.localDir = await localRoot(s.t);
+    if (!s.localDir) { await downloadAs(f); return; }
+    const local = joinLocal(s.localDir, f.name);
     setProg(s, 0);
     await call("sftp_download", { id: s.id, remote: f.path, local });
     setProg(s, 100);
-    setTimeout(() => setProg(s, null), 800);
+    setTimeout(() => setProg(s, null), 600);
+    note(`${f.name} → ${pretty(local)}`, s.localDir);
   } catch (err) { showAlert(String(err)); setProg(s, null); }
+}
+
+async function downloadAs(f) {
+  const s = cur;
+  if (!s || !f) return;
+  const dir = await call("local_pick_dir", { default: s.localDir || null });
+  if (!dir) return;
+  s.localDir = dir;
+  await download(f);
+}
+
+/* 上传：本机栏选中的文件，直接送到当前远端目录，不经过另一个窗口 */
+async function upload(f) {
+  const s = cur;
+  if (!s || !f) return;
+  const remote = joinRemote(s.cwd || s.home || "/", f.name);
+  if (s.demo) { note(`（演示）${f.name} → ${remote}`); return; }
+  try {
+    setProg(s, 0);
+    await call("sftp_upload", { id: s.id, local: f.path, remote });
+    setProg(s, 100);
+    setTimeout(() => setProg(s, null), 600);
+    note(`${f.name} → ${remote}`);
+    lsLocal(localCwd);
+  } catch (err) { showAlert(String(err)); setProg(s, null); }
+}
+
+/* 会话默认落点：<主目录>\Downloads\Portio\<主机>，第一次进入时建好 */
+let homeDir = "";
+
+async function localRoot(t) {
+  try {
+    if (!homeDir) homeDir = (await call("local_list", { path: null }))[0] || "";
+    if (!homeDir) return "";
+    const dir = joinLocal(joinLocal(joinLocal(homeDir, "Downloads"), "Portio"), safeHost(t.host));
+    try { await call("local_mkdir", { path: dir }); } catch (_) {}
+    return dir;
+  } catch (_) { return ""; }
+}
+
+function joinLocal(dir, name) {
+  const sep = dir.includes("\\") ? "\\" : "/";
+  return String(dir).replace(/[\\/]+$/, "") + sep + name;
+}
+function joinRemote(dir, name) {
+  return String(dir).replace(/\/+$/, "") + "/" + name;
+}
+function safeHost(h) { return String(h || "host").replace(/[\\/:*?"<>|]/g, "_"); }
+function pretty(p) {
+  const s = String(p);
+  return homeDir && s.startsWith(homeDir) ? "~" + s.slice(homeDir.length) : s;
+}
+
+/* 行内完成提示：占用抽屉脚左侧，点击在系统文件管理器里定位 */
+let noteTimer = 0;
+function note(text, revealTo) {
+  const el = $("foot-note");
+  el.textContent = text;
+  el.title = revealTo ? "在文件管理器中显示" : text;
+  el.hidden = false;
+  el.classList.add("done");
+  el.onclick = revealTo ? () => call("reveal_path", { path: revealTo }).catch(() => {}) : null;
+  clearTimeout(noteTimer);
+  noteTimer = setTimeout(() => { el.hidden = true; el.classList.remove("done"); }, 8000);
 }
 
 /* ---------- 进度 / 提示 ---------- */
@@ -375,6 +497,9 @@ $("btn-files").addEventListener("click", () => ($("drawer").hidden ? openFiles()
 $("btn-disc").addEventListener("click", () => closeSession(cur));
 $("d-close").addEventListener("click", closeFiles);
 $("d-down").addEventListener("click", () => { if (cur && cur.picked >= 0) download(cur.rows[cur.picked]); });
+$("d-save").addEventListener("click", () => { if (cur && cur.picked >= 0) downloadAs(cur.rows[cur.picked]); });
+$("d-up").addEventListener("click", () => { if (localPick) upload(localPick); });
+for (const b of $("mode").children) b.addEventListener("click", () => setMode(b.dataset.m));
 $("alert-x").addEventListener("click", hideAlert);
 
 $("btn-min").addEventListener("click", () => call("window_control", { action: "minimize" }).catch(() => {}));
@@ -421,6 +546,15 @@ function demoRows(p) {
   ];
 }
 
+function demoLocal(dir) {
+  return [
+    { name: "备份", path: dir + "\\备份", is_dir: true, size: 0 },
+    { name: "截图", path: dir + "\\截图", is_dir: true, size: 0 },
+    { name: "app.log", path: dir + "\\app.log", is_dir: false, size: 884736 },
+    { name: "deploy.sh", path: dir + "\\deploy.sh", is_dir: false, size: 3072 },
+  ];
+}
+
 const sample = [
   "Last login: Fri Dec  5 09:12:44 2026 from 10.0.8.1",
   "root@prod-gz-a:~# uptime",
@@ -442,7 +576,15 @@ if (demo) {
     const s2 = newSession("demo-2", b, true);
     setTimeout(() => s2.term.write("deploy@web-01:~$ systemctl status nginx --no-pager\r\n● nginx.service - A high performance web server\r\n     Active: active (running)\r\ndeploy@web-01:~$ "), 120);
   }
-  if (demo === "files") setTimeout(async () => { await openFiles(); await ls("/srv/app"); setProg(s1, 62); }, 220);
+  if (demo === "files") setTimeout(async () => {
+    await openFiles(); await ls("/srv/app");
+    setProg(s1, 62);
+    note("sidekiq.log → ~\\Downloads\\Portio\\10.0.8.12");
+  }, 220);
+  if (demo === "local") setTimeout(async () => {
+    await openFiles(); cur.cwd = "/srv/app"; cur.home = "/root";
+    setMode("local");
+  }, 220);
   if (demo === "ask") setTimeout(() => ask({ ...a, keyfile: "" }), 160);
 }
 
@@ -450,6 +592,7 @@ loadRecent();
 $("go").focus();
 renderBar();
 call("window_ready").catch(() => {});
+
 
 
 
