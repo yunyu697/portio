@@ -19,8 +19,8 @@
     "publisher": "Portio contributors",
     "copyright": "Copyright © 2026 Portio contributors",
     "category": "DeveloperTool",
-    "shortDescription": "SSH 终端 + SFTP 双栏",
-    "longDescription": "Portio 把 SSH 终端与 SFTP 双栏文件管理放进同一个窗口：一边敲命令，一边拖文件，切换成本接近于零。",
+    "shortDescription": "SSH 终端 + 文件传输",
+    "longDescription": "Portio 只做三件事：连上机器、敲命令、搬文件。没连的时候看到的是主机，连上以后整窗就是终端，文件按需滑出来。",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

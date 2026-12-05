@@ -1,69 +1,110 @@
-<!-- Portio · 门厅
-     打开不是一堆面板，而是一个提示符：输入 ssh 目标就进机器；连上以后提示符原地长成终端。 -->
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Portio</title>
 <link rel="stylesheet" href="vendor/xterm.css">
-<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="skins/ant.css">
 </head>
-<body>
+<body data-skin="ant">
 
-<div class="chrome" data-tauri-drag-region>
-  <span class="wordmark">Portio</span>
-  <span class="pipe" id="pipe">未连接</span>
-  <span class="grow"></span>
-  <button id="btn-files" type="button" disabled title="文件（Ctrl+K）">文件</button>
-  <button id="btn-back" type="button" hidden title="回到门厅（Ctrl+Shift+O）">门厅</button>
-  <span class="win">
-    <button id="btn-min" type="button" aria-label="最小化">–</button>
-    <button id="btn-max" type="button" aria-label="最大化">□</button>
-    <button id="btn-close" type="button" aria-label="关闭">×</button>
-  </span>
-</div>
-
-<main id="gate">
-  <div class="gate-inner">
-    <p class="lead">连到哪台机器？</p>
-    <label class="prompt">
-      <span class="caret">›</span>
-      <input id="go" type="text" spellcheck="false" autocomplete="off" autocapitalize="off"
-             placeholder="ssh root@10.0.8.12 -p 2222">
-    </label>
-    <p class="tip" id="tip">回车连接 · 口令与私钥在下一步补 · 也可以点下面的机器</p>
-    <ul id="recent" class="recent"></ul>
+<header class="topbar" data-tauri-drag-region>
+  <div class="brand"><img src="mark.svg" alt=""><span>Portio</span></div>
+  <span class="tag" id="conn-tag">未连接</span>
+  <div class="topbar-actions">
+    <button class="btn btn-text" id="btn-files" disabled title="文件">文件</button>
+    <span class="divider-v"></span>
+    <button class="icon-btn" id="btn-min" title="最小化"><svg viewBox="0 0 16 16"><path d="M3.5 8h9"/></svg></button>
+    <button class="icon-btn" id="btn-max" title="最大化"><svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg></button>
+    <button class="icon-btn" id="btn-close" title="关闭"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
   </div>
+</header>
+
+<main class="stage">
+  <section class="gate" id="gate">
+    <div class="card gate-card">
+      <h1>连接到服务器</h1>
+      <p class="muted">输入一条 ssh 命令，或从最近连接里选一台。</p>
+
+      <div class="input-group">
+        <span class="input-addon mono">ssh</span>
+        <input id="go" placeholder="root@10.0.8.12 -p 2222" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button class="btn btn-primary btn-lg" id="btn-connect">连接</button>
+      </div>
+      <p class="hint" id="tip">回车即可 · 口令与私钥在下一步补</p>
+
+      <div class="card-head">
+        <span>最近连接</span>
+        <span class="muted small" id="recent-count"></span>
+      </div>
+      <ul class="list" id="recent"></ul>
+    </div>
+  </section>
+
+  <section class="shell" id="shell" hidden>
+    <div class="tabs" id="tabs">
+      <div class="tab active">
+        <span class="tab-dot"></span>
+        <span id="tab-name">连接</span>
+        <button class="tab-x" id="tab-close" title="关闭">×</button>
+      </div>
+      <button class="tab-add" id="tab-add" title="新建连接">+</button>
+    </div>
+
+    <div class="card term-card">
+      <div class="term-bar">
+        <span class="mono small muted" id="term-addr"></span>
+        <div class="term-actions">
+          <button class="btn btn-text" id="btn-open-files">文件</button>
+          <span class="divider-v"></span>
+          <button class="btn btn-text danger" id="btn-disc">断开</button>
+        </div>
+      </div>
+      <div id="term" class="term"></div>
+      <div class="term-foot"><i class="dot ok"></i><span id="term-state">已连接</span></div>
+    </div>
+  </section>
 </main>
 
-<section id="shell" hidden><div id="term"></div></section>
+<div class="mask" id="mask" hidden></div>
 
-<aside id="palette" hidden>
-  <div class="phead">
-    <span class="path" id="path">~</span>
-    <button id="pup" type="button" title="上一级">↑</button>
-    <button id="pdown" type="button" disabled>下载</button>
-    <button id="pclose" type="button" title="关闭（Esc）">×</button>
+<aside class="drawer" id="drawer" hidden aria-label="文件">
+  <div class="drawer-head">
+    <span class="h-title">文件</span>
+    <button class="icon-btn" id="d-close" title="关闭"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
   </div>
-  <ul id="plist" class="plist"></ul>
+  <nav class="crumb" id="crumb"></nav>
+  <ul class="list files" id="files"></ul>
+  <div class="drawer-foot">
+    <button class="btn" id="d-up">上一级</button>
+    <button class="btn btn-primary" id="d-down" disabled>下载</button>
+  </div>
 </aside>
 
-<div id="ask" class="veil" hidden>
-  <form id="form" autocomplete="off">
-    <p class="ask-who" id="ask-who"></p>
-    <label>口令<input id="a-pass" type="password" placeholder="留空则用私钥"></label>
-    <label>私钥<input id="a-key" placeholder="C:\Users\你\.ssh\id_ed25519"></label>
-    <label class="keep"><input id="a-keep" type="checkbox" checked> 记住这台机器</label>
-    <p class="err" id="a-err" hidden></p>
-    <div class="ask-foot">
-      <button type="button" id="a-cancel">取消</button>
-      <button type="submit" class="go-btn" id="a-go">连接</button>
-    </div>
-  </form>
+<div class="modal-wrap" id="ask" hidden>
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head"><h2>补全连接信息</h2></div>
+    <form id="form" autocomplete="off">
+      <div class="modal-body">
+        <p class="mono small muted" id="ask-who"></p>
+        <label class="field"><span class="label">口令</span><input id="a-pass" type="password" placeholder="留空则用私钥" autocomplete="off"></label>
+        <label class="field"><span class="label">私钥</span><input id="a-key" placeholder="C:\Users\你\.ssh\id_ed25519" autocomplete="off" spellcheck="false"></label>
+        <label class="check"><input type="checkbox" id="a-keep" checked><span>记住这台机器</span></label>
+        <p class="err" id="a-err" hidden></p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn" id="a-cancel">取消</button>
+        <button type="submit" class="btn btn-primary" id="a-go">连接</button>
+      </div>
+    </form>
+  </div>
 </div>
 
-<footer id="xfer" hidden><span id="xname"></span><span id="xpct"></span></footer>
+<div class="toast" id="xfer" hidden>
+  <span id="xname" class="mono small"></span>
+  <span id="xpct" class="small muted"></span>
+</div>
 
 <script src="vendor/xterm.js"></script>
 <script src="vendor/addon-fit.js"></script>
