@@ -1,26 +1,27 @@
 /* ============================================================================
-   HIG 皮肤（macOS 统一工具栏）—— 从官方 kit 的解剖重建，不是把共用骨架换色。
-   kit 取值：D:\DesignKits\hig\apple-design-resources-macos.sketch
-     · 窗口：Titleband 32 / Toolbar 44（Windows/Expanded Toolbar without Title）
-     · 控件：Segmented cell 32×28、Toolbar button 28×28、Search field 159×36（侧栏内用 28 高）
-     · 侧栏：宽 256、Section 左右缩进 14、Section Header 18、Items 每行 32（Medium 版）
-     · 颜色：Fills 阶梯 85 / 50 / 25 / 10 / 5 / 3（Primary→Seximal），Accent light #0088ff / dark #0091ff
-   只允许改这一份：其它三套皮肤不读这里的任何变量。
+   HIG 皮肤 —— 按 macOS kit 从零搭的一屏，不沿用旧骨架的排法。
+   依据：macOS 官方设计资源（本机 kit 已校验）
+     · 窗口：标题带 32 + 统一工具栏 44
+     · 工具栏控件：段控单元 32×28、按钮 28×28、搜索框 159×36（侧栏内收 28）
+     · 侧栏：宽 256、左右缩进 14、Section Header 18、行 32
+     · 颜色：85 / 50 / 25 / 10 / 5 / 3 六级黑透明梯
+   取舍（记录在 design/kit-anatomy/hig.md）：
+     · 窗口按钮按 macOS 放左上，红黄绿三点，不用 Windows 字形
+     · 去掉底部状态栏：连接状态并进工具栏，终端尺寸留在面板头，内容铺到窗口底边
    ========================================================================== */
 
 html[data-skin="hig"]{
-  /* 结构量（kit 直读，换皮不动） */
-  --hig-inset:14px;          /* Section 左右缩进 */
-  --hig-band:32px;           /* 标题带 */
-  --hig-toolbar:44px;        /* 工具栏 */
-  --hig-sect:18px;           /* Section Header */
-  --hig-row:32px;            /* 侧栏行 */
-  --hig-hit:28px;            /* 工具栏控件命中高 */
-  --hig-r-ctl:6px;           /* 控件圆角 */
-  --tab-r:6px;               /* 页签圆角同控件圆角：kit 的段控/按钮一律 6，没有更大的档 */
-  --hig-r-row:6px;           /* 行高亮圆角 */
-  --hig-r-field:6px;         /* 搜索框圆角 */
-  /* 颜色阶梯：同一套档位当文本、分隔、填充用，不再另造灰 */
+  --hig-inset:14px;
+  --hig-band:32px;
+  --hig-toolbar:44px;
+  --hig-sect:18px;
+  --hig-row:32px;
+  --hig-hit:28px;
+  --hig-r-ctl:6px;
+  --hig-r-row:6px;
+  --tab-r:6px;
+  --shell-status:0px;
+
   --hig-l1:color-mix(in srgb,var(--text) 85%,transparent);
   --hig-l2:color-mix(in srgb,var(--text) 50%,transparent);
   --hig-l3:color-mix(in srgb,var(--text) 25%,transparent);
@@ -29,38 +30,47 @@ html[data-skin="hig"]{
   --hig-l6:color-mix(in srgb,var(--text) 3%,transparent);
   --hig-hair:color-mix(in srgb,var(--text) 12%,transparent);
   --hig-hair-soft:color-mix(in srgb,var(--text) 8%,transparent);
+
+  --tl-close:var(--danger);
+  --tl-min:var(--warn);
+  --tl-max:var(--accent);
 }
 
-/* ---------------------------------------------------------------- 标题区 */
-/* 两层：32 标题带（标识 + 窗口按钮）+ 44 工具栏（段控在最左、状态与设置在最右）。
-   页签不再悬在中间：macOS 的工具栏控件从左边起排，中间留给拖动与标题。 */
+/* ------------------------------------------------------------ 窗口标题区 */
+html[data-skin="hig"] body{grid-template-rows:var(--appbar-h) minmax(0,1fr) 0}
+
 html[data-skin="hig"] .titlebar{
-  display:grid;grid-template-columns:auto minmax(0,1fr) auto;
+  display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;
   grid-template-rows:var(--hig-band) var(--hig-toolbar);
-  gap:0;padding:0;align-items:stretch;
+  padding:0;gap:0;align-items:stretch;
   background:var(--bg);border-bottom:1px solid var(--hig-hair);
 }
+
+/* 左上三点：只画点，字形全部藏掉 */
+html[data-skin="hig"] .win-ctl{grid-area:1/1;display:flex;align-items:center;gap:8px;padding-left:13px;margin:0}
+html[data-skin="hig"] .win-ctl .tbtn{
+  width:12px;height:12px;border-radius:50%;font-size:0;color:transparent;
+  border:0;padding:0;box-shadow:inset 0 0 0 .5px rgb(0 0 0 / .12);
+}
+html[data-skin="hig"] #btn-close{background:var(--tl-close)}
+html[data-skin="hig"] #btn-min{background:var(--tl-min)}
+html[data-skin="hig"] #btn-max{background:var(--tl-max)}
+html[data-skin="hig"] .win-ctl .tbtn:hover{filter:brightness(1.08)}
+html[data-skin="hig"] .win-ctl .tbtn:active{filter:brightness(.9)}
+
 html[data-skin="hig"] .titlebar .brand{
-  grid-area:1/1;align-self:center;padding:0 0 0 var(--hig-inset);
+  grid-area:1/2;align-self:center;padding:0 0 0 14px;
   gap:7px;font-size:13px;font-weight:600;letter-spacing:.1px;color:var(--hig-l1);
 }
-html[data-skin="hig"] .titlebar .brand .mark{width:16px;height:16px;opacity:.92}
-html[data-skin="hig"] .win-ctl{
-  grid-area:1/3;align-self:stretch;display:flex;align-items:stretch;margin:0;
-}
-html[data-skin="hig"] .win-ctl .tbtn{
-  width:34px;height:var(--hig-band);border-radius:0;color:var(--hig-l2);
-}
-html[data-skin="hig"] .win-ctl .tbtn:hover{background:var(--hig-l5);color:var(--hig-l1)}
-html[data-skin="hig"] #btn-close:hover{background:var(--danger);color:var(--on-accent)}
+html[data-skin="hig"] .titlebar .brand .mark{width:16px;height:16px;opacity:.9}
 
-/* 工具栏一行：段控贴左、右侧状态与齿轮贴右 */
+/* 工具栏一行：页签贴左，状态与设置贴右 */
 html[data-skin="hig"] .cmd-row{display:contents}
 html[data-skin="hig"] .tabs{
-  grid-area:2/1;justify-self:start;align-self:center;
+  grid-area:2/1/auto/3;justify-self:start;align-self:center;
   position:static;left:auto;top:auto;transform:none;
   margin-left:var(--hig-inset);height:var(--hig-hit);padding:2px;gap:0;
-  border-radius:var(--hig-r-ctl);background:var(--hig-l5);flex:0 1 auto;
+  border-radius:var(--hig-r-ctl);background:var(--hig-l5);
 }
 html[data-skin="hig"] .tab{
   height:var(--tab-h);border-radius:var(--tab-r);padding:0 11px;
@@ -71,13 +81,13 @@ html[data-skin="hig"] .tab.active{
   background:var(--hig-l4);color:var(--hig-l1);font-weight:500;
   box-shadow:0 .5px 1.5px rgb(0 0 0 / .16),0 0 0 .5px rgb(0 0 0 / .06);
 }
-html[data-skin="hig"] .tab .x{opacity:.55}
 html[data-skin="hig"] .bar-right{
-  grid-area:2/3;justify-self:end;align-self:center;position:static;
-  margin:0;padding-right:var(--hig-inset);height:auto;
+  grid-area:2/4;justify-self:end;align-self:center;
+  position:static;height:auto;margin:0;padding-right:var(--hig-inset);
 }
 html[data-skin="hig"] .conn{font-size:11px;color:var(--hig-l2);gap:6px}
 html[data-skin="hig"] .conn .dot{width:6px;height:6px;background:var(--hig-l3)}
+html[data-skin="hig"] .conn[data-tone="ok"] .dot{background:var(--accent)}
 html[data-skin="hig"] .tl-gear{width:var(--hig-hit);height:var(--hig-hit);border-radius:var(--hig-r-ctl)}
 html[data-skin="hig"] .tl-gear svg{width:15px;height:15px}
 
@@ -87,11 +97,11 @@ html[data-skin="hig"] .sidebar{
   border-right:1px solid var(--hig-hair);
 }
 html[data-skin="hig"] .sess-main{padding-top:calc(var(--panel-pad) + var(--fab-rail) + var(--gsp-8))}
-/* 新建连接：HIG 的 bordered 按钮——浅填充 + 发丝描边，不用品牌色铺满 */
+
 html[data-skin="hig"] .sess-actions .new-session{
   height:var(--hig-hit);border-radius:var(--hig-r-ctl);
   border:1px solid var(--hig-hair);background:var(--hig-l5);color:var(--hig-l1);
-  font-size:12px;font-weight:500;box-shadow:0 .5px 1px rgb(0 0 0 / .05);
+  font-size:12px;font-weight:500;
 }
 html[data-skin="hig"] .sess-actions .new-session:hover{background:var(--hig-l4)}
 html[data-skin="hig"] .sess-import .trigger{
@@ -99,9 +109,9 @@ html[data-skin="hig"] .sess-import .trigger{
   background:transparent;color:var(--hig-l2);font-size:12px;
 }
 html[data-skin="hig"] .sess-import .trigger:hover{background:var(--hig-l5);color:var(--hig-l1)}
-/* 搜索框：无描边、浅填充、内嵌放大镜（kit Search field：icon 左 10、文字距左 32） */
+
 html[data-skin="hig"] .sess-search{
-  height:var(--hig-hit);border-radius:var(--hig-r-field);border:1px solid transparent;
+  height:var(--hig-hit);border-radius:var(--hig-r-row);border:1px solid transparent;
   background:var(--hig-l5);padding:0 8px 0 26px;font-size:12px;color:var(--hig-l1);
 }
 html[data-skin="hig"] .sess-search::placeholder{color:var(--hig-l3)}
@@ -110,7 +120,8 @@ html[data-skin="hig"] .sess-search:focus{
   background:var(--bg);border-color:var(--accent);
   box-shadow:0 0 0 3.5px color-mix(in srgb,var(--accent) 25%,transparent);
 }
-/* Section Header：18 高，11 半粗，字距微开，次级灰 */
+
+html[data-skin="hig"] .rail-head h2{font-size:11px;font-weight:600;letter-spacing:.02em;color:var(--hig-l3)}
 html[data-skin="hig"] .sess-group{
   height:var(--hig-sect);margin:var(--gsp-8) 0 0;padding:0 2px;
   font-size:11px;font-weight:600;letter-spacing:.02em;color:var(--hig-l3);
@@ -118,7 +129,6 @@ html[data-skin="hig"] .sess-group{
 }
 html[data-skin="hig"] .sess-group:hover{color:var(--hig-l2);background:transparent}
 html[data-skin="hig"] .sess-group .gcount{font-size:11px;color:var(--hig-l3)}
-/* 行：32 高、圆角 6、选中用 10% 填充（非强调态源列表），不是彩色条 */
 html[data-skin="hig"] .sess-row{
   height:var(--hig-row);border-radius:var(--hig-r-row);padding:0 8px;
   font-size:13px;color:var(--hig-l1);
@@ -126,11 +136,8 @@ html[data-skin="hig"] .sess-row{
 html[data-skin="hig"] .sess-row:hover{background:var(--hig-l5)}
 html[data-skin="hig"] .sess-row.active,
 html[data-skin="hig"] .sess-row.on,
-html[data-skin="hig"] .sess-row[aria-selected="true"]{
-  background:var(--hig-l4);font-weight:500;
-}
+html[data-skin="hig"] .sess-row[aria-selected="true"]{background:var(--hig-l4);font-weight:500}
 html[data-skin="hig"] .sess-row .meta{font-size:11px;color:var(--hig-l3)}
-html[data-skin="hig"] .rail-head h2{font-size:11px;font-weight:600;letter-spacing:.02em;color:var(--hig-l3)}
 
 /* ---------------------------------------------------------------- 内容区 */
 html[data-skin="hig"] .stage-bar{
@@ -152,7 +159,6 @@ html[data-skin="hig"] .stage-bar .seg button.on{
 html[data-skin="hig"] .stage-bar .tools .tbtn{width:var(--hig-hit);height:var(--hig-hit);border-radius:var(--hig-r-ctl)}
 html[data-skin="hig"] .stage-bar .tools .tbtn svg{width:15px;height:15px}
 
-/* 面板头 28：11 半粗标题 + 24 动作，无底、只有发丝线 */
 html[data-skin="hig"] .pane-head{
   height:var(--panehead-h);padding:0 var(--hig-inset);background:transparent;
   border-bottom:0;gap:8px;
@@ -164,22 +170,10 @@ html[data-skin="hig"] .pane-head .tbtn{width:24px;height:24px;border-radius:4px;
 html[data-skin="hig"] .pane-head .tbtn:hover{background:var(--hig-l4);color:var(--hig-l1)}
 html[data-skin="hig"] .pane-head .tbtn svg{width:14px;height:14px}
 
-/* 终端：内容层哑光，不加玻璃 */
 html[data-skin="hig"] .term-host{background:var(--term-bg)}
-html[data-skin="hig"] .xterm{padding:6px 2px 0}
+html[data-skin="hig"] .xterm{padding:8px 2px 0}
 
-/* 状态栏 26：11 号三级灰，只有一条发丝线 */
-html[data-skin="hig"] .statusbar{
-  height:var(--shell-status);padding:0 var(--hig-inset);
-  background:var(--bg);border-top:1px solid var(--hig-hair-soft);
-  font-size:11px;color:var(--hig-l3);
-}
-html[data-skin="hig"] .statusbar .state{color:var(--hig-l2);gap:6px}
-html[data-skin="hig"] .statusbar .state i{width:6px;height:6px;background:var(--hig-l3)}
-html[data-skin="hig"] .statusbar .right{color:var(--hig-l3)}
+/* 状态栏并进工具栏后，这一层在 HIG 里不占位 */
+html[data-skin="hig"] .statusbar{display:none}
 
-/* 分栏：HIG 是连续面，不画卡片边框 */
 html[data-skin="hig"] .split > .pane.files{border-left:1px solid var(--hig-hair-soft)}
-
-
-
