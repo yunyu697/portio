@@ -10,10 +10,16 @@
 <body data-skin="ant">
 
 <div class="bar" data-tauri-drag-region>
+  <button class="icon-btn bar-plus" id="btn-new" title="新建连接（Ctrl+N）">
+    <svg viewBox="0 0 16 16"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg>
+  </button>
   <div class="tabs" id="tabs"></div>
   <div class="bar-actions">
     <button class="btn btn-text" id="btn-files" hidden>文件</button>
     <button class="btn btn-text danger" id="btn-disc" hidden>断开</button>
+    <button class="icon-btn" id="btn-more" title="更多" aria-haspopup="menu" aria-expanded="false">
+      <svg viewBox="0 0 16 16"><path d="M3.4 8h.01M8 8h.01M12.6 8h.01" stroke-width="2"/></svg>
+    </button>
     <button class="icon-btn" id="btn-min" title="最小化"><svg viewBox="0 0 16 16"><path d="M3.5 8h9"/></svg></button>
     <button class="icon-btn" id="btn-max" title="最大化"><svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg></button>
     <button class="icon-btn" id="btn-close" title="关闭"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
@@ -40,13 +46,27 @@
       </div>
       <p class="hint" id="tip">回车即可 · 口令与私钥在下一步补</p>
 
-      <div class="list-head"><span>最近连接</span><span class="muted" id="recent-count"></span></div>
+      <div class="list-head">
+        <span>最近连接</span>
+        <span class="list-head-right">
+          <span class="muted" id="recent-count"></span>
+          <button class="btn btn-sm btn-text" id="btn-new-inline">新建连接</button>
+        </span>
+      </div>
       <ul class="list" id="recent"></ul>
-      <p class="verline"><span class="ver">1.2.4-RC9</span></p>
+      <p class="verline"><span class="ver">1.2.4-RC10</span></p>
     </div>
   </section>
 
   <div class="views" id="views"></div>
+
+  <div class="find" id="find" hidden>
+    <input id="find-q" placeholder="在终端里查找" autocomplete="off" spellcheck="false">
+    <span class="find-count" id="find-count"></span>
+    <button class="icon-btn" id="find-prev" title="上一个（Shift+Enter）"><svg viewBox="0 0 16 16"><path d="M8 12.4V3.6M4.2 7.4L8 3.6l3.8 3.8"/></svg></button>
+    <button class="icon-btn" id="find-next" title="下一个（Enter）"><svg viewBox="0 0 16 16"><path d="M8 3.6v8.8M4.2 8.6L8 12.4l3.8-3.8"/></svg></button>
+    <button class="icon-btn" id="find-close" title="关闭（Esc）"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
+  </div>
 </main>
 
 <aside class="drawer" id="drawer" hidden aria-label="文件">
@@ -70,9 +90,21 @@
   <div class="drop-card"><b id="drop-to"></b><span id="drop-what">松手即上传到当前目录</span></div>
 </div>
 
+<!-- 更多菜单 -->
+<div class="menu" id="menu" hidden role="menu">
+  <button role="menuitem" data-act="new">新建连接<span class="kbd">Ctrl N</span></button>
+  <button role="menuitem" data-act="settings">设置<span class="kbd">Ctrl ,</span></button>
+  <button role="menuitem" data-act="hosts">已知主机</button>
+  <div class="menu-sep"></div>
+  <button role="menuitem" data-act="import-ssh">从 ~/.ssh/config 导入</button>
+  <button role="menuitem" data-act="import-xshell">从 Xshell 导入</button>
+  <button role="menuitem" data-act="import-winscp">从 WinSCP 导入</button>
+</div>
+
+<!-- 补全连接信息（口令 / 私钥） -->
 <div class="modal-wrap" id="ask" hidden>
-  <div class="modal" role="dialog" aria-modal="true">
-    <div class="modal-head"><h2>补全连接信息</h2></div>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="ask-title">
+    <div class="modal-head"><h2 id="ask-title">补全连接信息</h2></div>
     <form id="form" autocomplete="off">
       <div class="modal-body">
         <p class="mono small muted" id="ask-who"></p>
@@ -88,6 +120,116 @@
   </div>
 </div>
 
+<!-- 新建 / 编辑连接 -->
+<div class="modal-wrap" id="conn" hidden>
+  <div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="conn-title">
+    <div class="modal-head"><h2 id="conn-title">新建连接</h2></div>
+    <form id="conn-form" autocomplete="off">
+      <div class="modal-body">
+        <div class="grid2">
+          <label class="field"><span class="label">名称</span><input id="c-name" placeholder="可留空，默认用 用户@主机"></label>
+          <label class="field"><span class="label">用户名</span><input id="c-user" placeholder="root" spellcheck="false"></label>
+        </div>
+        <div class="grid2">
+          <label class="field"><span class="label">主机</span><input id="c-host" placeholder="10.0.8.12" spellcheck="false"></label>
+          <label class="field field-port"><span class="label">端口</span><input id="c-port" value="22" inputmode="numeric" spellcheck="false"></label>
+        </div>
+        <div class="setting-row">
+          <span class="label">认证方式</span>
+          <div class="seg" id="c-auth">
+            <button type="button" data-v="password" class="on">口令</button>
+            <button type="button" data-v="key">私钥</button>
+          </div>
+        </div>
+        <label class="field" id="c-pass-field"><span class="label">口令</span><input id="c-pass" type="password" autocomplete="off" placeholder="不填则在连接时询问"></label>
+        <label class="field" id="c-key-field" hidden><span class="label">私钥文件</span><input id="c-key" placeholder="留空用默认 C:\Users\你\.ssh\id_ed25519" spellcheck="false"></label>
+        <details class="more-fields" id="c-jump-wrap">
+          <summary>通过跳板机连接（可选）</summary>
+          <div class="grid2">
+            <label class="field"><span class="label">跳板机主机</span><input id="c-jump-host" spellcheck="false"></label>
+            <label class="field field-port"><span class="label">端口</span><input id="c-jump-port" value="22" inputmode="numeric" spellcheck="false"></label>
+          </div>
+          <div class="grid2">
+            <label class="field"><span class="label">用户名</span><input id="c-jump-user" spellcheck="false"></label>
+            <label class="field"><span class="label">口令</span><input id="c-jump-pass" type="password" autocomplete="off"></label>
+          </div>
+        </details>
+        <label class="check"><input type="checkbox" id="c-keep-pass"><span>记住口令（本机加密保存）</span></label>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn danger-text" id="c-del" hidden>删除</button>
+        <span class="foot-spacer"></span>
+        <button type="button" class="btn" id="c-cancel">取消</button>
+        <button type="submit" class="btn btn-primary" id="c-save">保存并连接</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 设置 -->
+<div class="modal-wrap" id="settings" hidden>
+  <div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="set-title">
+    <div class="modal-head"><h2 id="set-title">设置</h2></div>
+    <div class="modal-body">
+      <div class="setting-row">
+        <span class="label">主题</span>
+        <div class="seg" id="s-theme">
+          <button type="button" data-v="auto">跟随系统</button><button type="button" data-v="light">亮</button><button type="button" data-v="dark">暗</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <span class="label">界面字号</span>
+        <div class="seg" id="s-font">
+          <button type="button" data-v="13">小</button><button type="button" data-v="14">标准</button><button type="button" data-v="16">大</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <span class="label">界面密度</span>
+        <div class="seg" id="s-density">
+          <button type="button" data-v="compact">紧凑</button><button type="button" data-v="normal">标准</button><button type="button" data-v="loose">宽松</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <span class="label">强调色</span>
+        <div class="swatches" id="s-accent">
+          <button type="button" data-v="blue" class="sw" style="--sw:#1677ff" title="蓝"></button>
+          <button type="button" data-v="cyan" class="sw" style="--sw:#13c2c2" title="青"></button>
+          <button type="button" data-v="green" class="sw" style="--sw:#52c41a" title="绿"></button>
+          <button type="button" data-v="orange" class="sw" style="--sw:#fa8c16" title="橙"></button>
+          <button type="button" data-v="purple" class="sw" style="--sw:#722ed1" title="紫"></button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <span class="label">终端字号</span>
+        <div class="seg" id="s-term-font">
+          <button type="button" data-v="12">12</button><button type="button" data-v="13">13</button><button type="button" data-v="15">15</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <span class="label">终端配色</span>
+        <div class="seg" id="s-term-theme">
+          <button type="button" data-v="auto">跟随</button><button type="button" data-v="dark">暗</button><button type="button" data-v="light">亮</button>
+        </div>
+      </div>
+      <p class="small muted">设置只存本机，换机器不会带走。</p>
+    </div>
+    <div class="modal-foot"><button class="btn btn-primary" id="s-close">完成</button></div>
+  </div>
+</div>
+
+<!-- 已知主机 -->
+<div class="modal-wrap" id="hosts" hidden>
+  <div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="hosts-title">
+    <div class="modal-head"><h2 id="hosts-title">已知主机</h2></div>
+    <div class="modal-body">
+      <p class="small muted mono" id="hosts-path"></p>
+      <ul class="list hosts" id="hosts-list"></ul>
+      <p class="small muted">删掉一条后，下次连这台会重新记指纹。</p>
+    </div>
+    <div class="modal-foot"><button class="btn btn-primary" id="h-close">关闭</button></div>
+  </div>
+</div>
+
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="vendor/xterm.js"></script>
@@ -95,4 +237,3 @@
 <script src="main.js"></script>
 </body>
 </html>
-

@@ -68,14 +68,35 @@ async function loadRecent() {
   const ul = $("recent");
   ul.textContent = "";
   $("recent-count").textContent = recs.length ? `${recs.length} 台` : "";
-  if (!recs.length) { ul.innerHTML = `<li class="empty">还没有连过任何机器</li>`; return; }
-  for (const r of recs.slice(0, 8)) {
+  if (!recs.length) {
+    ul.innerHTML = `<li class="empty">还没有连过任何机器，点右上角「新建连接」填一台</li>`;
+    return;
+  }
+  for (const r of recs.slice(0, 20)) {
     const li = document.createElement("li");
     const addr = `${r.user}@${r.host}${r.port && r.port !== 22 ? ":" + r.port : ""}`;
-    li.innerHTML = `<span class="avatar">${initials(r.name || r.user)}</span>
-      <span class="r-main"><span class="r-name">${esc(r.name || addr)}</span><span class="r-addr">${esc(addr)}</span></span>
-      <span class="r-when">${ago(r.last_used)}</span>`;
-    li.addEventListener("click", () => ask(r));
+    const name = String(r.name || "").trim();
+    // 没名字时只印一次地址：以前 name 回落成 addr，同一串字并排出现两遍
+    const mid = name
+      ? `<span class="r-name">${esc(name)}</span><span class="r-addr">${esc(addr)}</span>`
+      : `<span class="r-name only">${esc(addr)}</span>`;
+    li.innerHTML = `<span class="avatar">${initials(name || r.user)}</span>
+      <span class="r-main">${mid}</span>
+      <span class="r-when">${ago(r.last_used)}</span>
+      <span class="r-ops">
+        <button class="icon-btn" data-op="edit" title="编辑这台"><svg viewBox="0 0 16 16"><path d="M11.2 2.6l2.2 2.2-8 8-3 .8.8-3z"/></svg></button>
+        <button class="icon-btn" data-op="del" title="删除这台"><svg viewBox="0 0 16 16"><path d="M3 4.5h10M6.4 4.5V3h3.2v1.5M4.6 4.5l.6 8.4h5.6l.6-8.4"/></svg></button>
+      </span>`;
+    li.addEventListener("click", async (e) => {
+      const op = e.target.closest("[data-op]");
+      if (op) {
+        e.stopPropagation();
+        if (op.dataset.op === "edit") openConn(r);
+        else await delRecord(li, r);
+        return;
+      }
+      ask(r);
+    });
     ul.append(li);
   }
 }
@@ -106,19 +127,8 @@ function parse(line) {
 /* ---------- 会话 ---------- */
 
 function ensureTerm(s) {
-  const theme = () => {
-    const css = getComputedStyle(document.documentElement);
-    return {
-      fontFamily: css.getPropertyValue("--mono").trim() || "Consolas, monospace",
-      fontSize: 13, lineHeight: 1.2, cursorBlink: true,
-      theme: {
-        background: css.getPropertyValue("--term-bg").trim(),
-        foreground: css.getPropertyValue("--term-fg").trim(),
-        cursor: css.getPropertyValue("--primary").trim(),
-        selectionBackground: "rgba(22,119,255,.35)",
-      },
-    };
-  };
+  const css = getComputedStyle(document.documentElement);
+  const st = readSettings();
   const view = document.createElement("div");
   view.className = "view active";
   const holder = document.createElement("div");
@@ -126,7 +136,13 @@ function ensureTerm(s) {
   view.append(holder);
   $("views").append(view);
 
-  const term = new Terminal(theme());
+  const term = new Terminal({
+    fontFamily: css.getPropertyValue("--mono").trim() || "Consolas, monospace",
+    fontSize: Number(st.termFont || 13),
+    lineHeight: 1.2,
+    cursorBlink: true,
+    theme: termPalette(),
+  });
   const fit = new FitAddon.FitAddon();
   term.loadAddon(fit);
   term.open(holder);
@@ -242,17 +258,25 @@ function ask(t) {
 }
 function unask() { $("ask").hidden = true; pending = null; $("go").focus(); }
 
-function submit() {
+async function submit() {
   const t = parse($("go").value);
   if (!t) { $("tip").textContent = "看不懂这一行，写成 ssh 用户名@主机 -p 端口"; $("tip").classList.add("bad"); return; }
   $("tip").classList.remove("bad");
   $("tip").textContent = `去 ${t.user || "?"}@${t.host}:${t.port}`;
   const known = [...store.values()].find((r) => r.host === t.host && (r.port || 22) === t.port && r.user === t.user);
-  if (known && known.keyfile) connect(t, "", known.keyfile, false);
-  else ask({ ...t, keyfile: known?.keyfile || "" });
+  const target = { ...t, jump: known?.jump || null };
+  if (known && known.keyfile) { connect(target, "", known.keyfile, false, target.jump); return; }
+  // 记住过口令就直接走，不再弹一次「补全连接信息」
+  if (known && known.remember) {
+    try {
+      const p = await call("cred_get", { key: ckey(t) });
+      if (p) { connect(target, p, "", false, target.jump); return; }
+    } catch (_) {}
+  }
+  ask({ ...target, keyfile: known?.keyfile || "" });
 }
 
-async function connect(t, password, keyfile, keep) {
+async function connect(t, password, keyfile, keep, jump, rememberPass) {
   if (!t.user) { showAlert("缺用户名：写成 用户名@主机"); return; }
   const btn = $("a-go");
   btn.disabled = true; btn.textContent = "连接中…";
@@ -260,7 +284,7 @@ async function connect(t, password, keyfile, keep) {
   try {
     const id = await call("ssh_connect", {
       host: t.host, port: t.port, user: t.user,
-      password: password || null, keyfile: keyfile || null, jump: null,
+      password: password || null, keyfile: keyfile || null, jump: jump || null,
       cols: 120, rows: 32, onHandshake: new core.Channel(),
     });
     unask();
@@ -269,9 +293,28 @@ async function connect(t, password, keyfile, keep) {
     const s = newSession(id, t, false);
     s.cwd = "";
     try { s.home = await call("sftp_home", { id }); } catch (_) { s.home = ""; }
-    if (keep) remember(t, keyfile);
+    if (keep) await remember(t, keyfile);
+    if (rememberPass && password) {
+      call("cred_set", { key: ckey(t), password }).catch(() => {});
+    }
   } catch (err) {
-    showAlert(String(err));
+    const msg = String(err);
+    // 主机指纹变了：后端把新旧指纹用 | 分开递上来，这里必须给一条出口，
+    // 否则用户会永远卡在这台机器上（旧界面有「已知主机」面板，重写后一度没有）
+    const hk = /HOSTKEY_CHANGED\|([^|]*)\|(.*)$/.exec(msg);
+    if (hk) {
+      const oldFp = hk[1].trim() || "（没有记录）";
+      const newFp = hk[2].trim();
+      showAlert(`${t.host}:${t.port} 的主机密钥变了。旧 ${oldFp}，这次是 ${newFp}。确认这台机器是你换过系统或重装过，再信任它。`, {
+        label: "就是这台，信任并重连",
+        run: async () => {
+          await call("hosts_trust", { host: t.host, port: t.port, fingerprint: newFp });
+          await connect(t, password, keyfile, keep, jump, rememberPass);
+        },
+      });
+    } else {
+      showAlert(msg);
+    }
   } finally {
     btn.disabled = false; btn.textContent = "连接";
   }
@@ -309,11 +352,24 @@ async function remember(t, keyfile) {
   if (text) { try { st = JSON.parse(text); } catch (_) {} }
   const recs = st.records || [];
   const hit = recs.find((r) => r.host === t.host && (r.port || 22) === t.port && r.user === t.user);
-  const next = { host: t.host, port: t.port, user: t.user, keyfile: keyfile || null, name: hit?.name || "", last_used: Date.now() };
+  // 已存过的字段（名称、认证方式、跳板机、是否记住口令）不能被一次连接抹掉
+  const next = { ...(hit || {}) };
+  Object.assign(next, {
+    host: t.host, port: t.port, user: t.user,
+    keyfile: keyfile || null,
+    auth: keyfile ? "key" : (hit?.auth || "password"),
+    name: hit?.name || "",
+    last_used: Date.now(),
+  });
   if (hit) Object.assign(hit, next); else recs.push(next);
   st.records = recs; st.version = st.version || 1;
-  try { await call("sessions_write", { json: JSON.stringify(st) }); } catch (_) {}
-  loadRecent();
+  try {
+    await call("sessions_write", { json: JSON.stringify(st) });
+  } catch (err) {
+    // 写不进去必须让用户看见，否则下次打开又"一台机器都没有"
+    toast(`记录这台机器失败：${err}`);
+  }
+  await loadRecent();
 }
 
 /* ---------- 文件（绑定当前会话） ---------- */
@@ -852,16 +908,364 @@ function armDragOut(li, f) {
   });
 }
 
+/* ---------- 设置：主题 / 字号 / 密度 / 强调色 / 终端 ---------- */
+
+const SETTINGS_KEY = "portio.settings.v1";
+const ACCENTS = ["blue", "cyan", "green", "orange", "purple"];
+
+function readSettings() {
+  try { return JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}") || {}; } catch (_) { return {}; }
+}
+
+function termPalette() {
+  const s = readSettings();
+  const auto = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  const mode = s.termTheme && s.termTheme !== "auto" ? s.termTheme
+    : (s.theme && s.theme !== "auto" ? s.theme : auto);
+  const light = mode === "light";
+  const primary = getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() || "#1677ff";
+  return {
+    background: light ? "#ffffff" : "#000000",
+    foreground: light ? "rgba(0,0,0,.88)" : "rgba(255,255,255,.85)",
+    cursor: primary,
+    selectionBackground: light ? "rgba(22,119,255,.28)" : "rgba(22,119,255,.35)",
+  };
+}
+
+function saveSettings(patch) {
+  const s = { ...readSettings(), ...patch };
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch (_) {}
+  applySettings(s);
+  return s;
+}
+
+function applySettings(s) {
+  const root = document.documentElement;
+  root.dataset.theme = s.theme && s.theme !== "auto" ? s.theme : "";
+  root.dataset.accent = ACCENTS.includes(s.accent) ? s.accent : "blue";
+  root.dataset.uiSize = String(s.uiSize || 14);
+  root.dataset.density = s.density || "normal";
+  const on = (id, v) => { for (const b of $(id).children) b.classList.toggle("on", b.dataset.v === String(v)); };
+  on("s-theme", s.theme || "auto");
+  on("s-font", s.uiSize || 14);
+  on("s-density", s.density || "normal");
+  on("s-term-font", s.termFont || 13);
+  on("s-term-theme", s.termTheme || "auto");
+  if ($("s-accent")) for (const b of $("s-accent").children) b.classList.toggle("on", b.dataset.v === (s.accent || "blue"));
+
+  // 终端跟着设置走：字号改 options 后重排，配色改 theme
+  for (const sess of S.values()) {
+    try {
+      sess.term.options.fontSize = Number(s.termFont || 13);
+      sess.term.options.theme = termPalette();
+      sess.fit.fit();
+    } catch (_) {}
+  }
+  // 窗口背景由后端 theme.txt 决定，跟随系统时按当前系统深色与否报一次
+  if (core) {
+    const auto = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    call("ui_theme_set", { theme: s.theme === "auto" || !s.theme ? auto : s.theme }).catch(() => {});
+  }
+}
+
+/* ---------- 连接表单：新建 / 编辑 / 删除 ---------- */
+
+let editingRec = null;
+let editingKey = "";
+
+function connAuth() {
+  return [...$("c-auth").children].find((b) => b.classList.contains("on"))?.dataset.v || "password";
+}
+function setConnAuth(v) {
+  for (const b of $("c-auth").children) b.classList.toggle("on", b.dataset.v === v);
+  $("c-pass-field").hidden = v !== "password";
+  $("c-key-field").hidden = v !== "key";
+}
+
+function openConn(rec) {
+  editingRec = rec || null;
+  editingKey = rec ? key(rec) : "";
+  $("conn-title").textContent = rec ? "编辑连接" : "新建连接";
+  $("c-del").hidden = !rec;
+  $("c-name").value = rec?.name || "";
+  $("c-host").value = rec?.host || "";
+  $("c-port").value = rec?.port || 22;
+  $("c-user").value = rec?.user || "";
+  $("c-pass").value = "";
+  $("c-key").value = rec?.keyfile || "";
+  setConnAuth(rec?.auth === "key" ? "key" : "password");
+  const j = rec?.jump || null;
+  $("c-jump-host").value = j?.host || "";
+  $("c-jump-port").value = j?.port || 22;
+  $("c-jump-user").value = j?.user || "";
+  $("c-jump-pass").value = "";
+  $("c-jump-wrap").open = !!j;
+  $("c-keep-pass").checked = !!rec?.remember;
+  $("conn").hidden = false;
+  (rec?.host ? $("c-name") : $("c-host")).focus();
+}
+function closeConn() { $("conn").hidden = true; editingRec = null; editingKey = ""; }
+
+async function upsertRecord(rec, replaceKey) {
+  const { text } = await readStore();
+  let st = { version: 1, records: [] };
+  if (text) { try { st = JSON.parse(text); } catch (_) {} }
+  const recs = Array.isArray(st.records) ? st.records : [];
+  if (replaceKey && replaceKey !== key(rec)) {
+    const old = recs.findIndex((r) => key(r) === replaceKey);
+    if (old >= 0) recs.splice(old, 1);
+  }
+  const i = recs.findIndex((r) => key(r) === key(rec));
+  if (i >= 0) recs[i] = { ...recs[i], ...rec }; else recs.push(rec);
+  st.records = recs;
+  st.version = st.version || 1;
+  try {
+    await call("sessions_write", { json: JSON.stringify(st) });
+  } catch (err) {
+    toast(`保存连接失败：${err}`);
+    return false;
+  }
+  await loadRecent();
+  return true;
+}
+
+// 删除走两步：第一次点变成"再点一次"，第二次才真删。比 confirm() 顺手，也不会误删。
+async function delRecord(li, r) {
+  const btn = li.querySelector('[data-op="del"]');
+  if (li.dataset.arm !== "1") {
+    li.dataset.arm = "1";
+    btn.style.color = "var(--error)";
+    btn.title = "再点一次删除";
+    setTimeout(() => { if (li.isConnected) { li.dataset.arm = ""; btn.style.color = ""; btn.title = "删除这台"; } }, 3000);
+    return;
+  }
+  await removeRecord(r);
+}
+
+async function removeRecord(r) {
+  const { text } = await readStore();
+  let st = { version: 1, records: [] };
+  if (text) { try { st = JSON.parse(text); } catch (_) {} }
+  st.records = (st.records || []).filter((x) => key(x) !== key(r));
+  try {
+    await call("sessions_write", { json: JSON.stringify(st) });
+    toast(`已删除 ${r.name || r.user + "@" + r.host}`);
+  } catch (err) {
+    toast(`删除失败：${err}`);
+  }
+  await loadRecent();
+}
+
+async function saveConn(e) {
+  e.preventDefault();
+  const host = $("c-host").value.trim();
+  const user = $("c-user").value.trim();
+  const port = Number($("c-port").value) || 22;
+  if (!host) { toast("主机不能空"); $("c-host").focus(); return; }
+  if (!user) { toast("用户名不能空"); $("c-user").focus(); return; }
+  const auth = connAuth();
+  const keyfile = auth === "key" ? $("c-key").value.trim() : "";
+  const password = auth === "password" ? $("c-pass").value : "";
+  const jumpHost = $("c-jump-host").value.trim();
+  const jump = jumpHost ? {
+    host: jumpHost,
+    port: Number($("c-jump-port").value) || 22,
+    user: $("c-jump-user").value.trim(),
+    password: $("c-jump-pass").value || null,
+    keyfile: null,
+  } : null;
+  if (jump && !jump.user) { toast("跳板机用户名不能空"); $("c-jump-user").focus(); return; }
+
+  const rec = {
+    name: $("c-name").value.trim(),
+    host, port, user, auth,
+    keyfile: keyfile || null,
+    jump,
+    remember: $("c-keep-pass").checked,
+    last_used: Date.now(),
+  };
+  if (!(await upsertRecord(rec, editingKey))) return;
+
+  const rememberPass = $("c-keep-pass").checked;
+  const t = { host, port, user, keyfile: keyfile || "" };
+  closeConn();
+  // 口令留空时不硬连一次再报"缺少认证方式"，直接进补全弹窗
+  if (auth === "password" && !password) {
+    ask({ ...t, jump });
+    return;
+  }
+  await connect(t, rememberPass ? password : "", keyfile, false, jump, rememberPass);
+}
+
+/* ---------- 已知主机 ---------- */
+
+async function openHosts() {
+  $("hosts").hidden = false;
+  const ul = $("hosts-list");
+  ul.innerHTML = `<li class="h-empty">读取中…</li>`;
+  try { $("hosts-path").textContent = await call("hosts_path"); } catch (_) { $("hosts-path").textContent = ""; }
+  let rows = [];
+  try { rows = await call("hosts_list"); } catch (err) { ul.innerHTML = `<li class="h-empty">读不到：${esc(String(err))}</li>`; return; }
+  if (!rows.length) { ul.innerHTML = `<li class="h-empty">还没有记过任何主机指纹</li>`; return; }
+  ul.textContent = "";
+  for (const r of rows) {
+    const li = document.createElement("li");
+    li.innerHTML = `<span class="h-main"><span class="h-host">${esc(r.host)}:${r.port}</span>
+      <button class="btn btn-sm btn-text danger-text" data-forget="1">忘记</button></span>
+      <span class="h-fp">${esc(r.fingerprint)}</span>`;
+    li.querySelector("[data-forget]").addEventListener("click", async () => {
+      try {
+        await call("hosts_forget", { host: r.host, port: r.port });
+        li.remove();
+        toast(`已忘记 ${r.host}:${r.port}`);
+        if (!ul.children.length) ul.innerHTML = `<li class="h-empty">还没有记过任何主机指纹</li>`;
+      } catch (err) { toast(`忘记失败：${err}`); }
+    });
+    ul.append(li);
+  }
+}
+
+/* ---------- 更多菜单 / 导入 ---------- */
+
+function openMenu() {
+  $("menu").hidden = false;
+  $("btn-more").setAttribute("aria-expanded", "true");
+}
+function closeMenu() {
+  $("menu").hidden = true;
+  $("btn-more").setAttribute("aria-expanded", "false");
+}
+
+async function runImport(kind) {
+  closeMenu();
+  const cmd = { ssh: "sessions_import_ssh_config", xshell: "sessions_import_xshell", winscp: "sessions_import_winscp" }[kind];
+  if (!cmd) return;
+  try {
+    const rep = await call(cmd, {});
+    const added = rep?.added ?? 0;
+    const skipped = rep?.skipped ?? 0;
+    toast(added ? `从 ${rep.source || "默认位置"} 导入 ${added} 台，跳过 ${skipped} 台` : `没找到可导入的机器（跳过 ${skipped} 台）：${rep?.source || ""}`);
+    await loadRecent();
+  } catch (err) {
+    toast(`导入失败：${err}`);
+  }
+}
+
+/* ---------- 终端查找 ---------- */
+
+let findHits = [];
+let findAt = -1;
+
+function openFind() {
+  if (!cur) return;
+  $("find").hidden = false;
+  $("find-q").focus();
+  $("find-q").select();
+  if ($("find-q").value) searchFind($("find-q").value, 1);
+}
+function closeFind() {
+  $("find").hidden = true;
+  findHits = []; findAt = -1;
+  $("find-count").textContent = "";
+  cur?.term?.focus();
+}
+function searchFind(q, dir) {
+  if (!cur) return;
+  q = String(q || "");
+  if (!q) { $("find-count").textContent = ""; findHits = []; return; }
+  const buf = cur.term.buffer.active;
+  const hits = [];
+  const needle = q.toLowerCase();
+  for (let i = 0; i < buf.length; i++) {
+    const line = buf.getLine(i);
+    if (!line) continue;
+    const text = line.translateToString(true).toLowerCase();
+    let at = text.indexOf(needle);
+    while (at >= 0) { hits.push({ row: i, col: at, len: q.length }); at = text.indexOf(needle, at + Math.max(1, q.length)); }
+    if (hits.length > 2000) break;
+  }
+  findHits = hits;
+  if (!hits.length) { $("find-count").textContent = "无"; findAt = -1; return; }
+  if (dir < 0) findAt = findAt <= 0 ? hits.length - 1 : findAt - 1;
+  else findAt = findAt < 0 || findAt >= hits.length - 1 ? 0 : findAt + 1;
+  jumpFind();
+}
+function jumpFind() {
+  const h = findHits[findAt];
+  if (!h) return;
+  $("find-count").textContent = `${findAt + 1}/${findHits.length}`;
+  cur.term.scrollToLine(Math.max(0, h.row - Math.floor(cur.term.rows / 2)));
+  cur.term.select(h.col, h.row, h.len);
+}
+
 /* ---------- 装配 ---------- */
 
 $("go").addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); });
 $("btn-connect").addEventListener("click", submit);
 $("form").addEventListener("submit", (e) => {
   e.preventDefault();
-  if (pending) connect(pending, $("a-pass").value, $("a-key").value.trim(), $("a-keep").checked);
+  if (!pending) return;
+  const pass = $("a-pass").value;
+  const keep = $("a-keep").checked;
+  connect(pending, pass, $("a-key").value.trim(), keep, pending.jump, keep && !!pass);
 });
 $("a-cancel").addEventListener("click", unask);
 $("ask").addEventListener("click", (e) => { if (e.target === $("ask")) unask(); });
+
+// 新建 / 编辑连接
+$("btn-new").addEventListener("click", () => openConn(null));
+$("btn-new-inline").addEventListener("click", () => openConn(null));
+$("conn-form").addEventListener("submit", saveConn);
+$("c-cancel").addEventListener("click", closeConn);
+$("conn").addEventListener("click", (e) => { if (e.target === $("conn")) closeConn(); });
+for (const b of $("c-auth").children) b.addEventListener("click", () => setConnAuth(b.dataset.v));
+$("c-del").addEventListener("click", async () => {
+  if (!editingRec) return;
+  const r = editingRec;
+  closeConn();
+  await removeRecord(r);
+});
+
+// 更多菜单
+$("btn-more").addEventListener("click", (e) => {
+  e.stopPropagation();
+  if ($("menu").hidden) openMenu(); else closeMenu();
+});
+$("menu").addEventListener("click", (e) => {
+  const act = e.target.closest("[data-act]")?.dataset.act;
+  if (!act) return;
+  closeMenu();
+  if (act === "new") openConn(null);
+  else if (act === "settings") { $("settings").hidden = false; }
+  else if (act === "hosts") openHosts();
+  else if (act === "import-ssh") runImport("ssh");
+  else if (act === "import-xshell") runImport("xshell");
+  else if (act === "import-winscp") runImport("winscp");
+});
+document.addEventListener("click", (e) => {
+  if (!$("menu").hidden && !e.target.closest("#menu, #btn-more")) closeMenu();
+});
+
+// 设置
+for (const [id, k] of [["s-theme", "theme"], ["s-font", "uiSize"], ["s-density", "density"], ["s-term-font", "termFont"], ["s-term-theme", "termTheme"]]) {
+  for (const b of $(id).children) b.addEventListener("click", () => saveSettings({ [k]: b.dataset.v }));
+}
+for (const b of $("s-accent").children) b.addEventListener("click", () => saveSettings({ accent: b.dataset.v }));
+$("s-close").addEventListener("click", () => { $("settings").hidden = true; });
+$("settings").addEventListener("click", (e) => { if (e.target === $("settings")) $("settings").hidden = true; });
+$("h-close").addEventListener("click", () => { $("hosts").hidden = true; });
+$("hosts").addEventListener("click", (e) => { if (e.target === $("hosts")) $("hosts").hidden = true; });
+
+// 终端查找
+$("find-q").addEventListener("input", () => { findAt = -1; searchFind($("find-q").value, 1); });
+$("find-q").addEventListener("keydown", (e) => {
+  e.stopPropagation();
+  if (e.key === "Enter") { e.preventDefault(); searchFind($("find-q").value, e.shiftKey ? -1 : 1); }
+  else if (e.key === "Escape") { e.preventDefault(); closeFind(); }
+});
+$("find-next").addEventListener("click", () => searchFind($("find-q").value, 1));
+$("find-prev").addEventListener("click", () => searchFind($("find-q").value, -1));
+$("find-close").addEventListener("click", closeFind);
 
 $("btn-files").addEventListener("click", () => ($("drawer").hidden ? openFiles() : closeFiles()));
 $("btn-disc").addEventListener("click", () => closeSession(cur));
@@ -888,6 +1292,18 @@ $("btn-close").addEventListener("click", () => call("window_control", { action: 
 window.addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
   const mod = e.ctrlKey || e.metaKey;
+  if (mod && !e.shiftKey && k === "n") {
+    e.preventDefault();
+    openConn(null);
+  }
+  if (mod && k === ",") {
+    e.preventDefault();
+    $("settings").hidden = false;
+  }
+  if (mod && !e.shiftKey && k === "f" && cur) {
+    e.preventDefault();
+    openFind();
+  }
   if (e.ctrlKey && !e.shiftKey && k === "k") {
     e.preventDefault();
     if ($("drawer").hidden) openFiles(); else closeFiles();
@@ -912,7 +1328,12 @@ window.addEventListener("keydown", (e) => {
     }
   }
   if (e.key === "Escape") {
-    if (!$("ask").hidden) unask();
+    if (!$("find").hidden) closeFind();
+    else if (!$("menu").hidden) closeMenu();
+    else if (!$("conn").hidden) closeConn();
+    else if (!$("settings").hidden) $("settings").hidden = true;
+    else if (!$("hosts").hidden) $("hosts").hidden = true;
+    else if (!$("ask").hidden) unask();
     else if (!$("drawer").hidden) closeFiles();
     else if (!$("alert").hidden) hideAlert();
   }
@@ -999,6 +1420,7 @@ if (demo) {
   if (demo === "ask") setTimeout(() => ask({ ...a, keyfile: "" }), 160);
 }
 
+applySettings(readSettings());
 loadRecent();
 $("go").focus();
 renderBar();

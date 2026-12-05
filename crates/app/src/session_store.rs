@@ -38,7 +38,9 @@ pub fn sessions_read(app: tauri::AppHandle) -> Result<String, String> {
 fn read_store(path: &std::path::Path) -> Result<(String, Option<String>), String> {
     let bytes = match fs::read(path) {
         Ok(b) => b,
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok((String::new(), None)),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+            return Ok((migrate_stale_tmp(path)?.unwrap_or_default(), None))
+        }
         Err(err) => return Err(format!("读会话清单失败：{err}")),
     };
     if store_text_is_readable(&bytes) {
@@ -46,6 +48,30 @@ fn read_store(path: &std::path::Path) -> Result<(String, Option<String>), String
     }
     let kept = salvage_broken(path)?;
     Ok((String::new(), kept.map(|p| p.to_string_lossy().to_string())))
+}
+
+/// 正式清单不存在、但盘上留着 `sessions.json.tmp` 时，把这份临时文件扶正。
+///
+/// 为什么会留下这种状态：旧版写清单是"先写 tmp 再改名"，改名那一步可能因为文件被占用、
+/// 杀软扫描或断电没成，于是正式文件从没出现、内容全卡在 tmp 里。用户看到的就是
+/// 「重装/升级之后一台机器都没有」——记录其实还在，只是文件名不对。
+///
+/// 能当清单读才扶正；读不懂（半截写入）就原地留着，交给上层从空清单起，
+/// 免得把一份坏文件改名成正式文件后又被当成"读不懂"另存一遍。
+fn migrate_stale_tmp(path: &std::path::Path) -> Result<Option<String>, String> {
+    let tmp = path.with_extension("json.tmp");
+    let bytes = match fs::read(&tmp) {
+        Ok(b) => b,
+        Err(_) => return Ok(None),
+    };
+    if !store_text_is_readable(&bytes) {
+        return Ok(None);
+    }
+    if fs::rename(&tmp, path).is_err() {
+        // 改名失败（占用/跨卷）就退一步复制，至少这一次读得到，下次写正式文件时会盖掉
+        fs::copy(&tmp, path).map_err(|e| format!("迁移旧会话清单失败：{e}"))?;
+    }
+    Ok(Some(String::from_utf8_lossy(&bytes).into_owned()))
 }
 
 /// 整份覆盖写。先写临时文件再改名，半途断电也不会留下半个 JSON。
@@ -786,6 +812,38 @@ Host *
             .filter(|e| e.file_name().to_string_lossy().contains("broken"))
             .count();
         assert_eq!(count, 1, "同一份字节只留一份副本");
+
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn read_store_adopts_a_stale_tmp_instead_of_reporting_an_empty_house() {
+        let dir = temp_store_dir("stale-tmp");
+        let path = dir.join(FILE_NAME);
+        let tmp = path.with_extension("json.tmp");
+        let good =
+            "{\"version\":1,\"records\":[{\"host\":\"10.0.0.9\",\"port\":22,\"user\":\"root\"}]}";
+
+        // 只有 tmp、没有正式文件：这就是"升级后一台机器都没有"的现场
+        fs::write(&tmp, good.as_bytes()).unwrap();
+        let (text, kept) = read_store(&path).unwrap();
+        assert_eq!(text, good, "tmp 里的记录得原样读回来");
+        assert!(kept.is_none(), "这不是坏档，不该走另存");
+        assert!(path.is_file(), "扶正之后正式文件要在");
+        assert!(!tmp.exists(), "扶正之后 tmp 不该留在原地");
+
+        // 再读一次仍是同一份
+        let (again, _) = read_store(&path).unwrap();
+        assert_eq!(again, good);
+
+        // 半截 tmp 不许被扶正成正式文件（否则下次启动又变成"坏档另存"）
+        fs::remove_file(&path).unwrap();
+        fs::write(&tmp, b"{\"version\":1,\"records\":[{\"host\":\"a.ex").unwrap();
+        let (text, kept) = read_store(&path).unwrap();
+        assert_eq!(text, "", "读不懂的 tmp 只能当没有");
+        assert!(kept.is_none(), "tmp 里的坏字节留在原地，等用户自己看");
+        assert!(!path.exists(), "坏 tmp 不许改名为正式文件");
+        assert!(tmp.exists(), "坏 tmp 也别删");
 
         fs::remove_dir_all(&dir).ok();
     }
