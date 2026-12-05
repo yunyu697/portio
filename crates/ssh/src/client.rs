@@ -442,7 +442,13 @@ impl SshSession {
                         }
                     }
                     msg = read_half.wait() => {
-                        let Some(msg) = msg else { break };
+                        // None = 通道任务已经结束（链路断了/对端把连接掐了）。
+                        // 以前这里直接 break，一个事件都不发，界面就一直显示"已连接"，
+                        // 用户接下来点什么都只报 session closed。断线必须让界面知道。
+                        let Some(msg) = msg else {
+                            let _ = out.send(ShellEvent::Closed);
+                            break;
+                        };
                         match msg {
                             ChannelMsg::Data { data } => {
                                 let _ = out.send(ShellEvent::Output(data.to_vec()));

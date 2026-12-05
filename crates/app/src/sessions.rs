@@ -396,7 +396,11 @@ pub async fn ssh_connect(
     // 用户看到的是"SSH 连不上"，其实终端早就通了、WinSCP 也是靠 SCP 传的文件。
     let session = Arc::new(session);
     let (files, sftp) = match session.open_sftp().await {
-        Ok(sftp) => (Files::Sftp(sftp), true),
+        Ok(mut sftp) => {
+            // 取消标记跟着会话走：单文件搬运也要能在半路停下
+            sftp.set_cancel(cancel_of(&reg, id));
+            (Files::Sftp(sftp), true)
+        }
         Err(err) => (
             Files::Scp {
                 session: session.clone(),
@@ -784,10 +788,14 @@ pub async fn sftp_download(
         // 每条传输单开一条 SFTP 通道：同一 SSH 连接可以挂多条子系统通道，
         // 这样并发下载不会互相等 files 锁，断线重连也不用为每条任务重建 SSH。
         let session = session_of(&reg, id)?;
-        let sftp = session
+        let mut sftp = session
             .open_sftp()
             .await
             .map_err(|e| format!("开传输通道失败：{e}"))?;
+        // 上一次取消留下的标记要先清掉，否则这条任务一开始就被自己掐死
+        let cancel = cancel_of(&reg, id);
+        cancel.store(false, Ordering::Relaxed);
+        sftp.set_cancel(cancel);
         sftp.download(&remote, &local_path, &mut cb, Some(&rate))
             .await
     } else {
@@ -1025,10 +1033,13 @@ pub async fn sftp_upload(
     let local_path = PathBuf::from(&local);
     if sftp_mode {
         let session = session_of(&reg, id)?;
-        let sftp = session
+        let mut sftp = session
             .open_sftp()
             .await
             .map_err(|e| format!("开传输通道失败：{e}"))?;
+        let cancel = cancel_of(&reg, id);
+        cancel.store(false, Ordering::Relaxed);
+        sftp.set_cancel(cancel);
         sftp.upload(&local_path, &remote, &mut cb, Some(&rate))
             .await
     } else {

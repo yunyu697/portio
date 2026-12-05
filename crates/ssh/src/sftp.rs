@@ -5,7 +5,8 @@
 
 use std::io::SeekFrom;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use russh_sftp::client::error::Error as SftpError;
@@ -44,7 +45,7 @@ impl SshSession {
         .await
         .map_err(|_| SshError::Protocol(NO_SFTP_SERVER.into()))?
         .map_err(|e| SshError::Protocol(format!("打开 SFTP 失败：{e}")))?;
-        Ok(Sftp { inner: session })
+        Ok(Sftp { inner: session, cancel: None })
     }
 }
 
@@ -103,6 +104,23 @@ fn chmod_permissions(existing: u32, mode: u32) -> u32 {
 
 pub struct Sftp {
     inner: SftpSession,
+    /// 界面按下"取消"后置 true：单文件搬运也要能在半路停下，
+    /// 不能只在每个文件之间看一眼标记（大文件一传半小时就取消不掉）。
+    cancel: Option<Arc<AtomicBool>>,
+}
+
+impl Sftp {
+    /// 会话建立后把该会话的取消标记挂上来，搬运循环每 32 KB 看一次。
+    pub fn set_cancel(&mut self, flag: Arc<AtomicBool>) {
+        self.cancel = Some(flag);
+    }
+
+    fn stopped(&self) -> bool {
+        self.cancel
+            .as_ref()
+            .map(|c| c.load(Ordering::Relaxed))
+            .unwrap_or(false)
+    }
 }
 
 /// 一个会话共用的令牌桶：并发传输都从这里取令牌，限制的是这台会话的总带宽，
@@ -263,6 +281,9 @@ impl Sftp {
         let mut done = start;
         progress(done, total);
         loop {
+            if self.stopped() {
+                return Err(SshError::Protocol("已取消".into()));
+            }
             let n = file
                 .read(&mut buf)
                 .await
@@ -343,6 +364,10 @@ impl Sftp {
         let mut done = start;
         progress(done, total);
         loop {
+            if self.stopped() {
+                // 半截远端文件留着，下次上传还能接着走
+                return Err(SshError::Protocol("已取消".into()));
+            }
             let n = input
                 .read(&mut buf)
                 .await

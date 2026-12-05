@@ -128,24 +128,50 @@ function setActive(s) {
   requestAnimationFrame(() => { try { s.fit.fit(); } catch (_) {} s.term.focus(); });
 }
 
+// 进度是 64 KB 一步刷的，几 MB/s 下每秒要刷上百次。骨架没变就只改文本，
+// 整条 tab 重建会让按下和松开落在不同的节点上，取消钮点不动。
+let barSig = "";
 function renderBar() {
   const tabs = $("tabs");
-  tabs.textContent = "";
-  if (!S.size) {
-    const el = document.createElement("div");
-    el.className = "tab";
-    el.innerHTML = `<i class="dot"></i><span class="name">未连接</span>`;
-    tabs.append(el);
+  const sig = !S.size ? "empty" : [...S.values()].map((s) =>
+    `${s.id}:${s.t.name || ""}:${s.t.host}:${s.t.user}:${s.state || ""}:${s.xfer != null && !s.demo ? 1 : 0}:${s === cur ? 1 : 0}`
+  ).join("|");
+  if (sig !== barSig) {
+    barSig = sig;
+    tabs.textContent = "";
+    if (!S.size) {
+      const el = document.createElement("div");
+      el.className = "tab";
+      el.innerHTML = `<i class="dot"></i><span class="name">未连接</span>`;
+      tabs.append(el);
+    } else {
+      for (const s of S.values()) {
+        const el = document.createElement("div");
+        const on = s === cur;
+        el.className = "tab" + (on ? " active" : "");
+        el.dataset.sid = String(s.id);
+        el.innerHTML = `<i class="dot ${s.state === "closed" ? "off" : "on"}"></i>
+        <span class="name">${esc(s.t.name || `${s.t.user}@${s.t.host}`)}</span>
+        ${s.xfer != null ? `<span class="pct">${s.xfer}%</span>` : ""}
+        ${s.xfer != null && !s.demo ? `<button class="xfer-x" title="取消这次传输">×</button>` : ""}`;
+        el.addEventListener("click", () => setActive(s));
+        const x = el.querySelector(".xfer-x");
+        if (x) x.addEventListener("click", (ev) => { ev.stopPropagation(); cancelTransfer(s); });
+        tabs.append(el);
+      }
+    }
   } else {
     for (const s of S.values()) {
-      const el = document.createElement("div");
-      const on = s === cur;
-      el.className = "tab" + (on ? " active" : "");
-      el.innerHTML = `<i class="dot ${s.state === "closed" ? "off" : "on"}"></i>
-        <span class="name">${esc(s.t.name || `${s.t.user}@${s.t.host}`)}</span>
-        ${s.xfer != null ? `<span class="pct">${s.xfer}%</span>` : ""}`;
-      el.addEventListener("click", () => setActive(s));
-      tabs.append(el);
+      const el = tabs.querySelector(`.tab[data-sid="${s.id}"]`);
+      if (!el) continue;
+      const p = el.querySelector(".pct");
+      if (p) p.textContent = `${s.xfer}%`;
+      const x = el.querySelector(".xfer-x");
+      if (x) {
+        const t = s.cancelling ? "…" : "×";
+        if (x.textContent !== t) x.textContent = t;
+        x.title = s.cancelling ? "正在取消，当前文件传完就停" : "取消这次传输";
+      }
     }
   }
   $("gate").hidden = S.size > 0;
@@ -169,6 +195,10 @@ function closeSession(s) {
 /* ---------- 连接 ---------- */
 
 let pending = null;
+
+// 口令/私钥只留在内存：断开后点「重连」不用再问一遍，关掉窗口就没了。
+const creds = new Map();
+function ckey(t) { return `${t.user || ""}@${t.host}:${t.port || 22}`; }
 
 function ask(t) {
   pending = t;
@@ -204,6 +234,7 @@ async function connect(t, password, keyfile, keep) {
     });
     unask();
     hideAlert();
+    creds.set(ckey(t), { password: password || "", keyfile: keyfile || "" });
     const s = newSession(id, t, false);
     s.cwd = "";
     try { s.home = await call("sftp_home", { id }); } catch (_) { s.home = ""; }
@@ -212,6 +243,32 @@ async function connect(t, password, keyfile, keep) {
     showAlert(String(err));
   } finally {
     btn.disabled = false; btn.textContent = "连接";
+  }
+}
+
+/* 断线重连：同一台重开一条连接，尽量保住"抽屉是否开着"和本机落点。
+   内存里没有口令/私钥（比如上次用的是 ssh-agent 之外的方式），就退回收敛的凭据弹窗，不静默失败。 */
+async function reconnect(s) {
+  if (!s || s.demo) return;
+  const t = s.t;
+  const c = creds.get(ckey(t)) || { password: "", keyfile: t.keyfile || "" };
+  if (!c.password && !c.keyfile) {
+    hideAlert();
+    ask({ ...t, keyfile: "" });
+    return;
+  }
+  const wasOpen = !$("drawer").hidden;
+  const land = s.localDir;
+  if (s.id) { try { await call("ssh_disconnect", { id: s.id }); } catch (_) {} }
+  try { s.term?.dispose(); } catch (_) {}
+  s.view?.remove();
+  S.delete(s.id);
+  cur = null;
+  hideAlert();
+  await connect(t, c.password, c.keyfile, false);
+  if (cur) {
+    if (land) cur.localDir = land;
+    if (wasOpen) openFiles();
   }
 }
 
@@ -427,7 +484,7 @@ async function download(f, quiet) {
     setTimeout(() => setProg(s, null), 600);
     if (!quiet) note(`${f.name} → ${pretty(land)}`, s.localDir);
     return true;
-  } catch (err) { showAlert(String(err)); setProg(s, null); return false; }
+  } catch (err) { failXfer(s, err); return false; }
 }
 
 async function downloadAs(f) {
@@ -455,7 +512,7 @@ async function upload(f, quiet) {
     setTimeout(() => setProg(s, null), 600);
     if (!quiet) { note(`${f.name} → ${remote}`); lsLocal(localCwd); }
     return true;
-  } catch (err) { showAlert(String(err)); setProg(s, null); return false; }
+  } catch (err) { failXfer(s, err); return false; }
 }
 
 /* 批量：串行跑，脚注报「第几项/共几项」，失败不中断，最后汇总 */
@@ -528,15 +585,45 @@ function note(text, revealTo) {
 
 function setProg(s, pct) {
   s.xfer = pct;
+  if (pct == null || pct >= 100) s.cancelling = false;
   renderBar();
 }
 
-function showAlert(msg) {
+// 传输取消：后端的 sftp_cancel 是"打个标记、当前文件写完就停"，
+// 所以 UI 先变成省略号，等后端把这次调用以"已取消"结束再收尾。
+function cancelTransfer(s) {
+  if (!s || s.demo || s.xfer == null || s.cancelling) return;
+  s.cancelling = true;
+  renderBar();
+  call("sftp_cancel", { id: s.id }).catch(() => { s.cancelling = false; renderBar(); });
+}
+
+// 传输失败收口：用户自己按的取消不该弹红条，去脚注说一句就够。
+function failXfer(s, err) {
+  const msg = String(err);
+  s.cancelling = false;
+  setProg(s, null);
+  if (msg.includes("已取消")) note("已取消这次传输");
+  else showAlert(msg);
+}
+
+let alertRun = null;
+
+// act 可选：{ label, run }。断开这类"能自己修好"的错误直接给个动作钮，
+// 不用把用户扔回门厅重填一遍主机和口令。
+function showAlert(msg, act) {
   $("alert-msg").textContent = msg;
+  const btn = $("alert-act");
+  alertRun = act && typeof act.run === "function" ? act.run : null;
+  if (alertRun) { btn.textContent = act.label || "重试"; btn.hidden = false; }
+  else { btn.hidden = true; btn.textContent = ""; }
   $("alert").hidden = false;
   document.documentElement.style.setProperty("--alert-h", "32px");
 }
 function hideAlert() {
+  alertRun = null;
+  const btn = $("alert-act");
+  btn.hidden = true; btn.textContent = "";
   $("alert").hidden = true;
   document.documentElement.style.setProperty("--alert-h", "0px");
 }
@@ -555,7 +642,7 @@ if (bus) {
       s.term.write("\r\n\x1b[2m[连接已断开]\x1b[0m\r\n");
       s.state = "closed";
       renderBar();
-      showAlert(`${s.t.name || s.t.host} 已断开`);
+      showAlert(`${s.t.name || s.t.host} 已断开`, { label: "重连", run: () => reconnect(s) });
     }
   });
 
@@ -661,7 +748,7 @@ async function dropUpload(paths) {
       if (isDir) await call("sftp_upload_dir", { id: s.id, local: p, remote: joinRemote(dir, name) });
       else await call("sftp_upload", { id: s.id, local: p, remote: joinRemote(dir, name) });
       ok++;
-    } catch (err) { showAlert(String(err)); setProg(s, null); }
+    } catch (err) { failXfer(s, err); }
   }
   if (!ok) return;
   setProg(s, 100);
@@ -756,6 +843,11 @@ $("crumb-row").addEventListener("click", (e) => {
   editPath();
 });
 $("alert-x").addEventListener("click", hideAlert);
+$("alert-act").addEventListener("click", () => {
+  const run = alertRun;
+  hideAlert();
+  if (run) Promise.resolve(run()).catch((err) => showAlert(String(err)));
+});
 
 $("btn-min").addEventListener("click", () => call("window_control", { action: "minimize" }).catch(() => {}));
 $("btn-max").addEventListener("click", () => call("window_control", { action: "maximize" }).catch(() => {}));
