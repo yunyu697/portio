@@ -1948,6 +1948,50 @@
       "bytes": 86075896,
       "sha256": "5bf674cde5152d99b9e527ded69bf7ff325311c363113e4b08e426d942594931",
       "delivered": "2026-12-05"
+    },
+    {
+      "version": "1.2.5-RC3",
+      "platform": "windows-x64",
+      "source": "ci",
+      "tag": "v1.2.5-RC3",
+      "asset": "Portio_1.2.5-RC3_x64-setup.exe",
+      "file": "../Portio_1.2.5-RC3_x64-setup.exe",
+      "bytes": 4447954,
+      "sha256": "d903cae1d9e5d04b15436952cfeb1d27e5571d289dba8ef25dd2fbff1cc0483a",
+      "delivered": "2026-12-05"
+    },
+    {
+      "version": "1.2.5-RC3",
+      "platform": "macos-universal",
+      "source": "ci",
+      "tag": "v1.2.5-RC3",
+      "asset": "Portio_1.2.5-RC3_universal.dmg",
+      "file": "../Portio_1.2.5-RC3_universal.dmg",
+      "bytes": 12880793,
+      "sha256": "32906c8ea9b308d9688215dc6c1194ee5ea72320e54d665cd1da638ed2f42fe9",
+      "delivered": "2026-12-05"
+    },
+    {
+      "version": "1.2.5-RC3",
+      "platform": "linux-deb",
+      "source": "ci",
+      "tag": "v1.2.5-RC3",
+      "asset": "Portio_1.2.5-RC3_amd64.deb",
+      "file": "../Portio_1.2.5-RC3_amd64.deb",
+      "bytes": 8284696,
+      "sha256": "75262d4dabe3b0f9e90d3e679826cdd99d1345226abda46fe721e4b9916ebb1d",
+      "delivered": "2026-12-05"
+    },
+    {
+      "version": "1.2.5-RC3",
+      "platform": "linux-appimage",
+      "source": "ci",
+      "tag": "v1.2.5-RC3",
+      "asset": "Portio_1.2.5-RC3_amd64.AppImage",
+      "file": "../Portio_1.2.5-RC3_amd64.AppImage",
+      "bytes": 86084088,
+      "sha256": "a3eef6f417bb5bbe0adf823c2d2ec5934664f61412e9100b0b0b99d254c853fb",
+      "delivered": "2026-12-05"
     }
   ]
 }
