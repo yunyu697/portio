@@ -16,7 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 RC_PY = ROOT / "scripts" / "rc.py"
-APP_JS = ROOT / "ui" / "app.js"
+MAIN_JS = ROOT / "ui" / "main.js"
 STORE_RS = ROOT / "crates" / "app" / "src" / "session_store.rs"
 LIB_RS = ROOT / "crates" / "app" / "src" / "lib.rs"
 
@@ -73,30 +73,36 @@ class StoreWiringTest(unittest.TestCase):
 
 
 class FrontendWiringTest(unittest.TestCase):
+    """2026-12-05 界面重写后，前端只经 `sessions_read` / `sessions_write` 这两条命令，
+    急救挪进了后端读路径（见 StoreWiringTest 与 `read_store_text`）。
+    这里钉的是新的分工：前端不许自己判断解析失败、不许绕过写命令，空态也不许拿示例机器充数。"""
+
     def setUp(self):
-        self.js = APP_JS.read_text(encoding="utf-8")
+        self.js = MAIN_JS.read_text(encoding="utf-8")
 
-    def test_selftest_hook_exists(self):
-        self.assertIn('location.hash === "#broken-store-test"', self.js)
+    def test_reads_through_the_backend_command(self):
+        self.assertIn('call("sessions_read"', self.js)
+        self.assertIn('call("sessions_write"', self.js)
 
-    def test_salvage_is_called_from_load(self):
-        body = self.js.split("async function loadSessions", 1)[1].split("\n}", 1)[0]
-        self.assertIn('tryInvoke("sessions_salvage"', body)
+    def test_frontend_no_longer_decides_when_to_salvage(self):
+        # 判定与另存都在后端；前端再叫一次就等于两份真值
+        self.assertNotIn("sessions_salvage", self.js)
 
-    def test_non_store_json_counts_as_broken(self):
-        body = self.js.split("async function loadSessions", 1)[1].split("\n}", 1)[0]
-        self.assertIn("Array.isArray(obj)", body)
-        self.assertIn("obj && typeof obj === \"object\"", body)
+    def test_salvage_is_surfaced_to_the_user(self):
+        # 后端把副本名字递回来，界面必须说出来——不说用户只会以为记录没了
+        self.assertIn('$("toast")', self.js)
+        self.assertIn("已另存为", self.js)
 
-    def test_write_goes_through_the_same_seam(self):
-        body = self.js.split("function persistSessions", 1)[1].split("\n}", 1)[0]
-        self.assertIn("fakeInvoke", body, "自检里要核得出「到底写了什么」")
+    def test_empty_state_is_not_filled_with_sample_hosts(self):
+        # 首启的空清单只许在 ?demo=1 的截图态铺示例机器
+        self.assertIn("if (!recs.length && demo)", self.js)
+        self.assertIn("还没有连过任何机器", self.js)
 
-    def test_selftest_restores_the_stub(self):
-        body = self.js.split('location.hash === "#broken-store-test"', 1)[1].split("// ---------- 无头自检", 1)[0]
-        self.assertIn("fakeInvoke = null", body, "自检收场必须把替身摘掉")
-        self.assertIn("sessionStore.records = prevRecords", body)
+    def test_writes_go_through_the_same_seam(self):
+        self.assertNotIn("localStorage.setItem(\"portio.sessions", self.js,
+                         "清单不许再往 localStorage 里落一份")
 
 
 if __name__ == "__main__":
     unittest.main()
+

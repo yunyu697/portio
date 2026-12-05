@@ -153,7 +153,7 @@ class WiredTest(unittest.TestCase):
         self.src = RC_PY.read_text(encoding="utf-8")
 
     def test_in_plan_table(self):
-        self.assertRegex(self.src, r'\("A37",\s*"那几条自检在真窗口里')
+        self.assertRegex(self.src, r'\("A37",\s*"旧界面的十三条自检在真窗口里也跑得动（未验：')
 
     def test_in_dispatch_chain(self):
         self.assertIn('elif code == "A37":', self.src)

@@ -424,3 +424,8 @@ h1, h2 { margin: 0; font-weight: 600; }
 .check input { accent-color: var(--primary); width: 14px; height: 14px; }
 .modal-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px 16px; }
 
+
+/* 提示条：会话清单读不懂、已另存这类话就落在这儿；只用内容层配色，不用玻璃 */
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:min(560px,calc(100vw - 48px));padding:10px 14px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg-container);color:var(--text-1);font-size:13px;line-height:1.5;box-shadow:0 6px 16px rgba(0,0,0,.12);z-index:60;word-break:break-all}
+.toast[hidden]{display:none}
+

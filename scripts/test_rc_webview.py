@@ -1,9 +1,12 @@
 """A36 的单测：真 webview 里读回来那几个信号怎么判，以及它有没有真接进计划表。
 
 判据必须自己也能被核——所以这里一条条喂假信号：
-少了 DOM、版本对不上、app.js 没跑完、终端对象没建、只剩骨架，
+少了 DOM、版本对不上、样式表没加载、门厅没画出来、只剩骨架，
 每一种都得红，且点名差在哪。再钉住「它真接进 rc.py 的计划表与分派链」，
 不然 A36 写了却没人跑，等于没有。
+
+2026-12-05 界面重写：门厅态本来就没有终端（要点进一台机器才有），
+所以旧的「findScan 在不在 / xterm 有没有」不再成立；换成样式表令牌、门厅与提示符。
 """
 
 from __future__ import annotations
@@ -20,11 +23,13 @@ RC_PY = Path(__file__).resolve().parent / "rc.py"
 GOOD = {
     "title": "Portio",
     "ver": "1.2.3-RC1",
-    "bodyLen": 94334,
+    "cssVar": "#1677ff",
+    "bodyLen": 3940,
     "ready": "complete",
+    "gate": True,
+    "go": True,
+    "recent": 1,
     "tabs": 1,
-    "hasScan": "function",
-    "xterm": 1,
 }
 
 
@@ -33,8 +38,9 @@ class VerdictTest(unittest.TestCase):
         status, detail = rc.webview_verdict(dict(GOOD), "1.2.3-RC1", 1.1)
         self.assertEqual(status, rc.PASS)
         self.assertIn("1.2.3-RC1", detail)
-        self.assertIn("94334", detail)
-        self.assertIn("1 个标签", detail)
+        self.assertIn("3940", detail)
+        self.assertIn("门厅在", detail)
+        self.assertIn("最近连接 1 条", detail)
 
     def test_no_page_is_red_and_says_it_never_got_in(self):
         status, detail = rc.webview_verdict(None, "1.2.3-RC1", 20.0,
@@ -72,27 +78,28 @@ class VerdictTest(unittest.TestCase):
         self.assertIn("span.ver", detail)
 
     def test_empty_version_carries_site_signals(self):
-        # 空版本串要分清是旧骨架还是 app.js 炸了：失败结论里得带上 ready / DOM / xterm 现场
-        sig = dict(GOOD, ver="", ready="complete", bodyLen=4096, xterm=0)
+        # 空版本串要分清是旧骨架还是脚本炸了：失败结论里得带上 ready / DOM / 门厅现场
+        sig = dict(GOOD, ver="", ready="complete", bodyLen=4096, gate=False, go=False)
         _, detail = rc.webview_verdict(sig, "1.2.3-RC1", 3.0)
         self.assertIn("complete", detail)
         self.assertIn("4096", detail)
-        self.assertIn("xterm 0", detail)
+        self.assertIn("门厅", detail)
 
-    def test_app_js_not_run_is_red(self):
-        sig = dict(GOOD, hasScan="undefined")
+    def test_missing_stylesheet_is_red(self):
+        # CSS 没打进包 / 路径写错时，--primary 读出来是空字符串
+        sig = dict(GOOD, cssVar="")
         status, detail = rc.webview_verdict(sig, "1.2.3-RC1", 3.0)
         self.assertEqual(status, rc.FAIL)
-        self.assertIn("app.js", detail)
+        self.assertIn("ant.css", detail)
 
-    def test_no_terminal_is_red(self):
-        sig = dict(GOOD, xterm=0)
+    def test_missing_gate_is_red(self):
+        sig = dict(GOOD, gate=False)
         status, detail = rc.webview_verdict(sig, "1.2.3-RC1", 3.0)
         self.assertEqual(status, rc.FAIL)
-        self.assertIn("终端对象", detail)
+        self.assertIn("门厅", detail)
 
     def test_skeleton_dom_is_red(self):
-        sig = dict(GOOD, bodyLen=4096)
+        sig = dict(GOOD, bodyLen=1200)
         status, detail = rc.webview_verdict(sig, "1.2.3-RC1", 3.0)
         self.assertEqual(status, rc.FAIL)
         self.assertIn(str(rc.WEBVIEW_MIN_DOM), detail)
@@ -129,7 +136,7 @@ class WiredTest(unittest.TestCase):
         self.assertRegex(self.src, r"probe_webview\(exe, current_version\(\)")
 
     def test_expr_reads_the_signals_the_verdict_uses(self):
-        for key in ("title", "ver", "bodyLen", "ready", "tabs", "hasScan", "xterm"):
+        for key in ("title", "ver", "cssVar", "bodyLen", "ready", "gate", "go", "recent", "tabs"):
             self.assertIn(f"{key}:", self.src, f"表达式里少了 {key}")
 
     def test_waits_for_ready_state_before_judging(self):

@@ -188,7 +188,7 @@ class WiredTest(unittest.TestCase):
             "def a38_fresh_selftests", 1)[0]
 
     def test_in_plan_table(self):
-        self.assertRegex(self.src, r'\("A38",\s*"会改设置的那批自检也在真窗口里跑')
+        self.assertRegex(self.src, r'\("A38",\s*"旧界面那批会改设置的自检在一次性 profile 里跑（未验：')
 
     def test_in_dispatch_chain(self):
         self.assertIn('elif code == "A38":', self.src)

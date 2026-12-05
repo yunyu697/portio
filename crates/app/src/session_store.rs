@@ -18,16 +18,34 @@ fn store_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     Ok(dir.join(FILE_NAME))
 }
 
-/// 前端启动时读一次，拿到的就是整份清单的 JSON 文本。
+/// 前端启动时读一次：`{"text": "<整份清单 JSON>", "salvaged": "<另存路径|null>"}`。
 /// 文件不存在等同"还没有会话"，不算错误。
+///
+/// 为什么连另存路径一起回：用户得被告知原清单还在、另存成了什么名字，
+/// 否则他只会看到空门厅，以为记录丢了；下一次随手存一条会话就把原文件盖掉了。
 #[tauri::command]
 pub fn sessions_read(app: tauri::AppHandle) -> Result<String, String> {
-    let path = store_path(&app)?;
-    match fs::read_to_string(&path) {
-        Ok(text) => Ok(text),
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
-        Err(err) => Err(format!("读会话清单失败：{err}")),
+    let (text, salvaged) = read_store(&store_path(&app)?)?;
+    Ok(serde_json::json!({ "text": text, "salvaged": salvaged }).to_string())
+}
+
+/// 读清单的正文；读不懂就先另存再从头开始，并把另存到哪儿一并交出去。
+///
+/// 2026-12-05 界面重写后前端只调这一条（不再自己判断解析失败），所以急救必须落在这里：
+/// 半截写入 / 编码坏掉 / 合法 JSON 但不是清单这三种都算「读不懂」，先把原字节另存成
+/// `sessions.json.broken-<毫秒>`，再回空清单。判定复用 `store_text_is_readable`，
+/// 空文件仍是「还没写过会话」，不许另存。
+fn read_store(path: &std::path::Path) -> Result<(String, Option<String>), String> {
+    let bytes = match fs::read(path) {
+        Ok(b) => b,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok((String::new(), None)),
+        Err(err) => return Err(format!("读会话清单失败：{err}")),
+    };
+    if store_text_is_readable(&bytes) {
+        return Ok((String::from_utf8_lossy(&bytes).into_owned(), None));
     }
+    let kept = salvage_broken(path)?;
+    Ok((String::new(), kept.map(|p| p.to_string_lossy().to_string())))
 }
 
 /// 整份覆盖写。先写临时文件再改名，半途断电也不会留下半个 JSON。
@@ -714,6 +732,61 @@ Host *
             trash,
             "覆盖之后另存的那份还是原来那些字节——这才是它存在的理由"
         );
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn read_store_salvages_broken_store_and_hands_back_its_name() {
+        let dir = temp_store_dir("read-salvage");
+        let path = dir.join(FILE_NAME);
+
+        // 还没有文件：回空，不另存，也不报副本
+        let (text, kept) = read_store(&path).unwrap();
+        assert_eq!(text, "");
+        assert!(kept.is_none(), "没有文件就没什么可另存的");
+
+        // 好文件：原样回，不另存
+        let good =
+            "{\"version\":1,\"records\":[{\"host\":\"a.example\",\"port\":22,\"user\":\"ops\"}]}";
+        fs::write(&path, good.as_bytes()).unwrap();
+        let (text, kept) = read_store(&path).unwrap();
+        assert_eq!(text, good);
+        assert!(kept.is_none(), "好文件不用另存");
+
+        // 半截写入：先另存再回空，另存那份逐字节等于坏文件，名字得交回前端
+        fs::write(&path, b"{\"version\":1,\"records\":[{\"host\":\"a.exa").unwrap();
+        let (text, kept) = read_store(&path).unwrap();
+        assert_eq!(text, "");
+        let kept = kept.expect("读不懂就该把另存的名字交出去");
+        assert!(
+            kept.contains("sessions.json.broken-"),
+            "交回去的得是那份副本的名字：{kept}"
+        );
+        assert_eq!(
+            fs::read(&kept).unwrap(),
+            b"{\"version\":1,\"records\":[{\"host\":\"a.exa"
+        );
+        assert_eq!(
+            fs::read(&path).unwrap(),
+            b"{\"version\":1,\"records\":[{\"host\":\"a.exa",
+            "另存不许动原文件"
+        );
+
+        // 再读一次：内容一样就不重复拷，报的还是那份
+        let (text, again) = read_store(&path).unwrap();
+        assert_eq!(text, "");
+        assert_eq!(
+            again.as_deref(),
+            Some(kept.as_str()),
+            "同一份字节要报同一份副本"
+        );
+        let count = fs::read_dir(&dir)
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .filter(|e| e.file_name().to_string_lossy().contains("broken"))
+            .count();
+        assert_eq!(count, 1, "同一份字节只留一份副本");
+
         fs::remove_dir_all(&dir).ok();
     }
 

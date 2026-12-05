@@ -16,12 +16,41 @@ const key = (r) => `${r.user}@${r.host}:${r.port || 22}`;
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const initials = (s) => String(s || "?").trim().slice(0, 1).toUpperCase();
 
+/* ---------- 会话清单 ---------- */
+
+// 读清单只走这一处。后端读不懂时会先另存再回空清单，并把副本名字递回来——
+// 那个名字必须让用户看见：不然他只会觉得「这次没会话」，随手存一条就把原记录盖掉了。
+async function readStore() {
+  try {
+    const raw = await call("sessions_read");
+    const p = raw ? JSON.parse(raw) : {};
+    return { text: p.text || "", salvaged: p.salvaged || null };
+  } catch (_) {
+    return { text: "", salvaged: null };
+  }
+}
+
+let toastTimer = 0;
+function toast(msg) {
+  const el = $("toast");
+  if (!el || !msg) return;
+  el.textContent = msg;
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 9000);
+}
+
 /* ---------- 门厅 ---------- */
 
 async function loadRecent() {
   let recs = [];
   if (core) {
-    try { const raw = await call("sessions_read"); recs = raw ? (JSON.parse(raw).records || []) : []; } catch (_) {}
+    const { text, salvaged } = await readStore();
+    if (text) { try { recs = JSON.parse(text).records || []; } catch (_) {} }
+    if (salvaged) {
+      const name = String(salvaged).split(/[\\/]/).pop();
+      toast(`会话清单读不懂，已另存为 ${name}，这次从空清单开始`);
+    }
   }
   // 只有 ?demo=1 的截图态才铺示例机器；真通道为空就如实说没连过，
   // 否则首启会摆出三台不存在的主机，点下去只能报错。
@@ -276,7 +305,8 @@ async function reconnect(s) {
 
 async function remember(t, keyfile) {
   let st = { version: 1, records: [] };
-  try { const raw = await call("sessions_read"); if (raw) st = JSON.parse(raw); } catch (_) {}
+  const { text } = await readStore();
+  if (text) { try { st = JSON.parse(text); } catch (_) {} }
   const recs = st.records || [];
   const hit = recs.find((r) => r.host === t.host && (r.port || 22) === t.port && r.user === t.user);
   const next = { host: t.host, port: t.port, user: t.user, keyfile: keyfile || null, name: hit?.name || "", last_used: Date.now() };
