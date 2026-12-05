@@ -48,7 +48,7 @@
 </main>
 
 <aside class="drawer" id="drawer" hidden aria-label="文件">
-  <div class="crumb-row">
+  <div class="crumb-row" id="crumb-row" title="点空白处或 Ctrl+L 直接输路径">
     <div class="seg" id="mode">
       <button type="button" data-m="remote" class="on">远端</button><button type="button" data-m="local">本机</button>
     </div>
@@ -63,6 +63,10 @@
     <button class="btn btn-sm btn-primary" id="d-up" disabled hidden>上传</button>
   </div>
 </aside>
+
+<div class="drop" id="drop" hidden>
+  <div class="drop-card"><b id="drop-to"></b><span id="drop-what">松手即上传到当前目录</span></div>
+</div>
 
 <div class="modal-wrap" id="ask" hidden>
   <div class="modal" role="dialog" aria-modal="true">

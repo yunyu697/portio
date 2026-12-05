@@ -317,6 +317,7 @@ function fill(rows) {
       if (f.is_dir) { remote ? ls(f.path) : lsLocal(f.path); return; }
       remote ? download(f) : upload(f);
     });
+    armDragOut(li, f);
     ul.append(li);
   }
   $("d-down").disabled = true;
@@ -472,13 +473,177 @@ if (bus) {
     }
   });
 
-  // 注意：transfer 事件目前没有会话 id，只能记在当前会话上；多会话时必须由后端补 id。
+  // 后端 transfer 带 id：进度挂回发起传输的那条会话，切走了也不串
   bus.listen("transfer", (e) => {
     const p = e.payload || {};
-    if (!cur) return;
-    if (p.done) { setProg(cur, 100); setTimeout(() => setProg(cur, null), 800); return; }
-    const pct = p.total ? Math.round(((p.done_bytes || p.done || 0) / p.total) * 100) : null;
-    if (pct != null) setProg(cur, pct);
+    const s = p.id != null ? S.get(p.id) : cur;
+    if (!s) return;
+    const total = p.total || 0;
+    const done = p.done || 0;
+    if (total && done >= total) { setProg(s, 100); setTimeout(() => setProg(s, null), 800); return; }
+    if (total) setProg(s, Math.max(1, Math.min(99, Math.round((done / total) * 100))));
+  });
+}
+
+/* ---------- 路径直达：点空白 / Ctrl+L / 粘贴 ---------- */
+
+let editing = false;
+
+function currentPath() {
+  if (!cur) return "";
+  return fmode === "remote" ? (cur.cwd || cur.home || "/") : localCwd;
+}
+
+function nav(p) {
+  if (!p) return;
+  let t = String(p).trim().replace(/^["']|["']$/g, "");
+  if (!t) return;
+  if (fmode === "remote") {
+    if (t === "~" || t.startsWith("~/")) t = (cur?.home || "/") + t.slice(1);
+    ls(t);
+  } else {
+    lsLocal(t);
+  }
+}
+
+/* 面包屑就地变输入：回车直达，Esc 或点别处退回。返回 input 供 Ctrl+V 灌剪贴板 */
+function editPath(prefill) {
+  if (!cur || editing) return null;
+  editing = true;
+  const box = $("crumb");
+  const input = document.createElement("input");
+  input.className = "crumb-edit";
+  input.spellcheck = false;
+  input.value = prefill != null ? prefill : currentPath();
+  box.textContent = "";
+  box.append(input);
+  input.focus();
+  if (prefill == null) input.select();
+
+  const done = (go) => {
+    if (!editing) return;
+    editing = false;
+    const v = input.value.trim();
+    input.remove();
+    if (go && v) nav(v);
+    else if (fmode === "remote") crumb(cur?.cwd || cur?.home || "/", false);
+    else crumb(localCwd, true);
+  };
+  input.addEventListener("keydown", (e) => {
+    e.stopPropagation();
+    if (e.key === "Enter") { e.preventDefault(); done(true); }
+    else if (e.key === "Escape") { e.preventDefault(); done(false); }
+  });
+  input.addEventListener("blur", () => done(false));
+  return input;
+}
+
+/* Ctrl+V：剪贴板里的路径直接灌进输入框，粘不进来就留空让人手打 */
+function pastePath() {
+  const input = editPath("");
+  if (!input || !navigator.clipboard?.readText) return;
+  try {
+    navigator.clipboard.readText().then((t) => {
+      const v = String(t || "").trim();
+      if (v && !v.includes("\n")) { input.value = v; input.select(); }
+    }).catch(() => {});
+  } catch (_) {}
+}
+
+/* ---------- 拖入：系统文件直接落到当前远端目录 ---------- */
+
+function dropStage() {
+  const s = cur;
+  $("drop-to").textContent = s ? (s.cwd || s.home || "/") : "还没有会话";
+  $("drop-what").textContent = s ? "松手即上传到当前目录" : "先连上一台机器";
+  $("drop").hidden = false;
+}
+function dropClear() { $("drop").hidden = true; }
+
+async function dropUpload(paths) {
+  const s = cur;
+  if (!s || !paths || !paths.length) return;
+  const dir = s.cwd || s.home || "/";
+  let ok = 0;
+  for (const p of paths) {
+    const name = String(p).split(/[\\/]/).filter(Boolean).pop() || "file";
+    if (s.demo) { note(`（演示）${name} → ${joinRemote(dir, name)}`); ok++; continue; }
+    try {
+      let isDir = false;
+      try { isDir = !!(await call("local_stat", { path: p })).is_dir; } catch (_) {}
+      setProg(s, 0);
+      if (isDir) await call("sftp_upload_dir", { id: s.id, local: p, remote: joinRemote(dir, name) });
+      else await call("sftp_upload", { id: s.id, local: p, remote: joinRemote(dir, name) });
+      ok++;
+    } catch (err) { showAlert(String(err)); setProg(s, null); }
+  }
+  if (!ok) return;
+  setProg(s, 100);
+  setTimeout(() => setProg(s, null), 600);
+  note(`已上传 ${ok} 项 → ${dir}`);
+  if (!$("drawer").hidden && fmode === "remote") ls(dir);
+}
+
+let webview = null;
+try { webview = window.__TAURI__?.webview?.getCurrentWebview?.() || null; } catch (_) { webview = null; }
+let hooked = false;
+if (webview?.onDragDropEvent) {
+  try {
+    webview.onDragDropEvent((ev) => {
+      const p = ev.payload || {};
+      if (p.type === "enter" || p.type === "over") dropStage();
+      else if (p.type === "leave") dropClear();
+      else if (p.type === "drop") { dropClear(); dropUpload(p.paths || []); }
+    });
+    hooked = true;
+  } catch (_) { hooked = false; }
+}
+if (!hooked && bus) {
+  bus.listen("tauri://drag-enter", dropStage);
+  bus.listen("tauri://drag-over", dropStage);
+  bus.listen("tauri://drag-leave", dropClear);
+  bus.listen("tauri://drag-drop", (e) => { dropClear(); dropUpload((e.payload || {}).paths || []); });
+}
+
+/* ---------- 拖出：远端文件直接拖到资源管理器 ---------- */
+// 远端没有本地实体，OLE 只认真实路径，所以先落盘再起拖；目录与 >8M 不让人握着鼠标等（D-17）
+const DRAG_LIMIT = 8 * 1024 * 1024;
+
+function armDragOut(li, f) {
+  if (fmode !== "remote" || !cur || cur.demo) return;
+  li.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    const s = cur;
+    const x0 = e.clientX, y0 = e.clientY;
+    let fired = false;
+    const stop = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", stop);
+      window.removeEventListener("pointercancel", stop);
+    };
+    const move = async (ev) => {
+      if (fired) return;
+      if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return;
+      fired = true; stop();
+      if (f.is_dir) { note("目录先在「本机」栏下载，再整棵拖出"); return; }
+      if (f.size > DRAG_LIMIT) { note("超过 8M 先下载再拖，免得一直按着鼠标"); return; }
+      li.classList.add("drag-src");
+      note(`准备 ${f.name}…`);
+      try {
+        const out = await call("stage_remote_drag", {
+          id: s.id, remotes: [f.path], dirs: [false], sizes: [f.size], label: f.name,
+        });
+        await call("drag_out", { paths: out });
+        note(`已拖出 ${f.name}`);
+      } catch (err) {
+        showAlert(String(err));
+      } finally {
+        li.classList.remove("drag-src");
+      }
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", stop);
+    window.addEventListener("pointercancel", stop);
   });
 }
 
@@ -500,6 +665,10 @@ $("d-down").addEventListener("click", () => { if (cur && cur.picked >= 0) downlo
 $("d-save").addEventListener("click", () => { if (cur && cur.picked >= 0) downloadAs(cur.rows[cur.picked]); });
 $("d-up").addEventListener("click", () => { if (localPick) upload(localPick); });
 for (const b of $("mode").children) b.addEventListener("click", () => setMode(b.dataset.m));
+$("crumb-row").addEventListener("click", (e) => {
+  if (e.target.closest("a, input, .seg, .icon-btn")) return;
+  editPath();
+});
 $("alert-x").addEventListener("click", hideAlert);
 
 $("btn-min").addEventListener("click", () => call("window_control", { action: "minimize" }).catch(() => {}));
@@ -508,9 +677,19 @@ $("btn-close").addEventListener("click", () => call("window_control", { action: 
 
 window.addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
+  const mod = e.ctrlKey || e.metaKey;
   if (e.ctrlKey && !e.shiftKey && k === "k") {
     e.preventDefault();
     if ($("drawer").hidden) openFiles(); else closeFiles();
+  }
+  if (mod && !e.shiftKey && k === "l" && cur) {
+    e.preventDefault();
+    if ($("drawer").hidden) openFiles();
+    editPath();
+  }
+  if (mod && !e.shiftKey && k === "v" && cur && !$("drawer").hidden) {
+    const t = e.target;
+    if (!(t && /^(INPUT|TEXTAREA)$/.test(t.tagName))) { e.preventDefault(); pastePath(); }
   }
   if (e.key === "Escape") {
     if (!$("ask").hidden) unask();
@@ -584,6 +763,14 @@ if (demo) {
   if (demo === "local") setTimeout(async () => {
     await openFiles(); cur.cwd = "/srv/app"; cur.home = "/root";
     setMode("local");
+  }, 220);
+  if (demo === "drop") setTimeout(async () => {
+    await openFiles(); await ls("/srv/app");
+    dropStage();
+  }, 220);
+  if (demo === "path") setTimeout(async () => {
+    await openFiles(); await ls("/srv/app");
+    editPath();
   }, 220);
   if (demo === "ask") setTimeout(() => ask({ ...a, keyfile: "" }), 160);
 }
