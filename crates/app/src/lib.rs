@@ -246,6 +246,20 @@ pub fn run() {
             // 窗口不再由 tauri.conf.json 静态建：底色要按用户上次的主题来定，
             // 否则浅色主题的用户每次启动都会先看到一块深色空窗口（就是"黑屏一下"）。
             let theme = read_ui_theme(app.handle());
+            // 首窗尺寸要跟屏幕可用区对齐：1180×690 是"逻辑像素"，在 200% 缩放的
+            // 1920×1080 屏上逻辑可用区只有 960×540，窗口会顶出屏幕、右侧内容看不见。
+            // 这里按主显示器的逻辑可用区收一收，并让 min_inner_size 不超过它。
+            let (mut want_w, mut want_h) = (1180.0_f64, 690.0_f64);
+            if let Ok(Some(mon)) = app.primary_monitor() {
+                let sf = mon.scale_factor();
+                let lw = mon.size().width as f64 / sf;
+                let lh = mon.size().height as f64 / sf;
+                // 给任务栏和窗口圆角留一点余量，同时别小到摆不开两栏。
+                want_w = want_w.min(lw - 40.0).max(880.0);
+                want_h = want_h.min(lh - 80.0).max(520.0);
+            }
+            let min_w = want_w.min(1024.0);
+            let min_h = want_h.min(620.0);
             // Release 构建里下面那段 devtools 代码会被剥掉，win 就没人用了，
             // 所以显式放行这条"未使用"警告，免得 release 编译每次都刷一行。
             #[allow(unused_variables)]
@@ -255,8 +269,8 @@ pub fn run() {
                 tauri::WebviewUrl::App("index.html".into()),
             )
             .title("Portio")
-            .inner_size(1180.0, 690.0)
-            .min_inner_size(1024.0, 620.0)
+            .inner_size(want_w, want_h)
+            .min_inner_size(min_w, min_h)
             .decorations(false)
             .theme(Some(tauri::Theme::Dark))
             .background_color(theme_bg(&theme))
