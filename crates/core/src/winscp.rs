@@ -40,6 +40,8 @@ pub fn parse_winscp_ini(text: &str) -> ImportOutcome {
                 keyfile: key,
                 name: name.clone(),
                 last_used: 0,
+                remember: false,
+                jump: None,
             });
         } else if *in_sessions {
             out.skipped += 1;

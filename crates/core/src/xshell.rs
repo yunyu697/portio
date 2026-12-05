@@ -66,6 +66,8 @@ pub fn parse_xshell_session(text: &str, fallback_name: Option<&str>) -> Option<S
         keyfile,
         name,
         last_used: 0,
+        remember: false,
+        jump: None,
     })
 }
 

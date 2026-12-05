@@ -3107,6 +3107,18 @@ def write_record(path: Path, results: list[tuple[str, str, str, str]], timings: 
     return path
 
 
+def sync_rc_header(record_path: Path) -> bool:
+    """按刚落盘的成绩单把清单首部重写一遍（只改数字与版本，人手写的说明原样留着）。"""
+    proc = run([sys.executable, str(ROOT / "scripts" / "check_rc_record.py"),
+                "--sync", "--record", str(record_path)], timeout=60)
+    for line in (proc.stdout or "").strip().splitlines():
+        print(line)
+    if proc.returncode != 0:
+        print(tail(proc.stdout + proc.stderr))
+        return False
+    return True
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description="Portio 自动化回归（rc-checklist §1）")
     ap.add_argument("--fast", action="store_true", help="跳过 A1 的 cargo test")
@@ -3189,6 +3201,13 @@ def main(argv: list[str]) -> int:
         print(f"只跑了 {len(plan)} 项，不是整跑：这一份不当成绩单（`--record` 只跟全量一起用）")
         return EXIT_BAD_ID
 
+    # A49 要读这一轮的成绩单——可成绩单得等所有项跑完才写得出来。把它留在循环里，
+    # 每轮读到的都是上一轮，于是永远红一条，还得靠人手抄数字才能收敛（RC2 就是这么红的）。
+    # 整跑（带 --record）时摘出来：其余项跑完 → 落成绩单 → 按成绩单重写清单首部 → 再跑 A49
+    # → 把 A49 自己并进成绩单与首部。先后次序由代码定，不靠人记。
+    defer_a49 = bool(args.record)
+    a49_label = next((label for item_code, label, _ in plan if item_code == "A49"), "")
+
     node = find_node()
     chrome = find_chrome()
     # 跑前先把上一轮自己留下的 profile 清掉（只认自己的前缀、只认够旧的），
@@ -3222,6 +3241,9 @@ def main(argv: list[str]) -> int:
             timings[code] = 0.0
             results.append((code, label, SKIP, "本轮用 --fast 跳过"))
             print(f"[{LABEL[SKIP]}] {code}  {label}  ← --fast")
+            continue
+        if code == "A49" and defer_a49:
+            print(f"[ .... ] {code}  {label}  ← 排在成绩单落盘、清单首部重写之后再跑")
             continue
         t0 = time.time()
         if code == "A47":
@@ -3394,6 +3416,27 @@ def main(argv: list[str]) -> int:
         counts = {s: sum(1 for r in results if r[2] == s) for s in (PASS, FAIL, SKIP)}
         print(f"成绩单：{out}（{len(results)} 项 / {counts[PASS]} 通过 / {counts[FAIL]} 失败 / "
               f"{counts[SKIP]} 未验，退出码 {code}）")
+        if defer_a49:
+            # 先把纸面写成这一轮的，再让 A49 去对表：读到的就是刚落的这一份
+            if sync_rc_header(Path(args.record)):
+                t0 = time.time()
+                # 万一同步没成，A49 按它自己的判据照跑（红的理由会写清在哪一步）
+                status, detail = a_script("check_rc_record.py", "整跑成绩单对表", skip_exit=4)
+                timings["A49"] = time.time() - t0
+                results.append(("A49", a49_label, status, detail))
+                print(f"[{LABEL[status]}] A49  {a49_label}  ({timings['A49']:.1f}s)  {detail}")
+                if status == FAIL and code == EXIT_OK:
+                    code = EXIT_FAIL
+            else:
+                results.append(("A49", a49_label, FAIL, "清单首部按成绩单重写失败（见上一行输出）"))
+                print(f"[{LABEL[FAIL]}] A49  {a49_label}  清单首部按成绩单重写失败")
+                code = EXIT_FAIL
+            # A49 自己也是这轮的一项：它进了纸面，数就变了，首部得跟着再写一遍
+            out = write_record(Path(args.record), results, timings, code, ver, time.time() - started)
+            sync_rc_header(Path(args.record))
+            counts = {s: sum(1 for r in results if r[2] == s) for s in (PASS, FAIL, SKIP)}
+            print(f"成绩单：{out}（{len(results)} 项 / {counts[PASS]} 通过 / {counts[FAIL]} 失败 / "
+                  f"{counts[SKIP]} 未验，退出码 {code}）")
     return code
 
 

@@ -246,6 +246,22 @@ let pending = null;
 // 口令/私钥只留在内存：断开后点「重连」不用再问一遍，关掉窗口就没了。
 const creds = new Map();
 function ckey(t) { return `${t.user || ""}@${t.host}:${t.port || 22}`; }
+// 凭据库里的跳板机口令，和目标机口令分两个键：换跳板机不会覆盖目标机那条。
+function jkey(t) { return `jump|${ckey(t)}`; }
+
+// 清单里只留跳板机「是谁」，口令按需去凭据库取；取不到就返回没有口令的跳板机。
+async function jumpOf(rec, t) {
+  const j = rec?.jump;
+  if (!j || !j.host) return null;
+  const jump = { host: j.host, port: j.port || 22, user: j.user || "", keyfile: j.keyfile || "", password: null };
+  if (!jump.keyfile) {
+    try {
+      const p = await call("cred_get", { key: jkey(t) });
+      if (p) jump.password = p;
+    } catch (_) {}
+  }
+  return jump;
+}
 
 function ask(t) {
   pending = t;
@@ -264,7 +280,7 @@ async function submit() {
   $("tip").classList.remove("bad");
   $("tip").textContent = `去 ${t.user || "?"}@${t.host}:${t.port}`;
   const known = [...store.values()].find((r) => r.host === t.host && (r.port || 22) === t.port && r.user === t.user);
-  const target = { ...t, jump: known?.jump || null };
+  const target = { ...t, jump: known ? await jumpOf(known, t) : null };
   if (known && known.keyfile) { connect(target, "", known.keyfile, false, target.jump); return; }
   // 记住过口令就直接走，不再弹一次「补全连接信息」
   if (known && known.remember) {
@@ -785,8 +801,13 @@ async function copyAlertValue() {
 }
 
 // 只清 dt/dd，不动其中的复制钮
+// 复制钮平时贴在新指纹那一行的末尾，是 lastDD 的子节点；直接连 dd 一起删掉的话，
+// hideAlert() 里再取它就成了 null，抛错停在那里——表现为提示条关不掉、动作钮点了没反应。
+// 所以清行之前先把它挪回详情块，删完再等下次 showAlert 重新挂。
 function clearFacts() {
-  for (const n of $("alert-facts").querySelectorAll("dt,dd")) n.remove();
+  const cp = $("alert-copy");
+  if (cp && cp.parentElement && cp.parentElement !== $("alert-more")) $("alert-more").append(cp);
+  $("alert-facts").querySelectorAll("dt,dd").forEach((n) => n.remove());
 }
 
 function hideAlert() {  alertRun = null;
@@ -798,7 +819,8 @@ function hideAlert() {  alertRun = null;
   $("alert-more-btn").hidden = true;
   $("alert-more-btn").textContent = "核对指纹";
   clearFacts();
-  $("alert-copy").hidden = true;
+  const cpbtn = $("alert-copy");
+  if (cpbtn) cpbtn.hidden = true;
   $("alert").hidden = true;
   $("alert-msg").title = "";
   document.documentElement.style.setProperty("--alert-h", "0px");
@@ -1164,18 +1186,28 @@ async function saveConn(e) {
   } : null;
   if (jump && !jump.user) { toast("跳板机用户名不能空"); $("c-jump-user").focus(); return; }
 
+  const rememberPass = $("c-keep-pass").checked;
   const rec = {
     name: $("c-name").value.trim(),
     host, port, user, auth,
     keyfile: keyfile || null,
-    jump,
-    remember: $("c-keep-pass").checked,
+    // 清单里只存跳板机「是谁」，口令一个字都不许落进 sessions.json
+    jump: jump ? { host: jump.host, port: jump.port, user: jump.user, keyfile: null } : null,
+    remember: rememberPass,
     last_used: Date.now(),
   };
   if (!(await upsertRecord(rec, editingKey))) return;
 
-  const rememberPass = $("c-keep-pass").checked;
   const t = { host, port, user, keyfile: keyfile || "" };
+  if (rememberPass && jump && jump.password) {
+    try { await call("cred_set", { key: jkey(t), password: jump.password }); } catch (_) {}
+  }
+  // 取消勾选就把两条口令都从凭据库里撤掉，别留个还在生效的尾巴
+  if (!rememberPass) {
+    for (const k of [ckey(t), jkey(t)]) { try { await call("cred_forget", { key: k }); } catch (_) {} }
+  } else if (!jump) {
+    try { await call("cred_forget", { key: jkey(t) }); } catch (_) {}
+  }
   closeConn();
   // 口令留空时不硬连一次再报"缺少认证方式"，直接进补全弹窗
   if (auth === "password" && !password) {
@@ -1355,14 +1387,21 @@ async function openRecord(r) {
   const same = [...S.values()].find((s) => key(s.t) === key(r));
   if (same) { setActive(same); return; }
   const t = { host: r.host, port: r.port || 22, user: r.user, keyfile: r.keyfile || "" };
-  if (r.keyfile) { await connect(t, "", r.keyfile, false, r.jump || null); return; }
+  const jump = await jumpOf(r, t);
+  // 跳板机口令没存过就先别连：直连过去会连到目标机的 22，等于白白失败一次
+  if (jump && !jump.keyfile && !jump.password) {
+    openConn(r);
+    toast("这台走跳板机，跳板机口令没存过：填一次，或勾上「记住口令」");
+    return;
+  }
+  if (r.keyfile) { await connect(t, "", r.keyfile, false, jump); return; }
   if (r.remember) {
     try {
       const p = await call("cred_get", { key: ckey(t) });
-      if (p) { await connect(t, p, "", false, r.jump || null); return; }
+      if (p) { await connect(t, p, "", false, jump); return; }
     } catch (_) {}
   }
-  ask({ ...t, jump: r.jump || null });
+  ask({ ...t, jump });
 }
 
 /* ---------- 更多菜单 / 导入 ---------- */

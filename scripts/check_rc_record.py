@@ -277,6 +277,77 @@ def check_header(rec: dict, flat: str) -> list[str]:
     return findings
 
 
+def paragraph_span(lines: list[str]) -> tuple[int, int] | None:
+    """首部那段在行号上从哪到哪（拿它去整段替换）。"""
+    start = None
+    for i, line in enumerate(lines):
+        if line.startswith(DOC_MARK):
+            start = i
+            break
+    if start is None:
+        return None
+    end = start + 1
+    while end < len(lines):
+        line = lines[end]
+        if (not line.strip() or line.lstrip().startswith(">")
+                or line.startswith("---") or line.startswith("## ")):
+            break
+        end += 1
+    return start, end
+
+
+def compose_header(rec: dict, tail: str, when: str) -> str:
+    """按成绩单重写首部那一段：数字都是数出来的，后面人手写的那段原样留着。"""
+    summary = rec.get("summary") or {}
+    items = [it for it in rec.get("items") or [] if isinstance(it, dict)]
+    fails = [str(it.get("code")) for it in items if it.get("status") == "FAIL"]
+    pending = [str(it.get("code")) for it in items if it.get("status") == "SKIP"]
+    head = (f"{DOC_MARK}：{when} · `v{rec.get('version')}` · "
+            f"`python scripts\\rc.py --record docs\\rc-last-run.json`（{summary.get('total')} 项）→ "
+            f"**{summary.get('pass')} 通过 / {summary.get('fail')} 失败 / "
+            f"{summary.get('pending')} 未验，{summary.get('seconds')}s，退出码 {rec.get('exit')}**。")
+    if fails:
+        head += f"失败的是 **{'、'.join(fails)}**（看上面那一跑的输出）。"
+    # 人手写的那段里「N 条未验」的 N 跟着数走，免得纸面自己打架
+    tail = re.sub(r"\d+(?= 条未验)", str(len(pending)), tail)
+    return head + tail
+
+
+def sync(record_path: Path = RECORD, checklist_path: Path = CHECKLIST,
+         when: str | None = None) -> int:
+    """用成绩单把清单首部那段重写一遍（只动数字与版本，别的原样留着）。
+
+    这是 A49 那条「先比对、后写入」的死结的解：整跑期间清单还没写，A49 只能读到上一轮，
+    于是每轮必红。现在整跑先把成绩单落盘、再用同一份成绩单把首部改成这一轮的，最后才跑 A49。
+    """
+    rec, why = load_record(record_path)
+    if rec is None:
+        print(f"  不能同步：{why}")
+        return EXIT_NOTHING
+    path = Path(checklist_path)
+    lines = path.read_text(encoding="utf-8").splitlines()
+    span = paragraph_span(lines)
+    if span is None:
+        print(f"  不能同步：{path.name} 里找不到「{DOC_MARK}」那一段")
+        return EXIT_NOTHING
+    start, end = span
+    old = "".join(lines[start:end])
+    # 上一次「唯一失败是…」「失败的是…」那几句是上一轮的事实，不能留到这一轮；其余说明原样继承
+    tail = old
+    cut = tail.find("**。")
+    tail = tail[cut + 3:] if cut >= 0 else ""
+    while tail.startswith(("失败的是 ", "唯一失败是 ")):
+        stop = tail.find("。")
+        tail = tail[stop + 1:] if stop >= 0 else ""
+    new = compose_header(rec, tail, when or datetime.now().strftime("%Y-%m-%d"))
+    lines[start:end] = [new]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"  已按成绩单重写 {path.name} 首部：{rec.get('summary', {}).get('total')} 项 → "
+          f"{rec.get('summary', {}).get('pass')} 通过 / {rec.get('summary', {}).get('fail')} 失败 / "
+          f"{rec.get('summary', {}).get('pending')} 未验")
+    return EXIT_OK
+
+
 def run(record_path: Path = RECORD, checklist_path: Path = CHECKLIST,
         root: Path = ROOT, rc_path: Path = RC) -> dict:
     """跑一遍五条判据，返回（退出码、发现、备注、统计）。"""
@@ -325,7 +396,12 @@ def main(argv: list[str], root: Path = ROOT, rc_path: Path = RC) -> int:
     ap.add_argument("--record", default=str(RECORD), help="成绩单 JSON（默认 docs/rc-last-run.json）")
     ap.add_argument("--checklist", default=str(CHECKLIST), help="回归清单（默认 docs/rc-checklist.md）")
     ap.add_argument("--root", default=str(root), help="仓库根（读根 Cargo.toml 的当前版本）")
+    ap.add_argument("--sync", action="store_true",
+                    help="按成绩单把清单首部那段重写一遍（整跑收尾自己调，别手工抄数字）")
     args = ap.parse_args(argv)
+
+    if args.sync:
+        return sync(Path(args.record), Path(args.checklist))
 
     res = run(Path(args.record), Path(args.checklist), Path(args.root), rc_path)
     for note in res["notes"]:

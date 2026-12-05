@@ -488,6 +488,8 @@ mod tests {
             keyfile: Some("~/.ssh/id_ed25519".into()),
             name: None,
             last_used: 1_763_000_000_000,
+            remember: false,
+            jump: None,
         });
         store.records.push(portio_core::SessionRecord {
             host: "db-01.prod".into(),
@@ -497,6 +499,8 @@ mod tests {
             keyfile: None,
             name: None,
             last_used: 0,
+            remember: false,
+            jump: None,
         });
 
         write_store_atomic(&path, &store).unwrap();
@@ -525,6 +529,8 @@ mod tests {
             keyfile: None,
             name: None,
             last_used: 5,
+            remember: false,
+            jump: None,
         });
         write_store_atomic(&path, &one).unwrap();
         let back2 = SessionStore::from_json(&fs::read_to_string(&path).unwrap()).unwrap();
@@ -711,6 +717,8 @@ Host *
             keyfile: None,
             name: None,
             last_used: 0,
+            remember: false,
+            jump: None,
         }
     }
 

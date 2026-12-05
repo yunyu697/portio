@@ -147,6 +147,8 @@ fn finish(
         // 别名就是人给这台机器起的名字，直接拿来当备注
         name: Some(alias),
         last_used: 0,
+        remember: false,
+        jump: None,
     };
     if !seen.insert(rec.key()) {
         return None;

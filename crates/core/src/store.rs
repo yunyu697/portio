@@ -17,6 +17,18 @@ fn default_auth() -> String {
     "password".to_string()
 }
 
+/// 跳板机（只在"经过它去连目标机"时有）。**同样不存口令**：
+/// 勾了记住口令，口令进凭据库（键前缀 `jump|`），清单里只留怎么找到它。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct JumpRecord {
+    pub host: String,
+    #[serde(default = "default_port")]
+    pub port: u16,
+    pub user: String,
+    #[serde(default)]
+    pub keyfile: Option<String>,
+}
+
 /// 一条"怎么连"的记录。**刻意没有 password 字段**：密码不进清单，也不落盘。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SessionRecord {
@@ -33,6 +45,13 @@ pub struct SessionRecord {
     /// 最近一次用它的时间戳（毫秒），越大越靠前。
     #[serde(default)]
     pub last_used: u64,
+    /// 勾过「记住口令」。这里只记该不该去凭据库取，口令本体不在清单里。
+    /// 以前缺这个字段，serde 写盘时把它整个丢掉：勾了也白勾，重启就要重新输。
+    #[serde(default)]
+    pub remember: bool,
+    /// 走哪台跳板机。以前缺这个字段，存了跳板机的连接一重启就变成直连。
+    #[serde(default)]
+    pub jump: Option<JumpRecord>,
 }
 
 impl SessionRecord {
@@ -174,6 +193,8 @@ mod tests {
             keyfile: None,
             name: None,
             last_used: 0,
+            remember: false,
+            jump: None,
         }
     }
 
@@ -194,6 +215,36 @@ mod tests {
         s.upsert(rec("x", "root", 22)).unwrap();
         s.upsert(rec("x", "root", 2222)).unwrap();
         assert_eq!(s.records.len(), 2, "同机器不同端口算两条");
+    }
+
+    /// 「记住口令」和跳板机以前不在结构体里，serde 写盘时被静默丢掉，
+    /// 于是勾了记不住、存了跳板机一重启变直连。这条钉住写读一整轮。
+    #[test]
+    fn remember_and_jump_survive_roundtrip() {
+        let one = SessionRecord {
+            remember: true,
+            jump: Some(JumpRecord {
+                host: "bastion.example".into(),
+                port: 2222,
+                user: "ops".into(),
+                keyfile: None,
+            }),
+            ..rec("web-01", "deploy", 22)
+        };
+        let mut s = SessionStore::new();
+        s.upsert(one.clone()).unwrap();
+        let back = SessionStore::from_json(&serde_json::to_string(&s).unwrap()).unwrap();
+        assert_eq!(back.records[0], one, "写一遍再读回来必须一模一样");
+    }
+
+    /// 老清单里没有这两个字段，读的时候不能报错（升级不丢历史记录）。
+    #[test]
+    fn old_json_without_new_fields_still_parses() {
+        let old = r#"{"version":1,"records":[{"host":"10.0.0.9","port":22,"user":"root","auth":"key","keyfile":"~/.ssh/id_ed25519","name":null,"last_used":0}]}"#;
+        let s = SessionStore::from_json(old).unwrap();
+        assert_eq!(s.records.len(), 1);
+        assert!(!s.records[0].remember);
+        assert!(s.records[0].jump.is_none());
     }
 
     #[test]
