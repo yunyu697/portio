@@ -156,6 +156,7 @@ function renderBar() {
 function closeSession(s) {
   if (!s) return;
   if (s.id && !s.demo) call("ssh_disconnect", { id: s.id }).catch(() => {});
+  hideAlert();
   try { s.term?.dispose(); } catch (_) {}
   s.view?.remove();
   S.delete(s.id);
@@ -270,7 +271,16 @@ async function ls(path) {
   const s = cur;
   if (!s) return;
   if (s.demo) s.rows = demoRows(path);
-  else { try { s.rows = await call("sftp_list", { id: s.id, path }); } catch (_) { s.rows = []; } }
+  else {
+    try { s.rows = await call("sftp_list", { id: s.id, path }); }
+    // 以前这里静默吞掉错误：会话断了就剩一个空列表，用户以为目录本来就是空的。
+    // 现在把原因打出来，并保留上一次的列表，别让面板变成"看起来正常"的空壳。
+    catch (err) {
+      showAlert(String(err));
+      if (fmode === "remote") { crumb(s.cwd || path, false); fill(s.rows || []); }
+      return;
+    }
+  }
   s.cwd = path; s.sel.clear(); s.anchor = -1;
   if (fmode === "remote") { crumb(path, false); fill(s.rows); }
 }

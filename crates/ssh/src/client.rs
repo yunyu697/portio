@@ -141,7 +141,13 @@ fn fp_now(seen: &SeenFingerprint) -> String {
 
 fn ssh_config() -> Arc<client::Config> {
     Arc::new(client::Config {
-        inactivity_timeout: Some(Duration::from_secs(30)),
+        // 以前这里是 `inactivity_timeout: 30s`：russh 只要 30 秒没收到数据就直接判死整条连接。
+        // 传完一个目录、去看了眼别的东西再回来点上传，就报"session closed"——杀掉的是空闲会话，
+        // 不是真的断线。改成 OpenSSH 同款做法：闲着就每 20 秒发一次 keepalive 全局请求，
+        // 连续 4 次没有任何回包（≈80 秒）才认为对端真的没了。
+        inactivity_timeout: None,
+        keepalive_interval: Some(Duration::from_secs(20)),
+        keepalive_max: 4,
         ..<_>::default()
     })
 }

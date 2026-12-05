@@ -49,7 +49,13 @@ impl SshSession {
 }
 
 fn err(context: &str, e: SftpError) -> SshError {
-    SshError::Protocol(format!("{context}：{e}"))
+    let raw = e.to_string();
+    // 连接被对端/链路掐掉时，russh-sftp 只会回一句 "session closed"，
+    // 界面照抄出来用户看不懂，也不知道该干什么。这里补一句人话。
+    if raw.contains("session closed") || raw.contains("disconnected") {
+        return SshError::Protocol(format!("{context}：连接已断开（重新连接后重试）"));
+    }
+    SshError::Protocol(format!("{context}：{raw}"))
 }
 
 /// 远端目录项：名字、大小、修改时间，外加权限位。
