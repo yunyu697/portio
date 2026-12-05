@@ -229,6 +229,12 @@ def check_tags(rows: list[dict], root: Path, git_runner=None) -> tuple[list[str]
         return [], [f"{root.name} 不是 git 工作区，或者这台机器上 git 用不了（{first}）："
                     "记录里那个 tag 指的是哪次提交，这一组没核"], 0
 
+    # 同一条 tag 在记录里会重复出现（一版四平台四条），四条记录要的是同一份事实：
+    # 每个 tag 只跑一次 git，判红那句照样逐条写（它带「第 i 条」），NOTE 每 tag 只说一遍。
+    # 不缓存的话 181 条记录 × 4 条 git 命令，Win 上要跑满 150 秒——比这整份门禁的预算还长。
+    facts: dict[str, dict] = {}
+    noted: set[str] = set()
+
     for i, row in enumerate(rows, 1):
         tag = str(row.get("tag") or "").strip()
         where = f"第 {i} 条（{row.get('version')} / {row.get('platform')}）"
@@ -236,41 +242,62 @@ def check_tags(rows: list[dict], root: Path, git_runner=None) -> tuple[list[str]
             findings.append(f"{where} tag 那一栏是空的：这份包是从哪个提交编出来的，说不清")
             continue
 
-        rc, out, _err = runner(["cat-file", "-t", f"refs/tags/{tag}"], root)
-        if rc != 0 or not out.strip():
+        if tag not in facts:
+            facts[tag] = read_tag(tag, root, runner)
+        fact = facts[tag]
+
+        if fact["kind"] == "missing":
             findings.append(f"{where} 记着 tag `{tag}`，可仓库里没有这个 tag——"
                             "这份包是从哪个提交编出来的，现在没处可核")
             continue
-        kind = out.strip()
-        if kind != "tag":
-            notes.append(f"`{tag}` 是{kind}（不是附注标签），它没有「这一版做了什么」那段话；"
+        if fact["kind"] != "tag" and tag not in noted:
+            notes.append(f"`{tag}` 是{fact['kind']}（不是附注标签），它没有「这一版做了什么」那段话；"
                          "指向仍可核")
+            noted.add(tag)
 
-        rc, out, _err = runner(["rev-parse", "--verify", f"refs/tags/{tag}^{{commit}}"], root)
-        commit = out.strip()
-        if rc != 0 or not commit:
+        commit = fact["commit"]
+        if not commit:
             findings.append(f"{where} 的 tag `{tag}` 解析不出它指向哪个提交")
             continue
-
-        rc, out, _err = runner(["show", f"{commit}:Cargo.toml"], root)
-        if rc != 0:
+        if fact["tagged"] is None:
             findings.append(f"{where} 的 tag `{tag}` 指向 {commit[:7]}，可那次提交里没有根 "
                             "Cargo.toml——版本核不了，tag 可能打在了别的项目上")
             continue
-        m = re.search(r'^version\s*=\s*"(.*?)"', out, re.MULTILINE)
-        tagged = m.group(1).strip() if m else ""
-        if tagged != str(row["version"]).strip():
+        if fact["tagged"] != str(row["version"]).strip():
             findings.append(f"{where} 说这份包是 {row['version']}，可 tag `{tag}` 指的提交"
-                            f"（{commit[:7]}）里版本写着 `{tagged or '（没读到）'}`："
+                            f"（{commit[:7]}）里版本写着 `{fact['tagged'] or '（没读到）'}`："
                             "tag 打到了别的提交上，或者记录写错了版本")
             continue
 
-        rc, _out, _err = runner(["merge-base", "--is-ancestor", commit, "HEAD"], root)
-        if rc == 1:
+        if fact["on_head"] is False and tag not in noted:
             notes.append(f"`{tag}` 指向的 {commit[:7]} 不在 HEAD 的历史线上（可能是从别的分支发的版）")
+            noted.add(tag)
         verified += 1
 
     return findings, notes, verified
+
+
+def read_tag(tag: str, root: Path, runner) -> dict:
+    """去仓库里问一条 tag 的事实：是不是附注标签、指向哪个提交、那次提交里版本写着什么。"""
+    rc, out, _err = runner(["cat-file", "-t", f"refs/tags/{tag}"], root)
+    if rc != 0 or not out.strip():
+        return {"kind": "missing", "commit": "", "tagged": None, "on_head": None}
+    fact = {"kind": out.strip(), "commit": "", "tagged": None, "on_head": None}
+
+    rc, out, _err = runner(["rev-parse", "--verify", f"refs/tags/{tag}^{{commit}}"], root)
+    if rc != 0 or not out.strip():
+        return fact
+    fact["commit"] = out.strip()
+
+    rc, out, _err = runner(["show", f"{fact['commit']}:Cargo.toml"], root)
+    if rc != 0:
+        return fact
+    m = re.search(r'^version\s*=\s*"(.*?)"', out, re.MULTILINE)
+    fact["tagged"] = m.group(1).strip() if m else ""
+
+    rc, _out, _err = runner(["merge-base", "--is-ancestor", fact["commit"], "HEAD"], root)
+    fact["on_head"] = (rc != 1)
+    return fact
 
 
 def default_gh(args: list[str], cwd: Path) -> tuple[int, str, str]:
@@ -281,6 +308,39 @@ def default_gh(args: list[str], cwd: Path) -> tuple[int, str, str]:
     except (OSError, subprocess.SubprocessError) as e:
         return 127, "", str(e)
     return proc.returncode, proc.stdout, proc.stderr
+
+
+def batch_releases(root: Path, runner) -> dict[str, dict[str, int]] | None:
+    """一次问全：所有 Release 的资产名与大小。
+
+    `gh release view <tag>` 一条要四五秒，记录里二十来条 tag 就是一百秒——整份门禁的预算全被它吃掉
+    （2026-12-05 实测：A48 单项 103 秒，rc.py 的 180 秒上限被顶穿）。改成两问：
+    仓库 slug 一次、`releases?per_page=100` 一次，之后按 tag 查表。
+    拿不到就返回 None，让调用方退回逐条问——问不到不等于没有。
+    """
+    rc, out, _err = runner(["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"], root)
+    slug = out.strip() if rc == 0 else ""
+    if "/" not in slug:
+        return None
+    rc, out, _err = runner(["api", f"repos/{slug}/releases?per_page=100"], root)
+    if rc != 0:
+        return None
+    try:
+        data = json.loads(out)
+    except (json.JSONDecodeError, ValueError):
+        return None
+    if not isinstance(data, list):
+        return None
+    table: dict[str, dict[str, int]] = {}
+    for rel in data:
+        if not isinstance(rel, dict):
+            continue
+        tag = str(rel.get("tag_name") or "").strip()
+        if not tag:
+            continue
+        table[tag] = {str(a.get("name")): int(a.get("size", -1))
+                      for a in rel.get("assets") or [] if isinstance(a, dict)}
+    return table
 
 
 def check_release(rows: list[dict], root: Path, gh_runner=None) -> tuple[list[str], list[str], int]:
@@ -295,23 +355,25 @@ def check_release(rows: list[dict], root: Path, gh_runner=None) -> tuple[list[st
     notes: list[str] = []
     verified = 0
 
-    by_tag: dict[str, dict[str, int]] = {}
     tags = sorted({str(r.get("tag") or "").strip() for r in rows if str(r.get("tag") or "").strip()})
     gh_ok = True
-    for tag in tags:
-        rc, out, err = runner(["release", "view", tag, "--json", "assets"], root)
-        if rc != 0:
-            first = err.strip().splitlines()[0] if err.strip() else "gh 用不了"
-            notes.append(f"Release `{tag}` 取不到资产清单（{first}）：这一组没核")
-            gh_ok = False
-            continue
-        try:
-            data = json.loads(out)
-            by_tag[tag] = {str(a.get("name")): int(a.get("size", -1))
-                           for a in data.get("assets", [])}
-        except (json.JSONDecodeError, ValueError, TypeError):
-            notes.append(f"Release `{tag}` 的资产清单读不成 JSON：这一组没核")
-            gh_ok = False
+    by_tag = batch_releases(root, runner)
+    if by_tag is None:
+        by_tag = {}
+        for tag in tags:
+            rc, out, err = runner(["release", "view", tag, "--json", "assets"], root)
+            if rc != 0:
+                first = err.strip().splitlines()[0] if err.strip() else "gh 用不了"
+                notes.append(f"Release `{tag}` 取不到资产清单（{first}）：这一组没核")
+                gh_ok = False
+                continue
+            try:
+                data = json.loads(out)
+                by_tag[tag] = {str(a.get("name")): int(a.get("size", -1))
+                               for a in data.get("assets", [])}
+            except (json.JSONDecodeError, ValueError, TypeError):
+                notes.append(f"Release `{tag}` 的资产清单读不成 JSON：这一组没核")
+                gh_ok = False
 
     if not gh_ok and not by_tag:
         return findings, notes, 0

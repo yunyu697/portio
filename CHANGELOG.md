@@ -5,6 +5,36 @@
 
 ## [Unreleased]
 
+## [1.2.5-RC4] - 2026-12-05
+
+RC3 之后补 A31 时发现：出发布截图的 `scripts/shots.py` 早在 2026-12-05 的前端重写（`2d53fa2`）
+里就随旧界面一起删了，而 `docs/shots/manifest.json` 还停在 `1.2.4-RC4`，press-kit 一直拿旧界面当本版物料，
+A31 每轮只能报未验。这一版把出图脚本按新界面重写、十二张重出到本版；出图过程里又撞到一条 Win 上肉眼可见的
+横向滚动条，一并修掉。
+
+### Fixed
+
+- **已知主机面板常驻一条横向滚动条**：`.list li` 用 `margin: 0 -8px` 把 hover 底色吃到面板两边，
+  列表一旦 `overflow: auto`，这 16px 负外边距就成了横向溢出——Win 上常驻一条横向滚动条，空态也躲不掉
+  （实测 `scrollWidth 488 / clientWidth 480`）。给 `.hosts` 补 `overflow-x: hidden`（`ui/skins/ant.css`）。
+
+### Added
+
+- `scripts/shots.py`：发布截图生成器，六场景（门厅 / 新建连接 / 更多菜单 / 设置 / 已知主机 / 会话面板）×
+  深浅两套，走真安装版的 WebView2 调试口出图，顺手写 `docs/shots/manifest.json`（版本号 + 每张字节数）。
+  跑前把 `theme.txt` / `sessions.json` / `known_hosts` 按字节存下，跑完收进程再原样收回。
+  不截焦点框、不截 hover 底色：截前先 `blur()`、把鼠标移到空白处。
+
+### Changed
+
+- **A48 不再一条 tag 问一次 Release**：`gh release view <tag>` 一条四五秒，记录里二十来条 tag 就是一百多秒，
+  把 `rc.py` 给的 180 秒上限顶穿（实测单项 103 秒，整跑直接超时崩在 A48）。改成两问：仓库 slug 一次、
+  `releases?per_page=100` 一次，之后按 tag 查表；问不到就退回逐条问（问不到不等于没有）。
+  同一条 tag 的 git 事实也只问一次，判红那句照样逐条写（它带「第 i 条」），NOTE 每 tag 只说一遍。
+  实测 159 秒 → 35 秒。
+- **发布截图重出到 1.2.5-RC4**：`docs/shots/` 里十张首发图替换为 1180×690 @2x 的当前界面（12 张：六场景 × 深浅），
+  清单版本戳跟着走到本版，A31 从「这套图是 1.2.4-RC4 那一版的」变成逐张核字节。
+
 ## [1.2.5-RC3] - 2026-12-05
 
 RC2 之前所有「能连上」的证据都来自界面断言：点一下、看提示条变了、看 DOM 里有没有话。

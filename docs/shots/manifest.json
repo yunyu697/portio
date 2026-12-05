@@ -1,6 +1,6 @@
 {
-  "version": "1.2.4-RC4",
-  "generated": "2026-12-01T19:46:56+08:00",
+  "version": "1.2.5-RC4",
+  "generated": "2026-12-06T00:13:04+08:00",
   "window": [
     1180,
     690
@@ -8,94 +8,112 @@
   "scale": 2,
   "shots": [
     {
-      "file": "portio-dark-main.png",
-      "scene": "main",
-      "theme": "dark",
-      "label": "三栏：会话栏 + 终端 + 双栏文件 + 传输队列",
-      "width": 2360,
-      "height": 1380,
-      "bytes": 161890
-    },
-    {
-      "file": "portio-dark-split.png",
-      "scene": "split",
-      "theme": "dark",
-      "label": "终端 2×2 分屏",
-      "width": 2360,
-      "height": 1380,
-      "bytes": 175213
-    },
-    {
-      "file": "portio-dark-import.png",
-      "scene": "import",
-      "theme": "dark",
-      "label": "导入来源下拉展开",
-      "width": 2360,
-      "height": 1380,
-      "bytes": 148903
-    },
-    {
-      "file": "portio-dark-settings.png",
-      "scene": "settings",
-      "theme": "dark",
-      "label": "设置面板顶部：自定义十六项",
-      "width": 2360,
-      "height": 1380,
-      "bytes": 191255
-    },
-    {
-      "file": "portio-dark-hosts.png",
-      "scene": "hosts",
-      "theme": "dark",
-      "label": "设置面板滚到底：已知主机与运行日志",
-      "width": 2360,
-      "height": 1380,
-      "bytes": 244339
-    },
-    {
       "file": "portio-light-main.png",
       "scene": "main",
       "theme": "light",
-      "label": "三栏：会话栏 + 终端 + 双栏文件 + 传输队列",
+      "label": "门厅：地址栏 + 最近连接",
       "width": 2360,
       "height": 1380,
-      "bytes": 161025
+      "bytes": 76283
     },
     {
-      "file": "portio-light-split.png",
-      "scene": "split",
+      "file": "portio-light-form.png",
+      "scene": "form",
       "theme": "light",
-      "label": "终端 2×2 分屏",
+      "label": "新建连接：名称 / 地址 / 端口 / 用户 / 口令或私钥 / 跳板机",
       "width": 2360,
       "height": 1380,
-      "bytes": 174927
+      "bytes": 79446
     },
     {
-      "file": "portio-light-import.png",
-      "scene": "import",
+      "file": "portio-light-menu.png",
+      "scene": "menu",
       "theme": "light",
-      "label": "导入来源下拉展开",
+      "label": "更多菜单：会话、新建、设置、已知主机与三种导入来源",
       "width": 2360,
       "height": 1380,
-      "bytes": 146759
-    },
-    {
-      "file": "portio-light-settings.png",
-      "scene": "settings",
-      "theme": "light",
-      "label": "设置面板顶部：自定义十六项",
-      "width": 2360,
-      "height": 1380,
-      "bytes": 206092
+      "bytes": 106638
     },
     {
       "file": "portio-light-hosts.png",
       "scene": "hosts",
       "theme": "light",
-      "label": "设置面板滚到底：已知主机与运行日志",
+      "label": "已知主机：known_hosts 路径与空态",
       "width": 2360,
       "height": 1380,
-      "bytes": 261882
+      "bytes": 75883
+    },
+    {
+      "file": "portio-light-settings.png",
+      "scene": "settings",
+      "theme": "light",
+      "label": "设置：主题、界面字号、密度、强调色、终端",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 77960
+    },
+    {
+      "file": "portio-light-palette.png",
+      "scene": "palette",
+      "theme": "light",
+      "label": "会话面板：已打开 / 已保存",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 95694
+    },
+    {
+      "file": "portio-dark-main.png",
+      "scene": "main",
+      "theme": "dark",
+      "label": "门厅：地址栏 + 最近连接",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 76324
+    },
+    {
+      "file": "portio-dark-form.png",
+      "scene": "form",
+      "theme": "dark",
+      "label": "新建连接：名称 / 地址 / 端口 / 用户 / 口令或私钥 / 跳板机",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 75341
+    },
+    {
+      "file": "portio-dark-menu.png",
+      "scene": "menu",
+      "theme": "dark",
+      "label": "更多菜单：会话、新建、设置、已知主机与三种导入来源",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 102078
+    },
+    {
+      "file": "portio-dark-hosts.png",
+      "scene": "hosts",
+      "theme": "dark",
+      "label": "已知主机：known_hosts 路径与空态",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 72753
+    },
+    {
+      "file": "portio-dark-settings.png",
+      "scene": "settings",
+      "theme": "dark",
+      "label": "设置：主题、界面字号、密度、强调色、终端",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 72762
+    },
+    {
+      "file": "portio-dark-palette.png",
+      "scene": "palette",
+      "theme": "dark",
+      "label": "会话面板：已打开 / 已保存",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 84655
     }
   ]
 }
