@@ -110,7 +110,7 @@ function ensureTerm(s) {
 }
 
 function newSession(id, t, demoMode) {
-  const s = { id, t, demo: !!demoMode, home: "", cwd: "", rows: [], picked: -1, xfer: null };
+  const s = { id, t, demo: !!demoMode, home: "", cwd: "", rows: [], sel: new Set(), anchor: -1, xfer: null };
   S.set(id, s);
   ensureTerm(s);
   setActive(s);
@@ -233,7 +233,6 @@ const ICO_FILE = `<svg viewBox="0 0 16 16"><path d="M4.2 2h4.8L12 4.9V14H4.2z"/>
 
 let fmode = "remote";   // 远端 / 本机，只影响抽屉内容，不影响会话
 let localCwd = "";
-let localPick = null;
 
 async function openFiles() {
   if (!cur) return;
@@ -271,7 +270,7 @@ async function ls(path) {
   if (!s) return;
   if (s.demo) s.rows = demoRows(path);
   else { try { s.rows = await call("sftp_list", { id: s.id, path }); } catch (_) { s.rows = []; } }
-  s.cwd = path; s.picked = -1;
+  s.cwd = path; s.sel.clear(); s.anchor = -1;
   if (fmode === "remote") { crumb(path, false); fill(s.rows); }
 }
 
@@ -286,43 +285,83 @@ async function lsLocal(path) {
       dir = r[0]; items = r[1];
     } catch (err) { showAlert(String(err)); }
   }
-  localCwd = dir; localPick = null;
+  localCwd = dir; localSel.clear(); localAnchor = -1;
   if (fmode === "local") { crumb(dir, true); fill(items); }
 }
 
-/* 一张列表，两处来源：远端走 sftp_list，本机走 local_list，行样式完全一致 */
+/* 一张列表，两处来源：远端走 sftp_list，本机走 local_list，行样式与选择规则完全一致 */
+let localRows = [];
+const localSel = new Set();
+let localAnchor = -1;
+
+function selSet() { return fmode === "remote" ? (cur?.sel || new Set()) : localSel; }
+function rowsNow() { return fmode === "remote" ? (cur?.rows || []) : localRows; }
+function anchorNow() { return fmode === "remote" ? (cur?.anchor ?? -1) : localAnchor; }
+function setAnchor(i) { if (fmode === "remote") { if (cur) cur.anchor = i; } else localAnchor = i; }
+
+/* 单击选一个；Ctrl 增删；Shift 从锚点连选。目录也能选：整棵上传/下载 */
+function clickRow(idx, e) {
+  const rows = rowsNow();
+  const set = selSet();
+  if (!rows[idx]) return;
+  if (e.shiftKey && anchorNow() >= 0) {
+    if (!e.ctrlKey) set.clear();
+    const a = anchorNow(), [lo, hi] = a < idx ? [a, idx] : [idx, a];
+    for (let i = lo; i <= hi; i++) if (rows[i]) set.add(i);
+  } else if (e.ctrlKey || e.metaKey) {
+    if (set.has(idx)) set.delete(idx); else set.add(idx);
+    setAnchor(idx);
+  } else {
+    set.clear(); set.add(idx); setAnchor(idx);
+  }
+  paintSel();
+}
+
+function picked() {
+  const rows = rowsNow();
+  return [...selSet()].sort((a, b) => a - b).map((i) => rows[i]).filter(Boolean);
+}
+
+function paintSel() {
+  const remote = fmode === "remote";
+  const set = selSet();
+  for (const li of $("files").children) {
+    const i = Number(li.dataset.idx);
+    li.classList.toggle("sel", Number.isInteger(i) && set.has(i));
+  }
+  const n = set.size;
+  $("d-down").disabled = !(remote && n > 0);
+  $("d-save").disabled = !(remote && n === 1);
+  $("d-up").disabled = !(!remote && n > 0);
+  $("d-down").textContent = remote && n > 1 ? `下载 ${n} 项` : "下载";
+  $("d-up").textContent = !remote && n > 1 ? `上传 ${n} 项` : "上传";
+}
+
 function fill(rows) {
   const ul = $("files");
   ul.textContent = "";
   const remote = fmode === "remote";
+  if (remote) cur.rows = rows; else localRows = rows;
 
   const up = document.createElement("li");
   up.innerHTML = `<span class="f-ico">${ICO_UP}</span><span class="f-name">..</span><span class="f-size"></span>`;
   up.addEventListener("click", () => (remote ? ls(parent(cur?.cwd || "/")) : lsLocal(parentDir(localCwd))));
   ul.append(up);
 
-  for (const f of rows) {
+  rows.forEach((f, idx) => {
     const li = document.createElement("li");
+    li.dataset.idx = idx;
     li.innerHTML = `<span class="f-ico ${f.is_dir ? "dir" : ""}">${f.is_dir ? ICO_DIR : ICO_FILE}</span>
       <span class="f-name">${esc(f.name)}</span><span class="f-size">${f.is_dir ? "" : size(f.size)}</span>`;
-    li.addEventListener("click", () => {
-      [...ul.children].forEach((n) => n.classList.toggle("sel", n === li));
-      if (remote) cur.picked = f.is_dir ? -1 : rows.indexOf(f);
-      else localPick = f.is_dir ? null : f;
-      $("d-down").disabled = !(remote && !f.is_dir);
-      $("d-save").disabled = !(remote && !f.is_dir);
-      $("d-up").disabled = !(!remote && !f.is_dir);
-    });
+    li.addEventListener("click", (e) => clickRow(idx, e));
     li.addEventListener("dblclick", () => {
       if (f.is_dir) { remote ? ls(f.path) : lsLocal(f.path); return; }
       remote ? download(f) : upload(f);
     });
     armDragOut(li, f);
     ul.append(li);
-  }
-  $("d-down").disabled = true;
-  $("d-save").disabled = true;
-  $("d-up").disabled = true;
+  });
+  paintSel();
 }
 
 function setMode(m) {
@@ -358,20 +397,21 @@ function size(n) {
   return `${v < 10 && i ? v.toFixed(1) : Math.round(v)}${u[i]}`;
 }
 
-async function download(f) {
+async function download(f, quiet) {
   const s = cur;
-  if (!s || !f) return;
-  if (s.demo) { note(`（演示）${f.name} → ~\\Downloads\\Portio\\${s.t.host}`); return; }
+  if (!s || !f) return false;
+  if (s.demo) { note(`（演示）${f.name} → ~\\Downloads\\Portio\\${s.t.host}`); return true; }
   try {
     if (!s.localDir) s.localDir = await localRoot(s.t);
-    if (!s.localDir) { await downloadAs(f); return; }
+    if (!s.localDir) { await downloadAs(f); return true; }
     const local = joinLocal(s.localDir, f.name);
     setProg(s, 0);
-    await call("sftp_download", { id: s.id, remote: f.path, local });
+    await call(f.is_dir ? "sftp_download_dir" : "sftp_download", { id: s.id, remote: f.path, local });
     setProg(s, 100);
     setTimeout(() => setProg(s, null), 600);
-    note(`${f.name} → ${pretty(local)}`, s.localDir);
-  } catch (err) { showAlert(String(err)); setProg(s, null); }
+    if (!quiet) note(`${f.name} → ${pretty(local)}`, s.localDir);
+    return true;
+  } catch (err) { showAlert(String(err)); setProg(s, null); return false; }
 }
 
 async function downloadAs(f) {
@@ -384,19 +424,46 @@ async function downloadAs(f) {
 }
 
 /* 上传：本机栏选中的文件，直接送到当前远端目录，不经过另一个窗口 */
-async function upload(f) {
+async function upload(f, quiet) {
   const s = cur;
-  if (!s || !f) return;
+  if (!s || !f) return false;
   const remote = joinRemote(s.cwd || s.home || "/", f.name);
-  if (s.demo) { note(`（演示）${f.name} → ${remote}`); return; }
+  if (s.demo) { note(`（演示）${f.name} → ${remote}`); return true; }
   try {
     setProg(s, 0);
-    await call("sftp_upload", { id: s.id, local: f.path, remote });
+    await call(f.is_dir ? "sftp_upload_dir" : "sftp_upload", { id: s.id, local: f.path, remote });
     setProg(s, 100);
     setTimeout(() => setProg(s, null), 600);
-    note(`${f.name} → ${remote}`);
-    lsLocal(localCwd);
-  } catch (err) { showAlert(String(err)); setProg(s, null); }
+    if (!quiet) { note(`${f.name} → ${remote}`); lsLocal(localCwd); }
+    return true;
+  } catch (err) { showAlert(String(err)); setProg(s, null); return false; }
+}
+
+/* 批量：串行跑，脚注报「第几项/共几项」，失败不中断，最后汇总 */
+async function downloadMany(items) {
+  const s = cur;
+  if (!s || !items.length) return;
+  if (!s.demo && !s.localDir) s.localDir = await localRoot(s.t);
+  let ok = 0, i = 0;
+  for (const f of items) {
+    i++;
+    if (items.length > 1) note(`下载 ${i}/${items.length} · ${f.name}`);
+    try { await download(f, true); ok++; } catch (_) {}
+  }
+  if (items.length > 1) note(`已下载 ${ok}/${items.length} → ${pretty(s.localDir || "")}`, s.localDir);
+}
+
+async function uploadMany(items) {
+  const s = cur;
+  if (!s || !items.length) return;
+  const dir = s.cwd || s.home || "/";
+  let ok = 0, i = 0;
+  for (const f of items) {
+    i++;
+    if (items.length > 1) note(`上传 ${i}/${items.length} · ${f.name}`);
+    try { await upload(f, true); ok++; } catch (_) {}
+  }
+  if (items.length > 1) note(`已上传 ${ok}/${items.length} 项 → ${dir}`);
 }
 
 /* 会话默认落点：<主目录>\Downloads\Portio\<主机>，第一次进入时建好 */
@@ -661,9 +728,9 @@ $("ask").addEventListener("click", (e) => { if (e.target === $("ask")) unask(); 
 $("btn-files").addEventListener("click", () => ($("drawer").hidden ? openFiles() : closeFiles()));
 $("btn-disc").addEventListener("click", () => closeSession(cur));
 $("d-close").addEventListener("click", closeFiles);
-$("d-down").addEventListener("click", () => { if (cur && cur.picked >= 0) download(cur.rows[cur.picked]); });
-$("d-save").addEventListener("click", () => { if (cur && cur.picked >= 0) downloadAs(cur.rows[cur.picked]); });
-$("d-up").addEventListener("click", () => { if (localPick) upload(localPick); });
+$("d-down").addEventListener("click", () => downloadMany(picked()));
+$("d-save").addEventListener("click", () => { const it = picked(); if (it.length === 1) downloadAs(it[0]); });
+$("d-up").addEventListener("click", () => uploadMany(picked()));
 for (const b of $("mode").children) b.addEventListener("click", () => setMode(b.dataset.m));
 $("crumb-row").addEventListener("click", (e) => {
   if (e.target.closest("a, input, .seg, .icon-btn")) return;
@@ -690,6 +757,16 @@ window.addEventListener("keydown", (e) => {
   if (mod && !e.shiftKey && k === "v" && cur && !$("drawer").hidden) {
     const t = e.target;
     if (!(t && /^(INPUT|TEXTAREA)$/.test(t.tagName))) { e.preventDefault(); pastePath(); }
+  }
+  if (mod && !e.shiftKey && k === "a" && cur && !$("drawer").hidden) {
+    const t = e.target;
+    if (!(t && /^(INPUT|TEXTAREA)$/.test(t.tagName))) {
+      e.preventDefault();
+      const set = selSet();
+      set.clear();
+      rowsNow().forEach((f, i) => { if (!f.is_dir) set.add(i); });
+      paintSel();
+    }
   }
   if (e.key === "Escape") {
     if (!$("ask").hidden) unask();
@@ -771,6 +848,10 @@ if (demo) {
   if (demo === "path") setTimeout(async () => {
     await openFiles(); await ls("/srv/app");
     editPath();
+  }, 220);
+  if (demo === "multi") setTimeout(async () => {
+    await openFiles(); await ls("/srv/app");
+    cur.sel.add(3); cur.sel.add(4); cur.sel.add(5); paintSel();
   }, 220);
   if (demo === "ask") setTimeout(() => ask({ ...a, keyfile: "" }), 160);
 }
