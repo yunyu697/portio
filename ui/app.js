@@ -2332,9 +2332,9 @@ function applyFilesCols(w) {
   const railRaw = parseFloat(getComputedStyle(splitEl).getPropertyValue("--files-rail-w"));
   const rail = Number.isFinite(railRaw) && railRaw > 0 ? Math.round(railRaw) : 0;
   const col = shown ? `${width}px` : `${rail}px`;
-  splitEl.style.gridTemplateColumns = splitEl.classList.contains("flip")
-    ? `${col} minmax(0,1fr)`
-    : `minmax(0,1fr) ${col}`;
+  splitEl.style.gridTemplateColumns = splitEl.classList.contains("files-float")
+    ? "minmax(0,1fr)"
+    : (splitEl.classList.contains("flip") ? `${col} minmax(0,1fr)` : `minmax(0,1fr) ${col}`);
   return width;
 }
 let filesFolded = localStorage.getItem(FFOLD_KEY) === "1";
@@ -2374,18 +2374,10 @@ function syncFilesFoldUI() {
     ["grid-template-columns"].forEach((k) => splitEl.style.removeProperty(k));
     if (pane) ["position", "transform", "opacity", "pointer-events", "width", "box-shadow"].forEach((k) => pane.style.removeProperty(k));
   };
-  if (pane && isSplit) {
-    // 面板 v6：右栏也是同一块变宽 —— 列宽 0 ↔ 面板宽，不再让面板绝对定位浮起来
-    applyFilesCols(filesColWidth());
-    pane.style.position = "relative";
-    pane.style.transform = "none";
-    pane.style.opacity = "1";
-    pane.style.pointerEvents = "auto";
-    pane.style.width = "auto";
-    pane.style.boxShadow = "none";
-  } else {
-    clearGeom();
-  }
+  // 浮层模型：文件面板不再占一列，盖在终端上的抽屉；列宽恒为满宽，终端不再被压窄。
+  splitEl.classList.toggle("files-float", isSplit);
+  clearGeom();
+  if (isSplit) applyFilesCols(filesColWidth());
   // 过渡结束后的宽度才是最终宽度，终端列数要等它落定再 fit 一次
   clearTimeout(filesFitTimer);
   filesFitTimer = setTimeout(() => fitQuietly(), 260);

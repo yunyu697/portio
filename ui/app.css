@@ -436,3 +436,17 @@ body>*{min-width:0}
   background:var(--surface);
 }
 .split.files-folded .pane.files:hover::after{color:var(--text);background:var(--raised)}
+/* ---- 形态改造 01：状态栏不再占位，文件面板改为盖在终端上的抽屉 ---- */
+.statusbar{display:none}
+body{grid-template-rows:var(--appbar) minmax(0,1fr)}
+.split.files-float .pane.files{
+  position:fixed;top:var(--appbar);right:0;bottom:0;width:min(420px,42vw);
+  grid-column:auto;grid-row:auto;z-index:40;display:flex;
+  border-left:1px solid var(--line);box-shadow:-24px 0 56px rgba(0,0,0,.5);
+  transform:translateX(103%);transition:transform .18s cubic-bezier(.32,.72,0,1);
+  background:var(--surface);
+}
+.split.files-float[data-files-pinned="true"] .pane.files,
+.split.files-float[data-files-open="true"] .pane.files{transform:none}
+.split.files-float #gutter-split{display:none}
+.split.files-float .pane.term{grid-column:1}
