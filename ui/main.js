@@ -202,6 +202,7 @@ async function connect(t, password, keyfile, keep) {
       cols: 120, rows: 32, onHandshake: new core.Channel(),
     });
     unask();
+    hideAlert();
     const s = newSession(id, t, false);
     s.cwd = "";
     try { s.home = await call("sftp_home", { id }); } catch (_) { s.home = ""; }
@@ -373,7 +374,9 @@ function setMode(m) {
   $("d-up").hidden = remote;
   $("foot-note").hidden = true;
   if (!cur) return;
-  if (remote) ls(cur.cwd || cur.home || "."); else lsLocal(localCwd || null);
+  if (remote) ls(cur.cwd || cur.home || ".");
+  // 本机栏优先落在"这台机器的下载落点"：刚下过东西，切过来就该看见那些文件
+  else lsLocal(cur.localDir || localCwd || null);
 }
 
 function parentDir(p) {
@@ -404,12 +407,15 @@ async function download(f, quiet) {
   try {
     if (!s.localDir) s.localDir = await localRoot(s.t);
     if (!s.localDir) { await downloadAs(f); return true; }
-    const local = joinLocal(s.localDir, f.name);
+    // 目录：后端自己会接一层同名叶子（download_dir 把 basename(remote) 拼到 local 后面），
+    // 所以这里只给父目录，给了"父/名字"就会变成 mkp/mkp。
+    const local = f.is_dir ? s.localDir : joinLocal(s.localDir, f.name);
+    const land = joinLocal(s.localDir, f.name);
     setProg(s, 0);
     await call(f.is_dir ? "sftp_download_dir" : "sftp_download", { id: s.id, remote: f.path, local });
     setProg(s, 100);
     setTimeout(() => setProg(s, null), 600);
-    if (!quiet) note(`${f.name} → ${pretty(local)}`, s.localDir);
+    if (!quiet) note(`${f.name} → ${pretty(land)}`, s.localDir);
     return true;
   } catch (err) { showAlert(String(err)); setProg(s, null); return false; }
 }
@@ -427,11 +433,14 @@ async function downloadAs(f) {
 async function upload(f, quiet) {
   const s = cur;
   if (!s || !f) return false;
-  const remote = joinRemote(s.cwd || s.home || "/", f.name);
+  const base = s.cwd || s.home || "/";
+  const remote = joinRemote(base, f.name);
   if (s.demo) { note(`（演示）${f.name} → ${remote}`); return true; }
   try {
     setProg(s, 0);
-    await call(f.is_dir ? "sftp_upload_dir" : "sftp_upload", { id: s.id, local: f.path, remote });
+    // 同下载：upload_dir 自己会在 remote 后面接一层同名叶子，给父目录即可
+    await call(f.is_dir ? "sftp_upload_dir" : "sftp_upload",
+      { id: s.id, local: f.path, remote: f.is_dir ? base : remote });
     setProg(s, 100);
     setTimeout(() => setProg(s, null), 600);
     if (!quiet) { note(`${f.name} → ${remote}`); lsLocal(localCwd); }
