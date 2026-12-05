@@ -309,10 +309,10 @@ def a1_cargo_test() -> tuple[str, str]:
 def a2_node_syntax(node: str | None) -> tuple[str, str]:
     if not node:
         return SKIP, "找不到 node（设 PORTIO_NODE）"
-    proc = run([node, "--check", "ui/app.js"], timeout=120)
+    proc = run([node, "--check", "ui/main.js"], timeout=120)
     if proc.returncode != 0:
         return FAIL, tail(proc.stderr)
-    return PASS, "ui/app.js 语法通过"
+    return PASS, "ui/main.js 语法通过"
 
 
 def a_script(script: str, label: str, skip_exit: int | None = None) -> tuple[str, str]:
@@ -1295,15 +1295,20 @@ def a35_script_tests() -> tuple[str, str]:
 # 再进真 webview 读 DOM——标题栏里的版本串、app.js 顶上那个函数、终端对象在不在。
 WEBVIEW_WAIT = 20.0        # 等它从 about:blank 导航到界面，最多多少秒
 WEBVIEW_READY_WAIT = 10.0  # 导航到了之后，等它把 DOM 解析完（readyState=complete）最多多少秒
-WEBVIEW_MIN_DOM = 20000    # 真界面渲染出来 DOM 有九万多字节；只剩一副骨架到不了两万
+# 2026-12-05 界面重写后，门厅空态实测 3,940 字节（旧三栏骨架是九万多）。
+# 这个下限只用来拦「只剩一副空壳」：真门厅多出提示符、标签栏、最近连接那一列。
+WEBVIEW_MIN_DOM = 3000
 WEBVIEW_EXPR = (
     "JSON.stringify({"
     "title:document.title,"
     "ver:(document.querySelector('.ver')||{}).textContent,"
+    "cssVar:(getComputedStyle(document.documentElement).getPropertyValue('--primary')||'').trim(),"
     "bodyLen:(document.body?document.body.innerHTML.length:0),"
     "ready:document.readyState,"
+    "gate:!!document.getElementById('gate'),"
+    "go:!!document.getElementById('go'),"
+    "recent:document.querySelectorAll('#recent li').length,"
     "tabs:document.querySelectorAll('.tab').length,"
-    "hasScan:typeof window.findScan,"
     "xterm:document.querySelectorAll('.xterm').length"
     "})"
 )
@@ -1418,11 +1423,11 @@ def webview_verdict(sig: dict | None, version: str, waited: float,
         return FAIL, f"窗口标题成了 {title!r}——前端一进去就炸了"
     ver = str(sig.get("ver") or "").strip()
     if not ver:
-        # 空版本串有两种可能：导航到了旧骨架 / app.js 中途炸了。把读回来的现场信号
+        # 空版本串有两种可能：导航到了旧骨架 / 前端脚本中途炸了。把读回来的现场信号
         # 一并带上，下次翻红不用重跑一轮才分得清是哪一种。
         site = (f"现场：ready={ready or '空'}、标题={title!r}、DOM {sig.get('bodyLen')} 字节、"
-                f"xterm {sig.get('xterm')} 个、findScan={sig.get('hasScan')!r}")
-        return FAIL, ("界面里压根没找到标题栏那个版本串（span.ver 空着）——DOM 不是这一份；"
+                f"门厅={sig.get('gate')!r}、输入框={sig.get('go')!r}")
+        return FAIL, ("界面里压根没找到门厅页脚那个版本串（span.ver 空着）——DOM 不是这一份；"
                       + site)
     if version and ver != version:
         # 不是这一版构建出来的 exe：界面在真 webview 里对不对，这轮压根没核到。
@@ -1430,16 +1435,18 @@ def webview_verdict(sig: dict | None, version: str, waited: float,
         # 红的意思是这个功能坏了，而这里只是「我手上这份不是本版」。
         return SKIP, (f"这份 exe 里的界面是 {ver}，仓库是 {version}——不是本版构建，"
                       "界面在真 webview 里对不对这轮没核到（先 npm run build 再来）")
-    if sig.get("hasScan") != "function":
-        return FAIL, (f"app.js 没跑完（window.findScan 是 {sig.get('hasScan')!r}）"
-                      "——语法错或中途抛了东西")
-    if int(sig.get("xterm") or 0) < 1:
-        return FAIL, "界面里一个终端对象都没有（xterm 没初始化）"
+    # 重写后的界面在门厅态本来就没有终端（要点进一台机器才有），所以「终端对象在不在」
+    # 这一条不再成立；换成三件真能说明问题的：样式表加载了、门厅在、提示符在。
+    if not str(sig.get("cssVar") or "").strip():
+        return FAIL, ("样式表没加载（--primary 读到空）——CSS 路径错或 skins/ant.css 没打进包")
+    if not sig.get("gate") or not sig.get("go"):
+        return FAIL, (f"门厅没画出来（#gate={sig.get('gate')!r}、#go={sig.get('go')!r}）"
+                      "——前端脚本中途抛了东西")
     if int(sig.get("bodyLen") or 0) < WEBVIEW_MIN_DOM:
         return FAIL, (f"界面 DOM 只有 {sig.get('bodyLen')} 字节（少于 {WEBVIEW_MIN_DOM}）"
                       "——像只剩一副骨架")
     return PASS, (f"界面已加载：标题 {title!r}、版本 {ver}、DOM {sig.get('bodyLen')} 字节、"
-                  f"{sig.get('tabs')} 个标签、xterm {sig.get('xterm')} 个")
+                  f"门厅在、最近连接 {sig.get('recent')} 条、标签 {sig.get('tabs')} 个")
 
 
 def probe_webview(exe: Path, version: str, wait: float = WEBVIEW_WAIT, port: int | None = None,
@@ -3139,7 +3146,7 @@ def main(argv: list[str]) -> int:
         ("A25", "#perm-test = PERM-SELFTEST-OK（文件面板权限列：关掉后整条轨道收走、名字列吃掉权限列那一格、右对齐两列与行高一点不动，认不出的值回「显示」且不回写）", False),
         ("A26", "#panes-test = PANES-SELFTEST-OK（终端开局格数：只管打开应用时第一个标签、改设置不动眼前、第二标签仍一格、认不出的值回单屏且不回写）", False),
         ("A27", "#layout-test = LAYOUT-SELFTEST-OK（面板宽度两层：拖拽落记忆层、用默认按三档落宽度且分栏回 50/50 抽屉回一行、记忆层一个字不改，认不出的值各回各的默认且不回写）", False),
-        ("A28", "check_site.py（说明页每一项设置与每个档位都跟设置面板对上）", True),
+        ("A28", "check_site.py（说明页不写这一版没有的能力：版本串三处以上对得上、目录与章节双向对齐、越界承诺与点名的文档路径）", True),
         ("A29", "#transfer-test = TRANSFER-SELFTEST-OK（空态随第一行消失、计数跟实际行数、43% 与完成/排队文案、行不出抽屉；6px 包边胶囊的边/圆角/列宽/4px 填充也核）", False),
         ("A30", "#net-fail-test = NET-FAIL-SELFTEST-OK（后端出错也要有话说：列目录失败留话、传输失败落红条而不是永远排队、错因翻成人话）", False),
         ("A31", "发布截图是本版本那一套（docs/shots/manifest.json 的版本串与当前一致、十张图逐张对得上字节数）", True),
@@ -3151,9 +3158,9 @@ def main(argv: list[str]) -> int:
         ("A52", "macOS 图标按 Apple 网格重出（check_mac_icon.py：icns 七档齐 16–1024、每档主体按 824/1024 居中、超椭圆四角透出、四边留透明安全边、长度字段自洽）", True),
         ("A48", "交出去的那份就是核的那份（docs/artifacts.json 里这一版那几条：记录自洽、盘上那份字节与 sha256 对得上、包体内版本串是这一版、记录里那个 tag 也真指在写着这一版的提交上、Release 上挂着的大小一字不差）", True),
         ("A35", "回归脚本自己那批单测（scripts/test_*.py 全跑，口径跟 CI 的 discover 一致；一条都没跑到也算红）", True),
-        ("A36", "窗口起来了，界面也真画出来了（走 WebView2 调试口进真 webview：加载完没、版本串是不是这一版、app.js 跑完没、终端对象在不在、DOM 有没有肉）", True),
-        ("A37", "那几条自检在真窗口里也跑得动（真后端 + 真偏好里跑 split/clip/fold/ctx/find/find-pane/editor/term/files/transfer/hostkey/drag/pane-split 十三条；跑前存下偏好、跑完一字不差写回去）", True),
-        ("A38", "会改设置的那批自检也在真窗口里跑（换一份一次性 profile 跑 panes/layout/density/accent/term-theme/boot/perm/font/theme 九条；跑完核我自己的偏好库一个字节没动、底色文件写回原样）", True),
+        ("A36", "窗口起来了，门厅也真画出来了（走 WebView2 调试口进真 webview：加载完没、版本串是不是这一版、样式表加载了没、门厅与提示符在不在、DOM 有没有肉）", True),
+        ("A37", "旧界面的十三条自检在真窗口里也跑得动（未验：2026-12-05 界面重写，自检随旧前端整体移除，新界面还没有等价自检）", False),
+        ("A38", "旧界面那批会改设置的自检在一次性 profile 里跑（未验：同上，设置面板随重写下线，九条自检没有对应实现）", False),
         ("A39", "会写盘的那两条自检也在真窗口 + 真后端里跑（#sessions-test / #hosts-test；跑前把 theme.txt / sessions.json / known_hosts 按字节存下，跑完收进程再按原字节收回、逐字节核对；还要证明会话清单确实落了盘）", False),
         ("A40", "#narrow-test 在真窗口里按 1024 / 900 两档视口跑（调试口改布局视口，两档得一根长连胜跑完；判据拿界面自报的 innerWidth 对我要求的那档，对不上就是拿宽窗冒充窄窗；一次性 profile 里跑，核我自己的偏好库没被动）", False),
         ("A41", "最后两条自检也在真窗口 + 真后端里跑（#net-fail-test / #connect-entry-test；先证明这轮真在我的真偏好与真后端上（Tauri 桥、真偏好、底色对得上、sessions_read 真回话），跑前存下 theme.txt / sessions.json / known_hosts、跑完按原字节收回并独立复量）", False),

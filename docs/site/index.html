@@ -205,17 +205,15 @@ html{scroll-behavior:smooth}
       <rect x="11.2" y="16.1" width="4.2" height="1.5" rx=".75" fill="var(--mark-accent)"/>
     </svg>
     <span class="name">Portio</span>
-    <span class="ver">1.2.4-RC8</span>
+    <span class="ver">1.2.4-RC9</span>
   </div>
   <nav id="toc">
     <a href="#install">安装</a>
     <a href="#first">第一次连上</a>
     <a href="#hostkey">主机指纹</a>
-    <a href="#sessions">会话与分组</a>
-    <a href="#import">从别的工具搬过来</a>
     <a href="#files">文件与传输</a>
-    <a href="#terminal">终端与快捷键</a>
-    <a href="#look">自定义</a>
+    <a href="#terminal">终端与键位</a>
+    <a href="#reconnect">断线与重连</a>
     <a href="#trouble">出问题先看这里</a>
     <a href="#where">文件都放在哪</a>
     <a href="#ver">版本与进度</a>
@@ -232,53 +230,35 @@ html{scroll-behavior:smooth}
 <!-- ===== 首屏 ===== -->
 <header class="hero">
   <h1>一个窗口，两件事</h1>
-  <p class="lead">SSH 终端和 SFTP 文件管理本来就该在一起：命令敲在中间，文件摆在右边，
+  <p class="lead">连机器、搬文件本来是一件事：提示符里敲命令，要拿文件时把抽屉拉出来。
   不用在 <code>ssh</code> 和另一个客户端之间来回切。</p>
-  <p class="sub">Windows 版，当前 <span class="verchip">1.2.4-RC8</span>。装完双击图标就能用。</p>
+  <p class="sub">Windows 版，当前 <span class="verchip">1.2.4-RC9</span>。装完双击图标就能用。</p>
 
   <div class="mock" aria-hidden="true">
     <div class="bar">
       <span class="d"></span><span class="d"></span><span class="d"></span>
-      <span class="t active">deploy@web-01</span><span class="t">本地 · 未连接</span>
+      <span class="t active">deploy@web-01</span>
       <span class="r"><i></i><i></i></span>
     </div>
     <div class="body">
-      <div class="col">
-        <div class="head">会话</div>
-        <div class="sess">
-          <div class="row on">deploy@web-01</div>
-          <div class="row">ops@db-02</div>
-          <div class="row">root@edge-03</div>
-        </div>
-      </div>
-      <div class="col">
-        <div class="head">终端</div>
-        <div class="term">
-          <div class="dim">deploy@web-01:~$ ls</div>
-          <div>app&nbsp;&nbsp;logs&nbsp;&nbsp;release.tgz</div>
-          <div class="dim">deploy@web-01:~$ tar -tzf release.tgz</div>
-          <div>app/VERSION<span class="dim"> </span>logs/.keep</div>
-          <div class="dim">deploy@web-01:~$ <span class="cur"></span></div>
-        </div>
-      </div>
-      <div class="col files">
-        <div class="head">远端 <span class="path">/home/deploy</span></div>
-        <div class="row dir">drwxr-xr-x&nbsp;&nbsp;app</div>
-        <div class="row dir">drwxr-xr-x&nbsp;&nbsp;logs</div>
-        <div class="row on">-rw-r--r--&nbsp;&nbsp;release.tgz</div>
+      <div class="term" style="padding:14px">
+        <div class="dim">端口 22 · 已连接</div>
+        <div class="dim">deploy@web-01:~$ ls</div>
+        <div>app&nbsp;&nbsp;logs&nbsp;&nbsp;release.tgz</div>
+        <div class="dim">deploy@web-01:~$ <span class="cur"></span></div>
       </div>
     </div>
   </div>
-  <p class="mock-cap">左边是会话，中间是命令，右边是文件。这一页里凡是写到的位置和键位，都和软件里一致。</p>
+  <p class="mock-cap">常驻只有顶上一行标签，32px；终端占满其余全部，文件是拉出来的抽屉。</p>
 </header>
 
 <!-- ===== 安装 ===== -->
 <section id="install">
   <h2><span class="n">01</span>安装</h2>
-  <p>拿到的文件形如 <code>Portio_1.2.4-RC8_x64-setup.exe</code>，双击、下一步、装完。</p>
+  <p>拿到的文件形如 <code>Portio_1.2.4-RC9_x64-setup.exe</code>，双击、下一步、装完。</p>
   <ol class="steps">
     <li>双击安装包。装的是<strong>当前用户</strong>，不弹管理员授权，位置在 <code>%LOCALAPPDATA%\Portio</code>。</li>
-    <li>桌面和开始菜单都会出现 Portio 快捷方式，图标是一个窗口：左边终端、右边文件。</li>
+    <li>桌面和开始菜单都会出现 Portio 快捷方式。</li>
     <li>第一次打开如果没反应：先确认机器上有 <strong>WebView2 Runtime</strong>（Win11 自带；Win10 缺的话安装包会引导你装）。</li>
   </ol>
   <div class="note">
@@ -296,25 +276,22 @@ html{scroll-behavior:smooth}
 <!-- ===== 第一次连上 ===== -->
 <section id="first">
   <h2><span class="n">02</span>第一次连上</h2>
-  <p>三条入口，挑顺手的：</p>
-  <ol class="steps">
-    <li><strong>新建连接</strong>：会话栏顶上那颗主按钮，填主机 / 端口 / 用户名，密码或私钥二选一。默认端口 22。</li>
-    <li><strong>快速连接</strong>：会话栏那行 <code>user@host:port</code>，写完敲回车（或点右侧 ↵），连接面板会带着地址打开，只剩密码要填。这台机器以前连过的话，端口和认证方式按上次记录带出来。</li>
-    <li><strong>双击会话</strong>：列表里双击。密钥认证的会直接连；密码的会停在密码框等你输入。</li>
-  </ol>
+  <p>打开就是门厅：一行提示符，下面列着最近连过的机器。按 <code>ssh 用户名@主机 -p 端口</code> 写，回车。</p>
+  <ul>
+    <li><code>ssh</code> 前缀、<code>-p</code> 都可以省；端口不写按 <strong>22</strong>，也可以写成 <code>用户名@主机:2222</code>。</li>
+    <li>用户名不写，就按这台机器上次记的那个；从没连过则必须写全。</li>
+    <li>这台机器以前用私钥连过，回车就直连；否则弹「补全连接信息」——口令、私钥路径二选一。</li>
+  </ul>
   <div class="note warn">
-    <b>密码不保存。</b>会话清单里只存「怎么连」：主机、端口、用户、认证方式、私钥路径。
-    这是我把密码当一次性东西用的默认做法——清单被谁看了一眼，也看不出你的口令。
+    <b>口令不落盘。</b>口令只留在内存里，用来断线重连；关掉程序就没了。「记住这台机器」记的是主机、端口、
+    用户名、私钥路径和名字（写在 <code>sessions.json</code> 里），不记口令。
   </div>
-  <h3>想让它记住口令</h3>
-  <p>连接面板里勾上「记住密码」，这一条凭据会用本机主密钥加密后写到 <code>credentials.json</code>
-  （密钥在 <code>vault.key</code>，算法 AES-256-GCM，明文不落盘）。下次连这台机器不用再输。
-  要作废已存的口令：关掉程序，删掉 <code>credentials.json</code> 即可。</p>
   <h3>连上之后</h3>
   <ul>
-    <li>标签条每台机器一个标签，<kbd>Ctrl</kbd>+<kbd>T</kbd> 再开一个，<kbd>Ctrl</kbd>+<kbd>W</kbd> 关掉当前标签。</li>
-    <li>终端右上角两个读数（列 × 行）跟窗口走，拖窗口大小时 PTY 也会跟着改。</li>
-    <li>右边文件栏同时列<strong>远端</strong>和<strong>本地</strong>两块，双击目录进出，双击文件就传输。</li>
+    <li>每台机器一个标签，标签右侧显示当前传输进度；传输中可以点标签上的 <strong>×</strong> 取消。</li>
+    <li>终端占满窗口，拖窗口大小时列 × 行会跟着变（PTY 一起改）。</li>
+    <li>要拿文件，点标签栏的「文件」或按 <kbd>Ctrl</kbd>+<kbd>K</kbd> 拉出抽屉；<kbd>Esc</kbd> 收起。</li>
+    <li>点最近连接里的某一台，走的是同一套流程，不用重敲地址。</li>
   </ul>
 </section>
 
@@ -323,205 +300,85 @@ html{scroll-behavior:smooth}
   <h2><span class="n">03</span>主机指纹</h2>
   <p>第一次连一台陌生机器，Portio 会把它的主机指纹记进 <code>known_hosts</code>；
   之后再连同一台，指纹必须对得上。</p>
-  <p><strong>指纹变了，我就直接停手</strong>，把新旧指纹都打出来，让你自己判断是不是重装过系统。
+  <p><strong>指纹变了，我就直接停手</strong>，报错里明说「主机指纹变了」，让你自己判断是不是重装过系统。
   不会为了「让连接跑通」而放过去——这一条我从来没打算做成开关。</p>
   <table>
     <thead><tr><th>你想做的事</th><th>在哪做</th></tr></thead>
     <tbody>
-      <tr><td>看记了哪些主机、各自指纹是什么</td><td>设置 → 已知主机</td></tr>
-      <tr><td>某台机器重装过，要重新信任</td><td>设置 → 已知主机 → 删掉那一条，下次连接会重新问一次</td></tr>
-      <tr><td>换机器时把信任关系带走</td><td>复制 <code>%APPDATA%\io.portio.desktop\known_hosts</code></td></tr>
+      <tr><td>看记了哪些主机、各自指纹是什么</td><td>打开 <code>%APPDATA%\io.portio.desktop\known_hosts</code>（纯文本）</td></tr>
+      <tr><td>某台机器重装过，要重新信任</td><td>删掉文件里那一条，下次连接会重新问一次</td></tr>
+      <tr><td>换机器时把信任关系带走</td><td>复制整个 <code>known_hosts</code></td></tr>
     </tbody>
   </table>
-  <div class="note">删一条已知主机<strong>不是</strong>「以后自动信任」——它只是把状态退回从未连过，下次仍然要你确认。</div>
-</section>
-
-<!-- ===== 会话与分组 ===== -->
-<section id="sessions">
-  <h2><span class="n">04</span>会话与分组</h2>
-  <p>会话写在本机清单里（<code>sessions.json</code>），一次填好，下次双击就连。</p>
-  <ul>
-    <li><strong>搜索</strong>：会话栏那行搜索框，按主机名、用户名或备注过滤，右边显示命中计数。</li>
-    <li><strong>分组</strong>：会话行右键 →「分到分组…」，填个组名（<code>生产</code> / <code>测试</code> 之类），列表就按组收拢。</li>
-    <li><strong>折叠</strong>：组标题点一下收起，只留标题和条数；组标题右键能「解散这个分组」。</li>
-    <li><strong>没分组的</strong>落在「未分组」；一条分组都没有时，列表仍按「最近使用 / 更早」排。</li>
-    <li><strong>重命名 / 删除 / 复制地址</strong>：都在会话行右键里。</li>
-  </ul>
-  <div class="note">会话栏、标签条、终端、文件栏、传输队列、状态栏、标题栏，每一块右键都有自己的菜单，跟那块的功能对得上；桌面上那套浏览器菜单不会冒出来。</div>
-</section>
-
-<!-- ===== 导入 ===== -->
-<section id="import">
-  <h2><span class="n">05</span>从别的工具搬过来</h2>
-  <p>会话栏「导入会话」下拉里三项，读的是这些位置：</p>
-  <table>
-    <thead><tr><th class="w">来源</th><th>读哪里</th><th>怎么处理</th></tr></thead>
-    <tbody>
-      <tr>
-        <td class="w">SSH 配置</td>
-        <td><code>%USERPROFILE%\.ssh\config</code></td>
-        <td>通配符块与 <code>Match</code> 块跳过并计数；<code>IdentityFile</code> 记为密钥认证</td>
-      </tr>
-      <tr>
-        <td class="w">Xshell</td>
-        <td><code>%APPDATA%\NetSarang\Xshell\Sessions</code></td>
-        <td>递归收子目录，一个 <code>.xsh</code> 一台主机；RDP / Serial 跳过</td>
-      </tr>
-      <tr>
-        <td class="w">WinSCP</td>
-        <td><code>%APPDATA%\WinSCP.ini</code> → <code>%LOCALAPPDATA%\WinSCP.ini</code> → <code>文档\WinSCP.ini</code></td>
-        <td>取第一份存在的；FTP / WebDAV / S3 跳过，只收 SSH 系列站点</td>
-      </tr>
-    </tbody>
-  </table>
-  <p>导入是<strong>合并</strong>：同一个「用户@主机:端口」只留一条，重复的不会覆盖你改过的备注名。
-  三个来源的密码字段一概不读——Xshell 与 WinSCP 的密码是各自加密的，读了也用不上。</p>
-  <div class="note warn">导入完成后会告诉你收了多少条、跳过多少条。跳过的那几条通常是通配符块、非 SSH 的站点，或字段缺主机名。</div>
+  <div class="note">这一版的界面里<strong>没有</strong>已知主机管理面板，只能编辑那个文件——删一条不是「以后自动信任」，
+  只是把状态退回从未连过，下次仍然要你确认。</div>
 </section>
 
 <!-- ===== 文件与传输 ===== -->
 <section id="files">
-  <h2><span class="n">06</span>文件与传输</h2>
-  <p>右边是两块列表：远端在上、本地在下，各自有路径栏、上级 <kbd>↑</kbd>、刷新。</p>
+  <h2><span class="n">04</span>文件与传输</h2>
+  <p>抽屉从右侧拉出，顶部一段是「远端 / 本机」切换，两边用的是同一套列表：一行 32px，双击目录进出。</p>
   <ul>
-    <li><strong>双击目录</strong>进入；<strong>双击文件</strong>就传输（远端文件下载，本地文件上传到当前远端目录）。</li>
-    <li><strong>拖拽</strong>：把系统里的文件拖到本地栏，等于上传到当前远端目录。</li>
-    <li><strong>权限列</strong>：远端行最右边是 <code>ls -l</code> 形态的权限串（<code>drwxr-xr-x</code>），看不出来源时为 <code>—</code>。嫌窄可以关掉（设置 → 文件面板 · 权限列），关掉那 68 像素还给文件名。</li>
-    <li><strong>右键</strong>：远端行能下载 / 删除 / 重命名 / 新建目录；本地行能上传 / 重命名 / 在系统里打开。</li>
+    <li><strong>路径</strong>：面包屑点上级就能退；<kbd>Ctrl</kbd>+<kbd>L</kbd> 把面包屑变成输入框，写完回车直达（<kbd>Esc</kbd> 退回）；
+    <kbd>Ctrl</kbd>+<kbd>V</kbd> 直接把剪贴板里的路径灌进去。</li>
+    <li><strong>下载</strong>：远端选中后点底部「下载」，落点默认就是这个会话上次用的本机目录；
+    「另存…」可以换位置。</li>
+    <li><strong>上传</strong>：切到「本机」，选好文件点「上传」，直接进当前远端目录，不再弹目录选择框。</li>
+    <li><strong>多选</strong>：<kbd>Ctrl</kbd> 点选、<kbd>Shift</kbd> 连选、<kbd>Ctrl</kbd>+<kbd>A</kbd> 全选；
+    底部按钮会写清「下载 3 项」，批量传输排队走，一项失败不影响其余项。</li>
+    <li><strong>拖进来</strong>：从资源管理器把文件或整个文件夹拖进窗口，整窗变虚线，卡片上写着落到哪个目录，松手即传。</li>
+    <li><strong>拖出去</strong>：远端文件可以直接拖到桌面或资源管理器窗口，落下就是本机的一份。</li>
+    <li><strong>取消</strong>：传输中点标签上的 <strong>×</strong>，或抽屉脚注旁的取消入口；单个大文件也会在下一个 32 KB 分块停下，不用等它跑完。</li>
   </ul>
-  <h3>传输队列</h3>
-  <p>屏幕底部那条是队列，每条一个进度。研发电脑屏幕小的时候我把它做成能收起来的：
-  点标题条收起后只占<strong>一行</strong>，有新的传输会自动回到上次的高度。右键里也有「收起 / 展开传输队列」。</p>
   <h3>断了会接着传</h3>
   <ul>
     <li><strong>下载</strong>：先写成 <code>文件名.portio-part</code>，传完才改回原名。半途断了再点一次，只要半截文件还在、且比远端小，就从断点接着传。</li>
     <li><strong>上传</strong>：远端先写 <code>文件名.portio-part</code>，整份传完再改名——所以远端永远看不到「传了一半叫正式名」的文件。</li>
     <li><strong>不能续的情况</strong>：远端文件比本地半截还小（说明对面改了），会丢掉半截文件重来，而不是拼出一个坏文件。</li>
   </ul>
-  <div class="note warn">远端残留的 <code>.portio-part</code> 目前<strong>没有界面清理</strong>：要删就去远端文件栏右键删除。这条已经记在待办里。</div>
+  <div class="note warn">远端残留的 <code>.portio-part</code> 目前<strong>没有界面清理</strong>：要删就在远端列表里选中删除。</div>
 </section>
 
 <!-- ===== 终端与快捷键 ===== -->
 <section id="terminal">
-  <h2><span class="n">07</span>终端与快捷键</h2>
-  <p>终端是 xterm.js 渲染、russh 走协议，VT 序列、颜色、滚动缓冲都在。下面这些键位和软件里的「快捷键一览」是同一份内容。</p>
-
-  <h3>窗口与标签</h3>
+  <h2><span class="n">05</span>终端与键位</h2>
+  <p>终端是 xterm.js 渲染、russh 走协议，VT 序列、颜色、滚动缓冲都在。这一版窗口里只有这些键位：</p>
   <table>
     <tbody>
-      <tr><td class="w"><kbd>Ctrl</kbd>+<kbd>T</kbd></td><td>新建连接</td></tr>
-      <tr><td class="w"><kbd>Ctrl</kbd>+<kbd>W</kbd></td><td>关掉当前标签（只剩一个时不动，避免空窗口）</td></tr>
-      <tr><td class="w"><kbd>Ctrl</kbd>+<kbd>/</kbd></td><td>打开快捷键一览（<kbd>Esc</kbd> 关闭）</td></tr>
-      <tr><td class="w"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>H</kbd></td><td>窗口全屏</td></tr>
-      <tr><td class="w"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>B</kbd></td><td>收起 / 展开左侧会话栏（也可以双击分隔把手）</td></tr>
-      <tr><td class="w"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F</kbd></td><td>收起 / 展开右侧文件面板（折叠钮在终端标题条上，收起来后点右缘细条也能回来）</td></tr>
-      <tr><td class="w"><kbd>F5</kbd></td><td>重绘终端与尺寸（不是重连）</td></tr>
+      <tr><td class="w"><kbd>Enter</kbd></td><td>门厅里回车即连接</td></tr>
+      <tr><td class="w"><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>拉出 / 收起文件抽屉</td></tr>
+      <tr><td class="w"><kbd>Ctrl</kbd>+<kbd>L</kbd></td><td>抽屉里把路径变成输入框（回车直达）</td></tr>
+      <tr><td class="w"><kbd>Ctrl</kbd>+<kbd>V</kbd></td><td>抽屉里把剪贴板路径灌进输入框</td></tr>
+      <tr><td class="w"><kbd>Ctrl</kbd>+<kbd>A</kbd></td><td>抽屉里全选当前列表的文件</td></tr>
+      <tr><td class="w"><kbd>Esc</kbd></td><td>按层关闭：先关凭据弹窗，再关抽屉，再关错误条</td></tr>
+      <tr><td class="w"><kbd>Ctrl</kbd>+<kbd>C</kbd></td><td>终端里照发中断，不去抢复制</td></tr>
     </tbody>
   </table>
-
-  <h3>分屏与查找</h3>
-  <table>
-    <tbody>
-      <tr><td class="w"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd></td><td>左右分一格（同一主机再开一条通道）</td></tr>
-      <tr><td class="w"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd></td><td>上下分一格</td></tr>
-      <tr><td class="w"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>W</kbd></td><td>关掉当前格（回到上一档格数）</td></tr>
-      <tr><td class="w"><kbd>Ctrl</kbd>+<kbd>F</kbd></td><td>终端里查找（扫整条缓冲含滚动区，计数在右边；没命中数字转红，<kbd>Esc</kbd> 关闭）</td></tr>
-    </tbody>
-  </table>
-  <p>格数只走 1 → 2 → 4；分到 3 格时第一格占满左列，不留空格子。当前格有一圈细描边，标题条上的列 × 行读数跟的是当前格。</p>
-
-  <h3>复制粘贴</h3>
-  <table>
-    <tbody>
-      <tr><td class="w"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> / <kbd>Ctrl</kbd>+<kbd>Insert</kbd></td><td>复制选中</td></tr>
-      <tr><td class="w"><kbd>Ctrl</kbd>+<kbd>C</kbd></td><td>有选中时复制；<strong>没选中就照发 ^C</strong>（中断当前命令，不打断你的手）</td></tr>
-      <tr><td class="w"><kbd>Ctrl</kbd>+<kbd>V</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> / <kbd>Shift</kbd>+<kbd>Insert</kbd></td><td>粘贴</td></tr>
-    </tbody>
-  </table>
-  <p>拖选只是高亮，不会自动进剪贴板——这是我从一开始就定下的习惯，想复制得自己按一下。
-  粘贴多行时会先提示一句「多行」，但不拦你。</p>
+  <div class="note warn">
+    这一版<strong>还没有</strong>终端内的查找、分屏与专用的复制/粘贴键位：拖选只是高亮，不会自动进剪贴板。
+    要这些功能请先用 RC8 那版，它们会在后续版本里按新界面重做。
+  </div>
 </section>
 
-<!-- ===== 设置与外观 ===== -->
-<section id="look">
-  <h2><span class="n">08</span>自定义</h2>
-  <p>标题栏右上角三颗图标：主题、快捷键一览、设置。设置里二十一项，分两批：<strong>改完立刻生效的</strong>，
-  和<strong>只管下一次打开时的</strong>。后者不会为了你改一个设置就把眼前的窗口重排一遍——它说的是下次。</p>
-
-  <h3>改完立刻生效</h3>
-  <table>
-    <thead><tr><th class="w">设置项</th><th>可选</th></tr></thead>
-    <tbody>
-      <tr><td class="w">外观</td><td>HIG / Fluent 2 / Material 3 / Ant Design。HIG 是 Apple 那套圆角与灰阶，Fluent 2 是 Windows 11 的 4px 圆角与控件形态，
-      Material 3 是 Android 的 16px 圆角与加宽会话栏（80px 轨道、24px 图标），Ant Design 是 6px 圆角与 40px 行高的企业后台刻度；
-      四套都跟深色 / 浅色正交，换外观不会顺手改主题。</td></tr>
-      <tr><td class="w">主题</td><td>深色 / 浅色 / 跟随系统（点标题栏那颗钮也能轮换）</td></tr>
-      <tr><td class="w">强调色</td><td>青（默认）/ 蓝 / 紫 / 琥珀 / 玫瑰 / 青柠。主色只管界面——按钮、选中、把手、终端光标；
-      终端里红绿黄蓝那套语义色不跟着变，<code>grep</code> 出来的绿还是绿。</td></tr>
-      <tr><td class="w">界面字号</td><td>标准 / 大一号。只抬界面文字（会话名、按钮、路径），终端里的字不动。</td></tr>
-      <tr><td class="w">界面密度</td><td>紧凑 / 标准 / 宽松，行高 24 / 28 / 32 像素，相邻两档差 4。只改高度，左右位置一寸不挪。</td></tr>
-      <tr><td class="w">终端配色</td><td>跟界面 / Dracula / Solarized / Nord / 自定义。选了预设之后，界面切深浅都不再带动终端——
-      终端那套色自己站住；光标始终跟主色走。自定义可导入 / 导出 Xshell <code>.xcs</code>。</td></tr>
-      <tr><td class="w">终端字号</td><td>9–24，拖动即时生效；换字号会按新格子重算列数，读数跟着变。</td></tr>
-      <tr><td class="w">等宽字体</td><td>自动 / JetBrains / Cascadia / Consolas。机器上没装这一家就按次序回落，
-      绝不回落到比例字体——那会让每一列都错位。</td></tr>
-      <tr><td class="w">非ASCII字体</td><td>留空沿用系统中文，或指定一款中文字体。英文仍走上面那条等宽链，
-      缺字时才回退到这里，中文不会把 ASCII 列宽撑歪。</td></tr>
-      <tr><td class="w">传输 · 并发</td><td>1 条 / 2 条 / 4 条。每条任务单开 SFTP 通道；SCP 回退仍是串行，
-      不受这一档影响。</td></tr>
-      <tr><td class="w">传输 · 限速</td><td>不限 / 1MB/s / 5MB/s / 10MB/s。按会话共享一个令牌桶，
-      4 条并发不会把 10MB/s 变成 40MB/s。</td></tr>
-      <tr><td class="w">文件面板 · 权限列</td><td>显示 / 隐藏。藏起来那 68 像素还给文件名，行高和右对齐的两列一动不动。</td></tr>
-      <tr><td class="w">终端滚动缓冲</td><td>2000 行 / 8000 行 / 20000 行（新开的终端按这个来）</td></tr>
-    </tbody>
-  </table>
-
-  <h3>只管下一次打开</h3>
-  <table>
-    <thead><tr><th class="w">设置项</th><th>可选</th></tr></thead>
-    <tbody>
-      <tr><td class="w">会话栏 · 启动时</td><td>记住上次 / 总是展开 / 总是收起</td></tr>
-      <tr><td class="w">文件面板 · 启动时</td><td>记住上次 / 总是展开 / 总是收起</td></tr>
-      <tr><td class="w">面板宽度 · 打开时</td><td>记住上次 / 用默认。用默认 = 会话栏回到下面那档宽度、终端与文件各占一半、
-      传输队列回到一行高；分栏和抽屉不另给档。</td></tr>
-      <tr><td class="w">默认会话栏宽度</td><td>窄 200 / 标准 264 / 宽 328（像素）</td></tr>
-      <tr><td class="w">终端 · 开局格数</td><td>单屏 / 2×2 四格。只管打开时第一个标签摆几格，新开的标签仍是一格；
-      四格平摊，窄窗里每格会很窄。</td></tr>
-    </tbody>
-  </table>
-
-  <div class="note">
-    「记住上次」与「用默认」是两层，不是二选一：拖出来的宽度永远记着，选「用默认」只是开机时不拿它当准。
-    哪天换回「记住上次」，上次拖到 360 它就还是 360——不会被默认值顶掉。
-  </div>
-
-  <h3>面板与维护</h3>
-  <table>
-    <thead><tr><th class="w">设置项</th><th>可选</th></tr></thead>
-    <tbody>
-      <tr><td class="w">已知主机</td><td>列出已信任的主机与指纹，可逐条删除；删一条只是让它下次重新走首次信任，不是关掉校验</td></tr>
-      <tr><td class="w">运行日志</td><td>日志路径、当前体积、「打开位置」「复制诊断」</td></tr>
-      <tr><td class="w">更新通道</td><td>当前版本、公开最新、上次检查时间与失败原因；版本通道可选稳定版 / 预览版（稳定版只收正式 Release，预览版含 RC），检查周期可选每次启动 / 每天 / 每周 / 每月 / 关闭。
-      「检查更新」查 GitHub Release，「打开主页」进 GitHub 项目页。发现新版可「更新」「仅下载」「跳过此版本」「永不提示」；
-      更新包按 gh-proxy.com / ghproxy.net / ghfast.top / 直连依次尝试，并用 Release 的 SHA256 与大小校验；下载显示进度与镜像，
-      「仅下载」完成后可「安装」或「打开下载目录」。</td></tr>
-    </tbody>
-  </table>
-
-  <p>这些都记在本机，下次打开还是你调的样子。界面元素的高度、间距、颜色都走同一套令牌，
-  深色浅色两套主题对得上——同一个钮在两个主题里不该长得不一样。这一页的每一项、
-  每一个档位都有一条脚本对着代码核（<code>scripts/check_site.py</code>），跟不上就会红。</p>
+<!-- ===== 断线与重连 ===== -->
+<section id="reconnect">
+  <h2><span class="n">06</span>断线与重连</h2>
+  <p>连接空闲时不会再被 30 秒判死：现在是靠 keepalive 探活，只有真断了才会报。</p>
+  <ul>
+    <li>断线时窗口顶上出现一条错误条，写明原因，右侧就是 <strong>重连</strong> 按钮。</li>
+    <li>重连复用内存里的凭据，不用重敲口令；内存里没有（比如只用了 ssh-agent 之外的密钥），会退回收敛的凭据弹窗，不会静默失败。</li>
+    <li>重连成功后，抽屉原来开着就还开着，本机落点也还是原来那个目录。</li>
+  </ul>
+  <p>如果界面显示还连着、敲命令却没反应，那是这一版之前的老问题（读循环到 EOF 没发事件），RC9 已经补上，界面会如实掉线。</p>
 </section>
 
 <!-- ===== 故障排查 ===== -->
 <section id="trouble">
-  <h2><span class="n">09</span>出问题先看这里</h2>
+  <h2><span class="n">07</span>出问题先看这里</h2>
   <h3>日志在哪</h3>
   <p>程序崩了、界面报错了，都会写进同一个文件：
   <code>%LOCALAPPDATA%\io.portio.desktop\logs\portio.log</code>。
   一条一行，带 UTC 时间、级别、来源；单条过长会折行标记；文件满 1 MiB 轮转成 <code>portio.log.1</code>，只留一份。</p>
-  <p>设置 → 运行日志 里能看到路径和实时体积，两个按钮：<strong>打开位置</strong>（在资源管理器里定位到文件）、
-  <strong>复制诊断</strong>（版本号 + 系统 + 窗口尺寸 + 最近一段日志，可直接粘给我看）。</p>
 
   <h3>常见报错怎么读</h3>
   <p>报错会先说「发生了什么」，再说「下一步做什么」：</p>
@@ -533,8 +390,9 @@ html{scroll-behavior:smooth}
       <tr><td class="w">连接超时</td><td>网络不可达或服务端限流</td><td>检查网络与白名单 / 安全组</td></tr>
       <tr><td class="w">权限不足</td><td>账号对目标路径没权限</td><td>换个目录，或换有权限的账号</td></tr>
       <tr><td class="w">远端磁盘已满</td><td>目标分区写不进去了</td><td>清理远端目录，或换目标路径</td></tr>
-      <tr><td class="w">路径不存在</td><td>目录被删或改名</td><td>点刷新确认当前目录</td></tr>
-      <tr><td class="w">主机指纹变化</td><td>对面换了主机密钥</td><td>先弄清是不是重装过；不是的话别连</td></tr>
+      <tr><td class="w">路径不存在</td><td>目录被删或改名</td><td>重新进一次目录确认</td></tr>
+      <tr><td class="w">主机指纹变了</td><td>对面换了主机密钥</td><td>先弄清是不是重装过；不是的话别连</td></tr>
+      <tr><td class="w">已取消这次传输</td><td>你自己按了取消</td><td>不用管，脚注说一句而已，不弹红条</td></tr>
     </tbody>
   </table>
   <div class="note">
@@ -544,49 +402,44 @@ html{scroll-behavior:smooth}
 
   <h3>界面不对劲</h3>
   <ul>
-    <li>窗口拉窄到 1024×620 时各面板仍然不越界、不裁切、不叠字。</li>
-    <li>哪个面板右键没菜单、或冒出了浏览器那套菜单，都算缺陷，请记下来告诉我。</li>
-    <li>文件面板折叠后，右缘平时什么都不画，鼠标移上去才淡出一枚内联 SVG 箭头——这是刻意的，不是漏画。</li>
+    <li>窗口拉窄到 1024×620 时各块仍然不越界、不裁切、不叠字。</li>
+    <li>文件抽屉是浮层，遮住的那部分终端不算缺陷；<kbd>Esc</kbd> 或再按一次 <kbd>Ctrl</kbd>+<kbd>K</kbd> 收起。</li>
+    <li>门厅页脚右侧那串版本号，应该和你装的安装包名字一致；不一致说明跑的不是这一版。</li>
   </ul>
 </section>
 
 <!-- ===== 文件位置 ===== -->
 <section id="where">
-  <h2><span class="n">10</span>文件都放在哪</h2>
+  <h2><span class="n">08</span>文件都放在哪</h2>
   <table>
     <thead><tr><th class="w">路径</th><th>里面是什么</th></tr></thead>
     <tbody>
-      <tr><td class="w"><code>%APPDATA%\io.portio.desktop\sessions.json</code></td><td>会话清单（怎么连，不含密码）</td></tr>
-      <tr><td class="w"><code>%APPDATA%\io.portio.desktop\credentials.json</code></td><td>勾了「记住密码」的那些口令，加密存放</td></tr>
-      <tr><td class="w"><code>%APPDATA%\io.portio.desktop\vault.key</code></td><td>加密用的本机主密钥；和凭据一起拷走才能解密</td></tr>
+      <tr><td class="w"><code>%APPDATA%\io.portio.desktop\sessions.json</code></td><td>最近连接清单（主机、端口、用户、私钥路径、名字，不含口令）</td></tr>
       <tr><td class="w"><code>%APPDATA%\io.portio.desktop\known_hosts</code></td><td>已信任的主机指纹</td></tr>
-      <tr><td class="w"><code>%APPDATA%\io.portio.desktop\theme.txt</code></td><td>上次选的主题</td></tr>
+      <tr><td class="w"><code>%APPDATA%\io.portio.desktop\theme.txt</code></td><td>窗口底色（跟随系统深浅时记的就是这个结果）</td></tr>
       <tr><td class="w"><code>%LOCALAPPDATA%\io.portio.desktop\logs\portio.log</code></td><td>运行日志（轮转文件为 <code>portio.log.1</code>）</td></tr>
       <tr><td class="w"><code>%LOCALAPPDATA%\Portio</code></td><td>程序本体</td></tr>
     </tbody>
   </table>
-  <p>换电脑：拷 <code>%APPDATA%\io.portio.desktop</code> 整个目录过去，会话与已知主机就跟着走了。
-  带走 <code>vault.key</code> 等于带走保存的口令，自己判断要不要一起拷。</p>
+  <p>换电脑：拷 <code>%APPDATA%\io.portio.desktop</code> 整个目录过去，最近连接与已知主机就跟着走了。</p>
 </section>
 
 <!-- ===== 版本 ===== -->
 <section id="ver">
-  <h2><span class="n">11</span>版本与进度</h2>
-  <p>版本号形如 <code>v1.2.4-RC8</code>：<strong>每完成一个交付单元进一位，满 10 进 patch 再回到 1</strong>。
-  进 RC 后功能冻结、只修 Bug，进位规则不变。标题栏上显示的就是当前版本。</p>
+  <h2><span class="n">09</span>版本与进度</h2>
+  <p>版本号形如 <code>v1.2.4-RC9</code>：<strong>每完成一个交付单元进一位，满 10 进 patch 再回到 1</strong>。
+  进 RC 后只修 Bug 与补齐缺口，进位规则不变。门厅页脚显示的就是当前版本。</p>
   <table>
     <thead><tr><th class="w">版本</th><th>范围</th></tr></thead>
     <tbody>
-      <tr><td class="w">v0.1 能连能敲</td><td>外壳、SSH、终端、会话树</td></tr>
-      <tr><td class="w">v0.2 会话管理与迁移</td><td>会话 CRUD、分组、导入 Xshell / WinSCP / ssh config、快速连接、设置项</td></tr>
-      <tr><td class="w">v0.3 文件双栏</td><td>SFTP 双栏、传输队列、断点续传</td></tr>
-      <tr><td class="w">v0.4 打磨发布</td><td>主题全量、签名、自动更新、文档站</td></tr>
+      <tr><td class="w">1.2.4-RC8 及更早</td><td>四套皮肤（HIG / Fluent 2 / M3 / Ant）、会话分组与导入、终端查找与分屏、设置面板</td></tr>
+      <tr><td class="w">1.2.4-RC9</td><td>界面推倒重写成单一 Ant 语汇：门厅 → 终端 → 文件抽屉；文件域补多选、批量、拖入拖出、路径直达；连接层补 keepalive、断线重连、传输取消</td></tr>
+      <tr><td class="w">下一版</td><td>把 RC8 里还没搬回来的终端能力（查找、分屏、复制粘贴键位、已知主机面板）按新界面重做</td></tr>
     </tbody>
   </table>
-  <p>逐版做了什么写在仓库根的 <code>CHANGELOG.md</code>；设计约束写在 <code>docs/design-spec.md</code>；
-  这一轮还没做的事记在 <code>docs/backlog.md</code>。</p>
+  <p>逐版做了什么写在仓库根的 <code>CHANGELOG.md</code>；这一版撤掉了什么，写在 <code>docs/release-notes.md</code> 的 RC9 段——升级前请先看一眼。</p>
   <footer>
-    Portio 1.2.4-RC8 · 这一页随仓库走（<code>docs/site/index.html</code>） · 没有任何外部资源请求，断网也能打开
+    Portio 1.2.4-RC9 · 这一页随仓库走（<code>docs/site/index.html</code>） · 没有任何外部资源请求，断网也能打开
   </footer>
 </section>
 

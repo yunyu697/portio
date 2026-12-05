@@ -23,7 +23,9 @@ async function loadRecent() {
   if (core) {
     try { const raw = await call("sessions_read"); recs = raw ? (JSON.parse(raw).records || []) : []; } catch (_) {}
   }
-  if (!recs.length) {
+  // 只有 ?demo=1 的截图态才铺示例机器；真通道为空就如实说没连过，
+  // 否则首启会摆出三台不存在的主机，点下去只能报错。
+  if (!recs.length && demo) {
     recs = [
       { host: "10.0.8.12", port: 2222, user: "root", name: "生产 · 广州 A", last_used: Date.now() - 9 * 60000 },
       { host: "web-01.example.com", port: 2222, user: "deploy", name: "Web 01", last_used: Date.now() - 2 * 3600000 },

@@ -45,7 +45,10 @@ impl SshSession {
         .await
         .map_err(|_| SshError::Protocol(NO_SFTP_SERVER.into()))?
         .map_err(|e| SshError::Protocol(format!("打开 SFTP 失败：{e}")))?;
-        Ok(Sftp { inner: session, cancel: None })
+        Ok(Sftp {
+            inner: session,
+            cancel: None,
+        })
     }
 }
 
