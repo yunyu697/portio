@@ -1893,6 +1893,17 @@
       "bytes": 8272330,
       "sha256": "ec4ac9679a72fe109c6fd527924c8f6f07ed1334be8b68c98484d6035617b90a",
       "delivered": "2026-12-05"
+    },
+    {
+      "version": "1.2.5-RC1",
+      "platform": "linux-appimage",
+      "source": "ci",
+      "tag": "v1.2.5-RC1",
+      "asset": "Portio_1.2.5-RC1_amd64.AppImage",
+      "file": "../Portio_1.2.5-RC1_amd64.AppImage",
+      "bytes": 86079992,
+      "sha256": "e72f0ea0d534fa78067a5186826c012ac7af30bd52f6b28befe1f502cedd4abd",
+      "delivered": "2026-12-05"
     }
   ]
 }
