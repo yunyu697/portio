@@ -1,235 +1,226 @@
-// Portio · v0 前端。只有三件事：连上、敲命令、搬文件。
-// 后端命令名与事件形状按 crates 里的 #[tauri::command] 与 "shell" / "transfer" 事件写。
+// Portio · 门厅前端
+// 只有三件事：连上、敲命令、搬文件。界面结构：一个提示符 → 终端 → 文件清单。
+// 后端命令名按 crates 里的 #[tauri::command]，事件形状按 "shell" / "transfer"。
 
 const core = window.__TAURI__?.core ?? null;
-const events = window.__TAURI__?.event ?? null;
+const bus = window.__TAURI__?.event ?? null;
 const $ = (id) => document.getElementById(id);
-const call = (cmd, args) => (core ? core.invoke(cmd, args) : Promise.reject(new Error("浏览器预览：没有后端")));
+const call = (cmd, args) => (core ? core.invoke(cmd, args) : Promise.reject(new Error("no backend")));
 
-let term = null;
-let fit = null;
-let sid = null;          // 当前 SSH 会话号
-let home = "";           // 远端家目录
-let cwd = "";            // 文件当前目录
-let list = [];           // 当前目录内容
-let picked = -1;         // 选中的文件
-const cache = new Map(); // 会话 id → 记录
+let term = null, fit = null;
+let sid = null;
+let home = "", cwd = "", rows = [], picked = -1;
+const store = new Map();   // user@host:port → 记录
 
-/* ---------------- 主机 ---------------- */
+/* ---------- 门厅 ---------- */
 
-async function loadHosts() {
-  let store = { records: [] };
-  if (!core) {
-    // 浏览器里没有后端：给一份静态样本，只为能看界面，不影响真实运行
-    store = { version: 1, records: [
-      { host: "10.0.8.12", port: 22, user: "root", name: "生产 · 广州 A", last_used: Date.now() - 12 * 60000 },
-      { host: "deploy@web-01.example.com".split("@")[1], port: 2222, user: "deploy", name: "Web 01", last_used: Date.now() - 3 * 3600000 },
-      { host: "dba@db-02.internal".split("@")[1], port: 22, user: "dba", name: "数据库只读", last_used: Date.now() - 26 * 3600000 },
-      { host: "10.0.8.31", port: 22, user: "ops", name: "跳板机", last_used: Date.now() - 5 * 86400000 },
-    ] };
+async function loadRecent() {
+  let recs = [];
+  if (core) {
+    try { const raw = await call("sessions_read"); recs = raw ? (JSON.parse(raw).records || []) : []; }
+    catch (_) {}
   } else {
-    try {
-      const raw = await call("sessions_read");
-      store = raw ? JSON.parse(raw) : store;
-    } catch (e) { /* 首次运行没有文件，按空处理 */ }
+    recs = [
+      { host: "10.0.8.12", port: 22, user: "root", name: "生产 · 广州 A", last_used: Date.now() - 9 * 60000 },
+      { host: "web-01.example.com", port: 2222, user: "deploy", name: "Web 01", last_used: Date.now() - 2 * 3600000 },
+      { host: "db-02.internal", port: 22, user: "dba", name: "数据库只读", last_used: Date.now() - 30 * 3600000 },
+    ];
   }
-  const rows = (store.records || []).slice().sort((a, b) => (b.last_used || 0) - (a.last_used || 0));
-  cache.clear();
-  rows.forEach((r) => cache.set(keyOf(r), r));
-  renderHosts(rows);
-  $("empty").hidden = rows.length > 0;
-}
+  recs.sort((a, b) => (b.last_used || 0) - (a.last_used || 0));
+  store.clear();
+  recs.forEach((r) => store.set(key(r), r));
 
-const keyOf = (r) => `${r.user}@${r.host}:${r.port || 22}`;
-
-function renderHosts(rows) {
-  const q = $("q").value.trim().toLowerCase();
-  const list = rows.filter((r) => {
-    if (!q) return true;
-    return [r.name, r.host, r.user, String(r.port || 22)].join(" ").toLowerCase().includes(q);
-  });
-  const ul = $("hosts");
+  const ul = $("recent");
   ul.textContent = "";
-  for (const r of list) {
+  if (!recs.length) {
     const li = document.createElement("li");
-    li.className = "host";
-    li.dataset.k = keyOf(r);
-    li.innerHTML =
-      `<i class="dot" data-s="off"></i>` +
-      `<span class="who"><b></b><span></span></span>` +
-      `<span class="when"></span>`;
-    li.querySelector("b").textContent = r.name || `${r.user}@${r.host}`;
-    li.querySelector(".who span").textContent = `${r.user}@${r.host}:${r.port || 22}`;
-    li.querySelector(".when").textContent = r.last_used ? ago(r.last_used) : "";
-    li.addEventListener("click", () => {
-      $("hosts").querySelectorAll(".host").forEach((n) => n.classList.toggle("sel", n === li));
-    });
-    li.addEventListener("dblclick", () => openConnect(r));
+    li.className = "empty";
+    li.textContent = "还没有连过任何机器。上面输入一台，回车。";
+    ul.append(li);
+    return;
+  }
+  for (const r of recs.slice(0, 8)) {
+    const li = document.createElement("li");
+    li.innerHTML = `<span class="r-addr">${esc(r.user)}@${esc(r.host)}${r.port && r.port !== 22 ? ":" + r.port : ""}</span>`
+      + `<span class="r-name">${esc(r.name || "")}</span>`
+      + `<span class="r-when">${ago(r.last_used)}</span>`;
+    li.addEventListener("click", () => target(r));
     ul.append(li);
   }
 }
 
+const key = (r) => `${r.user}@${r.host}:${r.port || 22}`;
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
 function ago(ms) {
-  const s = Math.max(0, (Date.now() - ms) / 1000);
+  if (!ms) return "";
+  const s = (Date.now() - ms) / 1000;
   if (s < 3600) return `${Math.max(1, Math.round(s / 60))} 分钟前`;
   if (s < 86400) return `${Math.round(s / 3600)} 小时前`;
   return `${Math.round(s / 86400)} 天前`;
 }
 
-/* ---------------- 连接 ---------------- */
-
-function openConnect(rec) {
-  $("cerr").hidden = true;
-  $("f-host").value = rec?.host ?? "";
-  $("f-port").value = rec?.port ?? 22;
-  $("f-user").value = rec?.user ?? "";
-  $("f-pass").value = "";
-  $("f-key").value = rec?.keyfile ?? "";
-  $("f-save").checked = !!rec;
-  $("connect").hidden = false;
-  ($("f-host").value ? $("f-user") : $("f-host")).focus();
+// 从一行里读出 user / host / port。认三种写法：ssh u@h -p N、u@h:N、裸主机。
+function parse(line) {
+  let s = line.trim().replace(/^ssh\s+/i, "");
+  if (!s) return null;
+  let user = "", host = "", port = 22;
+  const pm = s.match(/(?:^|\s)-p\s*(\d+)/);
+  if (pm) { port = Number(pm[1]); s = s.replace(pm[0], " ").trim(); }
+  if (s.includes("@")) { const i = s.lastIndexOf("@"); user = s.slice(0, i); s = s.slice(i + 1); }
+  if (s.includes(":")) { const i = s.lastIndexOf(":"); const p = Number(s.slice(i + 1)); if (p) { port = p; s = s.slice(0, i); } }
+  host = s.trim();
+  if (!host) return null;
+  if (!user) { const hit = [...store.values()].find((r) => r.host === host && (r.port || 22) === port); user = hit?.user || ""; }
+  return { host, port, user };
 }
 
-function closeConnect() { $("connect").hidden = true; }
+function target(rec) {
+  $("go").value = `${rec.user}@${rec.host}${rec.port && rec.port !== 22 ? " -p " + rec.port : ""}`;
+  $("go").focus();
+  ask(rec);
+}
 
-async function doConnect(e) {
-  e.preventDefault();
-  const host = $("f-host").value.trim();
-  const port = Number($("f-port").value) || 22;
-  const user = $("f-user").value.trim();
-  const password = $("f-pass").value || null;
-  const keyfile = $("f-key").value.trim() || null;
-  const go = $("go");
-  go.disabled = true; go.textContent = "连接中…";
-  setStatus("wait", user ? `${user}@${host}` : host, `:${port}`);
+/* ---------- 补口令 ---------- */
+
+let pending = null;
+
+function ask(t) {
+  pending = t;
+  $("a-err").hidden = true;
+  $("ask-who").textContent = t.user ? `${t.user}@${t.host}:${t.port}` : `${t.host}:${t.port}`;
+  $("a-pass").value = "";
+  $("a-key").value = t.keyfile || "";
+  $("a-keep").checked = true;
+  $("ask").hidden = false;
+  $("a-pass").focus();
+}
+
+function unask() { $("ask").hidden = true; pending = null; $("go").focus(); }
+
+async function connect(t, password, keyfile, keep) {
+  if (!t.user) { $("a-err").textContent = "缺用户名：写成 用户名@主机"; $("a-err").hidden = false; return; }
+  const btn = $("a-go");
+  btn.disabled = true; btn.textContent = "连接中…";
+  setPipe(`连接 ${t.user}@${t.host}…`);
   try {
     ensureTerm();
     const ch = new core.Channel();
-    ch.onmessage = (note) => { if (note) $("addr").textContent = `指纹 ${String(note).split("|")[0]}`; };
     const id = await call("ssh_connect", {
-      host, port, user, password, keyfile, jump: null,
+      host: t.host, port: t.port, user: t.user,
+      password: password || null, keyfile: keyfile || null, jump: null,
       cols: term.cols, rows: term.rows, onHandshake: ch,
     });
     sid = id;
-    closeConnect();
-    showTerm(true);
-    setStatus("ok", `${user}@${host}`, `:${port}`);
+    unask();
+    showShell(true);
+    setPipe(`${t.user}@${t.host}`);
     $("btn-files").disabled = false;
-    $("btn-home").hidden = false;
+    $("btn-back").hidden = false;
+    term.write(`\r\n\x1b[2m—— ${t.user}@${t.host}:${t.port} ——\x1b[0m\r\n`);
     term.focus();
-    if ($("f-save").checked) await remember({ host, port, user, keyfile, name: "" });
+    if (keep) await remember(t, keyfile);
     try { home = await call("sftp_home", { id }); } catch (_) { home = ""; }
   } catch (err) {
-    $("cerr").textContent = String(err);
-    $("cerr").hidden = false;
-    setStatus("bad", "连接失败", "");
+    $("a-err").textContent = String(err);
+    $("a-err").hidden = false;
+    setPipe("未连接");
   } finally {
-    go.disabled = false; go.textContent = "连接";
+    btn.disabled = false; btn.textContent = "连接";
   }
 }
 
-async function remember(rec) {
-  let store = { version: 1, records: [] };
-  try {
-    const raw = await call("sessions_read");
-    if (raw) store = JSON.parse(raw);
-  } catch (_) {}
-  const rows = store.records || [];
-  const hit = rows.find((r) => r.host === rec.host && r.port === rec.port && r.user === rec.user);
-  const next = { ...rec, last_used: Date.now() };
-  if (hit) Object.assign(hit, next); else rows.push(next);
-  store.records = rows;
-  store.version = store.version || 1;
-  try { await call("sessions_write", { json: JSON.stringify(store) }); } catch (_) {}
-  loadHosts();
+async function remember(t, keyfile) {
+  let s = { version: 1, records: [] };
+  try { const raw = await call("sessions_read"); if (raw) s = JSON.parse(raw); } catch (_) {}
+  const recs = s.records || [];
+  const hit = recs.find((r) => r.host === t.host && (r.port || 22) === t.port && r.user === t.user);
+  const next = { host: t.host, port: t.port, user: t.user, keyfile: keyfile || null, name: hit?.name || "", last_used: Date.now() };
+  if (hit) Object.assign(hit, next); else recs.push(next);
+  s.records = recs; s.version = s.version || 1;
+  try { await call("sessions_write", { json: JSON.stringify(s) }); } catch (_) {}
+  loadRecent();
 }
 
-function setStatus(state, who, addr) {
-  $("dot").dataset.s = state;
-  $("who").textContent = who;
-  $("addr").textContent = addr;
-}
+function setPipe(text) { $("pipe").textContent = text; }
 
-/* ---------------- 终端 ---------------- */
+/* ---------- 终端 ---------- */
 
 function ensureTerm() {
   if (term) return;
+  const css = getComputedStyle(document.documentElement);
   term = new Terminal({
-    fontFamily: '"Cascadia Mono", Consolas, monospace',
-    fontSize: 13, lineHeight: 1.2, cursorBlink: true,
+    fontFamily: css.getPropertyValue("--mono").trim() || "Consolas, monospace",
+    fontSize: 13, lineHeight: 1.25, cursorBlink: true, allowProposedApi: true,
     theme: {
-      background: "#070a0c", foreground: "#e8eef4", cursor: "#3ddbb0",
-      selectionBackground: "rgba(61,219,176,.28)",
+      background: css.getPropertyValue("--term-bg").trim(),
+      foreground: css.getPropertyValue("--term-fg").trim(),
+      cursor: css.getPropertyValue("--accent").trim(),
+      selectionBackground: css.getPropertyValue("--accent-soft").trim(),
     },
   });
   fit = new FitAddon.FitAddon();
   term.loadAddon(fit);
   term.open($("term"));
   fit.fit();
-  term.onData((data) => { if (sid != null) call("ssh_input", { id: sid, data }).catch(() => {}); });
+  term.onData((d) => { if (sid != null) call("ssh_input", { id: sid, data: d }).catch(() => {}); });
   new ResizeObserver(() => {
     if (!fit) return;
     try { fit.fit(); } catch (_) {}
     if (sid != null) call("ssh_resize", { id: sid, cols: term.cols, rows: term.rows }).catch(() => {});
-  }).observe($("termwrap"));
+  }).observe($("shell"));
 }
 
-function showTerm(on) {
-  $("home").hidden = on;
-  $("termwrap").hidden = !on;
+function showShell(on) {
+  $("gate").hidden = on;
+  $("shell").hidden = !on;
   if (on) requestAnimationFrame(() => { fit.fit(); term.focus(); });
+  else $("go").focus();
 }
 
-/* ---------------- 文件 ---------------- */
+/* ---------- 文件 ---------- */
 
 async function openFiles() {
   if (sid == null) return;
-  $("files").hidden = false;
-  if (!cwd) cwd = home || ".";
-  await ls(cwd);
+  $("palette").hidden = false;
+  await ls(cwd || home || ".");
 }
 
 async function ls(path) {
-  try {
-    list = await call("sftp_list", { id: sid, path });
-  } catch (e) {
-    list = [];
-  }
-  cwd = path;
-  picked = -1;
-  $("crumb").textContent = path;
-  $("fdown").disabled = true;
-  const ul = $("flist");
+  try { rows = await call("sftp_list", { id: sid, path }); } catch (_) { rows = []; }
+  cwd = path; picked = -1;
+  $("path").textContent = path;
+  $("pdown").disabled = true;
+  const ul = $("plist");
   ul.textContent = "";
+
   const up = document.createElement("li");
-  up.className = "frow";
-  up.innerHTML = `<span class="nm"><i>↑</i><span>..</span></span><span class="sz"></span>`;
-  up.addEventListener("dblclick", () => ls(path.replace(/\/?$/, "/").replace(/[^/]+\/$/, "") || "/"));
+  up.innerHTML = `<span class="ico">↑</span><span class="nm">..</span><span class="sz"></span>`;
+  up.addEventListener("click", () => ls(parent(path)));
   ul.append(up);
-  for (const f of list) {
+
+  for (const f of rows) {
     const li = document.createElement("li");
-    li.className = "frow";
-    li.innerHTML = `<span class="nm"><i>${f.is_dir ? "▸" : "·"}</i><span></span></span><span class="sz">${f.is_dir ? "" : size(f.size)}</span>`;
-    li.querySelector(".nm span").textContent = f.name;
-    li.dataset.path = f.path;
-    li.dataset.dir = String(f.is_dir);
+    li.innerHTML = `<span class="ico">${f.is_dir ? "▸" : "·"}</span><span class="nm">${esc(f.name)}</span><span class="sz">${f.is_dir ? "" : size(f.size)}</span>`;
     li.addEventListener("click", () => {
-      ul.querySelectorAll(".frow").forEach((n) => n.classList.toggle("sel", n === li));
-      picked = f.is_dir ? -1 : list.indexOf(f);
-      $("fdown").disabled = f.is_dir;
+      [...ul.children].forEach((n) => n.classList.toggle("sel", n === li));
+      picked = f.is_dir ? -1 : rows.indexOf(f);
+      $("pdown").disabled = !!f.is_dir;
     });
-    li.addEventListener("dblclick", () => {
-      if (f.is_dir) ls(f.path);
-      else download(f);
-    });
+    li.addEventListener("dblclick", () => (f.is_dir ? ls(f.path) : download(f)));
     ul.append(li);
   }
 }
 
+function parent(p) {
+  const t = p.replace(/\/+$/, "");
+  const i = t.lastIndexOf("/");
+  return i <= 0 ? "/" : t.slice(0, i);
+}
+
 function size(n) {
   if (!n) return "0";
-  const u = ["B", "K", "M", "G"];
-  let i = 0, v = n;
+  const u = ["B", "K", "M", "G"]; let i = 0, v = n;
   while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
   return `${v < 10 && i ? v.toFixed(1) : Math.round(v)}${u[i]}`;
 }
@@ -238,74 +229,84 @@ async function download(f) {
   try {
     const dir = await call("local_pick_dir");
     if (!dir) return;
-    const local = /[\\/]$/.test(dir) ? dir + f.name : dir + "\\" + f.name;
-    $("xfer").hidden = false;
-    $("xname").textContent = f.name;
-    $("xpct").textContent = "…";
+    const local = /[\\/]$/.test(dir) ? dir + f.name : `${dir}\\${f.name}`;
+    $("xfer").hidden = false; $("xname").textContent = f.name; $("xpct").textContent = "…";
     await call("sftp_download", { id: sid, remote: f.path, local });
     $("xpct").textContent = "完成";
     setTimeout(() => { $("xfer").hidden = true; }, 1200);
-  } catch (e) {
-    $("xfer").hidden = true;
-  }
+  } catch (_) { $("xfer").hidden = true; }
 }
 
-/* ---------------- 事件与装配 ---------------- */
+/* ---------- 事件 ---------- */
 
-if (events) {
-  events.listen("shell", (e) => {
+if (bus) {
+  bus.listen("shell", (e) => {
     const p = e.payload || {};
-    if (!term || (p.id !== sid && p.id != null && sid != null)) {
-      if (!term) return;
-    }
+    if (!term) return;
     if (p.kind === "output") term.write(p.text || "");
-    else if (p.kind === "exit") term.write(`\r\n\x1b[2m[进程退出 ${p.text}]\x1b[0m\r\n`);
+    else if (p.kind === "exit") term.write(`\r\n\x1b[2m[退出 ${p.text}]\x1b[0m\r\n`);
     else if (p.kind === "error") term.write(`\r\n\x1b[31m${p.text}\x1b[0m\r\n`);
     else if (p.kind === "closed") {
       term.write("\r\n\x1b[2m[连接已断开]\x1b[0m\r\n");
-      sid = null; $("btn-files").disabled = true;
-      setStatus("bad", "已断开", "");
+      sid = null; $("btn-files").disabled = true; setPipe("已断开");
     }
   });
-
-  events.listen("transfer", (e) => {
+  bus.listen("transfer", (e) => {
     const p = e.payload || {};
     if (!p || p.done) { $("xfer").hidden = true; return; }
     $("xfer").hidden = false;
     if (p.name) $("xname").textContent = p.name;
-    const pct = p.total ? Math.round((p.done_bytes || p.done || 0) / p.total * 100) : null;
+    const pct = p.total ? Math.round(((p.done_bytes || p.done || 0) / p.total) * 100) : null;
     $("xpct").textContent = pct != null ? `${pct}%` : "";
   });
 }
 
-$("btn-new").addEventListener("click", () => openConnect(null));
-$("btn-home").addEventListener("click", () => { showTerm(false); });
-$("btn-files").addEventListener("click", () => { $("files").hidden = false; openFiles(); });
-$("fclose").addEventListener("click", () => { $("files").hidden = true; term?.focus(); });
-$("fup").addEventListener("click", () => { if (cwd) ls(cwd.replace(/\/?$/, "/").replace(/[^/]+\/$/, "") || "/"); });
-$("fdown").addEventListener("click", () => { if (picked >= 0) download(list[picked]); });
-$("q").addEventListener("input", () => loadHosts());
-$("cancel").addEventListener("click", closeConnect);
-$("form").addEventListener("submit", doConnect);
-$("connect").addEventListener("click", (e) => { if (e.target === $("connect")) closeConnect(); });
+/* ---------- 装配 ---------- */
+
+$("go").addEventListener("keydown", (e) => {
+  if (e.key !== "Enter") return;
+  const t = parse($("go").value);
+  if (!t) { $("tip").textContent = "看不懂这一行。写成 ssh 用户名@主机 -p 端口"; $("tip").classList.add("bad"); return; }
+  $("tip").classList.remove("bad");
+  $("tip").textContent = `去 ${t.user || "?"}@${t.host}:${t.port}`;
+  const known = [...store.values()].find((r) => r.host === t.host && (r.port || 22) === t.port && r.user === t.user);
+  if (known && known.keyfile) connect(t, "", known.keyfile, false);
+  else ask({ ...t, keyfile: known?.keyfile || "" });
+});
+
+$("form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (!pending) return;
+  connect(pending, $("a-pass").value, $("a-key").value.trim(), $("a-keep").checked);
+});
+$("a-cancel").addEventListener("click", unask);
+$("ask").addEventListener("click", (e) => { if (e.target === $("ask")) unask(); });
+
+$("btn-files").addEventListener("click", () => openFiles());
+$("pclose").addEventListener("click", () => { $("palette").hidden = true; term?.focus(); });
+$("pup").addEventListener("click", () => { if (cwd) ls(parent(cwd)); });
+$("pdown").addEventListener("click", () => { if (picked >= 0) download(rows[picked]); });
+$("btn-back").addEventListener("click", () => showShell(false));
 $("btn-min").addEventListener("click", () => call("window_control", { action: "minimize" }).catch(() => {}));
 $("btn-max").addEventListener("click", () => call("window_control", { action: "maximize" }).catch(() => {}));
 $("btn-close").addEventListener("click", () => call("window_control", { action: "close" }).catch(() => {}));
 
 window.addEventListener("keydown", (e) => {
-  if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "e") {
+  const k = e.key.toLowerCase();
+  if (e.ctrlKey && !e.shiftKey && k === "k") {
     e.preventDefault();
-    if (!$("files").hidden) { $("files").hidden = true; term?.focus(); } else openFiles();
+    if (!$("palette").hidden) { $("palette").hidden = true; term?.focus(); } else openFiles();
   }
-  if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "o") { e.preventDefault(); showTerm(false); }
-  if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "t") { e.preventDefault(); openConnect(null); }
+  if (e.ctrlKey && e.shiftKey && k === "o") { e.preventDefault(); showShell(false); }
   if (e.key === "Escape") {
-    if (!$("connect").hidden) closeConnect();
-    else if (!$("files").hidden) { $("files").hidden = true; term?.focus(); }
+    if (!$("ask").hidden) unask();
+    else if (!$("palette").hidden) { $("palette").hidden = true; term?.focus(); }
+    else if (!$("shell").hidden) showShell(false);
   }
 });
 
 window.addEventListener("beforeunload", () => { if (sid != null) call("ssh_disconnect", { id: sid }).catch(() => {}); });
 
-loadHosts();
+loadRecent();
+$("go").focus();
 call("window_ready").catch(() => {});

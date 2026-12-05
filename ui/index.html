@@ -1,7 +1,7 @@
-<!-- Portio · v0：产品目的只有三件事——连上机器、敲命令、搬文件。
-     界面按这三件事组织：没连的时候是主机；连上以后整窗就是终端；文件按需要滑出来。 -->
+<!-- Portio · 门厅
+     打开不是一堆面板，而是一个提示符：输入 ssh 目标就进机器；连上以后提示符原地长成终端。 -->
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="dark">
+<html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,72 +11,59 @@
 </head>
 <body>
 
-<header class="bar" data-tauri-drag-region>
-  <span class="mark" aria-hidden="true">
-    <svg viewBox="0 0 24 24"><path d="M5 7l5 5-5 5"/><path d="M12 17h7"/></svg>
-  </span>
-  <span class="name">Portio</span>
-
-  <span class="target" id="target">
-    <i class="dot" id="dot" data-s="off"></i>
-    <b id="who">未连接</b>
-    <span id="addr">选一台机器开始</span>
-  </span>
-
-  <span class="acts">
-    <button id="btn-files" type="button" disabled title="远端文件（Ctrl+E）">文件</button>
-    <button id="btn-home" type="button" hidden title="回到主机列表（Ctrl+Shift+O）">主机</button>
-    <button id="btn-new" type="button" class="primary">新建连接</button>
-  </span>
-
+<div class="chrome" data-tauri-drag-region>
+  <span class="wordmark">Portio</span>
+  <span class="pipe" id="pipe">未连接</span>
+  <span class="grow"></span>
+  <button id="btn-files" type="button" disabled title="文件（Ctrl+K）">文件</button>
+  <button id="btn-back" type="button" hidden title="回到门厅（Ctrl+Shift+O）">门厅</button>
   <span class="win">
-    <button id="btn-min" type="button" aria-label="最小化">—</button>
+    <button id="btn-min" type="button" aria-label="最小化">–</button>
     <button id="btn-max" type="button" aria-label="最大化">□</button>
     <button id="btn-close" type="button" aria-label="关闭">×</button>
   </span>
-</header>
+</div>
 
-<main id="home">
-  <div class="head">
-    <h1>主机</h1>
-    <input id="q" type="search" placeholder="搜 主机 / 用户 / 备注" spellcheck="false" autocomplete="off">
+<main id="gate">
+  <div class="gate-inner">
+    <p class="lead">连到哪台机器？</p>
+    <label class="prompt">
+      <span class="caret">›</span>
+      <input id="go" type="text" spellcheck="false" autocomplete="off" autocapitalize="off"
+             placeholder="ssh root@10.0.8.12 -p 2222">
+    </label>
+    <p class="tip" id="tip">回车连接 · 口令与私钥在下一步补 · 也可以点下面的机器</p>
+    <ul id="recent" class="recent"></ul>
   </div>
-  <ul id="hosts" class="hosts"></ul>
-  <p id="empty" class="empty" hidden>还没有主机。新建连接，或从 <code>~/.ssh/config</code> 导入。</p>
 </main>
 
-<section id="termwrap" hidden>
-  <div id="term"></div>
-</section>
+<section id="shell" hidden><div id="term"></div></section>
 
-<aside id="files" hidden>
-  <div class="fhead">
-    <span class="crumb" id="crumb">远端</span>
-    <button id="fup" type="button" title="上一级">↑</button>
-    <button id="fdown" type="button" class="primary" disabled>下载</button>
-    <button id="fclose" type="button" title="关闭（Ctrl+E）">×</button>
+<aside id="palette" hidden>
+  <div class="phead">
+    <span class="path" id="path">~</span>
+    <button id="pup" type="button" title="上一级">↑</button>
+    <button id="pdown" type="button" disabled>下载</button>
+    <button id="pclose" type="button" title="关闭（Esc）">×</button>
   </div>
-  <ul id="flist" class="flist"></ul>
+  <ul id="plist" class="plist"></ul>
 </aside>
 
-<div id="connect" class="sheet" hidden>
+<div id="ask" class="veil" hidden>
   <form id="form" autocomplete="off">
-    <h2>新建连接</h2>
-    <label>主机<input id="f-host" required placeholder="10.0.8.12 或 example.com"></label>
-    <label>端口<input id="f-port" type="number" value="22" min="1" max="65535"></label>
-    <label>用户<input id="f-user" required placeholder="root"></label>
-    <label>口令<input id="f-pass" type="password" placeholder="不填则用密钥"></label>
-    <label>私钥<input id="f-key" placeholder="C:\Users\你\.ssh\id_ed25519"></label>
-    <label class="check"><input id="f-save" type="checkbox" checked> 记住这台机器</label>
-    <p id="cerr" class="err" hidden></p>
-    <div class="foot">
-      <button type="button" id="cancel">取消</button>
-      <button type="submit" class="primary" id="go">连接</button>
+    <p class="ask-who" id="ask-who"></p>
+    <label>口令<input id="a-pass" type="password" placeholder="留空则用私钥"></label>
+    <label>私钥<input id="a-key" placeholder="C:\Users\你\.ssh\id_ed25519"></label>
+    <label class="keep"><input id="a-keep" type="checkbox" checked> 记住这台机器</label>
+    <p class="err" id="a-err" hidden></p>
+    <div class="ask-foot">
+      <button type="button" id="a-cancel">取消</button>
+      <button type="submit" class="go-btn" id="a-go">连接</button>
     </div>
   </form>
 </div>
 
-<footer id="xfer" hidden><span id="xname"></span><span id="xpct">0%</span></footer>
+<footer id="xfer" hidden><span id="xname"></span><span id="xpct"></span></footer>
 
 <script src="vendor/xterm.js"></script>
 <script src="vendor/addon-fit.js"></script>
