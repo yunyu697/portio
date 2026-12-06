@@ -1,6 +1,6 @@
 {
-  "version": "1.2.6-Alpha4",
-  "generated": "2026-12-07T06:43:36+08:00",
+  "version": "1.2.6-Alpha5",
+  "generated": "2026-12-07T07:27:13+08:00",
   "window": [
     1180,
     690
@@ -167,7 +167,7 @@
       "label": "传输队列：并发 1 / 限速 1 MB/s / 暂停中，逐条进度",
       "width": 2360,
       "height": 1380,
-      "bytes": 117817
+      "bytes": 120331
     },
     {
       "file": "portio-dark-queue.png",
@@ -176,25 +176,25 @@
       "label": "传输队列（深色）：暂停态与逐条进度",
       "width": 2360,
       "height": 1380,
-      "bytes": 113818
+      "bytes": 116458
     },
     {
       "file": "portio-light-forward.png",
       "scene": "forward",
       "theme": "light",
-      "label": "端口转发页：local / dynamic 两条在跑 + 新增表单",
+      "label": "端口转发：本地与动态两条规则，高级绑定默认关闭",
       "width": 2360,
       "height": 1380,
-      "bytes": 122938
+      "bytes": 134810
     },
     {
       "file": "portio-dark-forward.png",
       "scene": "forward",
       "theme": "dark",
-      "label": "端口转发页（深色）",
+      "label": "端口转发（深色）",
       "width": 2360,
       "height": 1380,
-      "bytes": 114908
+      "bytes": 126421
     },
     {
       "file": "portio-light-perm.png",
@@ -203,7 +203,7 @@
       "label": "远端权限：3×3 rwx 勾选 + 三位八进制",
       "width": 2360,
       "height": 1380,
-      "bytes": 100609
+      "bytes": 102917
     },
     {
       "file": "portio-dark-perm.png",
@@ -212,7 +212,7 @@
       "label": "远端权限（深色）",
       "width": 2360,
       "height": 1380,
-      "bytes": 100581
+      "bytes": 102808
     },
     {
       "file": "alpha4-split-light.png",
@@ -249,6 +249,24 @@
       "width": 2360,
       "height": 1380,
       "bytes": 176072
+    },
+    {
+      "file": "portio-light-forward-lan.png",
+      "scene": "forward-lan",
+      "theme": "light",
+      "label": "端口转发：高级 · 局域网已勾选，目标与端口可填",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 135790
+    },
+    {
+      "file": "portio-dark-forward-lan.png",
+      "scene": "forward-lan",
+      "theme": "dark",
+      "label": "端口转发：高级 · 局域网已勾选（深色）",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 126641
     }
   ]
 }

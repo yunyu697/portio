@@ -68,7 +68,7 @@
         </span>
       </div>
       <ul class="list" id="recent"></ul>
-      <p class="verline"><span class="ver">1.2.6-Alpha4</span></p>
+      <p class="verline"><span class="ver">1.2.6-Alpha5</span></p>
     </div>
   </section>
 
@@ -315,8 +315,11 @@
       </div>
       <ul class="p-list fwd-list" id="fwd-list" role="list"></ul>
       <form class="fwd-form" id="fwd-form" autocomplete="off">
-        <div class="seg fwd-kind" id="fwd-kind">
-          <button type="button" data-v="local" class="on">本地</button><button type="button" data-v="remote">远程</button><button type="button" data-v="dynamic">动态</button>
+        <div class="fwd-top">
+          <div class="seg fwd-kind" id="fwd-kind">
+            <button type="button" data-v="local" class="on">本地</button><button type="button" data-v="remote">远程</button><button type="button" data-v="dynamic">动态</button>
+          </div>
+          <label class="check fwd-lan" id="fwd-lan-wrap"><input type="checkbox" id="fwd-lan"> <span id="fwd-lan-label">高级 · 局域网</span></label>
         </div>
         <div class="fwd-line">
           <label class="field field-port"><span class="label">本地端口</span><input id="fwd-port" value="0" inputmode="numeric" spellcheck="false"></label>

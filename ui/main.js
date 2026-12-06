@@ -2303,10 +2303,14 @@ function fwdPaintKind() {
   $("fwd-host").closest(".fwd-target").hidden = dynamic;
   $("fwd-tport-wrap").hidden = dynamic;
   $("fwd-hint").textContent = dynamic
-    ? "动态转发只要本地端口：把浏览器或系统的 SOCKS5 指向 127.0.0.1:该端口 即可。"
+    ? "动态转发只要本地端口：把浏览器或系统的 SOCKS5 指向 127.0.0.1:该端口即可。"
     : fwdKind === "remote"
-      ? "远程转发：在服务器上监听这个端口，流量送回本机目标。只绑服务器 127.0.0.1，不默认对公网开放。"
+      ? "远程转发：在服务器上监听这个端口，流量送回本机目标。默认只绑服务器 127.0.0.1，需对外时在高级里显式开启。"
       : "本地转发：本机监听这个端口，经 SSH 送到服务器侧能访问的目标。本地端口填 0 由系统分配。";
+  $("fwd-lan-label").textContent = fwdKind === "remote" ? "高级 · 服务器对外" : "高级 · 局域网";
+  $("fwd-lan-wrap").title = fwdKind === "remote"
+    ? "默认只在服务器 127.0.0.1 监听；勾选后按 0.0.0.0 监听，能否从外部连入还取决于服务器防火墙与安全组。"
+    : "默认只绑 127.0.0.1，仅本机可用；勾选后按 0.0.0.0 监听，同网段设备可连到这个端口。";
   $("fwd-port").placeholder = "0 自动";
 }
 
@@ -2364,10 +2368,11 @@ async function fwdStart() {
   const host = String($("fwd-host").value || "").trim() || "127.0.0.1";
   if (!Number.isInteger(port) || port < 0 || port > 65535) return toast("端口要在 0–65535");
   if (!dynamic && (!Number.isInteger(tport) || tport < 1 || tport > 65535)) return toast("目标端口要在 1–65535");
+  const lan = !!$("fwd-lan").checked;
   const spec = {
     kind: fwdKind,
-    // 绑定地址固定 127.0.0.1：开到 0.0.0.0 等于把端口暴露到局域网，界面上不放开这个口子
-    bind_host: "127.0.0.1",
+    // 默认只绑回环；0.0.0.0 必须由「高级：绑定地址」显式开启，不记住、下一条复位
+    bind_host: lan ? "0.0.0.0" : "127.0.0.1",
     bind_port: port,
     target_host: dynamic ? "" : host,
     target_port: dynamic ? 0 : tport,
@@ -2375,7 +2380,8 @@ async function fwdStart() {
   $("fwd-add").disabled = true;
   try {
     const v = await call("forward_start", { id: s.id, spec });
-    note(`${FWD_LABEL[v.kind] || v.kind}转发已开：${v.bind_host}:${v.bind_port}${v.kind === "dynamic" ? "" : ` → ${v.target_host}:${v.target_port}`}`);
+    note(`${FWD_LABEL[v.kind] || v.kind}转发已开：${v.bind_host}:${v.bind_port}${v.kind === "dynamic" ? "" : ` → ${v.target_host}:${v.target_port}`}${v.bind_host === "0.0.0.0" ? "（绑定全部网卡）" : ""}`);
+    $("fwd-lan").checked = false;
     await fwdRefresh();
   } catch (err) {
     $("fwd-hint").textContent = `没开起来：${err}`;

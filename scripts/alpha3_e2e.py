@@ -515,6 +515,45 @@ def main():
         wait_for(lambda: app.js("!document.getElementById('palette').hidden"), 6, "会话面板")
         app.js("palTab('fwd')")
         wait_for(lambda: app.js("!document.getElementById('p-fwd').hidden"), 5, "转发页")
+        # 绑定地址默认关闭：不勾就是 127.0.0.1，勾了才 0.0.0.0，且开始后复位
+        app.js("fwdKind='local'; fwdPaintKind(); 'ok'")
+        lan_default = app.js("document.getElementById('fwd-lan').checked")
+        check("G5 绑定地址默认不对外", lan_default is False, f"checked={lan_default}")
+        app.js("fwdKind='remote'; fwdPaintKind(); 'ok'")
+        remote_label = app.js("document.getElementById('fwd-lan-label').textContent")
+        check("G5 远程转发改说服务器对外", "服务器对外" in (remote_label or ""), remote_label)
+        app.js("fwdKind='local'; fwdPaintKind();"
+               "document.getElementById('fwd-lan').checked=true;"
+               "document.getElementById('fwd-port').value='0';"
+               "document.getElementById('fwd-host').value='127.0.0.1';"
+               f"document.getElementById('fwd-tport').value='{ECHO_PORT}'; 'ok'")
+        app.shot("portio-light-forward-lan.png")
+        app.js("document.documentElement.dataset.theme='dark'")
+        app.shot("portio-dark-forward-lan.png")
+        app.js("document.documentElement.dataset.theme='light'")
+        app.js("fwdStart()")
+        wait_for(lambda: app.js("fwdRows.length") == 1, 12, "对外绑定转发建立")
+        lanf = app.js("fwdRows[0]")
+        check("G5 勾选后按 0.0.0.0 建转发", bool(lanf) and lanf["bind_host"] == "0.0.0.0", str(lanf))
+        listeners = ""
+        if lanf:
+            listeners = subprocess.run(["netstat", "-ano", "-p", "TCP"], capture_output=True,
+                                       text=True, errors="replace").stdout
+        check("G5 系统里真有 0.0.0.0 监听",
+              bool(lanf) and any(f"0.0.0.0:{lanf['bind_port']}" in ln for ln in listeners.splitlines()),
+              f"port={lanf['bind_port'] if lanf else 'none'}")
+        lgot = b""
+        if lanf:
+            s = socket.create_connection(("127.0.0.1", lanf["bind_port"]), timeout=6)
+            s.sendall(b"ping-lan")
+            lgot = s.recv(8)
+            s.close()
+        check("G5 对外绑定后回环字节仍通", lgot == b"echo:pin", repr(lgot))
+        lan_reset = app.js("document.getElementById('fwd-lan').checked")
+        check("G5 开始后开关复位，不带到下一条", lan_reset is False, f"checked={lan_reset}")
+        app.js("fwdStop(fwdRows[0])")
+        wait_for(lambda: app.js("fwdRows.length") == 0, 10, "对外绑定转发停止")
+
         # 本地转发：本地端口 0 → 实际端口由后端回显
         app.js("fwdKind='local'; fwdPaintKind(); document.getElementById('fwd-port').value='0';"
                "document.getElementById('fwd-host').value='127.0.0.1';"
@@ -523,6 +562,7 @@ def main():
         wait_for(lambda: app.js("fwdRows.length") == 1, 12, "本地转发建立")
         lf = app.js("fwdRows[0]")
         check("G5 本地转发拿到系统分配端口", bool(lf) and lf["bind_port"] > 0 and lf["kind"] == "local", str(lf))
+        check("G5 默认本地转发只绑 127.0.0.1", bool(lf) and lf["bind_host"] == "127.0.0.1", str(lf))
         got = b""
         if lf:
             s = socket.create_connection(("127.0.0.1", lf["bind_port"]), timeout=6)
