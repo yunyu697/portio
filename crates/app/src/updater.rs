@@ -431,9 +431,14 @@ fn launch_installer(app: &AppHandle, path: &Path, auto: bool) -> Result<(), Stri
     {
         let mut cmd = std::process::Command::new(path);
         if auto {
-            cmd.args(["/S", "/R", "/UPDATE"]);
+            // 不把重启交给 NSIS：静默安装（/S）没有结束页，/R 起不起来全看安装器心情。
+            // 重启由下面那个独立的看门进程负责，装完再拉新版本。
+            cmd.args(["/S", "/UPDATE"]);
         }
-        cmd.spawn().map_err(|e| format!("启动安装程序失败：{e}"))?;
+        let child = cmd.spawn().map_err(|e| format!("启动安装程序失败：{e}"))?;
+        if auto {
+            relaunch_after_install(child.id());
+        }
     }
     #[cfg(target_os = "macos")]
     {
@@ -459,6 +464,29 @@ fn launch_installer(app: &AppHandle, path: &Path, auto: bool) -> Result<(), Stri
         app.exit(0);
     });
     Ok(())
+}
+
+/// 静默安装开始后，本进程 800ms 就退了——没人替用户点「运行」。
+/// 起一个独立进程等安装器把文件换完，再按原路径拉起新版本；
+/// 它必须在本进程之外（进程一退，进程内的线程跟着没了）。
+#[cfg(target_os = "windows")]
+fn relaunch_after_install(installer_pid: u32) {
+    let exe = match std::env::current_exe() {
+        Ok(p) => p,
+        Err(_) => return,
+    };
+    // PowerShell 单引号串里，路径里的 ' 要写成 ''。
+    let quoted = exe.to_string_lossy().replace('\'', "''");
+    // 等安装器退出再拉；十分钟还没退（卡在报错框）就不拉了，别和安装器抢同一个 exe。
+    let script = format!(
+        "$p = Get-Process -Id {installer_pid} -ErrorAction SilentlyContinue; \
+         if ($p) {{ try {{ Wait-Process -Id {installer_pid} -Timeout 600 -ErrorAction Stop }} catch {{ exit }} }}; \
+         Start-Sleep -Milliseconds 1200; \
+         Start-Process -FilePath '{quoted}'"
+    );
+    let _ = std::process::Command::new("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", &script])
+        .spawn();
 }
 
 fn reveal_path(path: &Path) -> Result<(), String> {

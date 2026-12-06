@@ -64,7 +64,7 @@
         </span>
       </div>
       <ul class="list" id="recent"></ul>
-      <p class="verline"><span class="ver">1.2.5-RC4</span></p>
+      <p class="verline"><span class="ver">1.2.5-RC5</span></p>
     </div>
   </section>
 
@@ -220,6 +220,23 @@
         <span class="label">终端配色</span>
         <div class="seg" id="s-term-theme">
           <button type="button" data-v="auto">跟随</button><button type="button" data-v="dark">暗</button><button type="button" data-v="light">亮</button>
+        </div>
+      </div>
+      <div class="setting-row upd-row">
+        <span class="label">软件更新</span>
+        <div class="upd">
+          <p class="upd-line" id="u-state">当前版本读取中…</p>
+          <div class="upd-btns">
+            <div class="seg" id="u-channel">
+              <button type="button" data-v="stable">稳定版</button><button type="button" data-v="preview">预览版</button>
+            </div>
+            <button class="btn" id="u-check" type="button">检查更新</button>
+            <button class="btn btn-primary" id="u-act" type="button" hidden>下载并安装</button>
+            <button class="btn" id="u-open" type="button" hidden>打开安装包</button>
+          </div>
+          <div class="upd-bar" id="u-bar" hidden><i id="u-fill"></i></div>
+          <p class="upd-note" id="u-note" hidden></p>
+          <button class="btn btn-text upd-page" id="u-page" type="button">检查失败？打开 Release 页手动下载</button>
         </div>
       </div>
       <p class="small muted">设置只存本机，换机器不会带走。</p>

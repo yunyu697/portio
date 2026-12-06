@@ -1477,6 +1477,335 @@ function jumpFind() {
   cur.term.select(h.col, h.row, h.len);
 }
 
+/* ---------- 软件更新：检查 → 下载 → 安装 → 重启 ---------- */
+
+// 2026-12-05 的界面重写把更新入口整段删了：后端 updater.rs 一直在，前端一次都没调过，
+// 于是新界面里更新这件事根本没有入口。这里按 Portio 的固定口径接回来：
+// 检查（GitHub Release，稳定 / 预览双通道）→ 下载（多镜像，逐个核大小与 SHA256）
+// → 安装（Windows 静默）→ 重启（装完把新版本拉起来）。
+
+const UPD_API = "https://api.github.com/repos/yunyu697/portio";
+// api.github.com 对匿名请求按出口 IP 限流，办公 / CI 出口很容易吃 403；
+// 直连拿不到再走同一份 JSON 的代理，不让「查不到」冒充「已是最新」。
+const UPD_API_BASES = [UPD_API, `https://gh-proxy.com/${UPD_API}`];
+const UPD_PAGE = "https://github.com/yunyu697/portio/releases";
+const UPD_CHANNEL_KEY = "portio.update.channel";
+// 国内优先、直连兜底。后端只认这几个主机，拼错会被 updater.rs 拒掉。
+const UPD_MIRRORS = [
+  { name: "gh-proxy.com", prefix: "https://gh-proxy.com/" },
+  { name: "ghproxy.net", prefix: "https://ghproxy.net/" },
+  { name: "ghfast.top", prefix: "https://ghfast.top/" },
+  { name: "GitHub 直连", prefix: "" },
+];
+
+const upd = {
+  state: "idle",       // idle | checking | ok | newer | older | error | downloading | verifying | installing
+  current: "",
+  channel: "",
+  latest: "",
+  release: null,
+  asset: null,
+  error: "",
+  checkedAt: 0,
+};
+
+// 版本号解析：1.2.5-RC4 → { major, minor, patch, rc: 4 }；正式版 rc 为 null。
+function updParse(v) {
+  const m = String(v ?? "").trim().replace(/^v/i, "").match(/^(\d+)\.(\d+)\.(\d+)(?:-RC(\d+))?$/i);
+  if (!m) return null;
+  return { major: +m[1], minor: +m[2], patch: +m[3], rc: m[4] ? +m[4] : null };
+}
+
+// 正式版高于同基数 RC，RC 之间比编号。a>b 回 1，相等 0，a<b 回 -1。
+function updCmp(a, b) {
+  for (const k of ["major", "minor", "patch"]) if (a[k] !== b[k]) return a[k] < b[k] ? -1 : 1;
+  if ((a.rc === null) !== (b.rc === null)) return a.rc === null ? 1 : -1;
+  if (a.rc !== null && a.rc !== b.rc) return a.rc < b.rc ? -1 : 1;
+  return 0;
+}
+
+function updCurrent() {
+  return (document.querySelector(".ver")?.textContent || "").trim();
+}
+
+function updChannel() {
+  const saved = localStorage.getItem(UPD_CHANNEL_KEY);
+  if (saved === "stable" || saved === "preview") return saved;
+  // 装的是 RC 就默认看预览通道，否则「一开就查不到」会像链路坏了。
+  return /-RC/i.test(updCurrent()) ? "preview" : "stable";
+}
+
+function updPlatform() {
+  const ua = navigator.userAgent || "";
+  const pf = navigator.platform || "";
+  if (/Win/i.test(pf) || /Windows/i.test(ua)) return "windows";
+  if (/Mac/i.test(pf) || /Macintosh/i.test(ua)) return "macos";
+  return "linux";
+}
+
+// 只认当前平台的那一个包：Windows 必须是 NSIS 的 x64-setup.exe，
+// macOS 优先 universal.dmg，Linux 优先 AppImage。
+function updAssetOf(rel) {
+  const assets = Array.isArray(rel?.assets) ? rel.assets : [];
+  const pf = updPlatform();
+  const rank = (name) => {
+    const n = String(name || "").toLowerCase();
+    if (pf === "windows") return /x64-setup\.exe$/.test(n) ? 0 : /setup\.exe$/.test(n) ? 1 : 99;
+    if (pf === "macos") return /universal\.dmg$/.test(n) ? 0 : /\.dmg$/.test(n) ? 1 : 99;
+    return /\.appimage$/.test(n) ? 0 : /\.deb$/.test(n) ? 1 : 99;
+  };
+  const pick = assets.map((a) => ({ a, r: rank(a?.name) })).filter((x) => x.r < 99).sort((x, y) => x.r - y.r)[0];
+  return pick ? pick.a : null;
+}
+
+// GitHub 资产带 digest（sha256:…）；没有 digest 的包一律不下载——没法校验的包不装。
+function updDigest(asset) {
+  const m = String(asset?.digest || "").match(/^sha256:([a-f0-9]{64})$/i);
+  return m ? m[1].toLowerCase() : "";
+}
+
+function updMirrorUrls(assetUrl) {
+  const base = String(assetUrl || "");
+  if (!/^https:\/\/github\.com\//i.test(base)) return [];
+  return UPD_MIRRORS.map((m) => m.prefix + base);
+}
+
+function updBytes(n) {
+  const v = Number(n) || 0;
+  if (v >= 1024 * 1024) return `${(v / 1024 / 1024).toFixed(1)} MB`;
+  if (v >= 1024) return `${(v / 1024).toFixed(0)} KB`;
+  return `${v} B`;
+}
+
+async function updFetch(path) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 16000);
+  let last = null;
+  try {
+    for (const base of UPD_API_BASES) {
+      try {
+        const res = await fetch(`${base}${path}`, {
+          headers: { Accept: "application/vnd.github+json" }, cache: "no-store", signal: ctrl.signal,
+        });
+        if (res.ok) return res.json();
+        const err = new Error(`HTTP ${res.status}`);
+        err.status = res.status;
+        // 404 是「没有这个 Release」，换代理也变不出来；只有限流 / 5xx 值得换一条路。
+        if (!(res.status === 403 || res.status === 429 || res.status >= 500)) throw err;
+        last = err;
+      } catch (err) {
+        if (err?.name === "AbortError") throw err;
+        if (err?.status && !(err.status === 403 || err.status === 429 || err.status >= 500)) throw err;
+        last = err;
+      }
+    }
+    throw last || new Error("Release 查询失败");
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function updPick(list, channel) {
+  const rows = [];
+  for (const rel of list) {
+    if (!rel || rel.draft || !rel.tag_name) continue;
+    if (channel === "stable" && rel.prerelease) continue;
+    const v = updParse(rel.tag_name);
+    if (v) rows.push({ rel, v });
+  }
+  rows.sort((x, y) => updCmp(x.v, y.v));
+  return rows.length ? rows[rows.length - 1].rel : null;
+}
+
+async function updLatest(channel) {
+  const body = await updFetch("/releases?per_page=30");
+  const list = Array.isArray(body) ? body : [];
+  const rel = updPick(list, channel);
+  if (rel) return rel;
+  // 稳定通道空着不是故障：这个仓库现在只发 RC，得把话说清楚。
+  throw new Error(channel === "stable" ? "稳定通道还没有正式版（本仓库目前只发预览版），切到预览版再查" : "预览通道没有可识别版本");
+}
+
+function updEls() {
+  return {
+    state: $("u-state"), note: $("u-note"), act: $("u-act"), check: $("u-check"),
+    open: $("u-open"), bar: $("u-bar"), fill: $("u-fill"), channel: $("u-channel"),
+  };
+}
+
+function updPaint() {
+  const e = updEls();
+  if (!e.state) return;
+  for (const b of e.channel.children) b.classList.toggle("on", b.dataset.v === upd.channel);
+  const when = upd.checkedAt ? ` · 检查于 ${new Date(upd.checkedAt).toTimeString().slice(0, 5)}` : "";
+  const chText = upd.channel === "preview" ? "预览版" : "稳定版";
+  let line = `当前 ${upd.current || "未知"} · ${chText}通道${when}`;
+  if (upd.state === "checking") line = `当前 ${upd.current} · 正在查询 Release…`;
+  if (upd.state === "ok") line = `当前 ${upd.current} · 已是最新（${upd.latest}）`;
+  if (upd.state === "newer") line = `当前 ${upd.current} → ${upd.latest}`;
+  if (upd.state === "older") line = `当前 ${upd.current} · 比公开最新 ${upd.latest} 还新`;
+  if (upd.state === "error") line = `当前 ${upd.current} · 检查失败`;
+  e.state.textContent = line;
+  const hasAsset = !!(upd.asset && updDigest(upd.asset));
+  e.act.hidden = !(upd.state === "newer" || upd.state === "ok") || !hasAsset || upd.state === "downloading" || upd.state === "verifying" || upd.state === "installing";
+  e.act.textContent = upd.state === "ok" ? "重新安装当前版本" : "下载并安装";
+  e.act.disabled = upd.state === "downloading" || upd.state === "verifying" || upd.state === "installing";
+  e.check.disabled = upd.state === "checking" || upd.state === "downloading" || upd.state === "verifying" || upd.state === "installing";
+  e.note.hidden = !upd.error;
+  e.note.textContent = upd.error || "";
+  e.note.classList.toggle("err", !!upd.error);
+}
+
+async function updCheck({ manual = false } = {}) {
+  if (!core) {
+    if (manual) toast("浏览器预览没有后端，更新链路不可用");
+    return upd.state;
+  }
+  if (upd.state === "checking") return upd.state;
+  const cur = updParse(updCurrent());
+  upd.current = updCurrent();
+  upd.channel = updChannel();
+  if (!cur) {
+    upd.state = "error";
+    upd.error = `版本串读不出来（${upd.current || "空"}），没法比较`;
+    updPaint();
+    return upd.state;
+  }
+  upd.state = "checking";
+  upd.error = "";
+  updPaint();
+  try {
+    const rel = await updLatest(upd.channel);
+    const remote = updParse(rel.tag_name);
+    if (!remote) throw new Error(`最新 Release 版本号认不出：${rel.tag_name}`);
+    upd.release = rel;
+    upd.asset = updAssetOf(rel);
+    upd.latest = rel.tag_name;
+    upd.checkedAt = Date.now();
+    const order = updCmp(remote, cur);
+    upd.state = order > 0 ? "newer" : order === 0 ? "ok" : "older";
+    if (upd.state === "newer" && !updDigest(upd.asset)) {
+      upd.error = "这个版本没有当前平台可校验的安装包";
+    }
+    if (upd.state === "newer" && !manual) toast(`发现新版本 ${rel.tag_name}，在设置里更新`);
+    if (manual) {
+      if (upd.state === "ok") toast(`已是最新版本（${rel.tag_name}）`);
+      if (upd.state === "newer") toast(`发现新版本 ${rel.tag_name}`);
+      if (upd.state === "older") toast(`本机比公开最新还新（${upd.latest}）`);
+    }
+  } catch (err) {
+    upd.state = "error";
+    upd.error = String(err?.message || err || "检查失败");
+    upd.checkedAt = Date.now();
+    if (manual) toast(`检查更新失败：${upd.error}`);
+  }
+  updPaint();
+  return upd.state;
+}
+
+function updProgress(pct, note) {
+  const e = updEls();
+  e.bar.hidden = false;
+  e.fill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+  if (note) { e.note.hidden = false; e.note.textContent = note; }
+}
+
+// mode = "auto"（下完就装）| "download"（只下，留在下载目录）
+async function updStart(mode = "auto") {
+  const rel = upd.release;
+  const asset = upd.asset;
+  const sha = updDigest(asset);
+  if (!rel || !asset || !sha) return toast("这个版本没有当前平台可校验的安装包");
+  const urls = updMirrorUrls(asset.browser_download_url);
+  if (!urls.length) return toast("更新包地址不是 GitHub Release 资产，已拒绝下载");
+
+  upd.state = "downloading";
+  upd.error = "";
+  updPaint();
+  updProgress(0, "准备下载通道…");
+  const ch = new window.__TAURI__.core.Channel();
+  let done = null;
+  ch.onmessage = (ev = {}) => {
+    if (ev.kind === "source") {
+      updProgress(0, `${ev.name}（${(ev.index || 0) + 1}/${ev.total} 个通道）`);
+    } else if (ev.kind === "progress") {
+      const pct = ev.total ? (ev.received / ev.total) * 100 : 0;
+      updProgress(pct, `${updBytes(ev.received)} / ${updBytes(ev.total)}`);
+    } else if (ev.kind === "verifying") {
+      upd.state = "verifying";
+      updPaint();
+      updProgress(100, "核对 SHA256 与文件大小…");
+    } else if (ev.kind === "done") {
+      done = ev;
+      updProgress(100, "已下载并校验通过");
+    }
+  };
+
+  try {
+    await call("update_download", {
+      req: { urls, sha256: sha, size: Number(asset.size) || 0, fileName: asset.name },
+      onEvent: ch,
+    });
+  } catch (err) {
+    upd.state = "error";
+    upd.error = `下载失败：${String(err || "未知原因")}`;
+    updPaint();
+    return;
+  }
+
+  if (mode === "download") {
+    upd.state = "ok";
+    upd.checkedAt = Date.now();
+    updPaint();
+    $("u-open").hidden = !done;
+    toast("更新包已下载并通过校验");
+    return;
+  }
+  upd.state = "installing";
+  updPaint();
+  updProgress(100, updPlatform() === "windows" ? "安装完成后 Portio 会自己重启" : "安装包已打开，装完请手动重新打开 Portio");
+  try {
+    await call("update_install", { mode: "auto" });
+  } catch (err) {
+    upd.state = "error";
+    upd.error = `安装程序没起来：${String(err || "未知原因")}`;
+    updPaint();
+  }
+}
+
+function updWire() {
+  if (!$("u-check")) return;
+  for (const b of $("u-channel").children) {
+    b.addEventListener("click", () => {
+      localStorage.setItem(UPD_CHANNEL_KEY, b.dataset.v);
+      upd.channel = b.dataset.v;
+      upd.state = "idle";
+      upd.release = null;
+      upd.asset = null;
+      upd.error = "";
+      updPaint();
+      updCheck({ manual: true });
+    });
+  }
+  $("u-check").addEventListener("click", () => updCheck({ manual: true }));
+  $("u-act").addEventListener("click", () => updStart("auto"));
+  $("u-open").addEventListener("click", () => call("update_reveal").catch((e) => toast(String(e))));
+  $("u-page").addEventListener("click", () => call("open_external", { url: UPD_PAGE }).catch(() => {}));
+  upd.current = updCurrent();
+  upd.channel = updChannel();
+  updPaint();
+}
+
+// 打开设置时顺手补一次静默检查：上次失败的原因得在界面上看得见，
+// 而不是只活在启动的那一秒里。
+function openSettings() {
+  $("settings").hidden = false;
+  if (upd.state === "idle") updCheck({ manual: false });
+}
+
+// 端到端测试口：截图脚本 / 门禁从这里发起真实检查与下载，不额外造一套逻辑。
+window.__portioUpdate = { state: upd, check: updCheck, start: updStart };
+
 /* ---------- 装配 ---------- */
 
 $("go").addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); });
@@ -1516,7 +1845,7 @@ $("menu").addEventListener("click", (e) => {
   closeMenu();
   if (act === "sessions") openSessions();
   else if (act === "new") openConn(null);
-  else if (act === "settings") { $("settings").hidden = false; }
+  else if (act === "settings") openSettings();
   else if (act === "hosts") openHosts();
   else if (act === "import-ssh") runImport("ssh");
   else if (act === "import-xshell") runImport("xshell");
@@ -1602,7 +1931,7 @@ window.addEventListener("keydown", (e) => {
   }
   if (mod && k === ",") {
     e.preventDefault();
-    $("settings").hidden = false;
+    openSettings();
   }
   if (mod && !e.shiftKey && k === "f" && cur) {
     e.preventDefault();
@@ -1729,7 +2058,10 @@ applySettings(readSettings());
 loadRecent();
 $("go").focus();
 renderBar();
+updWire();
 call("window_ready").catch(() => {});
+// 启动后静默查一次：有新版就一条 toast，不拦启动；查不到就只在设置里留原因。
+setTimeout(() => { if (core) updCheck({ manual: false }); }, 1500);
 
 
 
