@@ -147,10 +147,13 @@ function ensureTerm(s) {
   term.loadAddon(fit);
   term.open(holder);
   s.view = view; s.term = term; s.fit = fit;
+  // 分屏里点哪一栏，活动会话就跟着哪一栏；不点也各跑各的
+  view.addEventListener("mousedown", () => paneFocus(s));
 
   term.onData((d) => { if (s.id && !s.demo) call("ssh_input", { id: s.id, data: d }).catch(() => {}); });
   new ResizeObserver(() => {
-    if (!s.fit || !s.view.classList.contains("active")) return;
+    // 分屏时两栏都可见，尺寸变化都要跟着重排，不能只看 .active
+    if (!s.fit || s.view.offsetParent === null) return;
     try { s.fit.fit(); } catch (_) {}
     if (s.id && !s.demo) call("ssh_resize", { id: s.id, cols: s.term.cols, rows: s.term.rows }).catch(() => {});
   }).observe(view);
@@ -165,6 +168,13 @@ function newSession(id, t, demoMode) {
 }
 
 function setActive(s) {
+  // 分屏时点第三台会话的标签：替换当前聚焦那一栏的对面，而不是让第三台藏在后面
+  if (splitLive() && s.id !== split.a && s.id !== split.b) {
+    if (cur && cur.id === split.a) split.b = s.id;
+    else if (cur && cur.id === split.b) split.a = s.id;
+    else split.b = s.id;
+    paintSplit();
+  }
   cur = s;
   for (const v of S.values()) v.view.classList.toggle("active", v === s);
   renderBar();
@@ -224,6 +234,10 @@ function renderBar() {
   $("gate").hidden = S.size > 0;
   $("btn-files").hidden = !cur;
   $("btn-disc").hidden = !cur;
+  const canSplit = S.size > 1;
+  $("btn-split").hidden = !canSplit;
+  $("btn-split").classList.toggle("on", splitLive());
+  $("btn-split").title = splitLive() ? "退出分屏（Ctrl+\\）" : "分屏：两台会话并排（Ctrl+\\）";
 }
 
 function closeSession(s) {
@@ -234,9 +248,70 @@ function closeSession(s) {
   s.view?.remove();
   S.delete(s.id);
   if ($("drawer").dataset.sid === String(s.id)) closeFiles();
+  // 关掉的是分屏里的一栏：另一栏还在就退出分屏、独占整块；两栏都没了就回门厅
+  if (split.on && (split.a === s.id || split.b === s.id)) splitOff();
   const next = S.values().next().value || null;
   if (next) setActive(next);
   else { cur = null; renderBar(); $("go").focus(); }
+}
+
+/* ---------- 分屏：两台会话同屏 ---------- */
+// 每个会话仍旧只有一个 .view；分屏只是让其中两个同时可见、各占一半，
+// 所以切标签、断开、关会话、抽屉跟随都走原来那套，只多一层显示状态。
+// 键盘只归活动那一栏（点栏内终端即切换），另一栏保持自己的尺寸与回滚。
+
+const split = { on: false, a: null, b: null };
+
+const splitLive = () => !!(split.on && split.a !== split.b && S.has(split.a) && S.has(split.b));
+
+function splitOff() {
+  split.on = false;
+  split.a = null;
+  split.b = null;
+  paintSplit();
+}
+
+function paintSplit() {
+  const on = splitLive();
+  $("views").classList.toggle("split", on);
+  for (const s of S.values()) {
+    s.view.classList.toggle("pane-a", on && s.id === split.a);
+    s.view.classList.toggle("pane-b", on && s.id === split.b);
+  }
+  const btn = $("btn-split");
+  if (btn) {
+    btn.classList.toggle("on", on);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+  }
+  fitVisible();
+}
+
+// 两栏各自重排 + 把真实行列告诉后端：分屏后每栏只有半宽，远端 shell 得知道
+function fitVisible() {
+  for (const s of S.values()) {
+    if (!s.fit || !s.view || s.view.offsetParent === null) continue;
+    try { s.fit.fit(); } catch (_) { continue; }
+    if (s.id && !s.demo) call("ssh_resize", { id: s.id, cols: s.term.cols, rows: s.term.rows }).catch(() => {});
+  }
+}
+
+function toggleSplit() {
+  if (splitLive()) { splitOff(); cur?.term.focus(); return; }
+  const list = [...S.values()];
+  if (list.length < 2) { toast("分屏要两台会话：先在标签栏再开一台"); return; }
+  const b = cur || list[0];
+  const a = list.find((s) => s !== b);
+  split.on = true;
+  split.a = a.id;
+  split.b = b.id;
+  paintSplit();
+  requestAnimationFrame(() => { try { b.term.focus(); } catch (_) {} });
+}
+
+// 点另一栏的终端就把活动会话切过去：标签高亮、抽屉目录、键盘都跟着这一栏
+function paneFocus(s) {
+  if (!splitLive() || s === cur) return;
+  setActive(s);
 }
 
 /* ---------- 连接 ---------- */
@@ -930,6 +1005,271 @@ function note(text, revealTo) {
   noteTimer = setTimeout(() => { el.hidden = true; el.classList.remove("done"); }, 8000);
 }
 
+/* ---------- 同步：单向 / 双向合并 / 守护上传 ---------- */
+// 后端契约（crates/app/src/sessions.rs）：
+//   sync_scan 只出计划，不动文件；sync_apply 在运行那一刻按实际计划拷；
+//   sync_cancel 只保证「当前文件传完就停」，所以按钮文案不写「立即」。
+//   守护上传没有事件推送，只有 sync_watch_status 可轮询；基线是「开之后又变了」的部分，
+//   首次全量仍要用户点「开始同步」——这两件事在界面上必须分开说。
+
+const SY_STATUS = {
+  new: "新增", update: "更新", overwrite: "覆盖", mkdir: "建目录",
+  same: "相同", conflict: "冲突", "type-conflict": "类型冲突",
+};
+const sy = { dir: "up", plan: null, busy: false };
+
+function openSync() {
+  if (!cur) return;
+  sy.dir = "up";
+  sy.plan = null;
+  sy.busy = false;
+  $("sy-who").textContent = cur.t.name || `${cur.t.user}@${cur.t.host}`;
+  $("sy-over").checked = false;
+  $("sy-sum").textContent = "还没扫描";
+  $("sy-count").textContent = "";
+  $("sy-list").textContent = "";
+  $("sy-bar").hidden = true;
+  $("sy-fill").style.width = "0%";
+  $("sy-apply").disabled = true;
+  $("sy-apply").textContent = "开始同步";
+  $("sy-cancel").hidden = true;
+  $("syncbox").hidden = false;
+  paintSyDir();
+  $("sy-remote").value = cur.cwd || cur.home || "/";
+  fillSyncLocal();
+  paintWatch(cur);
+  syWatchPoll();
+}
+
+// 本机侧默认落抽屉当前目录；没开过抽屉就取主目录
+async function fillSyncLocal() {
+  if ($("sy-local").value.trim()) return;
+  let dir = localCwd;
+  if (!dir) {
+    try { dir = (await call("local_list", { path: null }))[0] || ""; } catch (_) {}
+  }
+  if (dir && !$("sy-local").value.trim()) $("sy-local").value = dir;
+}
+
+function closeSync() {
+  if (sy.busy) { toast("同步还在跑，等它结束或先点取消"); return; }
+  $("syncbox").hidden = true;
+}
+
+function paintSyDir() {
+  for (const b of $("sy-dir").children) b.classList.toggle("on", b.dataset.v === sy.dir);
+  $("sy-dir-hint").textContent = sy.dir === "up" ? "本机 → 远端"
+    : sy.dir === "down" ? "远端 → 本机" : "两边都改过的按较新修改时间走";
+  $("sy-over").disabled = sy.dir === "both";
+  $("sy-over").closest(".check").classList.toggle("muted", sy.dir === "both");
+}
+
+function syPlanTotal(p) { return p ? Number(p.copy_files || 0) + Number(p.mkdirs || 0) : 0; }
+
+function sySetBusy(on) {
+  sy.busy = on;
+  $("sy-scan").disabled = on;
+  $("sy-apply").disabled = on || syPlanTotal(sy.plan) === 0;
+  $("sy-local").disabled = on;
+  $("sy-remote").disabled = on;
+  $("sy-over").disabled = on || sy.dir === "both";
+  for (const b of $("sy-dir").children) b.disabled = on;
+}
+
+function paintSyPlan(p) {
+  const total = syPlanTotal(p);
+  const parts = [];
+  if (p.copy_files) parts.push(`${p.copy_files} 个文件`);
+  if (p.copy_bytes) parts.push(size(p.copy_bytes));
+  if (p.mkdirs) parts.push(`${p.mkdirs} 个目录`);
+  $("sy-sum").textContent = total ? `要动 ${total} 项：${parts.join(" · ")}` : "两边已一致，没有要传的";
+  const bits = [];
+  if (p.conflicts) bits.push(`${p.conflicts} 个冲突跳过`);
+  if (p.same) bits.push(`${p.same} 项相同`);
+  $("sy-count").textContent = bits.join(" · ");
+
+  const ul = $("sy-list");
+  ul.textContent = "";
+  const rows = (p.entries || []).filter((e) => e.status !== "same");
+  for (const e of rows.slice(0, 300)) {
+    const li = document.createElement("li");
+    li.className = `sy-item ${e.status}`;
+    const arrow = e.action === "up" ? "↑" : e.action === "down" ? "↓" : "";
+    li.innerHTML = `<span class="sy-badge">${SY_STATUS[e.status] || esc(e.status)}</span>
+      <span class="sy-rel" title="${esc(e.rel)}">${esc(e.rel)}${e.is_dir ? "/" : ""}</span>
+      <span class="sy-size">${e.is_dir ? "目录" : size(e.size)}</span>
+      <span class="sy-act">${arrow}</span>`;
+    ul.append(li);
+  }
+  if (rows.length > 300) {
+    const li = document.createElement("li");
+    li.className = "sy-item sy-more";
+    li.textContent = `还有 ${rows.length - 300} 项没列出来，开始同步时会一起处理`;
+    ul.append(li);
+  }
+  $("sy-apply").disabled = total === 0;
+  $("sy-apply").textContent = total ? `开始同步 ${total} 项` : "开始同步";
+}
+
+async function syScan() {
+  const s = cur;
+  if (!s || sy.busy) return;
+  const local = $("sy-local").value.trim();
+  const remote = $("sy-remote").value.trim();
+  if (!local || !remote) { toast("本机与远端目录都要填"); return; }
+  sySetBusy(true);
+  $("sy-sum").textContent = "扫描中…";
+  $("sy-count").textContent = "";
+  try {
+    const plan = await call("sync_scan", {
+      id: s.id, direction: sy.dir, localRoot: local, remoteRoot: remote,
+      overwrite: $("sy-over").checked,
+    });
+    sy.plan = plan;
+    paintSyPlan(plan);
+  } catch (err) {
+    sy.plan = null;
+    $("sy-list").textContent = "";
+    $("sy-sum").textContent = "扫描失败";
+    $("sy-count").textContent = "";
+    $("sy-apply").disabled = true;
+    showAlert(String(err));
+  } finally {
+    sySetBusy(false);
+  }
+}
+
+async function syApply() {
+  const s = cur;
+  if (!s || sy.busy) return;
+  const local = $("sy-local").value.trim();
+  const remote = $("sy-remote").value.trim();
+  if (!local || !remote) { toast("本机与远端目录都要填"); return; }
+  sySetBusy(true);
+  $("sy-cancel").hidden = false;
+  $("sy-bar").hidden = false;
+  $("sy-fill").style.width = "0%";
+  $("sy-sum").textContent = "同步中…";
+  try {
+    const r = await call("sync_apply", {
+      id: s.id, direction: sy.dir, localRoot: local, remoteRoot: remote,
+      overwrite: $("sy-over").checked,
+    });
+    $("sy-fill").style.width = "100%";
+    const bits = [`上传 ${r.uploaded}`, `下载 ${r.downloaded}`];
+    if (r.dirs) bits.push(`目录 ${r.dirs}`);
+    if (r.bytes) bits.push(size(r.bytes));
+    $("sy-sum").textContent = `完成：${bits.join(" · ")}`;
+    if (r.skipped_conflicts) $("sy-count").textContent = `${r.skipped_conflicts} 个冲突没动`;
+    toast(`同步完成：动了 ${r.copied + r.dirs} 项`);
+    sySetBusy(false);
+    // 覆盖是「这一次强制执行」：跑完收回，免得下一轮又列出同一批覆盖项
+    $("sy-over").checked = false;
+    // 传完再扫一遍：让计划回到「两边已一致」，而不是留着上一轮的行
+    await syScan();
+    if (!$("drawer").hidden) await refreshFiles();
+  } catch (err) {
+    const msg = String(err || "");
+    if (msg.includes("已取消")) {
+      $("sy-sum").textContent = "已取消，传完的保留";
+      toast("已取消：当前文件传完就停了");
+    } else {
+      $("sy-sum").textContent = "同步失败";
+      showAlert(msg);
+    }
+  } finally {
+    $("sy-cancel").hidden = true;
+    sySetBusy(false);
+  }
+}
+
+async function syCancelRun() {
+  if (!cur) return;
+  try {
+    await call("sync_cancel", { id: cur.id });
+    toast("已请求取消：当前文件传完就停");
+  } catch (err) { showAlert(String(err)); }
+}
+
+/* 守护上传：开关在当前会话上，状态按会话存，轮询 2s 一次（没有事件） */
+function watchRunning(st) { return !!(st && (st.running || st.stopping)); }
+
+function paintWatch(s) {
+  const st = s?.watch;
+  const on = watchRunning(st);
+  const btn = $("sy-watch-btn");
+  const card = $("sy-watch-card");
+  if (card) card.classList.toggle("on", on);
+  if (btn) {
+    btn.textContent = !on ? "开启" : st.stopping ? "停止中…" : "停止";
+    btn.disabled = !!(st && st.stopping);
+  }
+  const state = $("sy-watch-state");
+  if (state) {
+    if (!on) state.textContent = st?.message || "未开启";
+    else {
+      const bits = [`已传 ${st.uploaded} · ${size(st.bytes)}`];
+      if (st.failed) bits.push(`失败 ${st.failed}`);
+      if (st.message) bits.push(st.message);
+      state.textContent = bits.join(" · ");
+    }
+    state.title = state.textContent;
+  }
+  const entry = $("d-sync");
+  if (entry && s && s === cur) {
+    entry.classList.toggle("on", on);
+    entry.title = on
+      ? `守护上传中：已传 ${st.uploaded} 个 · ${size(st.bytes)}${st.failed ? ` · 失败 ${st.failed}` : ""}`
+      : "同步：本机 ⇄ 远端";
+  }
+}
+
+async function syWatchPoll() {
+  if (!cur || cur.demo) return;
+  try {
+    const st = await call("sync_watch_status", { id: cur.id });
+    cur.watch = st;
+    paintWatch(cur);
+  } catch (_) {}
+}
+
+async function syWatchToggle() {
+  const s = cur;
+  if (!s) return;
+  if (watchRunning(s.watch)) {
+    try {
+      s.watch = await call("sync_watch_stop", { id: s.id });
+      paintWatch(s);
+      toast("守护上传已停止");
+    } catch (err) { showAlert(String(err)); }
+    return;
+  }
+  const local = $("sy-local").value.trim();
+  const remote = $("sy-remote").value.trim();
+  if (!local || !remote) { toast("本机与远端目录都要填"); return; }
+  $("sy-watch-btn").disabled = true;
+  try {
+    s.watch = await call("sync_watch_start", { id: s.id, localRoot: local, remoteRoot: remote });
+    paintWatch(s);
+    toast("守护上传已开启：只传开之后新改的文件");
+  } catch (err) {
+    $("sy-watch-btn").disabled = false;
+    showAlert(String(err));
+  }
+}
+
+// 轮询所有开着守护的会话（最多几条），界面关了也继续跑，图标上能看见
+setInterval(() => {
+  for (const s of S.values()) {
+    if (s.demo || !watchRunning(s.watch)) continue;
+    call("sync_watch_status", { id: s.id }).then((st) => {
+      s.watch = st;
+      if (s === cur && !$("syncbox").hidden) paintWatch(s);
+      else if (s === cur) paintWatch(s);
+    }).catch(() => {});
+  }
+}, 2000);
+
 /* ---------- 进度 / 提示 ---------- */
 
 function setProg(s, pct) {
@@ -1103,6 +1443,19 @@ if (bus) {
     }
     if (total && done >= total) { setProg(s, 100); setTimeout(() => setProg(s, null), 800); return; }
     if (total) setProg(s, Math.max(1, Math.min(99, Math.round((done / total) * 100))));
+  });
+
+  // 同步进度：只喂同步面板，不借传输队列的百分比（两边语义不同，混在一起会互相盖掉）
+  bus.listen("sync-progress", (e) => {
+    const p = e.payload || {};
+    if (!cur || Number(p.id) !== cur.id || $("syncbox").hidden) return;
+    const total = Number(p.total_bytes) || 0;
+    const bytes = Number(p.bytes) || 0;
+    const pct = total ? Math.round((bytes / total) * 100) : (p.total ? Math.round((p.done / p.total) * 100) : 0);
+    $("sy-bar").hidden = false;
+    $("sy-fill").style.width = `${Math.max(1, Math.min(100, pct))}%`;
+    const tail = p.name ? ` · ${p.name}` : "";
+    $("sy-sum").textContent = `同步中 ${p.done}/${p.total} 项 · ${size(bytes)}/${size(total)}${tail}`;
   });
 }
 
@@ -2174,6 +2527,7 @@ async function openRecord(r) {
 /* ---------- 更多菜单 / 导入 ---------- */
 
 function openMenu() {
+  $("menu-sync").disabled = !cur;
   $("menu").hidden = false;
   $("btn-more").setAttribute("aria-expanded", "true");
 }
@@ -2754,6 +3108,7 @@ $("menu").addEventListener("click", (e) => {
   else if (act === "new") openConn(null);
   else if (act === "settings") openSettings();
   else if (act === "hosts") openHosts();
+  else if (act === "sync") openSync();
   else if (act === "import-ssh") runImport("ssh");
   else if (act === "import-xshell") runImport("xshell");
   else if (act === "import-winscp") runImport("winscp");
@@ -2785,8 +3140,10 @@ $("find-prev").addEventListener("click", () => searchFind($("find-q").value, -1)
 $("find-close").addEventListener("click", closeFind);
 
 $("btn-files").addEventListener("click", () => ($("drawer").hidden ? openFiles() : closeFiles()));
+$("btn-split").addEventListener("click", toggleSplit);
 $("btn-disc").addEventListener("click", () => closeSession(cur));
 $("d-close").addEventListener("click", closeFiles);
+$("d-sync").addEventListener("click", openSync);
 $("d-mkdir").addEventListener("click", () => doMkdir());
 $("d-queue").addEventListener("click", openQueue);
 
@@ -2804,8 +3161,40 @@ $("q-pause").addEventListener("click", qTogglePause);
 $("q-cancel").addEventListener("click", qCancelRest);
 $("q-clear").addEventListener("click", qClearDone);
 
-// 权限弹窗：勾选与三位八进制互相换算
-$("perm-grid").addEventListener("change", () => permPaint(permReadGrid()));
+// 同步面板：方向 / 路径 / 扫描 / 开始 / 取消 / 守护上传
+for (const b of $("sy-dir").children) b.addEventListener("click", () => {
+  sy.dir = b.dataset.v;
+  paintSyDir();
+  // 换方向后旧计划作废：不重扫就点开始会按新方向跑，和眼前列的行对不上
+  sy.plan = null;
+  $("sy-apply").disabled = true;
+  $("sy-sum").textContent = "换了方向，重新扫描";
+  $("sy-count").textContent = "";
+  $("sy-list").textContent = "";
+});
+for (const id of ["sy-local", "sy-remote"]) {
+  $(id).addEventListener("input", () => {
+    sy.plan = null;
+    $("sy-apply").disabled = true;
+  });
+  $(id).addEventListener("keydown", (e) => {
+    e.stopPropagation();
+    if (e.key === "Enter") { e.preventDefault(); syScan(); }
+  });
+}
+$("sy-over").addEventListener("change", () => {
+  sy.plan = null;
+  $("sy-apply").disabled = true;
+  $("sy-sum").textContent = "覆盖开关变了，重新扫描";
+});
+$("sy-scan").addEventListener("click", syScan);
+$("sy-apply").addEventListener("click", syApply);
+$("sy-cancel").addEventListener("click", syCancelRun);
+$("sy-watch-btn").addEventListener("click", syWatchToggle);
+$("sy-close").addEventListener("click", closeSync);
+$("syncbox").addEventListener("click", (e) => { if (e.target === $("syncbox")) closeSync(); });
+
+// 权限弹窗：勾选与三位八进制互相换算$("perm-grid").addEventListener("change", () => permPaint(permReadGrid()));
 $("perm-mode").addEventListener("input", () => {
   const t = String($("perm-mode").value || "").trim();
   const m = permFromInput();
@@ -2939,6 +3328,11 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
     if ($("queue").hidden) openQueue(); else closeQueue();
   }
+  // Ctrl+\：分屏 / 退出分屏（Windows 下 \ 在键盘右上，和终端里不冲突）
+  if (mod && !e.shiftKey && e.key === "\\") {
+    e.preventDefault();
+    toggleSplit();
+  }
   if (mod && k === ",") {
     e.preventDefault();
     openSettings();
@@ -2999,6 +3393,7 @@ window.addEventListener("keydown", (e) => {
   }
   if (e.key === "Escape") {
     if (!$("perm").hidden) closePerm();
+    else if (!$("syncbox").hidden) closeSync();
     else if (!$("queue").hidden) closeQueue();
     else if (!$("ctxmenu").hidden) ctxClose();
     else if (!$("edit").hidden) closeEditor(false);
@@ -3075,10 +3470,11 @@ if (demo) {
   const a = { host: "10.0.8.12", port: 2222, user: "root", name: "生产 · 广州 A" };
   const s1 = newSession("demo-1", a, true);
   setTimeout(() => s1.term.write(sample.map((l) => l + "\r\n").join("")), 80);
-  if (demo === "tabs") {
+  if (demo === "tabs" || demo === "split") {
     const b = { host: "web-01.example.com", port: 2222, user: "deploy", name: "Web 01" };
     const s2 = newSession("demo-2", b, true);
     setTimeout(() => s2.term.write("deploy@web-01:~$ systemctl status nginx --no-pager\r\n● nginx.service - A high performance web server\r\n     Active: active (running)\r\ndeploy@web-01:~$ "), 120);
+    if (demo === "split") setTimeout(() => { toggleSplit(); }, 420);
   }
   if (demo === "files") setTimeout(async () => {
     await openFiles(); await ls("/srv/app");

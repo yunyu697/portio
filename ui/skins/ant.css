@@ -188,6 +188,7 @@ h1, h2 { margin: 0; font-weight: 600; }
   cursor: pointer; transition: background var(--motion), color var(--motion);
 }
 .icon-btn:hover { background: var(--fill); color: var(--text); }
+.icon-btn.on { background: var(--primary-bg); color: var(--primary-ink); }
 .icon-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; }
 
 /* ---------- 传输进度：只写在会话标上（百分比文字），不另画窗口级进度条 ---------- */
@@ -373,6 +374,14 @@ h1, h2 { margin: 0; font-weight: 600; }
 .views { position: absolute; inset: 0; pointer-events: none; }
 .view { position: absolute; inset: 0; display: none; pointer-events: auto; }
 .view.active { display: block; }
+/* 分屏：两栏各占一半，活动栏顶上留一条 2px 主色，说明键盘归谁。
+   order 固定按 a/b 排，不跟着会话创建先后跑。 */
+.views.split { display: flex; }
+.views.split > .view { position: relative; inset: auto; flex: 1 1 0; min-width: 0; }
+.views.split > .view.pane-a { display: block; order: 1; }
+.views.split > .view.pane-b { display: block; order: 2; border-left: 1px solid var(--border-2); }
+.views.split > .view.pane-a.active .term-holder,
+.views.split > .view.pane-b.active .term-holder { box-shadow: inset 0 2px 0 var(--primary); }
 .term-holder { height: 100%; padding: 8px; background: var(--term-bg); }
 .term-holder .xterm { height: 100%; }
 .term-holder .xterm-viewport { border-radius: var(--r); }
@@ -531,6 +540,7 @@ h1, h2 { margin: 0; font-weight: 600; }
   font-size: 13px; text-align: left; cursor: pointer;
 }
 .menu button:hover { background: var(--fill); }
+.menu button:disabled { color: var(--text-4); background: transparent; cursor: not-allowed; }
 .menu .kbd { font-size: 12px; color: var(--text-4); font-family: var(--mono); }
 .menu-sep { height: 1px; margin: 4px 6px; background: var(--border-2); }
 
@@ -921,6 +931,67 @@ h1, h2 { margin: 0; font-weight: 600; }
 .q-row[data-s="fail"] .q-name { color: var(--error); }
 .q-empty { padding: 24px 12px; text-align: center; font-size: 13px; color: var(--text-3); }
 .q-note { margin: 8px 0 0; }
+
+/* 同步面板：一行方向 + 两条路径 + 计划清单 + 守护上传，纵向四段 */
+.modal-sync { width: 620px; max-width: calc(100vw - 32px); }
+.sy-who { margin: 0 0 10px; }
+.sy-row { gap: 10px; }
+.sy-dir-hint { font-size: 12px; color: var(--text-3); }
+.sy-paths .field input { font-family: var(--mono); font-size: 12px; }
+.sy-plan {
+  margin-top: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  overflow: hidden;
+  background: var(--bg-container);
+}
+.sy-plan-head {
+  display: flex; align-items: center; gap: 8px;
+  min-height: 34px; padding: 0 10px;
+  background: var(--fill);
+  font-size: 12px; color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.sy-count { color: var(--text-3); flex: none; }
+.sy-bar { height: 2px; background: var(--fill-2); }
+.sy-bar i { display: block; height: 100%; width: 0; background: var(--primary); transition: width .16s linear; }
+.sy-list { list-style: none; margin: 0; padding: 0; max-height: min(30vh, 232px); overflow: auto; }
+.sy-list:empty { display: none; }
+.sy-item {
+  display: flex; align-items: center; gap: 8px;
+  height: 30px; padding: 0 10px;
+  border-top: 1px solid var(--border-2);
+  font-size: 12px;
+}
+.sy-item:hover { background: var(--bg-spot); }
+.sy-badge {
+  flex: none; min-width: 46px; height: 18px; padding: 0 5px;
+  border-radius: 2px; background: var(--fill-2); color: var(--text-2);
+  font-size: 11px; line-height: 18px; text-align: center;
+}
+.sy-item.new .sy-badge, .sy-item.mkdir .sy-badge { background: var(--primary-bg); color: var(--primary-ink); }
+.sy-item.conflict .sy-badge, .sy-item.type-conflict .sy-badge {
+  background: color-mix(in srgb, var(--error) 12%, transparent); color: var(--error);
+}
+.sy-rel { flex: 1 1 auto; min-width: 0; font-family: var(--mono); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sy-size { flex: none; font-family: var(--mono); color: var(--text-3); }
+.sy-act { flex: none; width: 12px; text-align: center; color: var(--primary-ink); }
+.sy-more { color: var(--text-3); justify-content: center; }
+.sy-watch {
+  margin-top: 12px; padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--bg-spot);
+}
+.sy-watch.on { border-color: var(--primary); background: var(--bg-container); }
+.sy-watch-head { display: flex; align-items: center; gap: 8px; }
+.sy-watch-state {
+  min-width: 0; flex: 1 1 auto;
+  font-size: 12px; color: var(--text-3);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.sy-watch.on .sy-watch-state { color: var(--primary-ink); }
+.sy-watch-note { margin: 6px 0 0; }
 
 /* 会话面板：会话 / 转发 两个页签，页签行 32px 与既有 p-head 同层 */
 #p-sess, #p-fwd { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }

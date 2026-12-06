@@ -2027,6 +2027,10 @@ pub async fn sync_watch_start(
     }
     let files = files_of(&reg, id)?;
     let rate = rate_of(&reg, id)?;
+    let cancel = cancel_of(&reg, id);
+    // 之前取消过同步/传输的会话，cancel 位还是 true；守护上传拿同一把闸，
+    // 不清掉的话每次上传都会立刻以「已取消」失败，而且文件会留下 .portio-part。
+    cancel.store(false, Ordering::Relaxed);
 
     // 同一会话只留一条。先停旧的再换新的，路径改了也不会两个任务同时写。
     stop_watch(&reg, id);
@@ -2054,6 +2058,7 @@ pub async fn sync_watch_start(
         shared.clone(),
         files,
         rate,
+        cancel,
         local_root,
         remote_root,
     ));
@@ -2095,6 +2100,7 @@ async fn run_sync_watch(
     shared: Arc<WatchShared>,
     files: Arc<AsyncMutex<Files>>,
     rate: Arc<RateGate>,
+    cancel: Arc<AtomicBool>,
     local_root: String,
     remote_root: String,
 ) {
@@ -2155,6 +2161,9 @@ async fn run_sync_watch(
             let src = local_root_path(&local_root, &change.rel);
             let size = current.get(&change.rel).map(|s| s.size).unwrap_or(0);
             let mut cb = |_d: u64, _t: u64| {};
+            // 每次上传前清一次「已取消」：这把闸是会话级的，上一次同步取消留下的标记
+            // 会让守护上传永远失败；用户正在传的那份由它自己的循环看着，不会因为这里被复活。
+            cancel.store(false, Ordering::Relaxed);
             let result = match &*handle {
                 Files::Sftp(sftp) => sftp.upload(&src, &target, &mut cb, Some(&rate)).await,
                 Files::Scp { session, .. } => session.scp_upload(&src, &target, &mut cb).await,

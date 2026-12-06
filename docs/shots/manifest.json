@@ -1,6 +1,6 @@
 {
-  "version": "1.2.6-Alpha3",
-  "generated": "2026-12-07T05:48:41+08:00",
+  "version": "1.2.6-Alpha4",
+  "generated": "2026-12-07T06:43:36+08:00",
   "window": [
     1180,
     690
@@ -213,6 +213,42 @@
       "width": 2360,
       "height": 1380,
       "bytes": 100581
+    },
+    {
+      "file": "alpha4-split-light.png",
+      "scene": "split",
+      "theme": "light",
+      "label": "会话分屏：两栏各占一半，活动栏顶部主色线",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 83199
+    },
+    {
+      "file": "alpha4-split-dark.png",
+      "scene": "split",
+      "theme": "dark",
+      "label": "会话分屏（深色）",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 83350
+    },
+    {
+      "file": "alpha4-sync-plan-light.png",
+      "scene": "sync-plan",
+      "theme": "light",
+      "label": "同步计划：上传方向、4 项含 1 冲突跳过、守护上传未开启",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 176099
+    },
+    {
+      "file": "alpha4-sync-watch-dark.png",
+      "scene": "sync-watch",
+      "theme": "dark",
+      "label": "守护上传（深色）：已传 1 · 14B · 刚上传 fresh.txt",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 176072
     }
   ]
 }

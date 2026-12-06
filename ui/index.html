@@ -18,6 +18,9 @@
     会话<svg viewBox="0 0 16 16"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg>
   </button>
   <div class="bar-actions">
+    <button class="icon-btn" id="btn-split" hidden title="分屏：两台会话并排（Ctrl+\）" aria-pressed="false">
+      <svg viewBox="0 0 16 16"><rect x="2.2" y="3.2" width="11.6" height="9.6" rx="1"/><path d="M8 3.2v9.6"/></svg>
+    </button>
     <button class="btn btn-text" id="btn-files" hidden>文件</button>
     <button class="btn btn-text danger" id="btn-disc" hidden>断开</button>
     <button class="icon-btn" id="btn-more" title="更多" aria-haspopup="menu" aria-expanded="false">
@@ -65,7 +68,7 @@
         </span>
       </div>
       <ul class="list" id="recent"></ul>
-      <p class="verline"><span class="ver">1.2.6-Alpha3</span></p>
+      <p class="verline"><span class="ver">1.2.6-Alpha4</span></p>
     </div>
   </section>
 
@@ -86,6 +89,9 @@
       <button type="button" data-m="remote" class="on">远端</button><button type="button" data-m="local">本机</button>
     </div>
     <nav class="crumb" id="crumb"></nav>
+    <button class="icon-btn" id="d-sync" title="同步：本机 ⇄ 远端" aria-haspopup="dialog">
+      <svg viewBox="0 0 16 16"><path d="M2.6 5.6h8.2M8.6 3.4l2.2 2.2-2.2 2.2"/><path d="M13.4 10.4H5.2M7.4 8.2L5.2 10.4l2.2 2.2"/></svg>
+    </button>
     <button class="icon-btn" id="d-mkdir" title="新建文件夹（Ctrl+Shift+N）"><svg viewBox="0 0 16 16"><path d="M2 4.2h4.4l1.3 1.6H14v6.4H2z"/><path d="M8 8.4v3.2M6.4 10h3.2"/></svg></button>
     <button class="icon-btn q-entry" id="d-queue" title="传输队列（Ctrl+J）" aria-haspopup="dialog">
       <svg viewBox="0 0 16 16"><path d="M5.6 4.4h7M5.6 8h7M5.6 11.6h7"/><path d="M3 4.4h.01M3 8h.01M3 11.6h.01" stroke-width="2"/></svg>
@@ -112,6 +118,7 @@
   <button role="menuitem" data-act="new">新建连接<span class="kbd">Ctrl N</span></button>
   <button role="menuitem" data-act="settings">设置<span class="kbd">Ctrl ,</span></button>
   <button role="menuitem" data-act="hosts">已知主机</button>
+  <button role="menuitem" data-act="sync" id="menu-sync">同步…</button>
   <div class="menu-sep"></div>
   <button role="menuitem" data-act="import-ssh">从 ~/.ssh/config 导入</button>
   <button role="menuitem" data-act="import-xshell">从 Xshell 导入</button>
@@ -406,6 +413,54 @@
     <div class="modal-foot">
       <span class="foot-hint">Ctrl+J 打开 · Esc 关闭</span>
       <button class="btn btn-primary" id="q-close" type="button">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 同步：先扫描出计划，再动手；守护上传只管「开之后新改的」，首次全量仍走开始同步 -->
+<div class="modal-wrap" id="syncbox" hidden>
+  <div class="modal modal-sync" role="dialog" aria-modal="true" aria-labelledby="sy-title">
+    <div class="modal-head">
+      <h2 id="sy-title">同步</h2>
+    </div>
+    <div class="modal-body">
+      <p class="small muted mono sy-who" id="sy-who"></p>
+      <div class="setting-row sy-row">
+        <span class="label">方向</span>
+        <div class="seg" id="sy-dir">
+          <button type="button" data-v="up" class="on">上传</button><button type="button" data-v="down">下载</button><button type="button" data-v="both">双向合并</button>
+        </div>
+        <span class="sy-dir-hint" id="sy-dir-hint">本机 → 远端</span>
+      </div>
+      <div class="grid2 sy-paths">
+        <label class="field"><span class="label">本机目录</span><input id="sy-local" placeholder="C:\Users\你\项目" spellcheck="false" autocomplete="off"></label>
+        <label class="field"><span class="label">远端目录</span><input id="sy-remote" placeholder="/srv/app" spellcheck="false" autocomplete="off"></label>
+      </div>
+      <label class="check"><input type="checkbox" id="sy-over"><span>目标端较新也覆盖（默认不碰，列进冲突）</span></label>
+      <div class="sy-plan">
+        <div class="sy-plan-head">
+          <span id="sy-sum">还没扫描</span>
+          <span class="q-spacer"></span>
+          <span class="sy-count" id="sy-count"></span>
+        </div>
+        <div class="sy-bar" id="sy-bar" hidden><i id="sy-fill"></i></div>
+        <ul class="sy-list" id="sy-list"></ul>
+      </div>
+      <div class="sy-watch" id="sy-watch-card">
+        <div class="sy-watch-head">
+          <span class="label">守护上传</span>
+          <span class="sy-watch-state" id="sy-watch-state">未开启</span>
+          <button class="btn btn-sm" id="sy-watch-btn" type="button">开启</button>
+        </div>
+        <p class="small muted sy-watch-note">开启后每 1.5 秒比一次本机目录：开之后新改的文件自动传到远端。删除不同步，远端改动不覆盖；首次全量仍点上面的「开始同步」。</p>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <span class="foot-hint">扫描只出计划，不动文件</span>
+      <button type="button" class="btn btn-text" id="sy-close">关闭</button>
+      <button type="button" class="btn" id="sy-cancel" hidden>取消同步</button>
+      <button type="button" class="btn" id="sy-scan">扫描</button>
+      <button type="button" class="btn btn-primary" id="sy-apply" disabled>开始同步</button>
     </div>
   </div>
 </div>
