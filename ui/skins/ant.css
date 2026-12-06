@@ -559,7 +559,7 @@ h1, h2 { margin: 0; font-weight: 600; }
 
 /* 更新：状态一行、动作一排、进度一条。
    宽度按动作钮最宽那组（稳定/预览 + 检查 + 主按钮）量出来 300，不挤成两行。 */
-.upd { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; max-width: 320px; }
+.upd { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; max-width: 400px; }
 .upd-line { margin: 0; font-size: 12px; color: var(--text-3); }
 .upd-btns { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .upd-bar { width: 100%; height: 4px; border-radius: 2px; background: var(--fill); overflow: hidden; }
@@ -568,6 +568,9 @@ h1, h2 { margin: 0; font-weight: 600; }
 .upd-note.err { color: var(--error); }
 .upd-page { height: 22px; padding: 0; font-size: 12px; color: var(--text-3); }
 .upd-page:hover { color: var(--primary-ink); background: transparent; }
+/* 这一块比一行高：标签贴着第一行（当前版本）对齐，不跟着整块垂直居中 */
+.setting-row.upd-row { align-items: flex-start; }
+.upd-row > .label { padding-top: 7px; }
 /* 检查周期：跟同排按钮同高同字号，不另起一行 */
 .upd-freq {
   height: var(--h); padding: 0 22px 0 8px; font: inherit; font-size: 12px;
