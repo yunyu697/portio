@@ -285,6 +285,47 @@ class HeaderTest(unittest.TestCase):
         self.assertTrue(any("找不到" in f for f in out), out)
 
 
+class SyncTest(unittest.TestCase):
+    """重写首部：数字跟着成绩单走，没点到的未验项自己补名，不然 A49 每轮必红。"""
+
+    def test_sync_names_pending_the_author_forgot(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = write_root(Path(td) / "portio", CUR)
+            write_rc(root, ("A1", "A36", "A43"))
+            items = [item("A1"), item("A36", "SKIP", 0.0, "不是本版构建"),
+                     item("A43", "SKIP", 0.0, "不是本版构建")]
+            rec = record(items)
+            record_path = root / "docs" / "rc-last-run.json"
+            record_path.parent.mkdir(parents=True, exist_ok=True)
+            record_path.write_text(json.dumps(rec, ensure_ascii=False), encoding="utf-8")
+            # 人手写的那段只点了旧界面那一批，漏掉 A36 / A43
+            chk = root / "docs" / "rc-checklist.md"
+            chk.write_text(checklist(total=3, passed=1, failed=0, pending=2, seconds="0.1",
+                                     exit_code=3, pending_codes=()), encoding="utf-8")
+            self.assertEqual(crr.sync(record_path, chk, when="2026-11-21"), 0)
+            flat = crr.header_paragraph(chk.read_text(encoding="utf-8"))
+            self.assertIn("A36", flat)
+            self.assertIn("A43", flat)
+            self.assertEqual(crr.check_header(rec, flat), [])
+
+    def test_sync_keeps_already_named_pending_alone(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = write_root(Path(td) / "portio", CUR)
+            write_rc(root, ("A1", "A2"))
+            items = [item("A1"), item("A2", "SKIP", 0.0, "缺包")]
+            rec = record(items)
+            record_path = root / "docs" / "rc-last-run.json"
+            record_path.parent.mkdir(parents=True, exist_ok=True)
+            record_path.write_text(json.dumps(rec, ensure_ascii=False), encoding="utf-8")
+            chk = root / "docs" / "rc-checklist.md"
+            chk.write_text(checklist(total=2, passed=1, failed=0, pending=1, seconds="0.1",
+                                     exit_code=3, pending_codes=("A2",)), encoding="utf-8")
+            self.assertEqual(crr.sync(record_path, chk, when="2026-11-21"), 0)
+            flat = crr.header_paragraph(chk.read_text(encoding="utf-8"))
+            self.assertNotIn("没核到的还有", flat)
+            self.assertEqual(crr.check_header(rec, flat), [])
+
+
 class RunTest(unittest.TestCase):
     """整条路：搭一份「仓库 + 成绩单 + 清单」跑一遍。"""
 

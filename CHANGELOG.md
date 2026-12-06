@@ -36,6 +36,9 @@ Alpha2 把文件栏补成能干活，这一版补的是**「传得动、转得�
 - **e2e 默认测的是安装目录那份旧包**：`ux_smoke.EXE` 在没给 `PORTIO_EXE` 时取 `%LOCALAPPDATA%\Portio`，
   版本串对不上，验的其实是上一版。`alpha3_e2e.py` 改为默认取仓库 `target/release/portio-app.exe`。
   同轮还修掉证据图清单：`scripts/merge_alpha3_shots.py` 按文件名 upsert，`shots.py` 整份重写不会再把它写丢。
+- **A49 重写清单首部会漏掉这轮才变成未验的编号**：`check_rc_record.py` 的 `compose_header` 只跟着数字走，
+  人手写的那段没点到的编号（本轮 A36 / A43 从「已验」翻成「exe 不是本版构建」）就漏在纸面外，
+  整跑每轮都红在同一处。现在按成绩单把没点到的补一句「没核到的还有 Axx」，两条单测钉住。
 
 ## [1.2.6-Alpha2] - 2026-12-07
 

@@ -310,6 +310,13 @@ def compose_header(rec: dict, tail: str, when: str) -> str:
         head += f"失败的是 **{'、'.join(fails)}**（看上面那一跑的输出）。"
     # 人手写的那段里「N 条未验」的 N 跟着数走，免得纸面自己打架
     tail = re.sub(r"\d+(?= 条未验)", str(len(pending)), tail)
+    # 未验的每一条都得点到名，可人手写的那段通常只列「旧界面自检」这一批：
+    # 这轮才翻成未验的（A36 / A43 这种「exe 不是本版构建」）就漏在纸面外，
+    # A49 于是每轮都红在同一个地方。这里把没点到的补一句，作者不用每轮手工追。
+    named = set(CODE_RE.findall(head + tail))
+    missing = [c for c in pending if c not in named]
+    if missing:
+        head += f"没核到的还有 **{'、'.join(missing)}**（理由见上面那一跑）。"
     return head + tail
 
 
