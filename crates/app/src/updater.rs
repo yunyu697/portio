@@ -485,7 +485,14 @@ fn relaunch_after_install(installer_pid: u32) {
          Start-Process -FilePath '{quoted}'"
     );
     let _ = std::process::Command::new("powershell")
-        .args(["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", &script])
+        .args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-WindowStyle",
+            "Hidden",
+            "-Command",
+            &script,
+        ])
         .spawn();
 }
 
