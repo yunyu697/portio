@@ -1,6 +1,6 @@
 {
-  "version": "1.2.6-Alpha1",
-  "generated": "2026-12-06T16:30:43+08:00",
+  "version": "1.2.6-Alpha2",
+  "generated": "2026-12-07T02:52:57+08:00",
   "window": [
     1180,
     690
@@ -14,7 +14,7 @@
       "label": "门厅：地址栏 + 最近连接",
       "width": 2360,
       "height": 1380,
-      "bytes": 76504
+      "bytes": 76779
     },
     {
       "file": "portio-light-form.png",
@@ -32,7 +32,7 @@
       "label": "更多菜单：会话、新建、设置、已知主机与三种导入来源",
       "width": 2360,
       "height": 1380,
-      "bytes": 106846
+      "bytes": 107129
     },
     {
       "file": "portio-light-hosts.png",
@@ -41,7 +41,7 @@
       "label": "已知主机：known_hosts 路径与空态",
       "width": 2360,
       "height": 1380,
-      "bytes": 76148
+      "bytes": 76389
     },
     {
       "file": "portio-light-settings.png",
@@ -50,7 +50,7 @@
       "label": "设置：主题、界面字号、密度、强调色、终端",
       "width": 2360,
       "height": 1380,
-      "bytes": 103929
+      "bytes": 115843
     },
     {
       "file": "portio-light-palette.png",
@@ -59,7 +59,7 @@
       "label": "会话面板：已打开 / 已保存",
       "width": 2360,
       "height": 1380,
-      "bytes": 95637
+      "bytes": 95863
     },
     {
       "file": "portio-dark-main.png",
@@ -68,7 +68,7 @@
       "label": "门厅：地址栏 + 最近连接",
       "width": 2360,
       "height": 1380,
-      "bytes": 76444
+      "bytes": 76725
     },
     {
       "file": "portio-dark-form.png",
@@ -86,7 +86,7 @@
       "label": "更多菜单：会话、新建、设置、已知主机与三种导入来源",
       "width": 2360,
       "height": 1380,
-      "bytes": 102181
+      "bytes": 102455
     },
     {
       "file": "portio-dark-hosts.png",
@@ -95,7 +95,7 @@
       "label": "已知主机：known_hosts 路径与空态",
       "width": 2360,
       "height": 1380,
-      "bytes": 73007
+      "bytes": 73257
     },
     {
       "file": "portio-dark-settings.png",
@@ -104,7 +104,7 @@
       "label": "设置：主题、界面字号、密度、强调色、终端",
       "width": 2360,
       "height": 1380,
-      "bytes": 98291
+      "bytes": 109611
     },
     {
       "file": "portio-dark-palette.png",
@@ -113,7 +113,52 @@
       "label": "会话面板：已打开 / 已保存",
       "width": 2360,
       "height": 1380,
-      "bytes": 84531
+      "bytes": 84789
+    },
+    {
+      "file": "portio-light-files.png",
+      "scene": "files",
+      "theme": "light",
+      "label": "文件栏：远端真目录 + 行尾「更多」入口",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 32429
+    },
+    {
+      "file": "portio-light-files-menu.png",
+      "scene": "files-menu",
+      "theme": "light",
+      "label": "文件右键菜单：编辑 / 下载 / 重命名 / 复制路径 / 删除",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 46204
+    },
+    {
+      "file": "portio-light-editor.png",
+      "scene": "editor",
+      "theme": "light",
+      "label": "远端文本就地编辑：等宽编辑框 + Ctrl+S 写回",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 58638
+    },
+    {
+      "file": "portio-light-local.png",
+      "scene": "local",
+      "theme": "light",
+      "label": "本机栏：同一套文件操作",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 30423
+    },
+    {
+      "file": "portio-light-update.png",
+      "scene": "update",
+      "theme": "light",
+      "label": "预发布态：稳定通道置灰并写明原因",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 127690
     }
   ]
 }

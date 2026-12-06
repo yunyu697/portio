@@ -5,6 +5,35 @@
 
 ## [Unreleased]
 
+## [1.2.6-Alpha2] - 2026-12-07
+
+Alpha1 补的是更新链路的解析，这一版补的是**文件栏的手**。界面重写时把文件操作整段丢了，后端的
+`sftp_remove / sftp_rename / sftp_mkdir / local_* / sftp_read_text / sftp_write_text` 一直在注册、前端 0 次调用，
+文件面板只能看不能改。这一版按 `docs/feature-gaps.md` 的排期落地 Alpha2 范围：G1 + G2 + G3 + G12。
+
+### Added
+
+- **远端 / 本机同一套文件操作**：新建文件夹、重命名、删除。入口三条——行尾「更多」按钮、右键菜单、
+  键盘（`F2` 改名、`Del` 删除、`F5` 刷新、`Ctrl+Shift+N` 新建、`ContextMenu` / `Shift+F10` 开菜单）；
+  抽屉里新增一颗 `#d-mkdir` 图标按钮。多选删除串行执行，失败项汇总进提示。
+- **删除确认**：`#confirm` 弹窗写明「删除后不可恢复，不进回收站」；目录按「整个目录连内容」提示。
+- **远端文本就地编辑**：双击远端文件按 WinSCP 口径进编辑（本地文件双击仍是上传），`Ctrl+S` 写回原路径并刷新；
+  二进制或超 4 MiB 拒绝打开并给「下载」出路；有改动关闭先问「放弃改动」。
+- **更新通道预发布提示（G12）**：装的是预发布版时，「稳定版」按钮置灰并写明「稳定通道暂无正式版，检查已走预览通道」，
+  启动时把遗留的 `stable` 偏好改写为 `preview`。
+- **真链路 e2e**：`scripts/files_e2e.py` 在本机起真 SSH/SFTP 服务端，通过界面自身函数跑完 G1/G2/G3，
+  站在服务端磁盘核对结果，兼验 G12；11 项全过，并落 5 张证据图。
+
+### Fixed
+
+- **删除参数名对不上，整条删除必失败**：前端写 `is_dir`，Tauri 2 按 `isDir` 匹配 Rust 的 `is_dir`，
+  后端直接判 `missing required key isDir`。改成 `isDir` 后远端与本机删除才真的走通。
+- **SFTP 删目录不递归**：`Sftp::remove` 对目录只发一次 `remove_dir`，非空目录必被服务端顶回 Failure，
+  而界面文案与 SCP 回退路径（`rm -rf`）都是递归口径。改成先摊平整棵树、再自底向上删。
+- 右键菜单位置按点击点计算并夹在视口内（`.menu` 自带 `right:96px`，不改 `right:auto` 会被拉宽）。
+- 截图证据并入 `docs/shots/manifest.json`：新增 `scripts/merge_e2e_shots.py`，因为 `shots.py` 每次整份重写清单、
+  只知道自己那 12 张，e2e 拍的 5 张会被写丢；这个脚本按文件名 upsert。
+
 ## [1.2.6-Alpha1] - 2026-12-06
 
 功能缺口还大，这一轮不转正：版本号按 patch 进位到 `1.2.6`，预发布阶段回到 `Alpha`，不再继续攒 RC。

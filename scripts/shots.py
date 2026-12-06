@@ -193,8 +193,9 @@ def main(argv):
         cdp.call("Emulation.setDeviceMetricsOverride",
                  {"width": W, "height": H, "deviceScaleFactor": SCALE, "mobile": False})
         time.sleep(1.3)
-        if cdp.eval("document.querySelector('.ver').textContent.trim()") != ver:
-            raise SystemExit("界面里的版本串和 ui/index.html 对不上")
+        shown = cdp.eval("(document.querySelector('.ver')||{}).textContent||'(没有 .ver)'")
+        if str(shown).strip() != ver:
+            raise SystemExit(f"界面里的版本串和 ui/index.html 对不上：界面「{shown}」 / 文件「{ver}」")
 
         for theme in ("light", "dark"):
             set_theme(cdp, theme)
