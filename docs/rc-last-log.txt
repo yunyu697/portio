@@ -1,15 +1,15 @@
-Portio 自动化回归  v1.2.6-Alpha4  (C:\Users\Tyler Zhang\Doubao\chats\2026-11-17\new-chat\portio)
+Portio 自动化回归  v1.2.6-Alpha5  (C:\Users\Tyler Zhang\Doubao\chats\2026-11-17\new-chat\portio)
 ------------------------------------------------------------------------
-[PASS] A47  check_stale_artifacts.py（deps 里 0 字节的空壳产物 / 指纹还挂着的假新鲜 / 超龄 rustc）  (1.2s)  OK C:\Users\Tyler Zhang\Doubao\chats\2026-11-17\new-chat\portio\target\debug：900 个 rmeta / 560 个 rlib / 0 个 .o，指纹 1080 份，没有假新鲜的可用产物，0 字节产物 21 份；没有还挂着的 rustc
-[PASS] A1  cargo test --workspace  (77.9s)  129 passed, 0 failed
+[PASS] A47  check_stale_artifacts.py（deps 里 0 字节的空壳产物 / 指纹还挂着的假新鲜 / 超龄 rustc）  (1.5s)  OK C:\Users\Tyler Zhang\Doubao\chats\2026-11-17\new-chat\portio\target\debug：912 个 rmeta / 562 个 rlib / 0 个 .o，指纹 1105 份，没有假新鲜的可用产物，0 字节产物 28 份；没有还挂着的 rustc
+[PASS] A1  cargo test --workspace  (90.6s)  129 passed, 0 failed
 [PASS] A2  node --check ui/main.js  (0.2s)  ui/main.js 语法通过
-[PASS] A5  check_versions.py（七处版本一致：清单三处 + 标题栏 + Cargo.lock 三个 crate）  (0.1s)  OK v1.2.6-Alpha4（7 处一致；最小与补丁位均在 0–10）
-[PASS] A6  默认页 title 无 ERR:  (1.8s)  title = Portio
+[PASS] A5  check_versions.py（七处版本一致：清单三处 + 标题栏 + Cargo.lock 三个 crate）  (0.1s)  OK v1.2.6-Alpha5（7 处一致；最小与补丁位均在 0–10）
+[PASS] A6  默认页 title 无 ERR:  (1.9s)  title = Portio
 [未验] A7  #split-test = SELFTEST-OK  ← --fast
 [未验] A8  #clip-test = CLIP-SELFTEST-OK 10  ← --fast
 [未验] A9  #fold-test = FOLD-SELFTEST-OK  ← --fast
 [PASS] A10  portio-app.exe 子系统 = GUI（沿 CARGO_TARGET_DIR 找这一轮构建出来的那份）  (0.0s)  Subsystem=2（GUI，启动不带控制台）← C:\Users\Tyler Zhang\Doubao\chats\2026-11-17\new-chat\portio\target\release（release 构建）
-[PASS] A11  NSIS 安装包体积与文件名（只认当前版本的 Portio_<版本>_x64-setup.exe，旧包不算）  (0.0s)  Portio_1.2.6-Alpha4_x64-setup.exe 4465515 字节（4.26 MiB）← C:\Users\Tyler Zhang\Doubao\chats\2026-11-17\new-chat\portio\target\release\bundle\nsis
+[PASS] A11  NSIS 安装包体积与文件名（只认当前版本的 Portio_<版本>_x64-setup.exe，旧包不算）  (0.0s)  Portio_1.2.6-Alpha5_x64-setup.exe 4468896 字节（4.26 MiB）← C:\Users\Tyler Zhang\Doubao\chats\2026-11-17\new-chat\portio\target\release\bundle\nsis
 [未验] A12  #ctx-test = CTX-SELFTEST-OK 9（九处面板右键菜单）  ← --fast
 [未验] A13  #narrow-test 两档窄窗（1024 / 900）几何  ← --fast
 [未验] A14  #theme-test = THEME-SELFTEST-OK（深浅两套几何一致 + 令牌对比度）  ← --fast
@@ -26,33 +26,33 @@ Portio 自动化回归  v1.2.6-Alpha4  (C:\Users\Tyler Zhang\Doubao\chats\2026-1
 [未验] A25  #perm-test = PERM-SELFTEST-OK（文件面板权限列：关掉后整条轨道收走、名字列吃掉权限列那一格、右对齐两列与行高一点不动，认不出的值回「显示」且不回写）  ← --fast
 [未验] A26  #panes-test = PANES-SELFTEST-OK（终端开局格数：只管打开应用时第一个标签、改设置不动眼前、第二标签仍一格、认不出的值回单屏且不回写）  ← --fast
 [未验] A27  #layout-test = LAYOUT-SELFTEST-OK（面板宽度两层：拖拽落记忆层、用默认按三档落宽度且分栏回 50/50 抽屉回一行、记忆层一个字不改，认不出的值各回各的默认且不回写）  ← --fast
-[PASS] A28  check_site.py（说明页不写这一版没有的能力：版本串三处以上对得上、目录与章节双向对齐、越界承诺与点名的文档路径）  (0.1s)  OK 说明页 9 节、目录一致、无越界承诺、版本 v1.2.6-Alpha4 三处以上对得上
+[PASS] A28  check_site.py（说明页不写这一版没有的能力：版本串三处以上对得上、目录与章节双向对齐、越界承诺与点名的文档路径）  (0.1s)  OK 说明页 9 节、目录一致、无越界承诺、版本 v1.2.6-Alpha5 三处以上对得上
 [未验] A29  #transfer-test = TRANSFER-SELFTEST-OK（空态随第一行消失、计数跟实际行数、43% 与完成/排队文案、行不出抽屉；6px 包边胶囊的边/圆角/列宽/4px 填充也核）  ← --fast
 [未验] A30  #net-fail-test = NET-FAIL-SELFTEST-OK（后端出错也要有话说：列目录失败留话、传输失败落红条而不是永远排队、错因翻成人话）  ← --fast
-[PASS] A31  发布截图是本版本那一套（docs/shots/manifest.json 的版本串与当前一致、十张图逐张对得上字节数）  (0.0s)  27 张全是 1.2.6-Alpha4 的（2.44 MiB，清单与图逐张对上）
-[PASS] A32  cargo fmt --check + cargo clippy -D warnings（本地的绿要等于 CI 的绿）  (21.0s)  fmt 干净、clippy 零警告（与 CI 那关同口径）
-[PASS] A33  portio-app.exe 真的起得来（拉起这份 exe 等窗口、核标题带 Portio、再确认没当场退出，用完收干净）  (18.0s)  窗口标题 'Portio'，撑过 14s 没退（release 构建）
-[PASS] A34  包里那份就是核的那份（拆开安装包、拿里面的 portio-app.exe 跟构建产物逐字节对，只放过打包器写的标记）  (0.3s)  包里那份 18167296 字节，跟构建产物逐字节一致（只差打包器写的标记：UNK → NSS） ← Portio_1.2.6-Alpha4_x64-setup.exe（release 构建）
-[PASS] A50  装完之后真能起来（只认已安装的那份：安装目录在、注册表版本是当前这一版、真拉起等窗口、守住首帧、用完收干净；没装就按未验走）  (17.9s)  窗口标题 'Portio'，撑过 14s 没退（安装版 1.2.6-Alpha4）
-[PASS] A51  快捷方式指向按版本命名的图标（只认装完那份：注册表版本、本版 ico 在且非空、桌面/开始菜单已有快捷方式的 IconLocation 指向它、Target 仍是当前 exe；没有快捷方式按未验走）  (0.8s)  2 个快捷方式都指向本版图标 portio-1.2.6-Alpha4.ico（28388 字节）
+[PASS] A31  发布截图是本版本那一套（docs/shots/manifest.json 的版本串与当前一致、十张图逐张对得上字节数）  (0.0s)  29 张全是 1.2.6-Alpha5 的（2.72 MiB，清单与图逐张对上）
+[PASS] A32  cargo fmt --check + cargo clippy -D warnings（本地的绿要等于 CI 的绿）  (19.1s)  fmt 干净、clippy 零警告（与 CI 那关同口径）
+[PASS] A33  portio-app.exe 真的起得来（拉起这份 exe 等窗口、核标题带 Portio、再确认没当场退出，用完收干净）  (18.4s)  窗口标题 'Portio'，撑过 14s 没退（release 构建）
+[PASS] A34  包里那份就是核的那份（拆开安装包、拿里面的 portio-app.exe 跟构建产物逐字节对，只放过打包器写的标记）  (0.4s)  包里那份 18165760 字节，跟构建产物逐字节一致（只差打包器写的标记：UNK → NSS） ← Portio_1.2.6-Alpha5_x64-setup.exe（release 构建）
+[PASS] A50  装完之后真能起来（只认已安装的那份：安装目录在、注册表版本是当前这一版、真拉起等窗口、守住首帧、用完收干净；没装就按未验走）  (18.2s)  窗口标题 'Portio'，撑过 14s 没退（安装版 1.2.6-Alpha5）
+[PASS] A51  快捷方式指向按版本命名的图标（只认装完那份：注册表版本、本版 ico 在且非空、桌面/开始菜单已有快捷方式的 IconLocation 指向它、Target 仍是当前 exe；没有快捷方式按未验走）  (1.0s)  2 个快捷方式都指向本版图标 portio-1.2.6-Alpha5.ico（28388 字节）
 [PASS] A52  macOS 图标按 Apple 网格重出（check_mac_icon.py：icns 七档齐 16–1024、每档主体按 824/1024 居中、超椭圆四角透出、四边留透明安全边、长度字段自洽）  (0.2s)  OK crates\app\icons\icon.icns 95728 B：7 档齐（16–1024），主体 824/1024 居中、超椭圆四角透出、四边留透明安全边
-[PASS] A48  交出去的那份就是核的那份（docs/artifacts.json 里这一版那几条：记录自洽、盘上那份字节与 sha256 对得上、包体内版本串是这一版、记录里那个 tag 也真指在写着这一版的提交上、Release 上挂着的大小一字不差）  (37.8s)  OK 1.2.6-Alpha4 那 4 条记录里，盘上核过 4 份（Portio_1.2.6-Alpha4_x64-setup.exe，4451786 字节，sha256 07890e447ef4…），包体内版本串也是 1.2.6-Alpha4；Release 大小对得上 201 条；记录里那 201 个 tag 也都真指在写着这一版的那次提交上；另有 197 条历史记录（历史那几份不在盘上时只核记录本身）
-[PASS] A35  回归脚本自己那批单测（scripts/test_*.py 全跑，口径跟 CI 的 discover 一致；一条都没跑到也算红）  (60.1s)  614 条通过（按平台跳 1 条，清单里算未验的那几条）
-[PASS] A36  窗口起来了，门厅也真画出来了（走 WebView2 调试口进真 webview：加载完没、版本串是不是这一版、样式表加载了没、门厅与提示符在不在、DOM 有没有肉）  (5.8s)  界面已加载：标题 'Portio'、版本 1.2.6-Alpha4、DOM 27300 字节、门厅在、最近连接 2 条、标签 1 个（release 构建）
+[PASS] A48  交出去的那份就是核的那份（docs/artifacts.json 里这一版那几条：记录自洽、盘上那份字节与 sha256 对得上、包体内版本串是这一版、记录里那个 tag 也真指在写着这一版的提交上、Release 上挂着的大小一字不差）  (42.4s)  OK 1.2.6-Alpha5 那 4 条记录里，盘上核过 4 份（Portio_1.2.6-Alpha5_x64-setup.exe，4452034 字节，sha256 fb8662a8cb90…），包体内版本串也是 1.2.6-Alpha5；Release 大小对得上 205 条；记录里那 205 个 tag 也都真指在写着这一版的那次提交上；另有 201 条历史记录（历史那几份不在盘上时只核记录本身）
+[PASS] A35  回归脚本自己那批单测（scripts/test_*.py 全跑，口径跟 CI 的 discover 一致；一条都没跑到也算红）  (63.7s)  614 条通过（按平台跳 1 条，清单里算未验的那几条）
+[PASS] A36  窗口起来了，门厅也真画出来了（走 WebView2 调试口进真 webview：加载完没、版本串是不是这一版、样式表加载了没、门厅与提示符在不在、DOM 有没有肉）  (6.0s)  界面已加载：标题 'Portio'、版本 1.2.6-Alpha5、DOM 27494 字节、门厅在、最近连接 2 条、标签 1 个（release 构建）
 [未验] A37  旧界面的十三条自检在真窗口里也跑得动（未验：2026-12-05 界面重写，自检随旧前端整体移除，新界面还没有等价自检）  ← --fast
 [未验] A38  旧界面那批会改设置的自检在一次性 profile 里跑（未验：同上，设置面板随重写下线，九条自检没有对应实现）  ← --fast
 [未验] A39  旧界面那两条会写盘的自检也在真窗口 + 真后端里跑（#sessions-test / #hosts-test；跑前把 theme.txt / sessions.json / known_hosts 按字节存下，跑完收进程再按原字节收回、逐字节核对；还要证明会话清单确实落了盘）（未验：2026-12-05 界面重写，自检随旧前端整体移除，新界面还没有等价自检）  ← --fast
 [未验] A40  旧界面 #narrow-test 在真窗口里按 1024 / 900 两档视口跑（调试口改布局视口，两档得一根长连胜跑完；判据拿界面自报的 innerWidth 对我要求的那档，对不上就是拿宽窗冒充窄窗；一次性 profile 里跑，核我自己的偏好库没被动）（未验：2026-12-05 界面重写，自检随旧前端整体移除，新界面还没有等价自检）  ← --fast
 [未验] A41  旧界面最后两条自检也在真窗口 + 真后端里跑（#net-fail-test / #connect-entry-test；先证明这轮真在我的真偏好与真后端上（Tauri 桥、真偏好、底色对得上、sessions_read 真回话），跑前存下 theme.txt / sessions.json / known_hosts、跑完按原字节收回并独立复量）（未验：2026-12-05 界面重写，自检随旧前端整体移除，新界面还没有等价自检）  ← --fast
 [未验] A42  旧界面 #broken-store-test = BROKEN-STORE-SELFTEST-OK（会话清单读坏时先另存再从头开始：半截写入 / 版本比程序新 / 合法 JSON 但不是清单都算读不懂，好文件与空清单不许被另存；读失败与急救失败各有各的话；坏档之后还存得进新会话）（未验：2026-12-05 界面重写，自检随旧前端整体移除，新界面还没有等价自检）  ← --fast
-[PASS] A43  坏档急救在真 exe 上真跑一遍（把真 app-data 的 sessions.json 种成半截写入、拉起 release exe，核真后端有没有另存出 .broken-<毫秒>、副本逐字节对得上、原文件没被改写、提示条写清另存成了什么；再拿「还没有这份清单」跑一趟对照，好档一个副本都不许冒；跑完按原字节收回、独立复量）  (14.7s)  坏档：真后端另存出 sessions.json.broken-1796598310432，跟种下去那份逐字节一致；原文件一个字没动；提示条原话「会话清单读不懂，已另存为 sessions.json.broken-1796598310432，这次从空清单开始」；同一份坏档再拉一次没再冒新副本（报的还是 sessions.json.broken-1796598310432）；好档对照那趟一个副本都没冒；跑完按跑前状态收回、独立复量一致（release 构建）
-  ! 删不掉这份临时 profile，已登记：C:\Users\TYLERZ~1\AppData\Local\Temp\portio-a44-31_arhx4\portio-rc-he7nwtco（0 KB 留在盘上）
+[PASS] A43  坏档急救在真 exe 上真跑一遍（把真 app-data 的 sessions.json 种成半截写入、拉起 release exe，核真后端有没有另存出 .broken-<毫秒>、副本逐字节对得上、原文件没被改写、提示条写清另存成了什么；再拿「还没有这份清单」跑一趟对照，好档一个副本都不许冒；跑完按原字节收回、独立复量）  (16.3s)  坏档：真后端另存出 sessions.json.broken-1796600844316，跟种下去那份逐字节一致；原文件一个字没动；提示条原话「会话清单读不懂，已另存为 sessions.json.broken-1796600844316，这次从空清单开始」；同一份坏档再拉一次没再冒新副本（报的还是 sessions.json.broken-1796600844316）；好档对照那趟一个副本都没冒；跑完按跑前状态收回、独立复量一致（release 构建）
+  ! 删不掉这份临时 profile，已登记：C:\Users\TYLERZ~1\AppData\Local\Temp\portio-a44-68t8_0s4\portio-rc-isudxiq8（0 KB 留在盘上）
 [PASS] A44  一次性 profile 自己建自己删（盘不够先拦、并说清差多少；删不掉要判 False 并点名登记，不许再一声不响；跑前只清自己前缀且够旧的残留：刚建的那份、别人前缀的目录、同前缀的文件都不许动）  (0.1s)  盘不够会拦（「差 180 MB」说得出来，也没往里写东西）；建 2 份、收 1 份、删不掉那份判 False 并点名登记；陈旧清理清掉 1 份 / 放回 4 KB，放过刚建的那份、别人的目录、同前缀的文件各 1 个
-[PASS] A45  check_changelog.py（每个版本的更新内容能直接贴到 Release：`## [Unreleased]` 在最前、版本标题带日期且能解析、当前版本必须有自己那一节且排最前、那节里不许连续空行 / 不许空行切断续行 / 行尾不留空白、每节都得有白名单子标题；历史小节只查硬伤、不重排）  (0.2s)  OK 161 个版本小节；当前 1.2.6-Alpha4 排在最前、排版干净
-[PASS] A46  check_changelog_facts.py（这一版写的话对得上这一版真改的东西：点到的路径要存在；说改了代码文件就得真在改动集里；提到的门禁编号要在计划表里；新加的门禁要写进更新内容；新增脚本要点名或它上场的门禁被点名；计划表每一项都得有分发分支）  (1.2s)  OK 「1.2.6-Alpha4」对得上这一版的改动（对照 v1.2.6-Alpha3：25 个文件有改动、新增 6 个；门禁 50 项都对得上分发处）
+[PASS] A45  check_changelog.py（每个版本的更新内容能直接贴到 Release：`## [Unreleased]` 在最前、版本标题带日期且能解析、当前版本必须有自己那一节且排最前、那节里不许连续空行 / 不许空行切断续行 / 行尾不留空白、每节都得有白名单子标题；历史小节只查硬伤、不重排）  (0.2s)  OK 162 个版本小节；当前 1.2.6-Alpha5 排在最前、排版干净
+[PASS] A46  check_changelog_facts.py（这一版写的话对得上这一版真改的东西：点到的路径要存在；说改了代码文件就得真在改动集里；提到的门禁编号要在计划表里；新加的门禁要写进更新内容；新增脚本要点名或它上场的门禁被点名；计划表每一项都得有分发分支）  (1.4s)  OK 「1.2.6-Alpha5」对得上这一版的改动（对照 v1.2.6-Alpha4：26 个文件有改动、新增 3 个；门禁 50 项都对得上分发处）
 [ .... ] A49  整跑成绩单与清单首部对表（docs/rc-last-run.json 自洽、版本只许当前或紧挨着的上一版、编号真在计划表且不重复、首部那串数字与它一字不差、未验的每一条都点到名）  ← 排在成绩单落盘、清单首部重写之后再跑
 ------------------------------------------------------------------------
-汇总：22 通过 / 0 失败 / 27 未验，共 49 项，260.8s
+汇总：22 通过 / 0 失败 / 27 未验，共 49 项，283.3s
 未验项：A7、A8、A9、A12、A13、A14、A15、A16、A17、A18、A19、A20、A21、A22、A23、A24、A25、A26、A27、A29、A30、A37、A38、A39、A40、A41、A42（没核过，不许当通过记）
   - A7：本轮用 --fast 跳过
   - A8：本轮用 --fast 跳过
@@ -85,6 +85,6 @@ Portio 自动化回归  v1.2.6-Alpha4  (C:\Users\Tyler Zhang\Doubao\chats\2026-1
 临时目录：本轮建了 2 份 profile，一份都没留下
 成绩单：docs\rc-last-run.json（49 项 / 22 通过 / 0 失败 / 27 未验，退出码 3）
 已按成绩单重写 rc-checklist.md 首部：49 项 → 22 通过 / 0 失败 / 27 未验
-[PASS] A49  整跑成绩单与清单首部对表（docs/rc-last-run.json 自洽、版本只许当前或紧挨着的上一版、编号真在计划表且不重复、首部那串数字与它一字不差、未验的每一条都点到名）  (0.1s)  OK 成绩单 1.2.6-Alpha4：49 项 → 22 通过 / 0 失败 / 27 未验，260.8s，退出码 3；清单首部那串数字与它一字不差
+[PASS] A49  整跑成绩单与清单首部对表（docs/rc-last-run.json 自洽、版本只许当前或紧挨着的上一版、编号真在计划表且不重复、首部那串数字与它一字不差、未验的每一条都点到名）  (0.1s)  OK 成绩单 1.2.6-Alpha5：49 项 → 22 通过 / 0 失败 / 27 未验，283.3s，退出码 3；清单首部那串数字与它一字不差
 已按成绩单重写 rc-checklist.md 首部：50 项 → 23 通过 / 0 失败 / 27 未验
 成绩单：docs\rc-last-run.json（50 项 / 23 通过 / 0 失败 / 27 未验，退出码 3）
