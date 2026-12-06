@@ -6,6 +6,7 @@
 - 来源：<https://www.xshell.com/zh/xshell-all-features/>、<https://winscp.net/eng/docs/lang:template>、<https://winscp.net/eng/docs/index>
 - 代码基线：`9b97760` + RC9（面包屑 / 浏览… / 递归传输 / 队列取消）+ RC10（编辑即回传 / 同步输入 / 命令栏 / 历史）
 - 状态口径：✅ 有且能用；◐ 有但不完整/绕路；✗ 没有
+- **2026-12-06 复核（1.2.6-Alpha1）：下表的 ✅ 是界面重写（`2d53fa2`）之前的判定。重写后端口转发、同步/守护、分屏、命令栏、历史、撰写、规则、书签、编辑回传、chmod、xcs 导入都已无界面入口，真实现状见 `docs/feature-gaps.md`。**
 
 ## 一、终端侧（对照 Xshell）
 
