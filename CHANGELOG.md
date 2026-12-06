@@ -19,6 +19,10 @@
 
 ### Changed
 
+- **Alpha 也发包了**：`scripts/release_gate.py` 原来按「Alpha 只打 tag、RC 起才发包」判定，这一版改成
+  Alpha 与 RC 都发预发布包（正式版才进 Latest）。否则退回 Alpha 之后，装着的版本收不到任何新包——刚接回来的
+  更新链路等于白接。判定与 17 个单测（`scripts/test_release_gate.py`）一起改，`release.yml`、README、
+  `docs/decisions.md`（D-28）、`docs/press-kit.md` 与发布清单同步。
 - 七处版本号统一为 `1.2.6-Alpha1`（`Cargo.toml`、`Cargo.lock` 三个 workspace crate、`package.json`、
   `crates/app/tauri.conf.json`、`ui/index.html`、`docs/site/index.html`），由 `scripts/version.py` 推算、
   `scripts/set_version.py` 落盘，`scripts/check_versions.py` 报 7 处一致。

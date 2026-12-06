@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""release_gate.py 的单元测试：Alpha 只打 tag、RC 发预发布、正式版发正式包、
+"""release_gate.py 的单元测试：Alpha 与 RC 都发预发布、正式版发正式包、
 以及 tag 与仓库版本不一致或后缀不认识时必须判失败（不能静默按正式版发包）。
 """
 
@@ -27,9 +27,9 @@ def make_root(ver: str) -> str:
 
 
 class ClassifyTest(unittest.TestCase):
-    def test_alpha_does_not_publish(self):
+    def test_alpha_publishes_as_prerelease(self):
         for v in ("1.0.0-Alpha1", "1.0.5-Alpha10", "2.0.0-Alpha3"):
-            self.assertEqual(rg.classify(v)[:2], (False, False), v)
+            self.assertEqual(rg.classify(v)[:2], (True, True), v)
 
     def test_rc_publishes_as_prerelease(self):
         for v in ("1.0.5-RC1", "1.0.6-RC10", "1.1.0-RC2"):
@@ -53,8 +53,8 @@ class GateTest(unittest.TestCase):
     def test_matching_alpha_tag(self):
         r = rg.gate("v1.0.5-Alpha10", "1.0.5-Alpha10")
         self.assertEqual((r["version"], r["publish"], r["prerelease"]),
-                         ("1.0.5-Alpha10", False, False))
-        self.assertIn("只打 tag", r["reason"])
+                         ("1.0.5-Alpha10", True, True))
+        self.assertIn("预发布", r["reason"])
 
     def test_matching_rc_tag(self):
         r = rg.gate("v1.0.6-RC1", "1.0.6-RC1")
@@ -112,9 +112,14 @@ class CliTest(unittest.TestCase):
         root = make_root("1.0.6-RC2")
         self.assertEqual(rg.main(["--tag", "v1.0.6-RC1", "--root", root]), 1)
 
-    def test_cli_alpha_prints_false(self):
+    def test_cli_alpha_prints_true(self):
         root = make_root("1.0.6-Alpha1")
-        self.assertEqual(rg.main(["--tag", "v1.0.6-Alpha1", "--root", root]), 0)
+        out = os.path.join(root, "gh_out.txt")
+        self.assertEqual(rg.main(["--tag", "v1.0.6-Alpha1", "--root", root,
+                                  "--github-output", out]), 0)
+        got = io.open(out, encoding="utf-8").read()
+        self.assertIn("publish=true", got)
+        self.assertIn("prerelease=true", got)
 
 
 if __name__ == "__main__":

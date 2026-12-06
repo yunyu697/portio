@@ -22,7 +22,7 @@
 | macOS（Apple Silicon / Intel 通用） | `Portio_<版本>_universal.dmg` | 一个 dmg 两种芯片都能装 |
 | Linux x64 | `Portio_<版本>_amd64.deb` / `_amd64.AppImage` | Debian/Ubuntu 用 deb，其它发行版用 AppImage |
 
-**发版节奏**：`Alpha` 阶段只打 tag，不产出安装包；**从 RC 起才发包**（RC 挂在预发布里，正式版才进 Latest）。
+**发版节奏**：`Alpha` 与 `RC` 都发预发布包（不转正就先在预发布里迭代），**正式版才进 Latest**。
 所有包**目前都没有代码签名**：Windows 会弹 SmartScreen 提示，macOS 首次打开要按住 Control 点图标选「打开」。
 
 

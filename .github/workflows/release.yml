@@ -1,7 +1,7 @@
 name: Release
 
 # 打 tag 即触发：v<版本>。
-# 规则（用户拍板）：只有 RC 与正式版发包；Alpha 只打 tag、不建 Release、不跑矩阵构建。
+# 规则（2026-12-06 改判）：Alpha 与 RC 都发预发布包，正式版发正式包。
 on:
   push:
     tags: ["v*"]
@@ -31,7 +31,7 @@ jobs:
       - id: check
         name: 按 tag 决定发不发
         # 判定逻辑在 scripts/release_gate.py（有单测覆盖），这里只负责调用：
-        # Alpha → 只打 tag；RC → 预发布；正式版 → 正式包；tag 与仓库版本不一致或后缀不认识 → 判失败。
+        # Alpha → 预发布；RC → 预发布；正式版 → 正式包；tag 与仓库版本不一致或后缀不认识 → 判失败。
         run: python scripts/release_gate.py --tag "${{ github.ref_name }}" --github-output "$GITHUB_OUTPUT"
 
   build:

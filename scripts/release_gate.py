@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """按 tag 判定该不该发包。
 
-规则（用户拍板）：只有 RC 与正式版发包；Alpha 只打 tag、不建 Release、不跑打包矩阵。
+规则（2026-12-06 用户改判）：Alpha 与 RC 都发预发布包，正式版发正式包。
+以前是「只有 RC 与正式版发包，Alpha 只打 tag」——功能缺口还大、版本不转正，
+继续只打 tag 就等于装着的版本永远收不到新包，所以 Alpha 改为照常发包，仍挂在预发布里。
 
 这条判定以前写在 release.yml 的 gate 作业里，是一段内联 bash——本地没法跑，也没测试，
 改错了要等到真打 tag 才发现。现在搬到这里，workflow 只负责调用，判定有单测覆盖。
@@ -44,7 +46,7 @@ def classify(version_text: str) -> tuple[bool, bool, str]:
     """按版本号的后缀决定 (publish, prerelease, 说明)。"""
     _, _, _, stage, _ = vt.parse(version_text)  # 格式不对会抛 VersionError
     if stage == "Alpha":
-        return False, False, "Alpha 版：只打 tag，不建 Release、不跑打包矩阵"
+        return True, True, "Alpha 版：发预发布包"
     if stage == "RC":
         return True, True, "RC 版：发预发布包"
     return True, False, "正式版：发正式包"
