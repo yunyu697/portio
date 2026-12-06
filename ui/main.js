@@ -1527,18 +1527,27 @@ const upd = {
 
 let updBannerOn = false;
 
-// 版本号解析：1.2.5-RC4 → { major, minor, patch, rc: 4 }；正式版 rc 为 null。
+// 版本号解析：1.2.6-Alpha1 / 1.2.5-RC4 → { major, minor, patch, stage, n }；正式版 stage 为 null。
+// 预发布阶段按 docs/versioning.md 走 Alpha → RC，两段都要认，否则换成 Alpha 之后
+// 版本串解析不出来，界面会把「查到了新版本」显示成「版本号读不出来」。
 function updParse(v) {
-  const m = String(v ?? "").trim().replace(/^v/i, "").match(/^(\d+)\.(\d+)\.(\d+)(?:-RC(\d+))?$/i);
+  const m = String(v ?? "").trim().replace(/^v/i, "").match(/^(\d+)\.(\d+)\.(\d+)(?:-(Alpha|Beta|RC)(\d+))?$/i);
   if (!m) return null;
-  return { major: +m[1], minor: +m[2], patch: +m[3], rc: m[4] ? +m[4] : null };
+  return {
+    major: +m[1], minor: +m[2], patch: +m[3],
+    stage: m[4] ? m[4].toLowerCase() : null,
+    n: m[5] ? +m[5] : null,
+  };
 }
 
-// 正式版高于同基数 RC，RC 之间比编号。a>b 回 1，相等 0，a<b 回 -1。
+// 同基数下 Alpha < Beta < RC < 正式版，同阶段比编号。a>b 回 1，相等 0，a<b 回 -1。
+const UPD_STAGE_RANK = { alpha: 0, beta: 1, rc: 2 };
 function updCmp(a, b) {
   for (const k of ["major", "minor", "patch"]) if (a[k] !== b[k]) return a[k] < b[k] ? -1 : 1;
-  if ((a.rc === null) !== (b.rc === null)) return a.rc === null ? 1 : -1;
-  if (a.rc !== null && a.rc !== b.rc) return a.rc < b.rc ? -1 : 1;
+  const ra = a.stage ? UPD_STAGE_RANK[a.stage] : 3;
+  const rb = b.stage ? UPD_STAGE_RANK[b.stage] : 3;
+  if (ra !== rb) return ra < rb ? -1 : 1;
+  if (a.stage && a.n !== b.n) return a.n < b.n ? -1 : 1;
   return 0;
 }
 
@@ -1549,8 +1558,8 @@ function updCurrent() {
 function updChannel() {
   const saved = localStorage.getItem(UPD_K.channel);
   if (saved === "stable" || saved === "preview") return saved;
-  // 装的是 RC 就默认看预览通道，否则「一开就查不到」会像链路坏了。
-  return /-RC/i.test(updCurrent()) ? "preview" : "stable";
+  // 装的是预发布（Alpha / RC）就默认看预览通道，否则「一开就查不到」会像链路坏了。
+  return /-(Alpha|Beta|RC)\d+$/i.test(updCurrent()) ? "preview" : "stable";
 }
 
 function updFreq() {

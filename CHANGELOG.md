@@ -5,6 +5,24 @@
 
 ## [Unreleased]
 
+## [1.2.6-Alpha1] - 2026-12-06
+
+功能缺口还大，这一轮不转正：版本号按 patch 进位到 `1.2.6`，预发布阶段回到 `Alpha`，不再继续攒 RC。
+同时补掉一处会让「换回 Alpha」当场变成故障的解析漏洞——更新面板原来只认 `-RC<数字>`。
+
+### Fixed
+
+- **更新面板只认 RC**：`updParse` 的正则写死 `-RC(\d+)`，换成 `1.2.6-Alpha1` 之后解析返回 null，
+  界面会把「查到新版本」显示成「版本串读不出来」，或者干脆判不出新旧。改成同时认 `Alpha / Beta / RC`，
+  同基数排序 `Alpha < Beta < RC < 正式版`、同阶段比编号；`updChannel` 的默认通道也改成「装的是预发布就看预览」，
+  不再只匹配 `-RC`。
+
+### Changed
+
+- 七处版本号统一为 `1.2.6-Alpha1`（`Cargo.toml`、`Cargo.lock` 三个 workspace crate、`package.json`、
+  `crates/app/tauri.conf.json`、`ui/index.html`、`docs/site/index.html`），由 `scripts/version.py` 推算、
+  `scripts/set_version.py` 落盘，`scripts/check_versions.py` 报 7 处一致。
+
 ## [1.2.5-RC6] - 2026-12-06
 
 RC5 把更新链路接回来之后，第一次真机更新（RC4 → RC5）跑通了全流程：检查到 `v1.2.5-RC5`、

@@ -1,6 +1,6 @@
 {
-  "version": "1.2.5-RC6",
-  "generated": "2026-12-06T12:15:50+08:00",
+  "version": "1.2.6-Alpha1",
+  "generated": "2026-12-06T16:07:33+08:00",
   "window": [
     1180,
     690
@@ -14,7 +14,7 @@
       "label": "门厅：地址栏 + 最近连接",
       "width": 2360,
       "height": 1380,
-      "bytes": 76285
+      "bytes": 76504
     },
     {
       "file": "portio-light-form.png",
@@ -32,7 +32,7 @@
       "label": "更多菜单：会话、新建、设置、已知主机与三种导入来源",
       "width": 2360,
       "height": 1380,
-      "bytes": 106635
+      "bytes": 106846
     },
     {
       "file": "portio-light-hosts.png",
@@ -41,7 +41,7 @@
       "label": "已知主机：known_hosts 路径与空态",
       "width": 2360,
       "height": 1380,
-      "bytes": 75945
+      "bytes": 76148
     },
     {
       "file": "portio-light-settings.png",
@@ -50,7 +50,7 @@
       "label": "设置：主题、界面字号、密度、强调色、终端",
       "width": 2360,
       "height": 1380,
-      "bytes": 103788
+      "bytes": 105185
     },
     {
       "file": "portio-light-palette.png",
@@ -59,7 +59,7 @@
       "label": "会话面板：已打开 / 已保存",
       "width": 2360,
       "height": 1380,
-      "bytes": 95428
+      "bytes": 95637
     },
     {
       "file": "portio-dark-main.png",
@@ -68,7 +68,7 @@
       "label": "门厅：地址栏 + 最近连接",
       "width": 2360,
       "height": 1380,
-      "bytes": 76231
+      "bytes": 76444
     },
     {
       "file": "portio-dark-form.png",
@@ -86,7 +86,7 @@
       "label": "更多菜单：会话、新建、设置、已知主机与三种导入来源",
       "width": 2360,
       "height": 1380,
-      "bytes": 101975
+      "bytes": 102181
     },
     {
       "file": "portio-dark-hosts.png",
@@ -95,7 +95,7 @@
       "label": "已知主机：known_hosts 路径与空态",
       "width": 2360,
       "height": 1380,
-      "bytes": 72809
+      "bytes": 73007
     },
     {
       "file": "portio-dark-settings.png",
@@ -104,7 +104,7 @@
       "label": "设置：主题、界面字号、密度、强调色、终端",
       "width": 2360,
       "height": 1380,
-      "bytes": 98100
+      "bytes": 99579
     },
     {
       "file": "portio-dark-palette.png",
@@ -113,7 +113,7 @@
       "label": "会话面板：已打开 / 已保存",
       "width": 2360,
       "height": 1380,
-      "bytes": 84339
+      "bytes": 84531
     }
   ]
 }
