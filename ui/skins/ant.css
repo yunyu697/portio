@@ -869,3 +869,126 @@ h1, h2 { margin: 0; font-weight: 600; }
 .foot-hint { flex: 1; min-width: 0; font-size: 12px; color: var(--text-4); }
 .modal-foot .foot-hint { padding-right: 4px; }
 
+
+/* ============ 1.2.6-Alpha3：传输队列 / 端口转发 / 权限 ============
+   数值同样只取 antd 5 token：控件 32 / 24、圆角 4 / 6、间距 8 / 12、字号 14 / 13 / 12，
+   状态色 colorSuccess / colorError，命中区桌面 >= 32（DPP §7.4 SP5）。 */
+
+/* 抽屉 crumb 行的队列入口：24 图标 + 右上角未完成计数，行高不变（不新增 P0 行） */
+.q-entry { position: relative; }
+.q-badge {
+  position: absolute; top: -1px; right: -1px;
+  min-width: 14px; height: 14px; padding: 0 4px;
+  border-radius: 7px; background: var(--primary); color: #fff;
+  font-size: 10px; line-height: 14px; text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.q-entry[data-active="1"] { color: var(--primary-ink); }
+
+/* 队列面板 */
+.modal-queue { width: 640px; max-width: calc(100vw - 32px); }
+.q-sum { flex: 1 1 auto; text-align: right; font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.q-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.q-tools .label { font-size: 12px; color: var(--text-3); }
+.q-gap { margin-left: 6px; }
+.q-spacer { flex: 1 1 auto; }
+.seg-sm button { height: 24px; min-width: 32px; padding: 0 8px; font-size: 12px; }
+
+.q-list {
+  list-style: none; margin: 0; padding: 0;
+  max-height: min(40vh, 300px); overflow: auto;
+  border: 1px solid var(--border); border-radius: var(--r-sm);
+  background: var(--bg-container);
+}
+.q-list:empty { display: none; }
+.q-row {
+  display: flex; align-items: center; gap: 8px;
+  height: 40px; padding: 0 10px;
+  border-bottom: 1px solid var(--border-2);
+}
+.q-row:last-child { border-bottom: 0; }
+.q-row:hover { background: var(--bg-spot); }
+.q-dir { flex: none; width: 14px; font-size: 12px; color: var(--text-3); text-align: center; }
+.q-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.q-name { font-size: 13px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.q-sub { font-size: 11.5px; color: var(--text-4); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.q-bar { flex: none; width: 96px; height: 4px; border-radius: 2px; background: var(--fill); overflow: hidden; }
+.q-bar i { display: block; height: 100%; width: 0; background: var(--primary); transition: width .16s linear; }
+.q-pct { flex: none; width: 38px; text-align: right; font-size: 11.5px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.q-state { flex: none; width: 52px; text-align: right; font-size: 12px; color: var(--text-3); }
+.q-state[data-s="done"] { color: var(--success); }
+.q-state[data-s="fail"], .q-state[data-s="cancel"] { color: var(--error); }
+.q-row[data-s="fail"] .q-name { color: var(--error); }
+.q-empty { padding: 24px 12px; text-align: center; font-size: 13px; color: var(--text-3); }
+.q-note { margin: 8px 0 0; }
+
+/* 会话面板：会话 / 转发 两个页签，页签行 32px 与既有 p-head 同层 */
+#p-sess, #p-fwd { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
+.p-tabs { flex: none; display: flex; gap: 2px; padding: 0 10px; }
+.p-tabs button {
+  height: 32px; padding: 0 10px;
+  border: 0; border-bottom: 2px solid transparent;
+  background: transparent; color: var(--text-2);
+  font-family: inherit; font-size: 13px; cursor: pointer;
+  transition: color var(--motion), border-color var(--motion);
+}
+.p-tabs button:hover { color: var(--text); }
+.p-tabs button.on { color: var(--primary-ink); border-bottom-color: var(--primary); }
+
+/* 转发列表 */
+.fwd-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px 4px 14px; }
+.fwd-list { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.fwd-item { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 10px 0 14px; }
+.fwd-item:hover { background: var(--bg-spot); }
+.fwd-kind-tag {
+  flex: none; min-width: 34px; height: 20px; padding: 0 6px;
+  border-radius: var(--r-sm); background: var(--primary-bg); color: var(--primary-ink);
+  font-size: 11.5px; line-height: 20px; text-align: center;
+}
+.fwd-route { flex: 1 1 auto; min-width: 0; font-family: var(--mono); font-size: 12px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fwd-route b { color: var(--text); font-weight: 600; }
+.fwd-form { flex: none; padding: 8px 10px 10px 14px; border-top: 1px solid var(--border-2); background: var(--fill); }
+.fwd-line { display: flex; align-items: flex-end; gap: 6px; margin-top: 8px; }
+.fwd-line .field { margin: 0; }
+.fwd-line .field-port { width: 78px; }
+.fwd-line .fwd-target { flex: 1 1 auto; min-width: 0; }
+.fwd-line .btn { flex: none; }
+.fwd-arrow { flex: none; padding-bottom: 8px; color: var(--text-3); font-size: 12px; }
+.fwd-line input { height: 28px; }
+.fwd-line .label { font-size: 11.5px; }
+#fwd-hint { margin: 6px 0 0; }
+#fwd-list .p-empty { padding: 18px 12px; }
+
+/* 权限弹窗：3×3 勾选矩阵 + 三位八进制 */
+.modal-perm { width: 460px; max-width: calc(100vw - 32px); }
+.perm-grid {
+  display: grid; grid-template-columns: 64px repeat(3, 1fr);
+  gap: 6px 8px; align-items: center;
+  margin: 10px 0 12px;
+}
+.perm-col { text-align: center; font-size: 11.5px; color: var(--text-4); }
+.perm-who { font-size: 12px; color: var(--text-2); }
+.perm-cell {
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  height: 32px; border: 1px solid var(--border); border-radius: var(--r-sm);
+  background: var(--bg-container); cursor: pointer;
+  transition: border-color var(--motion), background var(--motion);
+}
+.perm-cell:hover { border-color: var(--primary-hover); }
+.perm-cell span { font-family: var(--mono); font-size: 12px; color: var(--text-2); }
+.perm-cell input { margin: 0; accent-color: var(--primary); }
+.perm-cell:has(input:checked) { background: var(--primary-bg); border-color: var(--primary); }
+.perm-cell:has(input:checked) span { color: var(--primary-ink); }
+.perm-line { display: flex; align-items: center; gap: 8px; }
+.perm-line .label { font-size: 12px; color: var(--text-3); }
+#perm-mode {
+  width: 64px; height: 32px; padding: 0 8px; text-align: center;
+  border: 1px solid var(--border); border-radius: var(--r-sm);
+  background: var(--bg-container); color: var(--text);
+  font-size: 13px; letter-spacing: 2px; outline: none;
+}
+#perm-mode:focus { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 10%, transparent); }
+#perm-mode.bad { border-color: var(--error); }
+.perm-pre { font-size: 12px; color: var(--text-3); }
+#perm-hint { margin: 8px 0 0; }
+#p-sess > .p-list, #p-fwd > .p-list { min-height: 0; }

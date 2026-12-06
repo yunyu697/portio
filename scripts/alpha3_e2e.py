@@ -1,0 +1,671 @@
+"""Alpha3 真链路端到端：G4 传输队列 / G5 端口转发 / G11 权限。
+
+为什么不是"点一下按钮就算过"：
+  - 并发要证明两份文件**同时**在传，靠的是后端起两条 SFTP 通道，不是界面画了两行；
+  - 限速要证明真的慢下来，只能看墙钟时间与落盘字节；
+  - 取消剩余要证明"没传的那几份真的没落地"，站在服务端磁盘上数文件；
+  - 本地转发要真有一条 direct-tcpip 通道把字节送到目标端口，动态转发要真过一遍 SOCKS5 握手；
+  - chmod 要真的改掉服务端 st_mode，界面里的 rwx 只是显示。
+
+本机起一台**真的** SSH 服务端（真主机密钥、真 SFTP 子系统、真 direct-tcpip 转发），
+产品照原路径连上去，全部动作走界面自己的函数（upload / qPause / fwdStart / applyPerm），
+最后在服务端磁盘与 socket 上核对。
+
+跑完把 sessions.json / credentials.json / known_hosts 按跑前字节收回。
+退出码 0 = 全过。
+"""
+
+import base64
+import json
+import os
+import posixpath
+import shutil
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import traceback
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+SHOTS = os.path.join(ROOT, "docs", "shots")
+sys.path.insert(0, HERE)
+
+import paramiko  # noqa: E402
+from files_e2e import FsHandle, FsIface  # noqa: E402
+from ssh_e2e import free_port, wait_for  # noqa: E402
+from ux_smoke import Cdp, wait_target  # noqa: E402
+
+# ux_smoke.EXE 默认取安装目录那份（版本串对不上，验的其实是旧包）；
+# 本脚本一律测仓库里当次 cargo build 产物，除非显式给了 PORTIO_EXE。
+EXE = os.environ.get("PORTIO_EXE") or os.path.join(ROOT, "target", "release", "portio-app.exe")
+
+PORT = 2225
+CDP_PORT = 9415
+ECHO_PORT = 2226
+APP_DATA = os.path.join(os.environ["APPDATA"], "io.portio.desktop")
+KEEP = ("sessions.json", "credentials.json", "known_hosts")
+
+MB = 1024 * 1024
+# Windows 文件系统不保存 POSIX 位，os.stat 回来永远只有只读位；
+# 所以 chmod 的核对点是**服务端 SFTP chattr 收到的模式值**，而不是 st_mode。
+MODES = {}
+
+
+def echo_server(port):
+    """目标端口：收到什么回什么，用来证明转发真的把字节送到了对面。"""
+    srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    srv.bind(("127.0.0.1", port))
+    srv.listen(16)
+    srv.settimeout(0.5)
+    stop = threading.Event()
+
+    def handle(c):
+        try:
+            c.settimeout(5)
+            while not stop.is_set():
+                data = c.recv(4096)
+                if not data:
+                    break
+                c.sendall(b"echo:" + data)
+        except OSError:
+            pass
+        finally:
+            try:
+                c.close()
+            except OSError:
+                pass
+
+    def serve():
+        while not stop.is_set():
+            try:
+                c, _ = srv.accept()
+            except socket.timeout:
+                continue
+            except OSError:
+                break
+            threading.Thread(target=handle, args=(c,), daemon=True).start()
+
+    threading.Thread(target=serve, daemon=True).start()
+    return srv, stop
+
+
+class DemoIface(FsIface):
+    """files_e2e 的 SFTP 落到临时根目录，这里原样复用；只多记一笔 chattr 的模式值。"""
+
+    def chattr(self, path, attr):
+        if attr._flags & attr.FLAG_PERMISSIONS:
+            _full, p = self._abs(path)
+            MODES[p] = attr.st_mode & 0o777
+        return super().chattr(path, attr)
+
+
+class Srv(paramiko.ServerInterface):
+    def __init__(self, events, allowed_key, echo_port):
+        self.events = events
+        self.allowed_key = allowed_key
+        self.echo_port = echo_port
+        self.dests = {}
+
+    def _log(self, *row):
+        self.events.append((time.time(),) + row)
+
+    def check_channel_request(self, kind, chanid):
+        return paramiko.OPEN_SUCCEEDED if kind == "session" else paramiko.OPEN_FAILED_ADMINISTRATIVELY_PROHIBITED
+
+    def check_auth_publickey(self, username, key):
+        ok = username == "demo" and self.allowed_key is not None and key == self.allowed_key
+        self._log("auth_publickey", username, ok)
+        return paramiko.AUTH_SUCCESSFUL if ok else paramiko.AUTH_FAILED
+
+    def check_auth_password(self, username, password):
+        self._log("auth_password", username, False)
+        return paramiko.AUTH_FAILED
+
+    def check_channel_pty_request(self, *a, **k):
+        return True
+
+    def check_channel_shell_request(self, channel):
+        threading.Thread(target=self._pump_shell, args=(channel,), daemon=True).start()
+        return True
+
+    @staticmethod
+    def _pump_shell(channel):
+        try:
+            channel.sendall(b"\r\nE2E-SHELL-OK\r\n$ ")
+            while not channel.closed:
+                data = channel.recv(1024)
+                if not data:
+                    break
+                channel.sendall(data)
+        except Exception:
+            pass
+
+    def check_channel_direct_tcpip_request(self, chanid, origin, destination):
+        host, port = destination
+        self._log("direct-tcpip", host, port)
+        if port != self.echo_port or host not in ("127.0.0.1", "localhost"):
+            return paramiko.OPEN_FAILED_CONNECT_FAILED
+        self.dests[chanid] = (host, port)
+        return paramiko.OPEN_SUCCEEDED
+
+    def check_port_forward_request(self, address, port):
+        # 远程转发要服务端配合监听；这里明确拒绝，验界面能不能把原因说出来
+        self._log("tcpip-forward", address, port, False)
+        return False
+
+
+class SshServer:
+    def __init__(self, key_path, events, allowed_key, sftp_root, echo_port):
+        self.key = paramiko.RSAKey(filename=key_path)
+        self.events = events
+        self.allowed_key = allowed_key
+        self.sftp_root = sftp_root
+        self.echo_port = echo_port
+        self.fs_ops = []
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self.sock.bind(("127.0.0.1", PORT))
+        self.sock.listen(8)
+        self.stop_flag = False
+        # 探针可关掉：验证「不停地 accept」会不会干扰 paramiko 的 subsystem 通道
+        self.bridge_accept = True
+        self.transports = []
+        threading.Thread(target=self._serve, daemon=True).start()
+
+    def _serve(self):
+        self.sock.settimeout(0.5)
+        while not self.stop_flag:
+            try:
+                client, _ = self.sock.accept()
+            except socket.timeout:
+                continue
+            except OSError:
+                break
+            threading.Thread(target=self._handle, args=(client,), daemon=True).start()
+
+    def _handle(self, client):
+        t = None
+        try:
+            t = paramiko.Transport(client)
+            self.transports.append(t)
+            t.add_server_key(self.key)
+            t.set_subsystem_handler("sftp", paramiko.SFTPServer, DemoIface, self.sftp_root)
+            srv = Srv(self.events, self.allowed_key, self.echo_port)
+            srv.fs_ops = self.fs_ops
+            self._srv = srv
+            t.start_server(server=srv)
+            # 只收 direct-tcpip：会话通道交给 paramiko 自己的 subsystem 处理，别去接
+            while t.is_active() and not self.stop_flag and self.bridge_accept:
+                try:
+                    chan = t.accept(0.2)
+                except Exception:
+                    break
+                if chan is None:
+                    continue
+                # paramiko 的 Channel.get_name() 返回的是 chanid 字符串，不是通道类型；
+                # direct-tcpip 通道只能靠 check_channel_direct_tcpip_request 记下的 chanid 认。
+                if chan.chanid in srv.dests:
+                    srv.dests.pop(chan.chanid, None)
+                    threading.Thread(target=self._bridge, args=(chan,), daemon=True).start()
+        except Exception:
+            pass
+        finally:
+            if t is not None:
+                try:
+                    t.close()
+                except Exception:
+                    pass
+
+    def _bridge(self, chan):
+        try:
+            up = socket.create_connection(("127.0.0.1", self.echo_port), timeout=5)
+        except OSError:
+            chan.close()
+            return
+
+        def pump(a, b):
+            try:
+                while True:
+                    data = a.recv(8192)
+                    if not data:
+                        break
+                    b.sendall(data)
+            except OSError:
+                pass
+            finally:
+                try:
+                    b.shutdown(socket.SHUT_WR)
+                except OSError:
+                    pass
+
+        threading.Thread(target=pump, args=(chan, up), daemon=True).start()
+        pump(up, chan)
+        try:
+            chan.close()
+            up.close()
+        except OSError:
+            pass
+
+    def close(self):
+        self.stop_flag = True
+        try:
+            self.sock.close()
+        except OSError:
+            pass
+        for t in list(self.transports):
+            try:
+                t.close()
+            except Exception:
+                pass
+
+
+class App:
+    def __init__(self):
+        env = dict(os.environ)
+        env["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = f"--remote-debugging-port={CDP_PORT}"
+        self.proc = subprocess.Popen([EXE], env=env)
+        ws = wait_target(CDP_PORT, timeout=40)
+        self.cdp = Cdp(ws)
+        self.cdp.call("Page.enable")
+        self.cdp.call("Runtime.enable")
+        wait_for(lambda: self.cdp.eval("!!document.querySelector('#go')"), 25, "门厅 #go")
+
+    def js(self, expr):
+        return self.cdp.eval(expr)
+
+    def shot(self, name):
+        self.cdp.call("Emulation.setDeviceMetricsOverride",
+                      {"width": 1180, "height": 690, "deviceScaleFactor": 2, "mobile": False})
+        self.js("document.activeElement && document.activeElement.blur()")
+        time.sleep(0.35)
+        data = base64.b64decode(self.cdp.call("Page.captureScreenshot", {"format": "png"})["data"])
+        os.makedirs(SHOTS, exist_ok=True)
+        with open(os.path.join(SHOTS, name), "wb") as f:
+            f.write(data)
+        print(f"  shot {name}  {len(data)} B")
+        return len(data)
+
+    def close(self):
+        try:
+            self.proc.terminate()
+            self.proc.wait(timeout=8)
+        except Exception:
+            try:
+                self.proc.kill()
+            except Exception:
+                pass
+
+
+def saved_bytes():
+    keep = {}
+    for name in KEEP:
+        p = os.path.join(APP_DATA, name)
+        if os.path.isfile(p):
+            with open(p, "rb") as f:
+                keep[name] = f.read()
+    return keep
+
+
+def restore_bytes(keep):
+    for name in KEEP:
+        p = os.path.join(APP_DATA, name)
+        if name in keep:
+            with open(p, "wb") as f:
+                f.write(keep[name])
+        elif os.path.isfile(p):
+            os.remove(p)
+
+
+def recvn(s, n):
+    buf = b""
+    while len(buf) < n:
+        got = s.recv(n - len(buf))
+        if not got:
+            raise RuntimeError(f"SOCKS5 连接提前关闭（要 {n} 字节，只到 {len(buf)}）")
+        buf += got
+    return buf
+
+
+def socks5(port, host, dport, atyp=3):
+    s = socket.create_connection(("127.0.0.1", port), timeout=10)
+    s.sendall(b"\x05\x01\x00")
+    if recvn(s, 2) != b"\x05\x00":
+        raise RuntimeError("SOCKS5 方法协商失败")
+    if atyp == 1:
+        addr = b"\x01" + socket.inet_aton(host)
+    else:
+        hb = host.encode()
+        addr = b"\x03" + bytes([len(hb)]) + hb
+    s.sendall(b"\x05\x01\x00" + addr + struct.pack(">H", dport))
+    # 回包长度随 ATYP 变：先读 4 字节头，再按类型读地址 + 端口，别死等 10 字节
+    head = recvn(s, 4)
+    if head[3] == 1:
+        recvn(s, 6)
+    elif head[3] == 4:
+        recvn(s, 18)
+    else:
+        recvn(s, recvn(s, 1)[0] + 2)
+    if head[0] != 5 or head[1] != 0:
+        raise RuntimeError(f"SOCKS5 CONNECT 失败 rep={head[1]} head={head!r}")
+    return s
+
+
+def main():
+    if not os.path.isfile(EXE):
+        raise SystemExit(f"没有待测 exe：{EXE}")
+    for port in (PORT, CDP_PORT, ECHO_PORT):
+        if not free_port(port):
+            raise SystemExit(f"{port} 被占用了，先放掉再跑")
+
+    tmp = tempfile.mkdtemp(prefix="portio-a3-")
+    root = os.path.join(tmp, "remote")
+    ldir = os.path.join(tmp, "local")
+    os.makedirs(root)
+    os.makedirs(ldir)
+    with open(os.path.join(root, "a.txt"), "w", encoding="utf-8") as f:
+        f.write("hello alpha3\n")
+
+    # 队列用的源文件：大小确定，限速才量得准
+    for name, size in (("u1.bin", MB), ("u2.bin", MB), ("u3.bin", MB), ("u4.bin", MB),
+                       ("v1.bin", 2 * MB), ("v2.bin", 2 * MB), ("v3.bin", 2 * MB)):
+        with open(os.path.join(ldir, name), "wb") as f:
+            f.write(os.urandom(size))
+
+    k1 = os.path.join(tmp, "host1")
+    ck = os.path.join(tmp, "client_ed25519")
+    paramiko.RSAKey.generate(2048).write_private_key_file(k1)
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ed25519
+
+    raw = ed25519.Ed25519PrivateKey.generate()
+    with open(ck, "wb") as f:
+        f.write(raw.private_bytes(serialization.Encoding.PEM,
+                                  serialization.PrivateFormat.OpenSSH,
+                                  serialization.NoEncryption()))
+    cli_key = paramiko.Ed25519Key(filename=ck)
+
+    keep = saved_bytes()
+    checks = []
+    events, ops = [], []
+    echo, echo_stop = echo_server(ECHO_PORT)
+    server = None
+    app = None
+
+    def check(name, ok, detail=""):
+        checks.append((name, bool(ok), detail))
+        print(("PASS " if ok else "FAIL ") + name + (f" · {detail}" if detail else ""))
+
+    def jobs():
+        return app.js("q.jobs.map(j=>({name:j.name,state:j.state,done:j.done,total:j.total,dir:j.dir,err:j.err}))") or []
+
+    def enqueue(names, group):
+        """走界面自己的 uploadMany：参数就是本机栏拿到的行。"""
+        rows = [{"name": n, "path": os.path.join(ldir, n), "is_dir": False,
+                 "size": os.path.getsize(os.path.join(ldir, n))} for n in names]
+        app.js(f"uploadMany({json.dumps(rows)})")
+
+    try:
+        server = SshServer(k1, events, cli_key, root, ECHO_PORT)
+        app = App()
+        app.js(f"connect({{host:'127.0.0.1',port:{PORT},user:'demo'}},'',{json.dumps(ck)},false)")
+        wait_for(lambda: app.js("(typeof S!=='undefined')?[...S.values()].filter(s=>s.id&&s.state!=='closed').length:0"), 30, "会话打开")
+        app.js("(async()=>{ await openFiles(); await ls('/'); return cur.rows.length })()")
+        wait_for(lambda: app.js("(cur&&cur.rows)?cur.rows.length:0"), 10, "远端列表")
+        app.js("document.documentElement.dataset.theme='light'")
+
+        # ---------- G4-1 并发 + 限速 ----------
+        print("G4 并发 / 限速（1 MB/s，4 × 1 MB，同时 2 份）")
+        app.js("qSetConc(2)")
+        app.js("q.rate=1048576; qApplyRate(); qPaint(); 'ok'")
+        time.sleep(0.3)
+        t0 = time.time()
+        enqueue(["u1.bin", "u2.bin", "u3.bin", "u4.bin"], 1)
+        wait_for(lambda: app.js("qRunning().length") >= 1, 8, "队列开始跑")
+        # 采样同时在跑的任务数 + 逐条进度
+        max_run, saw_mid = 0, False
+        end = time.time() + 40
+        while time.time() < end:
+            max_run = max(max_run, app.js("qRunning().length") or 0)
+            js = jobs()
+            if any(j["state"] == "run" and 0 < j["done"] < max(1, j["total"]) for j in js):
+                saw_mid = True
+            if app.js("qActive().length") == 0:
+                break
+            time.sleep(0.12)
+        elapsed = time.time() - t0
+        check("G4 同时两份在传（后端真并发）", max_run == 2, f"max_running={max_run}")
+        check("G4 逐条进度有中间值", saw_mid, "")
+        check("G4 总限速 1 MB/s 真的把 4 MB 拖到 ~4s", 3.0 <= elapsed <= 10.0, f"elapsed={elapsed:.1f}s")
+        landed = [n for n in ("u1.bin", "u2.bin", "u3.bin", "u4.bin") if os.path.isfile(os.path.join(root, n))]
+        same = all(os.path.getsize(os.path.join(root, n)) == MB for n in landed)
+        errs = [(j['name'], j.get('err')) for j in jobs() if j['state'] == 'fail']
+        check("G4 4 份都落盘且字节数对", len(landed) == 4 and same, f"{landed} errs={errs}")
+
+        # 不限速对照：同样的 4 MB 明显更快，否则"限速"只是个开关
+        app.js("q.rate=0; qApplyRate(); qPaint(); 'ok'")
+        time.sleep(0.3)
+        for n in ("u1.bin", "u2.bin", "u3.bin", "u4.bin"):
+            p2 = os.path.join(root, n)
+            if os.path.isfile(p2):
+                os.remove(p2)
+        t1 = time.time()
+        enqueue(["u1.bin", "u2.bin", "u3.bin", "u4.bin"], 2)
+        wait_for(lambda: app.js("qActive().length") == 0, 40, "不限速队列跑完")
+        fast = time.time() - t1
+        check("G4 关掉限速后同样的量更快", fast < elapsed * 0.6, f"limited={elapsed:.1f}s unlimited={fast:.1f}s")
+
+        # ---------- G4-2 暂停队列 ----------
+        print("G4 暂停：不再开始新任务，正在传的跑到边界")
+        app.js("q.rate=1048576; qApplyRate(); qSetConc(1); qClearDone(); qPaint(); 'ok'")
+        time.sleep(0.3)
+        for n in ("v1.bin", "v2.bin", "v3.bin"):
+            p = os.path.join(root, n)
+            if os.path.isfile(p):
+                os.remove(p)
+        enqueue(["v1.bin", "v2.bin", "v3.bin"], 3)
+        wait_for(lambda: app.js("qRunning().length") == 1, 8, "第一份在传")
+        time.sleep(0.4)
+        app.js("qTogglePause()")
+        before = app.js("q.jobs.filter(j=>j.state==='queue').length")
+        time.sleep(1.2)
+        after = app.js("q.jobs.filter(j=>j.state==='queue').length")
+        still_one = app.js("qRunning().length") == 1
+        check("G4 暂停后不再开新任务", before == after and still_one, f"queued {before}→{after} running=1:{still_one}")
+        app.shot("portio-light-queue.png")
+        app.js("document.documentElement.dataset.theme='dark'")
+        app.shot("portio-dark-queue.png")
+        app.js("document.documentElement.dataset.theme='light'")
+        app.js("qTogglePause()")
+        wait_for(lambda: app.js("qActive().length") == 0, 30, "恢复后跑完")
+        check("G4 恢复后三份都传完", all(os.path.isfile(os.path.join(root, n)) for n in ("v1.bin", "v2.bin", "v3.bin")), "")
+
+        # ---------- G4-3 取消剩余 ----------
+        print("G4 取消剩余：队列里的不落地")
+        for n in ("v1.bin", "v2.bin", "v3.bin", "u1.bin", "u2.bin"):
+            p = os.path.join(root, n)
+            if os.path.isfile(p):
+                os.remove(p)
+        app.js("qClearDone(); q.paused=false; q.stopAll=false; q.rate=1048576; qApplyRate(); qSetConc(1); qPaint(); 'ok'")
+        enqueue(["v1.bin", "v2.bin", "v3.bin", "u1.bin"], 4)
+        wait_for(lambda: app.js("qRunning().length") == 1, 8, "第一份在传")
+        time.sleep(0.6)
+        app.js("qCancelRest()")
+        wait_for(lambda: app.js("qActive().length") == 0, 30, "取消后队列清空")
+        js = jobs()
+        st = [j["state"] for j in js if j["name"] in ("v1.bin", "v2.bin", "v3.bin", "u1.bin")]
+        note = app.js("(document.getElementById('foot-note')||{}).textContent||''")
+        check("G4 取消后四条都标取消", st.count("cancel") == 4, f"{st}")
+        gone = [n for n in ("v2.bin", "v3.bin", "u1.bin") if not os.path.isfile(os.path.join(root, n))]
+        check("G4 排队的三份真的没落地", len(gone) == 3, f"absent={gone}")
+        # 正在传的那份是半路被打断：要么没有，要么不完整
+        p = os.path.join(root, "v1.bin")
+        half = (not os.path.isfile(p)) or os.path.getsize(p) < 2 * MB
+        check("G4 正在传的那份被打断在半路", half, f"size={os.path.getsize(p) if os.path.isfile(p) else 'absent'}")
+        check("G4 取消有可见说明", "取消" in note, note[:40])
+
+        # ---------- G5 端口转发 ----------
+        print("G5 转发：local 真流量 / dynamic SOCKS5 / remote 失败要说清")
+        app.js("qClearDone(); q.rate=0; qApplyRate(); qPaint(); 'ok'")
+        app.js("openSessions()")
+        wait_for(lambda: app.js("!document.getElementById('palette').hidden"), 6, "会话面板")
+        app.js("palTab('fwd')")
+        wait_for(lambda: app.js("!document.getElementById('p-fwd').hidden"), 5, "转发页")
+        # 本地转发：本地端口 0 → 实际端口由后端回显
+        app.js("fwdKind='local'; fwdPaintKind(); document.getElementById('fwd-port').value='0';"
+               "document.getElementById('fwd-host').value='127.0.0.1';"
+               f"document.getElementById('fwd-tport').value='{ECHO_PORT}'; 'ok'")
+        app.js("fwdStart()")
+        wait_for(lambda: app.js("fwdRows.length") == 1, 12, "本地转发建立")
+        lf = app.js("fwdRows[0]")
+        check("G5 本地转发拿到系统分配端口", bool(lf) and lf["bind_port"] > 0 and lf["kind"] == "local", str(lf))
+        got = b""
+        if lf:
+            s = socket.create_connection(("127.0.0.1", lf["bind_port"]), timeout=6)
+            s.sendall(b"ping-local")
+            got = s.recv(6)
+            s.close()
+        check("G5 本地转发字节真到目标端口", got == b"echo:p", repr(got))
+
+        # 动态转发：SOCKS5 握手 + CONNECT 到 echo
+        app.js("fwdKind='dynamic'; fwdPaintKind(); document.getElementById('fwd-port').value='0'; 'ok'")
+        app.js("fwdStart()")
+        wait_for(lambda: app.js("fwdRows.length") == 2, 12, "动态转发建立")
+        dyn = [r for r in (app.js("fwdRows") or []) if r["kind"] == "dynamic"]
+        check("G5 动态转发返回真实端口", bool(dyn) and dyn[0]["bind_port"] > 0, str(dyn[:1]))
+        dgot = b""
+        if dyn:
+            s = socks5(dyn[0]["bind_port"], "127.0.0.1", ECHO_PORT)
+            s.sendall(b"ping-socks")
+            dgot = s.recv(6)
+            s.close()
+        check("G5 动态转发 SOCKS5 真走通", dgot == b"echo:p", repr(dgot))
+
+        app.js("palTab('fwd')")
+        time.sleep(0.3)
+        app.shot("portio-light-forward.png")
+        app.js("document.documentElement.dataset.theme='dark'")
+        app.shot("portio-dark-forward.png")
+        app.js("document.documentElement.dataset.theme='light'")
+
+        # 远程转发：服务端拒绝监听，界面必须把原因写在页内而不是假装成功
+        app.js("fwdKind='remote'; fwdPaintKind(); document.getElementById('fwd-port').value='0';"
+               "document.getElementById('fwd-host').value='127.0.0.1';"
+               f"document.getElementById('fwd-tport').value='{ECHO_PORT}'; 'ok'")
+        app.js("fwdStart()")
+        wait_for(lambda: "没开起来" in (app.js("document.getElementById('fwd-hint').textContent") or ""), 12, "远程转发失败原因")
+        hint = app.js("document.getElementById('fwd-hint').textContent")
+        n_after = app.js("fwdRows.length")
+        check("G5 远程转发被拒时页内说明原因", "没开起来" in hint and n_after == 2, hint[:80])
+
+        # 停止本地转发：列表少一条，端口真的关掉
+        fid = (app.js("(fwdRows.find(r=>r.kind==='local')||{}).id"))
+        lport = lf["bind_port"] if lf else 0
+        app.js(f"fwdStop(fwdRows.find(r=>r.kind==='local'))")
+        wait_for(lambda: app.js("fwdRows.length") == 1, 10, "停止后列表剩 1 条")
+        closed = False
+        try:
+            probe = socket.create_connection(("127.0.0.1", lport), timeout=2)
+            probe.close()
+        except OSError:
+            closed = True
+        check("G5 停止后监听真的关掉", closed and fid, f"port={lport}")
+
+        # ---------- G11 权限 ----------
+        print("G11 chmod：rwx 矩阵与八进制互算，落盘核对 st_mode")
+        app.js("closeSessions()")
+        app.js("(async()=>{await openFiles(); await ls('/'); return 'ok'})()")
+        wait_for(lambda: app.js("(cur.rows||[]).some(r=>r.name==='a.txt')"), 8, "a.txt 在列表")
+        app.js("(()=>{const f=cur.rows.find(r=>r.name==='a.txt');"
+               "cur.sel.clear(); cur.sel.add(cur.rows.indexOf(f)); paintSel(); openPerm([f]); return 'ok'})()")
+        wait_for(lambda: app.js("!document.getElementById('perm').hidden"), 6, "权限弹窗")
+        init = app.js("document.getElementById('perm-mode').value")
+        init_rwx = app.js("document.getElementById('perm-pre').textContent")
+        check("G11 打开时按真实权限回显", bool(init) and len(init) == 3 and len(init_rwx or "") == 9,
+              f"{init} / {init_rwx}")
+        # 三位八进制 → 勾选矩阵联动
+        app.js("(()=>{const i=document.getElementById('perm-mode'); i.value='755';"
+               "i.dispatchEvent(new Event('input')); return 'ok'})()")
+        grid = app.js("[...document.querySelectorAll('#perm-grid input[data-bit]')].filter(b=>b.checked).length")
+        check("G11 八进制输入驱动 rwx 勾选", grid == 7, f"checked={grid}")
+        app.shot("portio-light-perm.png")
+        app.js("document.documentElement.dataset.theme='dark'")
+        app.shot("portio-dark-perm.png")
+        app.js("document.documentElement.dataset.theme='light'")
+        app.js("document.getElementById('perm-mode').value='600';"
+               "document.getElementById('perm-mode').dispatchEvent(new Event('input')); 'ok'")
+        app.js("applyPerm()")
+        wait_for(lambda: app.js("document.getElementById('perm').hidden"), 10, "权限弹窗关闭")
+        wait_for(lambda: MODES.get("/a.txt") == 0o600, 6, "服务端收到 600")
+        check("G11 600 传到服务端 chattr（八进制换算正确）", MODES.get("/a.txt") == 0o600, oct(MODES.get("/a.txt", 0)))
+
+        # 批量：两个文件一起 755
+        os.makedirs(os.path.join(root, "pdir"), exist_ok=True)
+        with open(os.path.join(root, "b.txt"), "w", encoding="utf-8") as f:
+            f.write("b\n")
+        app.js("(async()=>{await ls('/'); return 'ok'})()")
+        wait_for(lambda: app.js("(cur.rows||[]).some(r=>r.name==='b.txt')"), 8, "b.txt 在列表")
+        app.js("(()=>{const rows=cur.rows.filter(r=>r.name==='b.txt'||r.name==='a.txt');"
+               "cur.sel.clear(); rows.forEach(r=>cur.sel.add(cur.rows.indexOf(r))); paintSel();"
+               "openPerm(rows); return rows.length})()")
+        wait_for(lambda: app.js("!document.getElementById('perm').hidden"), 6, "批量权限弹窗")
+        app.js("document.querySelector('#perm .perm-line [data-p=\"755\"]').click(); 'ok'")
+        app.js("applyPerm()")
+        wait_for(lambda: app.js("document.getElementById('perm').hidden"), 10, "批量弹窗关闭")
+        wait_for(lambda: MODES.get("/b.txt") == 0o755 and MODES.get("/a.txt") == 0o755, 6, "服务端收到两项 755")
+        check("G11 批量 755 两项都到服务端", MODES.get("/a.txt") == 0o755 and MODES.get("/b.txt") == 0o755,
+              f"/a={oct(MODES.get('/a.txt', 0))} /b={oct(MODES.get('/b.txt', 0))}")
+
+        # ---------- 布局量测：新增控件不越预算 ----------
+        # 密度的用户设置会影响控件高，量之前先回到标准档，量完按原设置还原
+        saved_set = app.js("JSON.stringify(readSettings())")
+        app.js("applySettings(Object.assign(readSettings(), {density:'normal'})); 'ok'")
+        app.js("openQueue()")
+        time.sleep(0.4)
+        dims = app.js("(()=>{const r=document.getElementById('d-queue').getBoundingClientRect();"
+                      "const row=document.querySelector('.q-row');"
+                      "const crumb=document.getElementById('crumb-row').getBoundingClientRect();"
+                      "return {q:[+r.width.toFixed(1),+r.height.toFixed(1)], row: row?+row.height.toFixed(1):0,"
+                      "crumb:+crumb.height.toFixed(1)}})()")
+        check("§7.4 SP5 队列入口命中区 >= 32", dims["q"][0] >= 32 and dims["q"][1] >= 32, str(dims))
+        check("队列行高 40（P1 列表，不压 P0）", dims["row"] == 40 or dims["row"] == 0, str(dims["row"]))
+        check("抽屉 crumb 行仍是 32", dims["crumb"] <= 32.5, str(dims["crumb"]))
+        app.js(f"applySettings({saved_set}); 'ok'")
+
+        check("后端确实走过 direct-tcpip", any(e[1] == "direct-tcpip" for e in events), str(events[-4:]))
+    except Exception:
+        traceback.print_exc()
+        try:
+            if app:
+                print("alert =", app.js("(()=>{const a=document.getElementById('alert');"
+                                        "return a&&!a.hidden?a.innerText.slice(0,300):''})()"))
+                print("queue =", app.js("q.jobs.map(j=>[j.name,j.state,j.done,j.total])"))
+        except Exception as e:
+            print("diag failed:", e)
+        print("events =", events[-8:])
+        check("执行未抛异常", False)
+    finally:
+        if app:
+            app.close()
+        if server:
+            server.close()
+        echo_stop.set()
+        try:
+            echo.close()
+        except OSError:
+            pass
+        restore_bytes(keep)
+        time.sleep(0.6)
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    bad = [c for c in checks if not c[1]]
+    print(f"\n{len(checks) - len(bad)}/{len(checks)} 通过")
+    return 0 if checks and not bad else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

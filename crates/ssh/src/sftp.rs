@@ -50,6 +50,22 @@ impl SshSession {
             cancel: None,
         })
     }
+
+    /// 单条传输开通道用这个：并发开子系统时，个别服务端会漏答一次版本协商
+    /// （paramiko / 部分 NAS 实测），重开一条就能过。
+    /// 只对「没有响应 SFTP 子系统」重试，真没装 sftp-server 的主机不至于被拖两遍 8 秒。
+    pub async fn open_sftp_for_transfer(&self) -> Result<Sftp, SshError> {
+        match self.open_sftp().await {
+            Ok(sftp) => Ok(sftp),
+            Err(err) => {
+                if !err.to_string().contains("没有响应 SFTP 子系统") {
+                    return Err(err);
+                }
+                tokio::time::sleep(Duration::from_millis(150)).await;
+                self.open_sftp().await
+            }
+        }
+    }
 }
 
 fn err(context: &str, e: SftpError) -> SshError {

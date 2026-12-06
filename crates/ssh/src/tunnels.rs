@@ -330,6 +330,7 @@ async fn serve_socks(
         return Ok(());
     }
     let mut tail = Vec::new();
+    let mut pre_read = false;
     match req[3] {
         1 => tail.resize(4 + 2, 0),
         3 => {
@@ -340,6 +341,12 @@ async fn serve_socks(
                 .map_err(|e| SshError::Protocol(format!("读 SOCKS 域名长度失败：{e}")))?;
             tail.push(len[0]);
             tail.resize(1 + len[0] as usize + 2, 0);
+            // 长度字节已经在手上，后面只补「域名 + 端口」，不能把整段重读一遍
+            stream
+                .read_exact(&mut tail[1..])
+                .await
+                .map_err(|e| SshError::Protocol(format!("读 SOCKS 目标失败：{e}")))?;
+            pre_read = true;
         }
         4 => tail.resize(16 + 2, 0),
         _ => {
@@ -347,10 +354,12 @@ async fn serve_socks(
             return Ok(());
         }
     }
-    stream
-        .read_exact(&mut tail)
-        .await
-        .map_err(|e| SshError::Protocol(format!("读 SOCKS 目标失败：{e}")))?;
+    if !pre_read {
+        stream
+            .read_exact(&mut tail)
+            .await
+            .map_err(|e| SshError::Protocol(format!("读 SOCKS 目标失败：{e}")))?;
+    }
     let mut full = Vec::with_capacity(4 + tail.len());
     full.extend_from_slice(&req);
     full.extend_from_slice(&tail);

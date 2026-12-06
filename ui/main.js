@@ -606,24 +606,251 @@ function size(n) {
   return `${v < 10 && i ? v.toFixed(1) : Math.round(v)}${u[i]}`;
 }
 
-async function download(f, quiet) {
+/* ---------- 传输队列：并发 / 总限速 / 暂停队列 / 取消剩余 ---------- */
+// 后端只有两把闸：sftp_set_rate（会话级总限速，0 = 不限）与 sftp_cancel（当前文件传完就停）。
+// 没有"冻住字节"的单任务暂停，所以这里的「暂停」只表示"不再开始新任务"，
+// 正在传的那份跑到文件边界。文案照这个写，不假装能停在中途。
+
+const Q_PREF = "portio.queue.pref.v1";
+const q = { jobs: [], seq: 1, group: 0, conc: 2, rate: 0, paused: false, stopAll: false };
+
+(function qPrefRead() {
+  try {
+    const p = JSON.parse(localStorage.getItem(Q_PREF) || "{}") || {};
+    if ([1, 2, 4].includes(p.conc)) q.conc = p.conc;
+    if ([0, 1048576, 5242880, 10485760].includes(p.rate)) q.rate = p.rate;
+  } catch (_) {}
+})();
+function qPrefWrite() {
+  try { localStorage.setItem(Q_PREF, JSON.stringify({ conc: q.conc, rate: q.rate })); } catch (_) {}
+}
+
+const qActive = () => q.jobs.filter((j) => j.state === "queue" || j.state === "run");
+const qRunning = () => q.jobs.filter((j) => j.state === "run");
+
+function qAdd(spec) {
+  const s = S.get(spec.sid);
+  if (!s) return 0;
+  const j = {
+    uid: q.seq++, sid: spec.sid, sname: s.t.name || `${s.t.user}@${s.t.host}`,
+    dir: spec.dir, isDir: !!spec.isDir, name: spec.name,
+    from: spec.from, base: spec.base || "",
+    size: Number(spec.size) || 0, done: 0, total: Number(spec.size) || 0,
+    state: "queue", err: "", group: spec.group || 0, started: 0,
+  };
+  q.jobs.push(j);
+  // 队列只留最近 60 条已完成，跑长活时不至于越攒越重
+  const doneRows = q.jobs.filter((x) => x.state !== "queue" && x.state !== "run");
+  if (doneRows.length > 60) {
+    const drop = new Set(doneRows.slice(0, doneRows.length - 60).map((x) => x.uid));
+    q.jobs = q.jobs.filter((x) => !drop.has(x.uid));
+  }
+  q.stopAll = false;
+  qPaint();
+  qPump();
+  return j.uid;
+}
+
+function qPump() {
+  if (q.paused || q.stopAll) return;
+  while (qRunning().length < q.conc) {
+    const j = q.jobs.find((x) => x.state === "queue");
+    if (!j) break;
+    qRun(j);
+  }
+}
+
+async function qRun(j) {
+  const s = S.get(j.sid);
+  if (!s || (s.state === "closed" && !s.demo)) {
+    j.state = "fail"; j.err = "会话已断开";
+    qPaint(); qSyncProg(); qAfter(j); qPump();
+    return;
+  }
+  if (j.dir === "down" && !s.demo && !s.localDir) {
+    s.localDir = await localRoot(s.t);
+    if (!s.localDir) {
+      j.state = "fail"; j.err = "没有下载落点";
+      qPaint(); qSyncProg(); qAfter(j); qPump();
+      return;
+    }
+  }
+  j.state = "run"; j.started = Date.now();
+  qPaint(); qSyncProg();
+  try {
+    if (s.demo) {
+      // 演示态：分成几拍把进度走完，截图与录屏才有东西看
+      for (let p = 20; p <= 100; p += 20) {
+        await new Promise((r) => setTimeout(r, 110));
+        j.done = Math.round((j.size || 1024) * p / 100);
+        j.total = j.size || 1024;
+        qPaint(); qSyncProg();
+      }
+      j.state = "done";
+    } else if (j.dir === "down") {
+      const local = j.isDir ? s.localDir : joinLocal(s.localDir, j.name);
+      await call(j.isDir ? "sftp_download_dir" : "sftp_download", { id: s.id, remote: j.from, local });
+      j.state = "done";
+    } else {
+      const remote = j.isDir ? j.base : joinRemote(j.base, j.name);
+      await call(j.isDir ? "sftp_upload_dir" : "sftp_upload", { id: s.id, local: j.from, remote });
+      j.state = "done";
+    }
+    j.done = j.total || j.size || 0;
+  } catch (err) {
+    const msg = String(err);
+    if (q.stopAll || msg.includes("已取消")) { j.state = "cancel"; j.err = "已取消"; }
+    else { j.state = "fail"; j.err = msg; }
+  }
+  qPaint(); qSyncProg(); qAfter(j); qPump();
+}
+
+// 一组跑完才说话：中途每份都弹一句会把脚注刷成流水账
+function qAfter(j) {
+  const still = q.jobs.some((x) => x.group && x.group === j.group && (x.state === "queue" || x.state === "run"));
+  if (!qActive().length) q.stopAll = false;
+  if (still) return;
+  const g = j.group ? q.jobs.filter((x) => x.group === j.group) : [j];
+  const ok = g.filter((x) => x.state === "done").length;
+  const bad = g.filter((x) => x.state === "fail").length;
+  const stop = g.filter((x) => x.state === "cancel").length;
+  const verb = j.dir === "down" ? "下载" : "上传";
+  if (g.length > 1) {
+    if (bad) note(`${verb}完成 ${ok}/${g.length}，${bad} 项失败`, j.dir === "down" ? S.get(j.sid)?.localDir : undefined);
+    else if (stop) note(`${verb}已取消：完成 ${ok}/${g.length}，取消 ${stop}`);
+    else note(`${verb}完成 ${ok}/${g.length} 项`, j.dir === "down" ? S.get(j.sid)?.localDir : undefined);
+  } else if (j.state === "fail") {
+    showAlert(`${verb} ${j.name} 失败：${j.err}`);
+  } else if (j.state === "cancel") {
+    note("已取消这次传输");
+  } else if (j.state === "done" && !j.group) {
+    note(`${j.name} 已${verb}`);
+  }
+  // 落点变了就刷新，不用用户自己按 F5
+  const s = S.get(j.sid);
+  if (s && s === cur) {
+    if (j.dir === "down" && fmode === "local" && localCwd === s.localDir) lsLocal(localCwd);
+    if (j.dir === "up" && fmode === "remote" && (s.cwd || s.home || "/") === j.base) ls(j.base);
+  }
+}
+
+async function qApplyRate() {
+  for (const s of S.values()) {
+    if (!s.id || s.demo) continue;
+    try { await call("sftp_set_rate", { id: s.id, bps: q.rate }); } catch (_) {}
+  }
+}
+
+function qSyncProg() {
+  for (const s of S.values()) {
+    const run = q.jobs.filter((j) => j.sid === s.id && j.state === "run");
+    if (!run.length) { if (s.xfer != null) setProg(s, null); continue; }
+    const tot = run.reduce((a, j) => a + (j.total || 0), 0);
+    const done = run.reduce((a, j) => a + (j.done || 0), 0);
+    setProg(s, tot ? Math.max(1, Math.min(99, Math.round(done / tot * 100))) : 50);
+  }
+}
+
+function qPct(j) {
+  if (j.state === "done") return 100;
+  if (!j.total) return j.state === "run" ? 0 : 0;
+  return Math.max(0, Math.min(100, Math.round((j.done / j.total) * 100)));
+}
+
+const Q_STATE = { queue: "等待", run: "传输中", done: "完成", fail: "失败", cancel: "取消" };
+
+function qPaint() {
+  const act = qActive().length;
+  const badge = $("q-badge");
+  badge.hidden = !act;
+  badge.textContent = act > 99 ? "99+" : String(act);
+  $("d-queue").dataset.active = act ? "1" : "0";
+  const run = qRunning().length, queued = q.jobs.filter((j) => j.state === "queue").length;
+  $("q-sum").textContent = act
+    ? (q.paused ? `已暂停 · 剩 ${act} 项` : `${run} 进行 / ${queued} 等待`)
+    : "空闲";
+  $("q-pause").textContent = q.paused ? "继续" : "暂停";
+  $("q-pause").disabled = !act && !q.paused;
+  $("q-cancel").disabled = !act;
+  $("q-clear").disabled = !q.jobs.some((j) => j.state === "done" || j.state === "fail" || j.state === "cancel");
+  for (const b of $("q-conc").children) b.classList.toggle("on", Number(b.dataset.v) === q.conc);
+  for (const b of $("q-rate").children) b.classList.toggle("on", Number(b.dataset.v) === q.rate);
+
+  const ul = $("q-list");
+  ul.textContent = "";
+  if (!q.jobs.length) {
+    const li = document.createElement("li");
+    li.className = "q-empty";
+    li.textContent = "队列是空的：下载或上传会排在这里。";
+    ul.append(li);
+    return;
+  }
+  for (const j of q.jobs.slice().reverse()) {
+    const li = document.createElement("li");
+    li.className = "q-row";
+    li.dataset.s = j.state;
+    li.dataset.uid = String(j.uid);
+    if (j.err) li.title = j.err;
+    const pct = qPct(j);
+    li.innerHTML = `<span class="q-dir">${j.dir === "up" ? "↑" : "↓"}</span>
+      <span class="q-main"><span class="q-name">${esc(j.name)}${j.isDir ? "/" : ""}</span>
+      <span class="q-sub">${esc(j.sname)} · ${j.total ? `${size(j.done)} / ${size(j.total)}` : (j.err ? esc(j.err) : "大小未知")}</span></span>
+      <span class="q-bar"><i style="width:${pct}%"></i></span>
+      <span class="q-pct">${pct}%</span>
+      <span class="q-state" data-s="${j.state}">${Q_STATE[j.state] || ""}</span>`;
+    ul.append(li);
+  }
+}
+
+function openQueue() {
+  if ($("queue").hidden) { qPaint(); $("queue").hidden = false; }
+  $("q-close").focus();
+}
+function closeQueue() { $("queue").hidden = true; }
+
+function qSetConc(n) {
+  q.conc = n;
+  qPrefWrite();
+  qPaint();
+  qPump();
+}
+
+function qTogglePause() {
+  if (!q.paused && !qActive().length) return;
+  q.paused = !q.paused;
+  if (!q.paused) { q.stopAll = false; qPump(); }
+  qPaint();
+}
+
+async function qCancelRest() {
+  if (!qActive().length) return;
+  q.stopAll = true;
+  q.paused = false;
+  for (const j of q.jobs) if (j.state === "queue") j.state = "cancel";
+  qPaint(); qSyncProg();
+  // 正在传的那几份：后端标记"传完当前文件就停"，不硬断通道
+  for (const id of [...new Set(qRunning().map((j) => j.sid))]) {
+    const s = S.get(id);
+    if (!s || s.demo) continue;
+    try { await call("sftp_cancel", { id: s.id }); } catch (_) {}
+  }
+  if (qRunning().length) note("已取消队列：正在传的这份到文件边界停");
+  qPump();
+}
+
+function qClearDone() {
+  q.jobs = q.jobs.filter((j) => j.state === "queue" || j.state === "run");
+  qPaint();
+}
+
+/* 下载 / 上传一律进队列：调用方只负责排队，成败在队列面板里逐条看 */
+function download(f, quiet, group) {
   const s = cur;
   if (!s || !f) return false;
-  if (s.demo) { note(`（演示）${f.name} → ~\\Downloads\\Portio\\${s.t.host}`); return true; }
-  try {
-    if (!s.localDir) s.localDir = await localRoot(s.t);
-    if (!s.localDir) { await downloadAs(f); return true; }
-    // 目录：后端自己会接一层同名叶子（download_dir 把 basename(remote) 拼到 local 后面），
-    // 所以这里只给父目录，给了"父/名字"就会变成 mkp/mkp。
-    const local = f.is_dir ? s.localDir : joinLocal(s.localDir, f.name);
-    const land = joinLocal(s.localDir, f.name);
-    setProg(s, 0);
-    await call(f.is_dir ? "sftp_download_dir" : "sftp_download", { id: s.id, remote: f.path, local });
-    setProg(s, 100);
-    setTimeout(() => setProg(s, null), 600);
-    if (!quiet) note(`${f.name} → ${pretty(land)}`, s.localDir);
-    return true;
-  } catch (err) { failXfer(s, err); return false; }
+  const g = group || ++q.group;
+  qAdd({ sid: s.id, dir: "down", isDir: !!f.is_dir, name: f.name, from: f.path, size: f.size, group: g });
+  if (!quiet) note(f.is_dir ? `已加入下载队列：${f.name}/` : `已加入下载队列：${f.name}`);
+  return true;
 }
 
 async function downloadAs(f) {
@@ -632,53 +859,36 @@ async function downloadAs(f) {
   const dir = await call("local_pick_dir", { default: s.localDir || null });
   if (!dir) return;
   s.localDir = dir;
-  await download(f);
+  download(f);
 }
 
-/* 上传：本机栏选中的文件，直接送到当前远端目录，不经过另一个窗口 */
-async function upload(f, quiet) {
+function upload(f, quiet, group) {
   const s = cur;
   if (!s || !f) return false;
   const base = s.cwd || s.home || "/";
-  const remote = joinRemote(base, f.name);
-  if (s.demo) { note(`（演示）${f.name} → ${remote}`); return true; }
-  try {
-    setProg(s, 0);
-    // 同下载：upload_dir 自己会在 remote 后面接一层同名叶子，给父目录即可
-    await call(f.is_dir ? "sftp_upload_dir" : "sftp_upload",
-      { id: s.id, local: f.path, remote: f.is_dir ? base : remote });
-    setProg(s, 100);
-    setTimeout(() => setProg(s, null), 600);
-    if (!quiet) { note(`${f.name} → ${remote}`); lsLocal(localCwd); }
-    return true;
-  } catch (err) { failXfer(s, err); return false; }
+  const g = group || ++q.group;
+  qAdd({ sid: s.id, dir: "up", isDir: !!f.is_dir, name: f.name, from: f.path, base, size: f.size, group: g });
+  if (!quiet) note(f.is_dir ? `已加入上传队列：${f.name}/` : `已加入上传队列：${f.name}`);
+  return true;
 }
 
-/* 批量：串行跑，脚注报「第几项/共几项」，失败不中断，最后汇总 */
-async function downloadMany(items) {
+/* 批量：整组一次排进队列，并发与限速按队列设置走，失败不中断 */
+function downloadMany(items) {
   const s = cur;
   if (!s || !items.length) return;
-  if (!s.demo && !s.localDir) s.localDir = await localRoot(s.t);
-  let ok = 0, i = 0;
-  for (const f of items) {
-    i++;
-    if (items.length > 1) note(`下载 ${i}/${items.length} · ${f.name}`);
-    try { await download(f, true); ok++; } catch (_) {}
-  }
-  if (items.length > 1) note(`已下载 ${ok}/${items.length} → ${pretty(s.localDir || "")}`, s.localDir);
+  const g = ++q.group;
+  for (const f of items) download(f, true, g);
+  note(`已加入下载队列 ${items.length} 项`);
+  if ($("queue").hidden) openQueue();
 }
 
-async function uploadMany(items) {
+function uploadMany(items) {
   const s = cur;
   if (!s || !items.length) return;
-  const dir = s.cwd || s.home || "/";
-  let ok = 0, i = 0;
-  for (const f of items) {
-    i++;
-    if (items.length > 1) note(`上传 ${i}/${items.length} · ${f.name}`);
-    try { await upload(f, true); ok++; } catch (_) {}
-  }
-  if (items.length > 1) note(`已上传 ${ok}/${items.length} 项 → ${dir}`);
+  const g = ++q.group;
+  for (const f of items) upload(f, true, g);
+  note(`已加入上传队列 ${items.length} 项`);
+  if ($("queue").hidden) openQueue();
 }
 
 /* 会话默认落点：<主目录>\Downloads\Portio\<主机>，第一次进入时建好 */
@@ -873,13 +1083,24 @@ if (bus) {
     }
   });
 
-  // 后端 transfer 带 id：进度挂回发起传输的那条会话，切走了也不串
+  // 后端 transfer 带 id：进度挂回发起传输的那条会话，切走了也不串。
+  // 队列里有对应任务时先喂给那一行，标签页上的百分比取同会话所有任务的平均。
   bus.listen("transfer", (e) => {
     const p = e.payload || {};
     const s = p.id != null ? S.get(p.id) : cur;
     if (!s) return;
-    const total = p.total || 0;
-    const done = p.done || 0;
+    const total = Number(p.total) || 0;
+    const done = Number(p.done) || 0;
+    const name = p.name || "";
+    const dir = p.dir === "up" ? "up" : "down";
+    const job = q.jobs.find((j) => j.sid === s.id && j.state === "run" && j.dir === dir && (!name || j.name === name))
+      || q.jobs.find((j) => j.sid === s.id && j.state === "run");
+    if (job) {
+      if (total) { job.total = total; job.done = Math.min(done, total); }
+      else if (done) { job.done = done; }
+      qPaint(); qSyncProg();
+      return;
+    }
     if (total && done >= total) { setProg(s, 100); setTimeout(() => setProg(s, null), 800); return; }
     if (total) setProg(s, Math.max(1, Math.min(99, Math.round((done / total) * 100))));
   });
@@ -963,25 +1184,22 @@ function dropClear() { $("drop").hidden = true; }
 async function dropUpload(paths) {
   const s = cur;
   if (!s || !paths || !paths.length) return;
-  const dir = s.cwd || s.home || "/";
-  let ok = 0;
+  const base = s.cwd || s.home || "/";
+  const g = ++q.group;
+  let added = 0;
   for (const p of paths) {
     const name = String(p).split(/[\\/]/).filter(Boolean).pop() || "file";
-    if (s.demo) { note(`（演示）${name} → ${joinRemote(dir, name)}`); ok++; continue; }
+    let isDir = false, bytes = 0;
     try {
-      let isDir = false;
-      try { isDir = !!(await call("local_stat", { path: p })).is_dir; } catch (_) {}
-      setProg(s, 0);
-      if (isDir) await call("sftp_upload_dir", { id: s.id, local: p, remote: joinRemote(dir, name) });
-      else await call("sftp_upload", { id: s.id, local: p, remote: joinRemote(dir, name) });
-      ok++;
-    } catch (err) { failXfer(s, err); }
+      const st = await call("local_stat", { path: p });
+      isDir = !!st.is_dir; bytes = Number(st.size) || 0;
+    } catch (_) {}
+    qAdd({ sid: s.id, dir: "up", isDir, name, from: p, base, size: bytes, group: g });
+    added++;
   }
-  if (!ok) return;
-  setProg(s, 100);
-  setTimeout(() => setProg(s, null), 600);
-  note(`已上传 ${ok} 项 → ${dir}`);
-  if (!$("drawer").hidden && fmode === "remote") ls(dir);
+  if (!added) return;
+  note(`已加入上传队列 ${added} 项`);
+  if ($("queue").hidden) openQueue();
 }
 
 let webview = null;
@@ -1211,6 +1429,92 @@ async function copyPath(f) {
   }
 }
 
+/* ---------- 远端权限：rwx 三组与三位八进制互算 ---------- */
+// 后端 sftp_chmod 收的是一个整数，语义却是八进制模式（上限 0o777）。
+// 所以 755 必须先 parseInt("755", 8) → 493 再传；直接传 755 会被后端按「> 0o777」拒掉。
+let permItems = [];
+
+const permOctal = (mode) => (mode & 0o777).toString(8).padStart(3, "0");
+function permRwx(mode) {
+  const bits = ["r", "w", "x"];
+  let out = "";
+  for (const shift of [6, 3, 0]) for (let i = 0; i < 3; i++) out += (mode >> (shift + (2 - i))) & 1 ? bits[i] : "-";
+  return out;
+}
+// FileItem.perm 是 `ls -l` 形态的串（`-rw-r--r--`），本地 Windows 给 `—`；解析不了就按 644 起步
+function permModeOf(f) {
+  const p = String((f && f.perm) || "");
+  const m = p.match(/^[-d]([r-])([w-])([x-])([r-])([w-])([x-])([r-])([w-])([x-])$/);
+  if (!m) return 0o644;
+  const bits = [0o400, 0o200, 0o100, 0o040, 0o020, 0o010, 0o004, 0o002, 0o001];
+  let mode = 0;
+  for (let i = 0; i < 9; i++) if (m[i + 1] !== "-") mode |= bits[i];
+  return mode;
+}
+function permFromInput() {
+  const t = String($("perm-mode").value || "").trim();
+  if (!/^[0-7]{1,3}$/.test(t)) return null;
+  return parseInt(t, 8);
+}
+function permPaint(mode) {
+  for (const box of $("perm-grid").querySelectorAll("input[data-bit]")) {
+    box.checked = (mode & Number(box.dataset.bit)) !== 0;
+  }
+  $("perm-mode").value = permOctal(mode);
+  $("perm-mode").classList.remove("bad");
+  $("perm-pre").textContent = permRwx(mode);
+}
+function permReadGrid() {
+  let mode = 0;
+  for (const box of $("perm-grid").querySelectorAll("input[data-bit]")) {
+    if (box.checked) mode |= Number(box.dataset.bit);
+  }
+  return mode;
+}
+function openPerm(items) {
+  if (!cur || fmode !== "remote" || !items || !items.length) return;
+  permItems = items;
+  const one = items.length === 1;
+  $("perm-title").textContent = one ? `权限 · ${items[0].name}` : `权限 · ${items.length} 项`;
+  $("perm-who").textContent = one
+    ? items[0].path
+    : items.map((f) => f.name).slice(0, 4).join("、") + (items.length > 4 ? ` 等 ${items.length} 项` : "");
+  $("perm-hint").textContent = one
+    ? "只改权限位，不动内容与属主；去掉执行位前先确认它不是脚本或目录。"
+    : `同一组权限会应用到 ${items.length} 项；只改权限位，不动内容与属主。`;
+  permPaint(permModeOf(items[0]));
+  $("perm").hidden = false;
+  $("perm-mode").focus();
+  $("perm-mode").select();
+}
+function closePerm() { $("perm").hidden = true; permItems = []; }
+
+async function applyPerm() {
+  if (!cur || !permItems.length) return;
+  const mode = permFromInput();
+  if (mode == null) {
+    $("perm-mode").classList.add("bad");
+    toast("权限要三位八进制，例如 755");
+    return;
+  }
+  const paths = permItems.map((f) => f.path);
+  $("perm-ok").disabled = true;
+  try {
+    if (cur.demo) {
+      note(`（演示）已把 ${paths.length} 项设为 ${permOctal(mode)}`);
+    } else {
+      const n = await call("sftp_chmod", { id: cur.id, paths, mode });
+      note(`已设 ${n} 项权限为 ${permOctal(mode)}`);
+    }
+    closePerm();
+    await ls(cur.cwd || cur.home || "/");
+  } catch (err) {
+    $("perm-hint").textContent = `没改成：${err}`;
+  } finally {
+    $("perm-ok").disabled = false;
+  }
+}
+
 /* 右键 / 行尾「更多」共用一张菜单；空白处右键只有新建与刷新 */
 function ctxItems(f) {
   const remote = fmode === "remote";
@@ -1230,6 +1534,8 @@ function ctxItems(f) {
   items.push({ sep: true });
   if (f.is_dir) items.push({ k: "mkdir", label: "在此新建文件夹" });
   items.push({ k: "rename", label: "重命名", kbd: "F2" });
+  // chmod 只在远端有意义：本机 Windows 没有 POSIX 权限位
+  if (remote) items.push({ k: "perm", label: "权限…" });
   items.push({ k: "copy", label: "复制路径" });
   items.push({ sep: true });
   items.push({ k: "delete", label: "删除", kbd: "Del", danger: true });
@@ -1280,6 +1586,7 @@ function ctxRun(k, f) {
   if (k === "download") return download(f);
   if (k === "upload") return upload(f);
   if (k === "rename") return doRename(f);
+  if (k === "perm") return openPerm(picked().length ? picked() : [f]);
   if (k === "delete") return doDelete(picked().length ? picked() : [f]);
   if (k === "copy") return copyPath(f);
 }
@@ -1598,6 +1905,7 @@ async function openSessions() {
   $("btn-sessions").dataset.open = "1";
   $("p-q").value = "";
   palIdx = -1;
+  palTab("sess");
   renderSessions("");
   $("p-q").focus();
   // 清单以磁盘为准：门厅那次读到的可能已经被别的窗口改过
@@ -1610,6 +1918,127 @@ function closeSessions() {
   delete $("btn-sessions").dataset.open;
   if (cur) { try { cur.term.focus(); return; } catch (_) {} }
   $("go")?.focus();
+}
+
+/* ---------- 端口转发：local / remote / dynamic ---------- */
+// 参数坑：Tauri 只把命令顶层参数转 camelCase，spec 里的字段走 serde 原名，
+// 所以必须是 bind_host / bind_port / target_host / target_port；写成驼峰会被判 missing key。
+
+let fwdKind = "local";
+let fwdRows = [];
+const FWD_LABEL = { local: "本地", remote: "远程", dynamic: "动态" };
+
+function fwdSession() {
+  return cur && !cur.demo && cur.state !== "closed" ? cur : null;
+}
+
+function palTab(t) {
+  for (const b of $("p-tabs").children) {
+    const on = b.dataset.t === t;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-selected", on ? "true" : "false");
+  }
+  $("p-sess").hidden = t !== "sess";
+  $("p-fwd").hidden = t !== "fwd";
+  if (t === "fwd") { fwdPaintKind(); fwdRefresh(); }
+}
+
+function fwdPaintKind() {
+  for (const b of $("fwd-kind").children) b.classList.toggle("on", b.dataset.v === fwdKind);
+  const dynamic = fwdKind === "dynamic";
+  $("fwd-arrow").hidden = dynamic;
+  $("fwd-host").closest(".fwd-target").hidden = dynamic;
+  $("fwd-tport-wrap").hidden = dynamic;
+  $("fwd-hint").textContent = dynamic
+    ? "动态转发只要本地端口：把浏览器或系统的 SOCKS5 指向 127.0.0.1:该端口 即可。"
+    : fwdKind === "remote"
+      ? "远程转发：在服务器上监听这个端口，流量送回本机目标。只绑服务器 127.0.0.1，不默认对公网开放。"
+      : "本地转发：本机监听这个端口，经 SSH 送到服务器侧能访问的目标。本地端口填 0 由系统分配。";
+  $("fwd-port").placeholder = "0 自动";
+}
+
+function fwdRoute(f) {
+  const b = `${f.bind_host}:${f.bind_port}`;
+  if (f.kind === "dynamic") return `SOCKS5 <b>${b}</b>`;
+  return `<b>${b}</b> → ${esc(`${f.target_host}:${f.target_port}`)}`;
+}
+
+async function fwdRefresh() {
+  const s = fwdSession();
+  const ul = $("fwd-list");
+  ul.textContent = "";
+  $("fwd-who").textContent = s ? `${s.t.name || s.t.host} · ${s.t.user}@${s.t.host}` : "没有可用会话";
+  if (!s) {
+    const li = document.createElement("li");
+    li.className = "p-empty";
+    li.textContent = cur && cur.demo ? "演示态不建真转发：连一台机器后这里可用。" : "先打开一条会话，再回来加转发。";
+    ul.append(li);
+    $("fwd-add").disabled = true;
+    fwdRows = [];
+    return;
+  }
+  $("fwd-add").disabled = false;
+  try {
+    fwdRows = await call("forward_list", { id: s.id });
+  } catch (err) {
+    fwdRows = [];
+    $("fwd-hint").textContent = `读转发列表失败：${err}`;
+  }
+  if (!fwdRows.length) {
+    const li = document.createElement("li");
+    li.className = "p-empty";
+    li.textContent = "还没有转发。填端口与目标，点「开始」。";
+    ul.append(li);
+    return;
+  }
+  for (const f of fwdRows) {
+    const li = document.createElement("li");
+    li.className = "fwd-item";
+    li.innerHTML = `<span class="fwd-kind-tag">${FWD_LABEL[f.kind] || esc(f.kind)}</span>
+      <span class="fwd-route">${fwdRoute(f)}</span>
+      <button class="btn btn-sm btn-text" type="button">停止</button>`;
+    li.querySelector("button").addEventListener("click", () => fwdStop(f));
+    ul.append(li);
+  }
+}
+
+async function fwdStart() {
+  const s = fwdSession();
+  if (!s) return toast("先打开一条会话，再加转发");
+  const port = Number(String($("fwd-port").value || "").trim() || 0);
+  const dynamic = fwdKind === "dynamic";
+  const tport = Number(String($("fwd-tport").value || "").trim() || 0);
+  const host = String($("fwd-host").value || "").trim() || "127.0.0.1";
+  if (!Number.isInteger(port) || port < 0 || port > 65535) return toast("端口要在 0–65535");
+  if (!dynamic && (!Number.isInteger(tport) || tport < 1 || tport > 65535)) return toast("目标端口要在 1–65535");
+  const spec = {
+    kind: fwdKind,
+    // 绑定地址固定 127.0.0.1：开到 0.0.0.0 等于把端口暴露到局域网，界面上不放开这个口子
+    bind_host: "127.0.0.1",
+    bind_port: port,
+    target_host: dynamic ? "" : host,
+    target_port: dynamic ? 0 : tport,
+  };
+  $("fwd-add").disabled = true;
+  try {
+    const v = await call("forward_start", { id: s.id, spec });
+    note(`${FWD_LABEL[v.kind] || v.kind}转发已开：${v.bind_host}:${v.bind_port}${v.kind === "dynamic" ? "" : ` → ${v.target_host}:${v.target_port}`}`);
+    await fwdRefresh();
+  } catch (err) {
+    $("fwd-hint").textContent = `没开起来：${err}`;
+  } finally {
+    $("fwd-add").disabled = false;
+  }
+}
+
+async function fwdStop(f) {
+  const s = fwdSession();
+  if (!s || !f) return;
+  try {
+    await call("forward_stop", { fid: f.id });
+    note(`已停止 ${f.bind_host}:${f.bind_port}`);
+    await fwdRefresh();
+  } catch (err) { $("fwd-hint").textContent = `停止失败：${err}`; }
 }
 
 function renderSessions(q) {
@@ -2359,6 +2788,52 @@ $("btn-files").addEventListener("click", () => ($("drawer").hidden ? openFiles()
 $("btn-disc").addEventListener("click", () => closeSession(cur));
 $("d-close").addEventListener("click", closeFiles);
 $("d-mkdir").addEventListener("click", () => doMkdir());
+$("d-queue").addEventListener("click", openQueue);
+
+// 传输队列面板
+$("q-close").addEventListener("click", closeQueue);
+$("queue").addEventListener("click", (e) => { if (e.target === $("queue")) closeQueue(); });
+for (const b of $("q-conc").children) b.addEventListener("click", () => qSetConc(Number(b.dataset.v)));
+for (const b of $("q-rate").children) b.addEventListener("click", () => {
+  q.rate = Number(b.dataset.v);
+  qPrefWrite();
+  qPaint();
+  qApplyRate();
+});
+$("q-pause").addEventListener("click", qTogglePause);
+$("q-cancel").addEventListener("click", qCancelRest);
+$("q-clear").addEventListener("click", qClearDone);
+
+// 权限弹窗：勾选与三位八进制互相换算
+$("perm-grid").addEventListener("change", () => permPaint(permReadGrid()));
+$("perm-mode").addEventListener("input", () => {
+  const t = String($("perm-mode").value || "").trim();
+  const m = permFromInput();
+  $("perm-mode").classList.toggle("bad", m == null && t.length > 0);
+  $("perm-pre").textContent = m == null ? "—" : permRwx(m);
+  if (m != null) {
+    for (const box of $("perm-grid").querySelectorAll("input[data-bit]")) {
+      box.checked = (m & Number(box.dataset.bit)) !== 0;
+    }
+  }
+});
+for (const b of document.querySelectorAll("#perm .perm-line [data-p]")) {
+  b.addEventListener("click", () => permPaint(parseInt(b.dataset.p, 8)));
+}
+$("perm-ok").addEventListener("click", applyPerm);
+$("perm-cancel").addEventListener("click", closePerm);
+$("perm").addEventListener("click", (e) => { if (e.target === $("perm")) closePerm(); });
+$("perm-mode").addEventListener("keydown", (e) => {
+  e.stopPropagation();
+  if (e.key === "Enter") { e.preventDefault(); applyPerm(); }
+  else if (e.key === "Escape") { e.preventDefault(); closePerm(); }
+});
+
+// 会话面板页签 / 转发表单
+for (const b of $("p-tabs").children) b.addEventListener("click", () => palTab(b.dataset.t));
+for (const b of $("fwd-kind").children) b.addEventListener("click", () => { fwdKind = b.dataset.v; fwdPaintKind(); });
+$("fwd-refresh").addEventListener("click", fwdRefresh);
+$("fwd-form").addEventListener("submit", (e) => { e.preventDefault(); fwdStart(); });
 
 // 文件右键菜单 / 改名输入 / 删除确认 / 远端编辑
 $("ctxmenu").addEventListener("click", (e) => {
@@ -2459,6 +2934,11 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
     if ($("palette").hidden) openSessions(); else closeSessions();
   }
+  // Ctrl+J：传输队列（跟 Ctrl+K 文件栏、Ctrl+P 会话面板同一组）
+  if (mod && !e.shiftKey && k === "j" && cur) {
+    e.preventDefault();
+    if ($("queue").hidden) openQueue(); else closeQueue();
+  }
   if (mod && k === ",") {
     e.preventDefault();
     openSettings();
@@ -2518,7 +2998,9 @@ window.addEventListener("keydown", (e) => {
     }
   }
   if (e.key === "Escape") {
-    if (!$("ctxmenu").hidden) ctxClose();
+    if (!$("perm").hidden) closePerm();
+    else if (!$("queue").hidden) closeQueue();
+    else if (!$("ctxmenu").hidden) ctxClose();
     else if (!$("edit").hidden) closeEditor(false);
     else if (!$("confirm").hidden) closeConfirm();
     else if (!$("namebox").hidden) closeName();

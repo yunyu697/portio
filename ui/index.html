@@ -65,7 +65,7 @@
         </span>
       </div>
       <ul class="list" id="recent"></ul>
-      <p class="verline"><span class="ver">1.2.6-Alpha2</span></p>
+      <p class="verline"><span class="ver">1.2.6-Alpha3</span></p>
     </div>
   </section>
 
@@ -87,6 +87,10 @@
     </div>
     <nav class="crumb" id="crumb"></nav>
     <button class="icon-btn" id="d-mkdir" title="新建文件夹（Ctrl+Shift+N）"><svg viewBox="0 0 16 16"><path d="M2 4.2h4.4l1.3 1.6H14v6.4H2z"/><path d="M8 8.4v3.2M6.4 10h3.2"/></svg></button>
+    <button class="icon-btn q-entry" id="d-queue" title="传输队列（Ctrl+J）" aria-haspopup="dialog">
+      <svg viewBox="0 0 16 16"><path d="M5.6 4.4h7M5.6 8h7M5.6 11.6h7"/><path d="M3 4.4h.01M3 8h.01M3 11.6h.01" stroke-width="2"/></svg>
+      <span class="q-badge" id="q-badge" hidden></span>
+    </button>
     <button class="icon-btn" id="d-close" title="关闭"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
   </div>
   <ul class="list files" id="files"></ul>
@@ -282,14 +286,40 @@
       <span class="p-count" id="p-count"></span>
       <button class="icon-btn" id="p-close" title="关闭（Esc）"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
     </div>
-    <div class="p-search">
-      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.4"/><path d="M10.3 10.3L14 14"/></svg>
-      <input id="p-q" placeholder="搜索名字、主机或用户名" autocomplete="off" spellcheck="false">
+    <div class="p-tabs" id="p-tabs" role="tablist">
+      <button type="button" role="tab" data-t="sess" class="on" aria-selected="true">会话</button>
+      <button type="button" role="tab" data-t="fwd" aria-selected="false">转发</button>
     </div>
-    <ul class="p-list" id="p-list" role="listbox"></ul>
-    <div class="p-foot">
-      <span class="p-note">↑↓ 选 · Enter 打开 · Ctrl+N 新建</span>
-      <button class="btn btn-sm btn-text" id="p-new">新建连接</button>
+    <div id="p-sess">
+      <div class="p-search">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.4"/><path d="M10.3 10.3L14 14"/></svg>
+        <input id="p-q" placeholder="搜索名字、主机或用户名" autocomplete="off" spellcheck="false">
+      </div>
+      <ul class="p-list" id="p-list" role="listbox"></ul>
+      <div class="p-foot">
+        <span class="p-note">↑↓ 选 · Enter 打开 · Ctrl+N 新建</span>
+        <button class="btn btn-sm btn-text" id="p-new">新建连接</button>
+      </div>
+    </div>
+    <div id="p-fwd" hidden>
+      <div class="fwd-head">
+        <span class="small muted" id="fwd-who">当前会话</span>
+        <button class="btn btn-sm btn-text" id="fwd-refresh">刷新</button>
+      </div>
+      <ul class="p-list fwd-list" id="fwd-list" role="list"></ul>
+      <form class="fwd-form" id="fwd-form" autocomplete="off">
+        <div class="seg fwd-kind" id="fwd-kind">
+          <button type="button" data-v="local" class="on">本地</button><button type="button" data-v="remote">远程</button><button type="button" data-v="dynamic">动态</button>
+        </div>
+        <div class="fwd-line">
+          <label class="field field-port"><span class="label">本地端口</span><input id="fwd-port" value="0" inputmode="numeric" spellcheck="false"></label>
+          <span class="fwd-arrow" id="fwd-arrow">→</span>
+          <label class="field fwd-target"><span class="label">目标主机</span><input id="fwd-host" placeholder="127.0.0.1" spellcheck="false"></label>
+          <label class="field field-port" id="fwd-tport-wrap"><span class="label">端口</span><input id="fwd-tport" value="80" inputmode="numeric" spellcheck="false"></label>
+          <button class="btn btn-primary btn-sm" type="submit" id="fwd-add">开始</button>
+        </div>
+        <p class="small muted" id="fwd-hint">本地端口填 0 由系统分配，实际端口显示在列表里。</p>
+      </form>
     </div>
   </div>
 </div>
@@ -344,6 +374,77 @@
       <span class="foot-hint" id="edit-hint">Ctrl+S 保存 · Esc 关闭</span>
       <button type="button" class="btn" id="edit-cancel">取消</button>
       <button type="button" class="btn btn-primary" id="edit-save">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 传输队列：并发 / 总限速 / 暂停队列 / 取消剩余，逐条进度都在这里 -->
+<div class="modal-wrap" id="queue" hidden>
+  <div class="modal modal-queue" role="dialog" aria-modal="true" aria-labelledby="q-title">
+    <div class="modal-head">
+      <h2 id="q-title">传输队列</h2>
+      <span class="q-sum" id="q-sum"></span>
+    </div>
+    <div class="modal-body">
+      <div class="q-tools">
+        <span class="label">同时</span>
+        <div class="seg seg-sm" id="q-conc" title="同时进行的任务数">
+          <button type="button" data-v="1">1</button><button type="button" data-v="2" class="on">2</button><button type="button" data-v="4">4</button>
+        </div>
+        <span class="label q-gap">限速</span>
+        <div class="seg seg-sm" id="q-rate" title="这条会话上所有传输的合计上限">
+          <button type="button" data-v="0" class="on">不限</button><button type="button" data-v="1048576">1 MB/s</button><button type="button" data-v="5242880">5 MB/s</button><button type="button" data-v="10485760">10 MB/s</button>
+        </div>
+        <span class="q-spacer"></span>
+        <button class="btn btn-sm" id="q-pause" type="button">暂停</button>
+        <button class="btn btn-sm btn-text" id="q-cancel" type="button">取消剩余</button>
+        <button class="btn btn-sm btn-text" id="q-clear" type="button">清空已完成</button>
+      </div>
+      <ul class="q-list" id="q-list"></ul>
+      <p class="small muted" id="q-note">暂停后不再开始新任务，正在传的这份会跑完 —— SFTP 没有中途暂停，只能停在这份的边界上。</p>
+    </div>
+    <div class="modal-foot">
+      <span class="foot-hint">Ctrl+J 打开 · Esc 关闭</span>
+      <button class="btn btn-primary" id="q-close" type="button">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 权限：rwx 勾选与三位八进制双向同步，批量应用到选中的远端文件 -->
+<div class="modal-wrap" id="perm" hidden>
+  <div class="modal modal-perm" role="dialog" aria-modal="true" aria-labelledby="perm-title">
+    <div class="modal-head"><h2 id="perm-title">权限</h2></div>
+    <div class="modal-body">
+      <p class="small muted mono" id="perm-who"></p>
+      <div class="perm-grid" id="perm-grid">
+        <span></span><span class="perm-col">读</span><span class="perm-col">写</span><span class="perm-col">执行</span>
+        <span class="perm-who">所有者</span>
+        <label class="perm-cell"><input type="checkbox" data-bit="256"><span>r</span></label>
+        <label class="perm-cell"><input type="checkbox" data-bit="128"><span>w</span></label>
+        <label class="perm-cell"><input type="checkbox" data-bit="64"><span>x</span></label>
+        <span class="perm-who">所属组</span>
+        <label class="perm-cell"><input type="checkbox" data-bit="32"><span>r</span></label>
+        <label class="perm-cell"><input type="checkbox" data-bit="16"><span>w</span></label>
+        <label class="perm-cell"><input type="checkbox" data-bit="8"><span>x</span></label>
+        <span class="perm-who">其他人</span>
+        <label class="perm-cell"><input type="checkbox" data-bit="4"><span>r</span></label>
+        <label class="perm-cell"><input type="checkbox" data-bit="2"><span>w</span></label>
+        <label class="perm-cell"><input type="checkbox" data-bit="1"><span>x</span></label>
+      </div>
+      <div class="perm-line">
+        <span class="label">模式</span>
+        <input id="perm-mode" class="mono" inputmode="numeric" maxlength="3" value="644" spellcheck="false" aria-label="三位八进制">
+        <span class="perm-pre mono" id="perm-pre">rw-r--r--</span>
+        <span class="q-spacer"></span>
+        <button class="btn btn-sm btn-text" type="button" data-p="755">755</button>
+        <button class="btn btn-sm btn-text" type="button" data-p="644">644</button>
+        <button class="btn btn-sm btn-text" type="button" data-p="600">600</button>
+      </div>
+      <p class="small muted" id="perm-hint">只收 000–777 三位八进制；只改权限位，不跟符号链接。</p>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" id="perm-cancel" type="button">取消</button>
+      <button class="btn btn-primary" id="perm-ok" type="button">应用</button>
     </div>
   </div>
 </div>

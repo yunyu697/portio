@@ -789,7 +789,7 @@ pub async fn sftp_download(
         // 这样并发下载不会互相等 files 锁，断线重连也不用为每条任务重建 SSH。
         let session = session_of(&reg, id)?;
         let mut sftp = session
-            .open_sftp()
+            .open_sftp_for_transfer()
             .await
             .map_err(|e| format!("开传输通道失败：{e}"))?;
         // 上一次取消留下的标记要先清掉，否则这条任务一开始就被自己掐死
@@ -1034,7 +1034,7 @@ pub async fn sftp_upload(
     if sftp_mode {
         let session = session_of(&reg, id)?;
         let mut sftp = session
-            .open_sftp()
+            .open_sftp_for_transfer()
             .await
             .map_err(|e| format!("开传输通道失败：{e}"))?;
         let cancel = cancel_of(&reg, id);
