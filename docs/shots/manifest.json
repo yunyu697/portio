@@ -1,6 +1,6 @@
 {
-  "version": "1.2.6-Alpha2",
-  "generated": "2026-12-07T02:52:57+08:00",
+  "version": "1.2.6-Alpha3",
+  "generated": "2026-12-07T05:48:41+08:00",
   "window": [
     1180,
     690
@@ -159,6 +159,60 @@
       "width": 2360,
       "height": 1380,
       "bytes": 127690
+    },
+    {
+      "file": "portio-light-queue.png",
+      "scene": "queue",
+      "theme": "light",
+      "label": "传输队列：并发 1 / 限速 1 MB/s / 暂停中，逐条进度",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 117817
+    },
+    {
+      "file": "portio-dark-queue.png",
+      "scene": "queue",
+      "theme": "dark",
+      "label": "传输队列（深色）：暂停态与逐条进度",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 113818
+    },
+    {
+      "file": "portio-light-forward.png",
+      "scene": "forward",
+      "theme": "light",
+      "label": "端口转发页：local / dynamic 两条在跑 + 新增表单",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 122938
+    },
+    {
+      "file": "portio-dark-forward.png",
+      "scene": "forward",
+      "theme": "dark",
+      "label": "端口转发页（深色）",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 114908
+    },
+    {
+      "file": "portio-light-perm.png",
+      "scene": "perm",
+      "theme": "light",
+      "label": "远端权限：3×3 rwx 勾选 + 三位八进制",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 100609
+    },
+    {
+      "file": "portio-dark-perm.png",
+      "scene": "perm",
+      "theme": "dark",
+      "label": "远端权限（深色）",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 100581
     }
   ]
 }
