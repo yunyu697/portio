@@ -533,6 +533,7 @@ function fill(rows) {
   const up = document.createElement("li");
   up.innerHTML = `<span class="f-ico">${ICO_UP}</span><span class="f-name">..</span><span class="f-size"></span>`;
   up.addEventListener("click", () => (remote ? ls(parent(cur?.cwd || "/")) : lsLocal(parentDir(localCwd))));
+  up.addEventListener("contextmenu", (e) => { e.preventDefault(); ctxOpen(e.clientX, e.clientY, null); });
   ul.append(up);
 
   rows.forEach((f, idx) => {
@@ -543,8 +544,27 @@ function fill(rows) {
     li.addEventListener("click", (e) => clickRow(idx, e));
     li.addEventListener("dblclick", () => {
       if (f.is_dir) { remote ? ls(f.path) : lsLocal(f.path); return; }
-      remote ? download(f) : upload(f);
+      // 远端文件双击＝就地编辑（WinSCP 同口径）；本地文件双击仍是上传
+      remote ? editRemote(f) : upload(f);
     });
+    // 右键菜单是文件管理器的通用手势；行尾再给一个可见的「更多」入口
+    li.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      clickRow(idx, { shiftKey: false, ctrlKey: false });
+      ctxOpen(e.clientX, e.clientY, f);
+    });
+    const ops = document.createElement("button");
+    ops.type = "button";
+    ops.className = "f-ops";
+    ops.title = "更多";
+    ops.innerHTML = `<svg viewBox="0 0 16 16"><path d="M8 4.4v.01M8 8v.01M8 11.6v.01"/></svg>`;
+    ops.addEventListener("click", (e) => {
+      e.stopPropagation();
+      clickRow(idx, { shiftKey: false, ctrlKey: false });
+      const r = ops.getBoundingClientRect();
+      ctxOpen(r.right - 200, r.bottom + 4, f);
+    });
+    li.append(ops);
     armDragOut(li, f);
     ul.append(li);
   });
@@ -1025,6 +1045,315 @@ function armDragOut(li, f) {
     window.addEventListener("pointerup", stop);
     window.addEventListener("pointercancel", stop);
   });
+}
+
+/* ---------- 文件操作：新建 / 重命名 / 删除 / 编辑 ---------- */
+// 远端与本地共用一套动作，只是后端命令不同。所有删除都不可逆（用户口径：不进回收站），
+// 所以删除一律先过确认弹窗，弹窗上明写"不进回收站"。
+
+let nameRun = null;
+let confirmRun = null;
+let ctxTarget = null;
+let editor = null; // { path, name, original, size }
+
+function fsDir() {
+  return fmode === "remote" ? (cur?.cwd || cur?.home || "/") : localCwd;
+}
+function fsJoin(dir, name) {
+  return fmode === "remote" ? joinRemote(dir, name) : joinLocal(dir, name);
+}
+function fsParent(p) {
+  return fmode === "remote" ? parent(p) : parentDir(p);
+}
+function baseName(p) {
+  return String(p || "").split(/[\\/]/).filter(Boolean).pop() || String(p || "");
+}
+
+function badName(n) {
+  if (!n) return "名字不能空";
+  if (n === "." || n === "..") return "不能用 . 或 ..";
+  if (/[\\/]/.test(n)) return "名字里不能带 / 或 \\";
+  if (n.length > 255) return "名字太长（超过 255 个字符）";
+  return "";
+}
+
+function selectByName(name) {
+  const rows = rowsNow();
+  const i = rows.findIndex((r) => r.name === name);
+  if (i < 0) return;
+  const set = selSet();
+  set.clear(); set.add(i); setAnchor(i);
+  paintSel();
+  const li = $("files").querySelector(`li[data-idx="${i}"]`);
+  if (li) li.scrollIntoView({ block: "nearest" });
+}
+
+async function refreshFiles(keepName) {
+  if (!cur) return;
+  if (fmode === "remote") await ls(cur.cwd || cur.home || "/");
+  else await lsLocal(localCwd);
+  if (keepName) selectByName(keepName);
+}
+
+/* 改名 / 新建共用一个小输入框：WebView 里没有 window.prompt */
+function askName(opt, run) {
+  nameRun = run;
+  $("name-title").textContent = opt.title || "新建文件夹";
+  $("name-label").textContent = opt.label || "名字";
+  $("name-ok").textContent = opt.okText || "确定";
+  $("name-where").textContent = opt.where || fsDir();
+  const input = $("name-input");
+  input.value = opt.value || "";
+  $("namebox").hidden = false;
+  input.focus();
+  const dot = input.value.lastIndexOf(".");
+  if (opt.selectStem && dot > 0) input.setSelectionRange(0, dot);
+  else input.select();
+}
+function closeName() { $("namebox").hidden = true; nameRun = null; }
+
+function askConfirm(opt, run) {
+  confirmRun = run;
+  $("cf-title").textContent = opt.title || "删除";
+  $("cf-msg").textContent = opt.message || "";
+  $("cf-note").textContent = opt.note || "删除后不可恢复，不进回收站。";
+  $("cf-ok").textContent = opt.okText || "删除";
+  $("confirm").hidden = false;
+  $("cf-cancel").focus();
+}
+function closeConfirm() { $("confirm").hidden = true; confirmRun = null; }
+
+function doMkdir(inside) {
+  if (!cur) return;
+  const dir = inside || fsDir();
+  if (!dir) return toast("先打开一个目录，再新建文件夹");
+  askName({ title: "新建文件夹", label: "文件夹名", where: dir, okText: "创建" }, async (raw) => {
+    const name = String(raw || "").trim();
+    const bad = badName(name);
+    if (bad) return bad;
+    const path = fsJoin(dir, name);
+    if (cur.demo) { note(`（演示）新建文件夹 ${path}`); return ""; }
+    try {
+      if (fmode === "remote") await call("sftp_mkdir", { id: cur.id, path });
+      else await call("local_mkdir", { path });
+    } catch (err) { return String(err); }
+    await refreshFiles(name);
+    note(`已新建 ${name}`);
+    return "";
+  });
+}
+
+function doRename(f) {
+  if (!f || !cur) return;
+  const dir = fsParent(f.path);
+  askName({
+    title: "重命名", label: "新名字", value: f.name, where: dir,
+    okText: "重命名", selectStem: !f.is_dir,
+  }, async (raw) => {
+    const name = String(raw || "").trim();
+    const bad = badName(name);
+    if (bad) return bad;
+    if (name === f.name) return "名字没有变";
+    const to = fsJoin(dir, name);
+    if (cur.demo) { note(`（演示）${f.name} → ${name}`); return ""; }
+    try {
+      if (fmode === "remote") await call("sftp_rename", { id: cur.id, from: f.path, to });
+      else await call("local_rename", { from: f.path, to });
+    } catch (err) { return String(err); }
+    await refreshFiles(name);
+    note(`已重命名为 ${name}`);
+    return "";
+  });
+}
+
+function doDelete(items) {
+  if (!cur || !items || !items.length) return;
+  const one = items.length === 1;
+  const list = items.map((f) => f.name).slice(0, 4).join("、") + (items.length > 4 ? ` 等 ${items.length} 项` : "");
+  askConfirm({
+    title: one ? `删除 ${items[0].name}` : `删除 ${items.length} 项`,
+    message: one ? (items[0].is_dir ? `${items[0].name}（整个目录连内容）` : items[0].name) : list,
+  }, async () => {
+    let ok = 0;
+    const fail = [];
+    for (const f of items) {
+      if (cur.demo) { note(`（演示）删除 ${f.name}`); ok++; continue; }
+      try {
+        // Tauri 2 的参数按 camelCase 匹配 Rust 的 snake_case（is_dir → isDir），
+        // 写成 is_dir 会被判 missing required key，整条删除直接失败
+        if (fmode === "remote") await call("sftp_remove", { id: cur.id, path: f.path, isDir: !!f.is_dir });
+        else await call("local_remove", { path: f.path, isDir: !!f.is_dir });
+        ok++;
+      } catch (err) { fail.push(`${f.name}：${err}`); }
+    }
+    await refreshFiles();
+    if (fail.length) showAlert(`有 ${fail.length} 项没删掉：${fail.join("；")}`);
+    else note(`已删除 ${ok} 项`);
+    return "";
+  });
+}
+
+async function copyPath(f) {
+  if (!f) return;
+  const text = f.path;
+  try {
+    await navigator.clipboard.writeText(text);
+    note("路径已复制");
+  } catch (_) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.append(ta); ta.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch (_) { ok = false; }
+    ta.remove();
+    toast(ok ? "路径已复制" : `复制失败：${text}`);
+  }
+}
+
+/* 右键 / 行尾「更多」共用一张菜单；空白处右键只有新建与刷新 */
+function ctxItems(f) {
+  const remote = fmode === "remote";
+  const items = [];
+  if (!f) {
+    items.push({ k: "mkdir", label: "新建文件夹", kbd: "Ctrl+Shift+N" });
+    items.push({ k: "refresh", label: "刷新", kbd: "F5" });
+    return items;
+  }
+  if (remote) {
+    items.push(f.is_dir ? { k: "open", label: "打开" } : { k: "edit", label: "编辑" });
+    items.push({ k: "download", label: f.is_dir ? "下载整个目录" : "下载" });
+  } else {
+    if (f.is_dir) items.push({ k: "open", label: "打开" });
+    items.push({ k: "upload", label: f.is_dir ? "上传整个目录" : "上传" });
+  }
+  items.push({ sep: true });
+  if (f.is_dir) items.push({ k: "mkdir", label: "在此新建文件夹" });
+  items.push({ k: "rename", label: "重命名", kbd: "F2" });
+  items.push({ k: "copy", label: "复制路径" });
+  items.push({ sep: true });
+  items.push({ k: "delete", label: "删除", kbd: "Del", danger: true });
+  return items;
+}
+
+function ctxOpen(x, y, f) {
+  ctxTarget = f || null;
+  if (!cur) return;
+  if (f && !selSet().has(rowsNow().indexOf(f))) {
+    const rows = rowsNow();
+    const idx = rows.indexOf(f);
+    if (idx >= 0) clickRow(idx, { shiftKey: false, ctrlKey: false });
+  }
+  const box = $("ctxmenu");
+  box.textContent = "";
+  for (const it of ctxItems(f)) {
+    if (it.sep) {
+      const s = document.createElement("div");
+      s.className = "menu-sep";
+      box.append(s);
+      continue;
+    }
+    const b = document.createElement("button");
+    b.type = "button";
+    b.dataset.k = it.k;
+    b.innerHTML = `<span>${esc(it.label)}</span>${it.kbd ? `<span class="kbd">${it.kbd}</span>` : ""}`;
+    if (it.danger) b.classList.add("danger");
+    box.append(b);
+  }
+  box.style.left = "0px";
+  box.style.top = "0px";
+  box.style.right = "auto";
+  box.hidden = false;
+  const r = box.getBoundingClientRect();
+  box.style.left = Math.max(8, Math.min(x, window.innerWidth - r.width - 8)) + "px";
+  box.style.top = Math.max(8, Math.min(y, window.innerHeight - r.height - 8)) + "px";
+}
+function ctxClose() { $("ctxmenu").hidden = true; ctxTarget = null; }
+
+function ctxRun(k, f) {
+  if (!cur) return;
+  if (k === "mkdir") return doMkdir(f && f.is_dir ? f.path : fsDir());
+  if (k === "refresh") return refreshFiles();
+  if (!f) return;
+  if (k === "open") return f.is_dir ? (fmode === "remote" ? ls(f.path) : lsLocal(f.path)) : editRemote(f);
+  if (k === "edit") return editRemote(f);
+  if (k === "download") return download(f);
+  if (k === "upload") return upload(f);
+  if (k === "rename") return doRename(f);
+  if (k === "delete") return doDelete(picked().length ? picked() : [f]);
+  if (k === "copy") return copyPath(f);
+}
+
+/* ---------- 远端文本编辑：读进来、改完写回原路径 ---------- */
+
+async function editRemote(f) {
+  if (!f || f.is_dir) return;
+  const s = cur;
+  if (!s) return;
+  if (s.demo) { openEditor(f.path, demoText(f), f.size); return; }
+  try {
+    const r = await call("sftp_read_text", { id: s.id, path: f.path });
+    openEditor(r.path || f.path, r.text, r.size);
+  } catch (err) {
+    // 二进制或超过 4 MiB 不往编辑框里塞，直接给一条下载的出路
+    showAlert(`打不开 ${f.name}：${err}`, { label: "下载", run: () => download(f) });
+  }
+}
+
+function openEditor(path, text, bytes) {
+  editor = { path, name: baseName(path), original: String(text ?? ""), size: Number(bytes) || 0 };
+  $("edit-title").textContent = `编辑 ${editor.name}`;
+  $("edit-path").textContent = path;
+  $("edit-meta").textContent = `${size(editor.size)} · 保存后写回原路径`;
+  const ta = $("edit-text");
+  ta.value = editor.original;
+  ta.classList.remove("dirty");
+  $("edit").hidden = false;
+  ta.focus();
+}
+
+function editDirty() {
+  return !!editor && $("edit-text").value !== editor.original;
+}
+
+function closeEditor(force) {
+  if (!editor) { $("edit").hidden = true; return; }
+  if (!force && editDirty()) {
+    askConfirm({
+      title: "放弃改动",
+      message: `${editor.name} 还有改动没保存。`,
+      note: "关掉就没了，远端文件保持原样。",
+      okText: "放弃",
+    }, () => { closeEditor(true); return ""; });
+    return;
+  }
+  $("edit").hidden = true;
+  editor = null;
+}
+
+async function saveEditor() {
+  if (!editor || !cur) return;
+  const s = cur;
+  const text = $("edit-text").value;
+  if (text === editor.original) { closeEditor(true); note("没有改动"); return; }
+  const name = editor.name;
+  $("edit-save").disabled = true;
+  try {
+    if (s.demo) {
+      note(`（演示）已保存 ${name}`);
+    } else {
+      const n = await call("sftp_write_text", { id: s.id, path: editor.path, text });
+      note(`已保存 ${name}（${size(n)}）`);
+    }
+    editor.original = text;
+    $("edit-text").classList.remove("dirty");
+    closeEditor(true);
+    if (fmode === "remote") await ls(s.cwd || s.home || "/");
+  } catch (err) {
+    showAlert(`保存失败：${err}`);
+  } finally {
+    $("edit-save").disabled = false;
+  }
 }
 
 /* ---------- 设置：主题 / 字号 / 密度 / 强调色 / 终端 ---------- */
@@ -1555,11 +1884,19 @@ function updCurrent() {
   return (document.querySelector(".ver")?.textContent || "").trim();
 }
 
+function updIsPre() {
+  const v = updParse(updCurrent());
+  return !!(v && v.stage);
+}
+
 function updChannel() {
   const saved = localStorage.getItem(UPD_K.channel);
-  if (saved === "stable" || saved === "preview") return saved;
-  // 装的是预发布（Alpha / RC）就默认看预览通道，否则「一开就查不到」会像链路坏了。
-  return /-(Alpha|Beta|RC)\d+$/i.test(updCurrent()) ? "preview" : "stable";
+  if (saved === "preview") return "preview";
+  // 装的是预发布（Alpha / Beta / RC）就没有正式版可查：稳定通道直接不可选，
+  // 检查一律走预览通道，否则用户看到的是"稳定通道坏了"（G12）。
+  if (updIsPre()) return "preview";
+  if (saved === "stable") return "stable";
+  return "stable";
 }
 
 function updFreq() {
@@ -1668,6 +2005,7 @@ function updEls() {
     check: $("u-check"), install: $("u-install"), folder: $("u-folder"),
     skip: $("u-skip"), mute: $("u-mute"), unmute: $("u-unmute"),
     bar: $("u-bar"), fill: $("u-fill"), channel: $("u-channel"), freq: $("u-freq"),
+    hint: $("u-hint"),
   };
 }
 
@@ -1676,6 +2014,18 @@ function updPaint() {
   if (!e.state) return;
   for (const b of e.channel.children) b.classList.toggle("on", b.dataset.v === upd.channel);
   if (e.freq && e.freq.value !== updFreq()) e.freq.value = updFreq();
+
+  // 预发布版本下稳定通道没有可查的东西：置灰并把原因写在旁边，而不是等用户点完再报错
+  const pre = updIsPre();
+  const stable = [...e.channel.children].find((b) => b.dataset.v === "stable");
+  if (stable) {
+    stable.disabled = pre;
+    stable.title = pre ? "当前装的是预发布版：仓库还没有正式版，稳定通道查不到东西" : "";
+  }
+  if (e.hint) {
+    e.hint.hidden = !pre;
+    e.hint.textContent = pre ? "当前是预发布版：稳定通道暂无正式版，检查已走预览通道" : "";
+  }
 
   const skipped = !!upd.latest && localStorage.getItem(UPD_K.skip) === upd.latest;
   const muted = updMuted();
@@ -1870,6 +2220,10 @@ async function updInstallManual() {
 
 function updWire() {
   if (!$("u-check")) return;
+  // 预发布态下把遗留的 stable 偏好改成 preview，否则每次启动都要在显示上纠正一遍
+  if (updIsPre() && localStorage.getItem(UPD_K.channel) === "stable") {
+    localStorage.setItem(UPD_K.channel, "preview");
+  }
   for (const b of $("u-channel").children) {
     b.addEventListener("click", () => {
       localStorage.setItem(UPD_K.channel, b.dataset.v);
@@ -1977,6 +2331,7 @@ $("menu").addEventListener("click", (e) => {
 });
 document.addEventListener("click", (e) => {
   if (!$("menu").hidden && !e.target.closest("#menu, #btn-more")) closeMenu();
+  if (!$("ctxmenu").hidden && !e.target.closest("#ctxmenu")) ctxClose();
 });
 
 // 设置
@@ -2003,6 +2358,52 @@ $("find-close").addEventListener("click", closeFind);
 $("btn-files").addEventListener("click", () => ($("drawer").hidden ? openFiles() : closeFiles()));
 $("btn-disc").addEventListener("click", () => closeSession(cur));
 $("d-close").addEventListener("click", closeFiles);
+$("d-mkdir").addEventListener("click", () => doMkdir());
+
+// 文件右键菜单 / 改名输入 / 删除确认 / 远端编辑
+$("ctxmenu").addEventListener("click", (e) => {
+  const k = e.target.closest("[data-k]")?.dataset.k;
+  if (!k) return;
+  const f = ctxTarget;
+  ctxClose();
+  ctxRun(k, f);
+});
+$("drawer").addEventListener("contextmenu", (e) => {
+  if (e.target.closest("li, .crumb-row, .drawer-foot")) return;
+  e.preventDefault();
+  ctxOpen(e.clientX, e.clientY, null);
+});
+$("name-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const run = nameRun;
+  if (!run) return;
+  $("name-ok").disabled = true;
+  let err = "";
+  try { err = await run($("name-input").value); } catch (x) { err = String(x); }
+  $("name-ok").disabled = false;
+  if (err) { toast(String(err)); $("name-input").focus(); return; }
+  closeName();
+});
+$("name-cancel").addEventListener("click", closeName);
+$("namebox").addEventListener("click", (e) => { if (e.target === $("namebox")) closeName(); });
+$("cf-cancel").addEventListener("click", closeConfirm);
+$("cf-ok").addEventListener("click", async () => {
+  const run = confirmRun;
+  closeConfirm();
+  if (!run) return;
+  try { await run(); } catch (err) { showAlert(String(err)); }
+});
+$("confirm").addEventListener("click", (e) => { if (e.target === $("confirm")) closeConfirm(); });
+$("edit-cancel").addEventListener("click", () => closeEditor(false));
+$("edit-save").addEventListener("click", saveEditor);
+$("edit-text").addEventListener("input", () => $("edit-text").classList.toggle("dirty", editDirty()));
+$("edit-text").addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); saveEditor(); }
+  else if (e.key === "Escape") { e.preventDefault(); closeEditor(false); }
+  e.stopPropagation();
+});
+$("edit").addEventListener("click", (e) => { if (e.target === $("edit")) closeEditor(false); });
+
 $("d-down").addEventListener("click", () => downloadMany(picked()));
 $("d-save").addEventListener("click", () => { const it = picked(); if (it.length === 1) downloadAs(it[0]); });
 $("d-up").addEventListener("click", () => uploadMany(picked()));
@@ -2089,8 +2490,39 @@ window.addEventListener("keydown", (e) => {
       paintSel();
     }
   }
+  // 文件抽屉里的键盘动作：F2 改名、Del 删除、F5 刷新、Ctrl+Shift+N 新建文件夹
+  if (!$("drawer").hidden && cur) {
+    const t = e.target;
+    const typing = t && /^(INPUT|TEXTAREA)$/.test(t.tagName);
+    if (!typing && mod && e.shiftKey && k === "n") {
+      e.preventDefault();
+      doMkdir();
+    } else if (!typing && !mod && e.key === "F2") {
+      const it = picked();
+      if (it.length === 1) { e.preventDefault(); doRename(it[0]); }
+    } else if (!typing && !mod && e.key === "Delete") {
+      const it = picked();
+      if (it.length) { e.preventDefault(); doDelete(it); }
+    } else if (!typing && !mod && e.key === "F5") {
+      e.preventDefault();
+      refreshFiles();
+    } else if (!typing && !mod && (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10"))) {
+      const it = picked();
+      const first = [...selSet()][0];
+      const li = Number.isInteger(first) ? $("files").querySelector(`li[data-idx="${first}"]`) : null;
+      if (li) {
+        e.preventDefault();
+        const r = li.getBoundingClientRect();
+        ctxOpen(r.left + 24, r.bottom, it[0] || null);
+      }
+    }
+  }
   if (e.key === "Escape") {
-    if (!$("find").hidden) closeFind();
+    if (!$("ctxmenu").hidden) ctxClose();
+    else if (!$("edit").hidden) closeEditor(false);
+    else if (!$("confirm").hidden) closeConfirm();
+    else if (!$("namebox").hidden) closeName();
+    else if (!$("find").hidden) closeFind();
     else if (!$("palette").hidden) closeSessions();
     else if (!$("menu").hidden) closeMenu();
     else if (!$("conn").hidden) closeConn();
@@ -2127,6 +2559,13 @@ function demoRows(p) {
     { name: "deploy.sh", path: p + "/deploy.sh", is_dir: false, size: 3072 },
     { name: "sidekiq.log", path: p + "/sidekiq.log", is_dir: false, size: 5242880 },
   ];
+}
+
+function demoText(f) {
+  if (/\.env$/.test(f.name)) {
+    return "APP_ENV=production\nDATABASE_URL=postgres://app@db.internal:5432/app\nREDIS_URL=redis://127.0.0.1:6379/0\nSIDEKIQ_CONCURRENCY=8\n";
+  }
+  return `#!/usr/bin/env bash\nset -euo pipefail\n\n# ${f.name}\ncd /srv/app/current\nbundle exec rake db:migrate\nsystemctl restart app.target\n`;
 }
 
 function demoLocal(dir) {
@@ -2181,6 +2620,21 @@ if (demo) {
     cur.sel.add(3); cur.sel.add(4); cur.sel.add(5); paintSel();
   }, 220);
   if (demo === "ask") setTimeout(() => ask({ ...a, keyfile: "" }), 160);
+  if (demo === "ctx") setTimeout(async () => {
+    await openFiles(); await ls("/srv/app");
+    const f = (cur.rows || []).find((r) => r.name === ".env") || (cur.rows || [])[0];
+    const idx = (cur.rows || []).indexOf(f);
+    if (!f) return;
+    clickRow(idx, { shiftKey: false, ctrlKey: false });
+    const li = $("files").querySelector(`li[data-idx="${idx}"]`);
+    const r = li ? li.getBoundingClientRect() : { left: 900, bottom: 260 };
+    ctxOpen(r.left + 40, r.bottom + 2, f);
+  }, 260);
+  if (demo === "edit") setTimeout(async () => {
+    await openFiles(); await ls("/srv/app");
+    const f = (cur.rows || []).find((r) => r.name === ".env") || (cur.rows || []).find((r) => !r.is_dir);
+    if (f) editRemote(f);
+  }, 260);
 }
 
 applySettings(readSettings());

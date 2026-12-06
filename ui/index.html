@@ -65,7 +65,7 @@
         </span>
       </div>
       <ul class="list" id="recent"></ul>
-      <p class="verline"><span class="ver">1.2.6-Alpha1</span></p>
+      <p class="verline"><span class="ver">1.2.6-Alpha2</span></p>
     </div>
   </section>
 
@@ -86,6 +86,7 @@
       <button type="button" data-m="remote" class="on">远端</button><button type="button" data-m="local">本机</button>
     </div>
     <nav class="crumb" id="crumb"></nav>
+    <button class="icon-btn" id="d-mkdir" title="新建文件夹（Ctrl+Shift+N）"><svg viewBox="0 0 16 16"><path d="M2 4.2h4.4l1.3 1.6H14v6.4H2z"/><path d="M8 8.4v3.2M6.4 10h3.2"/></svg></button>
     <button class="icon-btn" id="d-close" title="关闭"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
   </div>
   <ul class="list files" id="files"></ul>
@@ -250,6 +251,7 @@
           </div>
           <div class="upd-bar" id="u-bar" hidden><i id="u-fill"></i></div>
           <p class="upd-note" id="u-note" hidden></p>
+          <p class="upd-hint" id="u-hint" hidden></p>
           <button class="btn btn-text upd-page" id="u-page" type="button">打开项目主页</button>
         </div>
       </div>
@@ -288,6 +290,60 @@
     <div class="p-foot">
       <span class="p-note">↑↓ 选 · Enter 打开 · Ctrl+N 新建</span>
       <button class="btn btn-sm btn-text" id="p-new">新建连接</button>
+    </div>
+  </div>
+</div>
+
+<!-- 文件右键菜单：新建 / 重命名 / 删除 / 编辑，只在抽屉里有意义 -->
+<div class="menu ctxmenu" id="ctxmenu" hidden></div>
+
+<!-- 改名 / 新建文件夹：WebView 里没有 window.prompt，自己给一个 -->
+<div class="modal-wrap" id="namebox" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="name-title">
+    <div class="modal-head"><h2 id="name-title">新建文件夹</h2></div>
+    <form id="name-form" autocomplete="off">
+      <div class="modal-body">
+        <label class="field"><span class="label" id="name-label">名字</span>
+          <input id="name-input" spellcheck="false">
+        </label>
+        <p class="small muted mono" id="name-where"></p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn" id="name-cancel">取消</button>
+        <button type="submit" class="btn btn-primary" id="name-ok">确定</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 删除确认：删除不可逆，必须把"不进回收站"写在按钮旁边 -->
+<div class="modal-wrap" id="confirm" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="cf-title">
+    <div class="modal-head"><h2 id="cf-title">删除</h2></div>
+    <div class="modal-body">
+      <p id="cf-msg"></p>
+      <p class="small muted" id="cf-note">删除后不可恢复，不进回收站。</p>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn" id="cf-cancel">取消</button>
+      <button type="button" class="btn btn-danger-strong" id="cf-ok">删除</button>
+    </div>
+  </div>
+</div>
+
+<!-- 编辑远端文本：读进来、改完按原路径写回 -->
+<div class="modal-wrap" id="edit" hidden>
+  <div class="modal modal-editor" role="dialog" aria-modal="true" aria-labelledby="edit-title">
+    <div class="modal-head"><h2 id="edit-title">编辑</h2></div>
+    <div class="modal-body">
+      <p class="small muted mono" id="edit-path"></p>
+      <textarea id="edit-text" spellcheck="false" autocapitalize="off"></textarea>
+      <p class="small muted" id="edit-meta"></p>
+    </div>
+    <div class="modal-foot">
+      <span class="foot-hint" id="edit-hint">Ctrl+S 保存 · Esc 关闭</span>
+      <button type="button" class="btn" id="edit-cancel">取消</button>
+      <button type="button" class="btn btn-primary" id="edit-save">保存</button>
     </div>
   </div>
 </div>

@@ -409,18 +409,43 @@ impl Sftp {
             .map_err(|e| err("建远端目录", e))
     }
 
+    /// 删远端条目。目录按 SCP 回退路径同一口径递归删（那边本来就是 `rm -rf`），
+    /// 否则界面写着"整个目录连内容"、SFTP 一删就顶回 Failure，两边行为对不上。
     pub async fn remove(&self, path: &str, is_dir: bool) -> Result<(), SshError> {
-        if is_dir {
-            self.inner
-                .remove_dir(path.to_string())
-                .await
-                .map_err(|e| err("删远端目录", e))
-        } else {
-            self.inner
+        if !is_dir {
+            return self
+                .inner
                 .remove_file(path.to_string())
                 .await
-                .map_err(|e| err("删远端文件", e))
+                .map_err(|e| err("删远端文件", e));
         }
+        // 先自顶向下把整棵树摊平，再自底向上删；不做 async 递归，省掉装箱
+        let mut stack = vec![path.to_string()];
+        let mut dirs = Vec::new();
+        let mut files = Vec::new();
+        while let Some(dir) = stack.pop() {
+            for entry in self.list(&dir).await? {
+                if entry.is_dir {
+                    stack.push(entry.path);
+                } else {
+                    files.push(entry.path);
+                }
+            }
+            dirs.push(dir);
+        }
+        for f in files {
+            self.inner
+                .remove_file(f)
+                .await
+                .map_err(|e| err("删远端文件", e))?;
+        }
+        for d in dirs.iter().rev() {
+            self.inner
+                .remove_dir(d.clone())
+                .await
+                .map_err(|e| err("删远端目录", e))?;
+        }
+        Ok(())
     }
 
     pub async fn rename(&self, from: &str, to: &str) -> Result<(), SshError> {
