@@ -727,6 +727,7 @@ function failXfer(s, err) {
 }
 
 let alertRun = null;
+let alertAltRun = null;
 let alertMoreOpen = false;
 let alertCopyValue = "";
 
@@ -748,6 +749,12 @@ function showAlert(msg, act) {
   alertRun = act && typeof act.run === "function" ? act.run : null;
   if (alertRun) { btn.textContent = act.label || "重试"; btn.hidden = false; }
   else { btn.hidden = true; btn.textContent = ""; }
+  // 第二条动作（更新提醒的「更多选项」）：和主按钮一样是一行里的动作，只是不用实底。
+  const alt = (act && act.alt) || null;
+  const altBtn = $("alert-alt");
+  alertAltRun = alt && typeof alt.run === "function" ? alt.run : null;
+  if (alertAltRun) { altBtn.textContent = alt.label || "更多"; altBtn.hidden = false; }
+  else { altBtn.hidden = true; altBtn.textContent = ""; }
 
   const facts = (act && act.facts) || [];
   const dl = $("alert-facts");
@@ -811,10 +818,12 @@ function clearFacts() {
 }
 
 function hideAlert() {  alertRun = null;
+  alertAltRun = null;
   alertMoreOpen = false;
   alertCopyValue = "";
   const btn = $("alert-act");
   btn.hidden = true; btn.textContent = "";
+  $("alert-alt").hidden = true; $("alert-alt").textContent = "";
   $("alert-more").hidden = true;
   $("alert-more-btn").hidden = true;
   $("alert-more-btn").textContent = "核对指纹";
@@ -1479,17 +1488,23 @@ function jumpFind() {
 
 /* ---------- 软件更新：检查 → 下载 → 安装 → 重启 ---------- */
 
-// 2026-12-05 的界面重写把更新入口整段删了：后端 updater.rs 一直在，前端一次都没调过，
-// 于是新界面里更新这件事根本没有入口。这里按 Portio 的固定口径接回来：
-// 检查（GitHub Release，稳定 / 预览双通道）→ 下载（多镜像，逐个核大小与 SHA256）
-// → 安装（Windows 静默）→ 重启（装完把新版本拉起来）。
+// 2026-12-05 的界面重写把旧前端整段删掉，更新入口随之消失：后端 updater.rs 一直在，
+// 前端一次都没调过，于是装着的版本永远查不到新版本。这里按既定的更新口径接回来：
+// 检查（稳定 / 预览双通道，默认每次启动）→ 提醒（可跳过此版本、可永不提示）
+// → 更新（立即下载、安装、重启）或仅下载（下载目录，完成后给安装与打开文件夹）。
 
 const UPD_API = "https://api.github.com/repos/yunyu697/portio";
 // api.github.com 对匿名请求按出口 IP 限流，办公 / CI 出口很容易吃 403；
 // 直连拿不到再走同一份 JSON 的代理，不让「查不到」冒充「已是最新」。
 const UPD_API_BASES = [UPD_API, `https://gh-proxy.com/${UPD_API}`];
-const UPD_PAGE = "https://github.com/yunyu697/portio/releases";
-const UPD_CHANNEL_KEY = "portio.update.channel";
+const UPD_HOME = "https://github.com/yunyu697/portio";
+const UPD_K = {
+  channel: "portio.update.channel",
+  freq: "portio.update.frequency",
+  skip: "portio.update.skipVersion",
+  muted: "portio.update.muted",
+  last: "portio.update.lastAttempt",
+};
 // 国内优先、直连兜底。后端只认这几个主机，拼错会被 updater.rs 拒掉。
 const UPD_MIRRORS = [
   { name: "gh-proxy.com", prefix: "https://gh-proxy.com/" },
@@ -1499,7 +1514,7 @@ const UPD_MIRRORS = [
 ];
 
 const upd = {
-  state: "idle",       // idle | checking | ok | newer | older | error | downloading | verifying | installing
+  state: "idle", // idle | checking | newer | ok | older | error | downloading | verifying | installing | ready
   current: "",
   channel: "",
   latest: "",
@@ -1507,7 +1522,10 @@ const upd = {
   asset: null,
   error: "",
   checkedAt: 0,
+  downloaded: null, // { path, sha256, size }
 };
+
+let updBannerOn = false;
 
 // 版本号解析：1.2.5-RC4 → { major, minor, patch, rc: 4 }；正式版 rc 为 null。
 function updParse(v) {
@@ -1529,10 +1547,19 @@ function updCurrent() {
 }
 
 function updChannel() {
-  const saved = localStorage.getItem(UPD_CHANNEL_KEY);
+  const saved = localStorage.getItem(UPD_K.channel);
   if (saved === "stable" || saved === "preview") return saved;
   // 装的是 RC 就默认看预览通道，否则「一开就查不到」会像链路坏了。
   return /-RC/i.test(updCurrent()) ? "preview" : "stable";
+}
+
+function updFreq() {
+  const v = localStorage.getItem(UPD_K.freq);
+  return ["startup", "daily", "weekly", "manual"].includes(v) ? v : "startup";
+}
+
+function updMuted() {
+  return localStorage.getItem(UPD_K.muted) === "1";
 }
 
 function updPlatform() {
@@ -1628,8 +1655,10 @@ async function updLatest(channel) {
 
 function updEls() {
   return {
-    state: $("u-state"), note: $("u-note"), act: $("u-act"), check: $("u-check"),
-    open: $("u-open"), bar: $("u-bar"), fill: $("u-fill"), channel: $("u-channel"),
+    state: $("u-state"), note: $("u-note"), act: $("u-act"), dl: $("u-dl"),
+    check: $("u-check"), install: $("u-install"), folder: $("u-folder"),
+    skip: $("u-skip"), mute: $("u-mute"), unmute: $("u-unmute"),
+    bar: $("u-bar"), fill: $("u-fill"), channel: $("u-channel"), freq: $("u-freq"),
   };
 }
 
@@ -1637,23 +1666,63 @@ function updPaint() {
   const e = updEls();
   if (!e.state) return;
   for (const b of e.channel.children) b.classList.toggle("on", b.dataset.v === upd.channel);
+  if (e.freq && e.freq.value !== updFreq()) e.freq.value = updFreq();
+
+  const skipped = !!upd.latest && localStorage.getItem(UPD_K.skip) === upd.latest;
+  const muted = updMuted();
+  const hasAsset = !!(upd.asset && updDigest(upd.asset));
+  const busy = ["downloading", "verifying", "installing"].includes(upd.state);
+  const newer = upd.state === "newer" || upd.state === "ready";
+
   const when = upd.checkedAt ? ` · 检查于 ${new Date(upd.checkedAt).toTimeString().slice(0, 5)}` : "";
   const chText = upd.channel === "preview" ? "预览版" : "稳定版";
   let line = `当前 ${upd.current || "未知"} · ${chText}通道${when}`;
   if (upd.state === "checking") line = `当前 ${upd.current} · 正在查询 Release…`;
-  if (upd.state === "ok") line = `当前 ${upd.current} · 已是最新（${upd.latest}）`;
+  if (upd.state === "ok") line = `当前 ${upd.current} · 已是最新（${upd.latest || upd.current}）`;
   if (upd.state === "newer") line = `当前 ${upd.current} → ${upd.latest}`;
+  if (upd.state === "ready") line = `当前 ${upd.current} → ${upd.latest} · 安装包已就绪`;
   if (upd.state === "older") line = `当前 ${upd.current} · 比公开最新 ${upd.latest} 还新`;
   if (upd.state === "error") line = `当前 ${upd.current} · 检查失败`;
+  if (upd.state === "installing") line = `正在安装 ${upd.latest}…`;
+  if (skipped && newer) line += " · 已跳过这一版";
+  if (muted) line += " · 更新提醒已关闭";
   e.state.textContent = line;
-  const hasAsset = !!(upd.asset && updDigest(upd.asset));
-  e.act.hidden = !(upd.state === "newer" || upd.state === "ok") || !hasAsset || upd.state === "downloading" || upd.state === "verifying" || upd.state === "installing";
-  e.act.textContent = upd.state === "ok" ? "重新安装当前版本" : "下载并安装";
-  e.act.disabled = upd.state === "downloading" || upd.state === "verifying" || upd.state === "installing";
-  e.check.disabled = upd.state === "checking" || upd.state === "downloading" || upd.state === "verifying" || upd.state === "installing";
+
+  e.act.hidden = !(newer && !skipped && hasAsset && !upd.downloaded);
+  e.dl.hidden = e.act.hidden;
+  e.skip.hidden = !(newer && !skipped);
+  e.mute.hidden = muted || !newer;
+  e.unmute.hidden = !muted;
+  e.install.hidden = !upd.downloaded;
+  e.folder.hidden = !upd.downloaded;
+  for (const b of [e.act, e.dl, e.install, e.folder, e.skip, e.check]) if (b) b.disabled = busy;
+  if (e.act) e.act.textContent = upd.latest ? `更新到 ${upd.latest}` : "更新";
+
   e.note.hidden = !upd.error;
   e.note.textContent = upd.error || "";
   e.note.classList.toggle("err", !!upd.error);
+}
+
+function updProgress(pct, note) {
+  const e = updEls();
+  e.bar.hidden = false;
+  e.fill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+  if (note) { e.note.hidden = false; e.note.textContent = note; e.note.classList.remove("err"); }
+}
+
+// 门厅顶部一条提醒：主按钮直接更新，「更多选项」跳到设置里那一块（跳过 / 永不提示 / 仅下载都在那）。
+// 指纹告警优先——同一时刻只让一条提示占着，不叠。
+function updBanner() {
+  if (!$("alert") || !$("alert").hidden) return;
+  if (updMuted() || upd.state !== "newer") return;
+  if (localStorage.getItem(UPD_K.skip) === upd.latest) return;
+  updBannerOn = true;
+  showAlert(`新版本 ${upd.latest} 可用（当前 ${upd.current}）`, {
+    label: "更新",
+    title: "自动下载、校验、安装，装完自己重启",
+    run: () => { hideAlert(); updBannerOn = false; updStart("auto"); },
+    alt: { label: "更多选项", run: () => { hideAlert(); updBannerOn = false; openSettings(); } },
+  });
 }
 
 async function updCheck({ manual = false } = {}) {
@@ -1661,7 +1730,7 @@ async function updCheck({ manual = false } = {}) {
     if (manual) toast("浏览器预览没有后端，更新链路不可用");
     return upd.state;
   }
-  if (upd.state === "checking") return upd.state;
+  if (upd.state === "checking" || ["downloading", "verifying", "installing"].includes(upd.state)) return upd.state;
   const cur = updParse(updCurrent());
   upd.current = updCurrent();
   upd.channel = updChannel();
@@ -1673,6 +1742,7 @@ async function updCheck({ manual = false } = {}) {
   }
   upd.state = "checking";
   upd.error = "";
+  upd.downloaded = null;
   updPaint();
   try {
     const rel = await updLatest(upd.channel);
@@ -1682,40 +1752,40 @@ async function updCheck({ manual = false } = {}) {
     upd.asset = updAssetOf(rel);
     upd.latest = rel.tag_name;
     upd.checkedAt = Date.now();
+    localStorage.setItem(UPD_K.last, String(Date.now()));
     const order = updCmp(remote, cur);
     upd.state = order > 0 ? "newer" : order === 0 ? "ok" : "older";
-    if (upd.state === "newer" && !updDigest(upd.asset)) {
-      upd.error = "这个版本没有当前平台可校验的安装包";
-    }
-    if (upd.state === "newer" && !manual) toast(`发现新版本 ${rel.tag_name}，在设置里更新`);
-    if (manual) {
-      if (upd.state === "ok") toast(`已是最新版本（${rel.tag_name}）`);
-      if (upd.state === "newer") toast(`发现新版本 ${rel.tag_name}`);
-      if (upd.state === "older") toast(`本机比公开最新还新（${upd.latest}）`);
-    }
+    if (upd.state === "newer" && !updDigest(upd.asset)) upd.error = "这个版本没有当前平台可校验的安装包";
   } catch (err) {
     upd.state = "error";
     upd.error = String(err?.message || err || "检查失败");
     upd.checkedAt = Date.now();
+    localStorage.setItem(UPD_K.last, String(Date.now()));
     if (manual) toast(`检查更新失败：${upd.error}`);
   }
+  if (manual && upd.state === "ok") toast(`已是最新版本（${upd.latest}）`);
+  if (manual && upd.state === "older") toast(`本机比公开最新还新（${upd.latest}）`);
   updPaint();
+  updBanner();
   return upd.state;
 }
 
-function updProgress(pct, note) {
-  const e = updEls();
-  e.bar.hidden = false;
-  e.fill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
-  if (note) { e.note.hidden = false; e.note.textContent = note; }
+// 多久自动查一次：默认每次启动；每天 / 每周按上次尝试时间算；只手动就不查。
+function updShouldAuto() {
+  if (updMuted()) return false;
+  const f = updFreq();
+  if (f === "manual") return false;
+  if (f === "startup") return true;
+  const last = Number(localStorage.getItem(UPD_K.last) || 0);
+  const gap = f === "daily" ? 24 * 3600e3 : 7 * 24 * 3600e3;
+  return !last || Date.now() - last >= gap;
 }
 
-// mode = "auto"（下完就装）| "download"（只下，留在下载目录）
+// mode = "auto"（下完就装、装完重启）| "download"（只下到系统下载目录）
 async function updStart(mode = "auto") {
-  const rel = upd.release;
   const asset = upd.asset;
   const sha = updDigest(asset);
-  if (!rel || !asset || !sha) return toast("这个版本没有当前平台可校验的安装包");
+  if (!upd.release || !asset || !sha) return toast("这个版本没有当前平台可校验的安装包");
   const urls = updMirrorUrls(asset.browser_download_url);
   if (!urls.length) return toast("更新包地址不是 GitHub Release 资产，已拒绝下载");
 
@@ -1754,13 +1824,14 @@ async function updStart(mode = "auto") {
   }
 
   if (mode === "download") {
-    upd.state = "ok";
+    upd.state = "ready";
+    upd.downloaded = { path: done?.path || "", sha256: done?.sha256 || sha, size: done?.size || asset.size };
     upd.checkedAt = Date.now();
     updPaint();
-    $("u-open").hidden = !done;
-    toast("更新包已下载并通过校验");
+    toast("更新包已下载到系统下载目录，点「安装」继续");
     return;
   }
+
   upd.state = "installing";
   updPaint();
   updProgress(100, updPlatform() === "windows" ? "安装完成后 Portio 会自己重启" : "安装包已打开，装完请手动重新打开 Portio");
@@ -1773,11 +1844,26 @@ async function updStart(mode = "auto") {
   }
 }
 
+// 仅下载完成后：手动装。Windows 打开安装界面，让用户自己点下一步。
+async function updInstallManual() {
+  if (!upd.downloaded) return toast("还没有下载好的更新包");
+  upd.state = "installing";
+  updPaint();
+  try {
+    await call("update_install", { mode: "manual" });
+    toast(updPlatform() === "windows" ? "安装程序已打开，跟着向导装完即可" : "安装包已打开");
+  } catch (err) {
+    upd.state = "ready";
+    upd.error = `安装程序没起来：${String(err || "未知原因")}`;
+    updPaint();
+  }
+}
+
 function updWire() {
   if (!$("u-check")) return;
   for (const b of $("u-channel").children) {
     b.addEventListener("click", () => {
-      localStorage.setItem(UPD_CHANNEL_KEY, b.dataset.v);
+      localStorage.setItem(UPD_K.channel, b.dataset.v);
       upd.channel = b.dataset.v;
       upd.state = "idle";
       upd.release = null;
@@ -1787,24 +1873,53 @@ function updWire() {
       updCheck({ manual: true });
     });
   }
+  $("u-freq").value = updFreq();
+  $("u-freq").addEventListener("change", (e) => {
+    localStorage.setItem(UPD_K.freq, e.target.value);
+    toast(e.target.value === "manual" ? "之后只在点「检查更新」时查询" : `已改为${e.target.selectedOptions[0].textContent}`);
+    if (e.target.value !== "manual" && upd.state === "idle") updCheck({ manual: false });
+  });
   $("u-check").addEventListener("click", () => updCheck({ manual: true }));
   $("u-act").addEventListener("click", () => updStart("auto"));
-  $("u-open").addEventListener("click", () => call("update_reveal").catch((e) => toast(String(e))));
-  $("u-page").addEventListener("click", () => call("open_external", { url: UPD_PAGE }).catch(() => {}));
+  $("u-dl").addEventListener("click", () => updStart("download"));
+  $("u-install").addEventListener("click", () => updInstallManual());
+  $("u-folder").addEventListener("click", () => call("update_reveal").catch((err) => toast(String(err))));
+  $("u-skip").addEventListener("click", () => {
+    localStorage.setItem(UPD_K.skip, upd.latest);
+    if (updBannerOn) { hideAlert(); updBannerOn = false; }
+    updPaint();
+    toast(`已跳过 ${upd.latest}，有更新的版本再提醒`);
+  });
+  $("u-mute").addEventListener("click", () => {
+    localStorage.setItem(UPD_K.muted, "1");
+    if (updBannerOn) { hideAlert(); updBannerOn = false; }
+    updPaint();
+    toast("已关闭更新提醒；仍可随时手动检查");
+  });
+  $("u-unmute").addEventListener("click", () => {
+    localStorage.removeItem(UPD_K.muted);
+    updPaint();
+    updBanner();
+    toast("已恢复更新提醒");
+  });
+  $("u-page").addEventListener("click", () => call("open_external", { url: UPD_HOME }).catch(() => {}));
   upd.current = updCurrent();
   upd.channel = updChannel();
   updPaint();
 }
 
-// 打开设置时顺手补一次静默检查：上次失败的原因得在界面上看得见，
+// 打开设置时顺手补一次静默检查（只手动模式除外）：上次失败的原因得在界面上看得见，
 // 而不是只活在启动的那一秒里。
 function openSettings() {
+  if (updBannerOn) { hideAlert(); updBannerOn = false; }
   $("settings").hidden = false;
-  if (upd.state === "idle") updCheck({ manual: false });
+  const f = updFreq();
+  if ((f !== "manual" && upd.state === "idle") || (upd.state === "error" && !upd.checkedAt)) updCheck({ manual: false });
 }
 
 // 端到端测试口：截图脚本 / 门禁从这里发起真实检查与下载，不额外造一套逻辑。
-window.__portioUpdate = { state: upd, check: updCheck, start: updStart };
+window.__portioUpdate = { state: upd, check: updCheck, start: updStart, banner: updBanner };
+
 
 /* ---------- 装配 ---------- */
 
@@ -1889,6 +2004,11 @@ $("crumb-row").addEventListener("click", (e) => {
 });
 $("alert-x").addEventListener("click", hideAlert);
 $("alert-more-btn").addEventListener("click", toggleAlertMore);
+$("alert-alt").addEventListener("click", () => {
+  const run = alertAltRun;
+  hideAlert();
+  if (run) Promise.resolve(run()).catch((err) => showAlert(String(err)));
+});
 $("alert-copy").addEventListener("click", copyAlertValue);
 $("alert-act").addEventListener("click", () => {
   const run = alertRun;
@@ -2060,8 +2180,8 @@ $("go").focus();
 renderBar();
 updWire();
 call("window_ready").catch(() => {});
-// 启动后静默查一次：有新版就一条 toast，不拦启动；查不到就只在设置里留原因。
-setTimeout(() => { if (core) updCheck({ manual: false }); }, 1500);
+// 启动后按「检查周期」静默查一次：有新版就一条提醒，不拦启动；查不到就只在设置里留原因。
+setTimeout(() => { if (core && updShouldAuto()) updCheck({ manual: false }); }, 1500);
 
 
 

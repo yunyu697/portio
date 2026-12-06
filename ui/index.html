@@ -33,6 +33,7 @@
   <div class="alert-row">
     <span id="alert-msg"></span>
     <button class="alert-link" id="alert-more-btn" hidden title="在条内展开，不用去「已知主机」面板">核对指纹</button>
+    <button class="alert-link" id="alert-alt" hidden></button>
     <button class="alert-act" id="alert-act" hidden></button>
     <button class="icon-btn" id="alert-x" title="关闭"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
   </div>
@@ -230,13 +231,26 @@
             <div class="seg" id="u-channel">
               <button type="button" data-v="stable">稳定版</button><button type="button" data-v="preview">预览版</button>
             </div>
+            <select class="upd-freq" id="u-freq" title="多久自动查一次">
+              <option value="startup">每次启动检查</option>
+              <option value="daily">每天检查</option>
+              <option value="weekly">每周检查</option>
+              <option value="manual">只手动检查</option>
+            </select>
             <button class="btn" id="u-check" type="button">检查更新</button>
-            <button class="btn btn-primary" id="u-act" type="button" hidden>下载并安装</button>
-            <button class="btn" id="u-open" type="button" hidden>打开安装包</button>
+          </div>
+          <div class="upd-btns" id="u-actions">
+            <button class="btn btn-primary" id="u-act" type="button" hidden>更新</button>
+            <button class="btn" id="u-dl" type="button" hidden>仅下载</button>
+            <button class="btn btn-text" id="u-install" type="button" hidden>安装</button>
+            <button class="btn btn-text" id="u-folder" type="button" hidden>打开下载文件夹</button>
+            <button class="btn btn-text" id="u-skip" type="button" hidden>跳过此版本</button>
+            <button class="btn btn-text" id="u-mute" type="button" hidden>永不提示</button>
+            <button class="btn btn-text" id="u-unmute" type="button" hidden>恢复提示</button>
           </div>
           <div class="upd-bar" id="u-bar" hidden><i id="u-fill"></i></div>
           <p class="upd-note" id="u-note" hidden></p>
-          <button class="btn btn-text upd-page" id="u-page" type="button">检查失败？打开 Release 页手动下载</button>
+          <button class="btn btn-text upd-page" id="u-page" type="button">打开项目主页</button>
         </div>
       </div>
       <p class="small muted">设置只存本机，换机器不会带走。</p>
