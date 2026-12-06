@@ -1,6 +1,6 @@
 {
   "version": "1.2.6-Alpha1",
-  "generated": "2026-12-06T16:07:33+08:00",
+  "generated": "2026-12-06T16:30:43+08:00",
   "window": [
     1180,
     690
@@ -50,7 +50,7 @@
       "label": "设置：主题、界面字号、密度、强调色、终端",
       "width": 2360,
       "height": 1380,
-      "bytes": 105185
+      "bytes": 103929
     },
     {
       "file": "portio-light-palette.png",
@@ -104,7 +104,7 @@
       "label": "设置：主题、界面字号、密度、强调色、终端",
       "width": 2360,
       "height": 1380,
-      "bytes": 99579
+      "bytes": 98291
     },
     {
       "file": "portio-dark-palette.png",
