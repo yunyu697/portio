@@ -14,6 +14,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use russh::client::Msg;
 use russh::{Channel, ChannelMsg};
 
+use crate::resume::Resume;
 use crate::sftp::RemoteEntry;
 use crate::{SshError, SshSession};
 
@@ -252,23 +253,24 @@ impl SshSession {
         &self,
         remote: &str,
         local: &Path,
+        resume: Resume,
         progress: &mut (dyn FnMut(u64, u64) + Send),
     ) -> Result<u64, SshError> {
-        // 断点续传：上次留了半截文件、远端又比它大 → 从半截末尾接着拉，不再从头。
+        // 断点续传：上次留了半截文件、远端又比它大、且过了策略这一关 → 从半截末尾接着拉。
         let part = crate::resume::part_path(local);
         if let Some(total) = self.remote_size(remote).await {
             let part_len = tokio::fs::metadata(&part)
                 .await
                 .map(|m| m.len())
                 .unwrap_or(0);
-            let start = crate::resume::resume_offset(part_len, total);
-            if start > 0 {
+            let plan = resume.plan(part_len, total);
+            if plan.offset > 0 {
                 return self
-                    .download_from(remote, &part, local, start, total, progress)
+                    .download_from(remote, &part, local, plan.offset, total, progress)
                     .await;
             }
-            if part_len > 0 {
-                // 续不了（远端变小或上次其实传满了），留着只会把下一次带歪
+            if plan.discard_part {
+                // 续不了（太小没过阈值、远端变小、或上次其实传满了），留着只会把下一次带歪
                 let _ = tokio::fs::remove_file(&part).await;
             }
         }
@@ -335,6 +337,7 @@ impl SshSession {
         &self,
         local: &Path,
         remote: &str,
+        resume: Resume,
         progress: &mut (dyn FnMut(u64, u64) + Send),
     ) -> Result<u64, SshError> {
         let meta = std::fs::metadata(local).map_err(|e| SshError::Protocol(e.to_string()))?;
@@ -347,16 +350,16 @@ impl SshSession {
             .unwrap_or("upload")
             .to_string();
         let part_len = self.remote_size(&part).await.unwrap_or(0);
-        let start = crate::resume::resume_offset(part_len, total);
-        if start > 0 {
+        let plan = resume.plan(part_len, total);
+        if plan.offset > 0 {
             let done = self
-                .upload_from(local, &part, start, total, progress)
+                .upload_from(local, &part, plan.offset, total, progress)
                 .await?;
             self.scp_rename(&part, remote).await?;
             return Ok(done);
         }
-        if part_len > 0 {
-            // 续不了（本地变小或上次其实传满了），清掉重来
+        if plan.discard_part {
+            // 续不了（太小没过阈值、本地变小、或上次其实传满了），清掉重来
             let _ = self.scp_remove(&part, false).await;
         }
 

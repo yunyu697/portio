@@ -1145,6 +1145,132 @@ def main():
         conn_log("")
         wait_for(lambda: app.js("cur?1:0"), 30, "G11 会话重连")
 
+        # ---------- Alpha2：断点续传阈值 ----------
+        # 这里不看「面板能不能点」，只看盘上字节：故意在目标旁边放一段垃圾半截文件，
+        # 续了的话垃圾就留在成品开头；没续的话成品必须和远端一字不差。这样续没续是能证伪的。
+        group = "alpha2"
+        print("Alpha2 续传阈值：自动档 100 KB、边界 1 字节、关/总是档、上传方向")
+        rdir = os.path.join(root, "a2")
+        os.makedirs(rdir, exist_ok=True)
+        SRC = bytes(((i * 7 + 13) % 251) for i in range(400 * 1024))
+        with open(os.path.join(rdir, "src.bin"), "wb") as f:
+            f.write(SRC)
+        up_src = os.path.join(ldir, "a2-up-src.bin")
+        with open(up_src, "wb") as f:
+            f.write(SRC)
+        a2dir = os.path.join(tmp, "a2-local")
+        os.makedirs(a2dir, exist_ok=True)
+        ZERO = b"\x00"
+
+        def seed_local_part(dst, nbytes):
+            with open(dst + ".portio-part", "wb") as f:
+                f.write(ZERO * nbytes)
+            return dst
+
+        def pull(dst, job="a2-job"):
+            r = app.js(
+                "(async()=>{try{await call('sftp_download',{id:cur.id,job:%s,remote:'/a2/src.bin',"
+                "local:%s});return 'ok'}catch(e){return 'err:'+String(e)}})()"
+                % (json.dumps(job), json.dumps(dst)))
+            if not os.path.exists(dst):
+                return b"", r
+            with open(dst, "rb") as f:
+                return f.read(), r
+
+        def push(remote, job="a2-up-job"):
+            return app.js(
+                "(async()=>{try{await call('sftp_upload',{id:cur.id,job:%s,local:%s,remote:%s});"
+                "return 'ok'}catch(e){return 'err:'+String(e)}})()"
+                % (json.dumps(job), json.dumps(up_src), json.dumps(remote)))
+
+        def set_policy(mode, kb):
+            return app.js(
+                "(async()=>{const r=await call('resume_settings_set',{mode:%s,minKb:%d});"
+                "return r.mode+'|'+r.minKb})()" % (json.dumps(mode), int(kb)))
+
+        zero60 = ZERO * (60 * 1024)
+        zero100 = ZERO * (100 * 1024)
+        zero150 = ZERO * (150 * 1024)
+
+        # 1) 自动档 100 KB：60 KB 半截不够格 → 丢掉重下，成品与远端一致
+        b1, r1 = pull(seed_local_part(os.path.join(a2dir, "below.bin"), 60 * 1024), "a2-below")
+        check("alpha2 半截 60 KB 不到阈值：不续，整份重下",
+              b1 == SRC and not os.path.exists(os.path.join(a2dir, "below.bin.portio-part")),
+              f"len={len(b1)} res={r1}")
+
+        # 2) 边界：正好 100 KB 就续（含等号）
+        b2, r2 = pull(seed_local_part(os.path.join(a2dir, "at.bin"), 100 * 1024), "a2-at")
+        check("alpha2 半截正好 100 KB：够阈值就续，垃圾留在开头",
+              b2 == zero100 + SRC[100 * 1024:], f"len={len(b2)} res={r2}")
+
+        # 3) 差 1 字节不到阈值 → 不续
+        b3, r3 = pull(seed_local_part(os.path.join(a2dir, "near.bin"), 100 * 1024 - 1), "a2-near")
+        check("alpha2 半截差 1 字节不到阈值：不续，成品与远端一致",
+              b3 == SRC, f"len={len(b3)} res={r3}")
+
+        # 4) 关档：150 KB 半截也不续
+        set_policy("off", 100)
+        b4, r4 = pull(seed_local_part(os.path.join(a2dir, "off.bin"), 150 * 1024), "a2-off")
+        check("alpha2 关档：150 KB 半截也不续，成品与远端一致",
+              b4 == SRC and not os.path.exists(os.path.join(a2dir, "off.bin.portio-part")),
+              f"len={len(b4)} res={r4}")
+
+        # 5) 总是档：20 KB 半截照样续，阈值不再拦
+        set_policy("always", 100)
+        b5, r5 = pull(seed_local_part(os.path.join(a2dir, "always.bin"), 20 * 1024), "a2-always")
+        check("alpha2 总是档：20 KB 半截也接着传",
+              b5 == (ZERO * (20 * 1024)) + SRC[20 * 1024:], f"len={len(b5)} res={r5}")
+
+        # 6) 上传方向：远端 150 KB 半截被接着续
+        set_policy("auto", 100)
+        up_path = os.path.join(rdir, "up.bin")
+        with open(up_path + ".portio-part", "wb") as f:
+            f.write(zero150)
+        u1 = push("/a2/up.bin", "a2-up-resume")
+        got_up = open(up_path, "rb").read() if os.path.exists(up_path) else b""
+        check("alpha2 上传方向：远端 150 KB 半截接着续，不从头覆盖",
+              got_up == zero150 + SRC[150 * 1024:], f"len={len(got_up)} res={u1}")
+
+        # 7) 上传方向小半截 → 丢掉重传
+        up2 = os.path.join(rdir, "up2.bin")
+        with open(up2 + ".portio-part", "wb") as f:
+            f.write(ZERO * (20 * 1024))
+        u2 = push("/a2/up2.bin", "a2-up-restart")
+        got_up2 = open(up2, "rb").read() if os.path.exists(up2) else b""
+        check("alpha2 上传方向：20 KB 半截不到阈值，远端与本地一致",
+              got_up2 == SRC and not os.path.exists(up2 + ".portio-part"),
+              f"len={len(got_up2)} res={u2}")
+
+        # 8) 设置面板：三档 + 阈值输入，默认「自动 / 100 KB」，且改档位立刻下发、阈值跟着锁
+        ui_row = app.js("(()=>{const b=$('s-resume'),m=$('s-resume-min');return b?{n:b.children.length,"
+                        "on:[...b.children].find(x=>x.classList.contains('on'))?.dataset.v||'',"
+                        "min:m?m.value:'',dis:m?m.disabled:null}:null})()") or {}
+        check("alpha2 设置里有三档续传且默认自动 / 100 KB",
+              ui_row.get("n") == 3 and ui_row.get("on") == "auto" and ui_row.get("min") == "100"
+              and ui_row.get("dis") is False, str(ui_row))
+        app.js("saveSettings({resumeMode:'off'}); 'ok'")
+        st = app.js("(async()=>{const r=await call('resume_settings',{});"
+                    "return r.mode+'|'+r.minKb+'|'+($('s-resume-min').disabled?'dis':'en')})()")
+        check("alpha2 面板改档位立刻下发到传输策略并锁阈值输入", st == "off|100|dis", str(st))
+        app.js("saveSettings({resumeMode:'auto', resumeMinKb:100}); 'ok'")
+        cap_kb = app.js("(async()=>{const r=await call('resume_settings_set',{mode:'auto',minKb:2000000});"
+                        "return r.minKb})()")
+        check("alpha2 阈值超过 1 GiB 被夹到上限", cap_kb == 1048576, str(cap_kb))
+        back = app.js("(async()=>{const r=await call('resume_settings_set',{mode:'auto',minKb:100});"
+                      "return r.mode+'|'+r.minKb})()")
+        check("alpha2 阈值改回 100 KB 生效", back == "auto|100", str(back))
+
+        # 证据图：设置面板滚到「断点续传」这一行，亮暗各一张
+        app.js("document.getElementById('toast').hidden=true; hideAlert(); openSettings();"
+               "$('s-resume').closest('.setting-row').scrollIntoView({block:'center'}); 'ok'")
+        app.js("applySettings(Object.assign(readSettings(),{theme:'light'})); 'ok'")
+        time.sleep(0.6)
+        app.shot("portio-light-resume.png")
+        app.js("applySettings(Object.assign(readSettings(),{theme:'dark'})); 'ok'")
+        time.sleep(0.6)
+        app.shot("portio-dark-resume.png")
+        app.js("$('settings').hidden=true; applySettings(Object.assign(readSettings(),{theme:'light'})); 'ok'")
+
         # ---------- G11 权限 ----------
         group = "perm"
         print("G11 chmod：rwx 矩阵与八进制互算，落盘核对 st_mode")

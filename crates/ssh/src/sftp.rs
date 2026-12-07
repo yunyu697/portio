@@ -15,6 +15,7 @@ use russh_sftp::protocol::{FileAttributes, OpenFlags};
 use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
 use tokio::sync::{Mutex as AsyncMutex, Notify};
 
+use crate::resume::Resume;
 use crate::{SshError, SshSession};
 
 /// 没装 sftp-server 时对端不会回版本包，客户端只能干等到超时。
@@ -311,6 +312,7 @@ impl Sftp {
         &self,
         remote: &str,
         local: &Path,
+        resume: Resume,
         progress: &mut (dyn FnMut(u64, u64) + Send),
         limit: Option<&RateGate>,
     ) -> Result<u64, SshError> {
@@ -335,11 +337,13 @@ impl Sftp {
             .await
             .map(|m| m.len())
             .unwrap_or(0);
-        let start = crate::resume::resume_offset(part_len, total);
-        if start == 0 && part_len > 0 {
-            // 半截文件已经不能续（远端变小或早就传满），留着只会误导下一次，直接丢掉
+        let plan = resume.plan(part_len, total);
+        if plan.discard_part {
+            // 半截文件已经不能续（太小没过阈值、远端变小、或早就传满），
+            // 留着只会误导下一次，直接丢掉
             let _ = tokio::fs::remove_file(&tmp).await;
         }
+        let start = plan.offset;
         let mut out = if start > 0 {
             tokio::fs::OpenOptions::new()
                 .append(true)
@@ -393,6 +397,7 @@ impl Sftp {
         &self,
         local: &Path,
         remote: &str,
+        resume: Resume,
         progress: &mut (dyn FnMut(u64, u64) + Send),
         limit: Option<&RateGate>,
     ) -> Result<u64, SshError> {
@@ -410,11 +415,12 @@ impl Sftp {
             .ok()
             .and_then(|m| m.size)
             .unwrap_or(0);
-        let start = crate::resume::resume_offset(part_len, total);
-        if start == 0 && part_len > 0 {
-            // 半截文件已经不能续（本地文件变小或早就传满），删掉重来
+        let plan = resume.plan(part_len, total);
+        if plan.discard_part {
+            // 半截文件已经不能续（太小没过阈值、本地变小、或早就传满），删掉重来
             let _ = self.inner.remove_file(tmp.clone()).await;
         }
+        let start = plan.offset;
 
         let mut file = if start > 0 {
             input

@@ -596,6 +596,22 @@ h1, h2 { margin: 0; font-weight: 600; }
 }
 .upd-freq:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 
+/* 断点续传一行：三档分段 + 阈值。阈值输入与同排分段同高（var(--h)）、同圆角（var(--r)），
+   说明字贴在同一行尾部，不另起一段。阈值只在「自动」档可填，另外两档置灰。 */
+.resume-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.resume-min { display: inline-flex; align-items: center; gap: 6px; }
+.resume-min input {
+  width: 72px; height: var(--h); padding: 0 8px; font: inherit; font-size: 12px;
+  color: var(--text); background: var(--bg-container); border: 1px solid var(--border);
+  border-radius: var(--r); text-align: right;
+}
+.resume-min input:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.resume-min input:disabled { color: var(--text-4); background: var(--fill); cursor: not-allowed; }
+.resume-min:has(input:disabled) span { color: var(--text-4); }
+/* 阈值是整 KB 的数，不是要上下点的小步进：隐藏 number 输入的上下箭头，跟其它输入框长得一致 */
+.resume-min input::-webkit-outer-spin-button,
+.resume-min input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
 /* 折叠的跳板机字段：summary 也是一行 32 */
 .more-fields { margin: 2px 0 14px; }
 .more-fields summary {

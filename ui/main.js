@@ -3290,6 +3290,15 @@ function termPalette() {
   };
 }
 
+/** 续传设置：档位 + 阈值（KB）。坏值一律回落到「自动 / 100 KB」，跟后端出厂值一致。 */
+function resumePref() {
+  const s = readSettings();
+  const mode = ["off", "auto", "always"].includes(s.resumeMode) ? s.resumeMode : "auto";
+  const n = Number(s.resumeMinKb);
+  const kb = Number.isFinite(n) && n >= 0 ? Math.min(1048576, Math.floor(n)) : 100;
+  return { mode, kb };
+}
+
 function saveSettings(patch) {
   const s = { ...readSettings(), ...patch };
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch (_) {}
@@ -3310,6 +3319,14 @@ function applySettings(s) {
   on("s-term-font", s.termFont || 13);
   on("s-term-theme", s.termTheme || "auto");
   if ($("s-accent")) for (const b of $("s-accent").children) b.classList.toggle("on", b.dataset.v === (s.accent || "blue"));
+  // 续传：界面状态与后端策略必须同一份。改档位、改阈值都走这里下发，传输线程现取现用。
+  const rp = resumePref();
+  on("s-resume", rp.mode);
+  if ($("s-resume-min")) {
+    $("s-resume-min").value = String(rp.kb);
+    $("s-resume-min").disabled = rp.mode !== "auto";
+  }
+  if (core) call("resume_settings_set", { mode: rp.mode, minKb: rp.kb }).catch(() => {});
   syncSchemeName();
 
   // 终端跟着设置走：字号改 options 后重排，配色改 theme；自定义配色同时把 holder 底色压成同一色
@@ -4443,6 +4460,12 @@ for (const b of $("s-term-theme").children) b.addEventListener("click", () => {
 $("scheme-import").addEventListener("click", schemeImport);
 $("scheme-export").addEventListener("click", schemeExport);
 for (const b of $("s-accent").children) b.addEventListener("click", () => saveSettings({ accent: b.dataset.v }));
+for (const b of $("s-resume").children) b.addEventListener("click", () => saveSettings({ resumeMode: b.dataset.v }));
+$("s-resume-min").addEventListener("change", (e) => {
+  const n = Number(e.target.value);
+  const kb = Number.isFinite(n) && n >= 0 ? Math.min(1048576, Math.floor(n)) : 100;
+  saveSettings({ resumeMinKb: kb });
+});
 $("s-close").addEventListener("click", () => { $("settings").hidden = true; });
 $("settings").addEventListener("click", (e) => { if (e.target === $("settings")) $("settings").hidden = true; });
 $("h-close").addEventListener("click", () => { $("hosts").hidden = true; });

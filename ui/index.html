@@ -68,7 +68,7 @@
         </span>
       </div>
       <ul class="list" id="recent"></ul>
-      <p class="verline"><span class="ver">1.2.7-Alpha1</span></p>
+      <p class="verline"><span class="ver">1.2.7-Alpha2</span></p>
     </div>
   </section>
 
@@ -364,6 +364,18 @@
           <button class="btn btn-sm btn-text" id="scheme-import" type="button">导入 .xcs</button>
           <button class="btn btn-sm btn-text" id="scheme-export" type="button">导出 .xcs</button>
           <span class="small muted" id="scheme-name"></span>
+        </div>
+      </div>
+      <div class="setting-row">
+        <span class="label">断点续传</span>
+        <div class="resume-row">
+          <div class="seg" id="s-resume">
+            <button type="button" data-v="off">关</button><button type="button" data-v="auto">自动</button><button type="button" data-v="always">总是</button>
+          </div>
+          <label class="resume-min" title="只有「自动」用它：半截文件小于这个大小就不续，整份重来">
+            <input id="s-resume-min" type="number" min="0" max="1048576" step="10" value="100" inputmode="numeric">
+            <span class="small muted">KB 以下不续</span>
+          </label>
         </div>
       </div>
       <div class="setting-row upd-row">

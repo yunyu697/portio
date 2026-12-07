@@ -11,8 +11,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use portio_ssh::{
     options, perm_string, start_forward, AuthMethod, ForwardInfo, ForwardKind, ForwardRuntime,
-    ForwardSpec, HostKeyVerdict, KnownHosts, PauseGate, PtySize, RateGate, RemoteEntry, Sftp,
-    ShellCommand, ShellEvent, SshError, SshSession,
+    ForwardSpec, HostKeyVerdict, KnownHosts, PauseGate, PtySize, RateGate, RemoteEntry, Resume,
+    ResumeMode, Sftp, ShellCommand, ShellEvent, SshError, SshSession,
 };
 use serde::{Deserialize, Serialize};
 use tauri::ipc::Channel;
@@ -73,6 +73,9 @@ pub struct Registry {
     next_forward_id: Mutex<u32>,
     /// 守护上传。一个会话最多一条，开新的就把旧的停掉。
     watches: Mutex<HashMap<u32, Arc<WatchShared>>>,
+    /// 全局续传策略。设置面板改一次，之后所有传输（单文件、整目录、同步、拖出）都按它走；
+    /// 出厂是「自动 + 100 KB」，和 WinSCP 的默认口径一致。
+    resume: Mutex<Resume>,
 }
 
 /// 守护上传的共享状态：任务线程写，命令读，前端轮询。
@@ -740,6 +743,53 @@ fn is_sftp(reg: &Registry, id: u32) -> Result<bool, String> {
     Ok(entry.sftp)
 }
 
+/// 当前续传策略。每次传输都现取一份：用户在设置里改完，下一条任务立刻按新口径走，
+/// 不用重连、也不会把旧策略带进长任务。
+fn resume_of(reg: &Registry) -> Resume {
+    reg.resume.lock().map(|g| *g).unwrap_or_default()
+}
+
+/// 续传设置的界面形态。`min_bytes` 一并给出，前端不用自己乘 1024 再算一遍。
+/// 字段名按前端惯例走 camelCase，别让界面里出现 `r.min_kb` 是 undefined 这种半截数据。
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResumeView {
+    mode: String,
+    min_kb: u64,
+    min_bytes: u64,
+}
+
+impl ResumeView {
+    fn of(r: Resume) -> Self {
+        Self {
+            mode: r.mode.as_str().to_string(),
+            min_kb: r.min_bytes / 1024,
+            min_bytes: r.min_bytes,
+        }
+    }
+}
+
+#[tauri::command]
+pub fn resume_settings(reg: State<'_, Registry>) -> ResumeView {
+    ResumeView::of(resume_of(&reg))
+}
+
+/// 改续传设置。`min_kb` 上限 1 GiB：比整盘还大的阈值等于「永不续传」，
+/// 让用户明确用「关」表达，而不是填个天文数字自己都看不出结果。
+#[tauri::command]
+pub fn resume_settings_set(
+    reg: State<'_, Registry>,
+    mode: String,
+    min_kb: u64,
+) -> Result<ResumeView, String> {
+    let resume = Resume::with_min_kb(ResumeMode::parse(&mode), min_kb.min(1024 * 1024));
+    {
+        let mut slot = reg.resume.lock().map_err(|_| "内部锁出错")?;
+        *slot = resume;
+    }
+    Ok(ResumeView::of(resume))
+}
+
 /// 远端落地目录：登录后的 home，界面用它做初始路径。
 #[tauri::command]
 pub async fn sftp_home(reg: State<'_, Registry>, id: u32) -> Result<String, String> {
@@ -909,13 +959,17 @@ pub async fn sftp_download(
         cancel.store(false, Ordering::Relaxed);
         sftp.set_cancel(cancel);
         sftp.set_pause(pause.clone());
-        sftp.download(&remote, &local_path, &mut cb, Some(&rate))
+        sftp.download(&remote, &local_path, resume_of(&reg), &mut cb, Some(&rate))
             .await
     } else {
         let handle = files_of(&reg, id)?;
         let guard = handle.lock().await;
         match &*guard {
-            Files::Scp { session, .. } => session.scp_download(&remote, &local_path, &mut cb).await,
+            Files::Scp { session, .. } => {
+                session
+                    .scp_download(&remote, &local_path, resume_of(&reg), &mut cb)
+                    .await
+            }
             Files::Sftp(_) => unreachable!(),
         }
     };
@@ -1013,10 +1067,13 @@ pub async fn stage_remote_drag(
                 };
                 match &*guard {
                     Files::Sftp(sftp) => {
-                        sftp.download(&e.path, &target, &mut cb, Some(&rate)).await
+                        sftp.download(&e.path, &target, resume_of(&reg), &mut cb, Some(&rate))
+                            .await
                     }
                     Files::Scp { session, .. } => {
-                        session.scp_download(&e.path, &target, &mut cb).await
+                        session
+                            .scp_download(&e.path, &target, resume_of(&reg), &mut cb)
+                            .await
                     }
                 }
                 .map_err(|e| e.to_string())?;
@@ -1044,8 +1101,15 @@ pub async fn stage_remote_drag(
                 }
             };
             match &*guard {
-                Files::Sftp(sftp) => sftp.download(remote, local, &mut cb, Some(&rate)).await,
-                Files::Scp { session, .. } => session.scp_download(remote, local, &mut cb).await,
+                Files::Sftp(sftp) => {
+                    sftp.download(remote, local, resume_of(&reg), &mut cb, Some(&rate))
+                        .await
+                }
+                Files::Scp { session, .. } => {
+                    session
+                        .scp_download(remote, local, resume_of(&reg), &mut cb)
+                        .await
+                }
             }
             .map_err(|e| e.to_string())?;
             done += *size;
@@ -1157,13 +1221,17 @@ pub async fn sftp_upload(
         cancel.store(false, Ordering::Relaxed);
         sftp.set_cancel(cancel);
         sftp.set_pause(pause.clone());
-        sftp.upload(&local_path, &remote, &mut cb, Some(&rate))
+        sftp.upload(&local_path, &remote, resume_of(&reg), &mut cb, Some(&rate))
             .await
     } else {
         let handle = files_of(&reg, id)?;
         let guard = handle.lock().await;
         match &*guard {
-            Files::Scp { session, .. } => session.scp_upload(&local_path, &remote, &mut cb).await,
+            Files::Scp { session, .. } => {
+                session
+                    .scp_upload(&local_path, &remote, resume_of(&reg), &mut cb)
+                    .await
+            }
             Files::Sftp(_) => unreachable!(),
         }
     };
@@ -1393,8 +1461,15 @@ pub async fn sftp_upload_dir(
             }
         };
         match &*guard {
-            Files::Sftp(sftp) => sftp.upload(path, &target, &mut cb, Some(&rate)).await,
-            Files::Scp { session, .. } => session.scp_upload(path, &target, &mut cb).await,
+            Files::Sftp(sftp) => {
+                sftp.upload(path, &target, resume_of(&reg), &mut cb, Some(&rate))
+                    .await
+            }
+            Files::Scp { session, .. } => {
+                session
+                    .scp_upload(path, &target, resume_of(&reg), &mut cb)
+                    .await
+            }
         }
         .map_err(|e| e.to_string())?;
         done += *size;
@@ -1485,8 +1560,15 @@ pub async fn sftp_download_dir(
             }
         };
         match &*guard {
-            Files::Sftp(sftp) => sftp.download(&e.path, &target, &mut cb, Some(&rate)).await,
-            Files::Scp { session, .. } => session.scp_download(&e.path, &target, &mut cb).await,
+            Files::Sftp(sftp) => {
+                sftp.download(&e.path, &target, resume_of(&reg), &mut cb, Some(&rate))
+                    .await
+            }
+            Files::Scp { session, .. } => {
+                session
+                    .scp_download(&e.path, &target, resume_of(&reg), &mut cb)
+                    .await
+            }
         }
         .map_err(|e| e.to_string())?;
         done += size;
@@ -2098,8 +2180,15 @@ pub async fn sync_apply(
                 }
             };
             match &*guard {
-                Files::Sftp(sftp) => sftp.upload(&src, &target, &mut cb, Some(&rate)).await,
-                Files::Scp { session, .. } => session.scp_upload(&src, &target, &mut cb).await,
+                Files::Sftp(sftp) => {
+                    sftp.upload(&src, &target, resume_of(&reg), &mut cb, Some(&rate))
+                        .await
+                }
+                Files::Scp { session, .. } => {
+                    session
+                        .scp_upload(&src, &target, resume_of(&reg), &mut cb)
+                        .await
+                }
             }
             .map_err(|err| err.to_string())?;
             bytes += e.size;
@@ -2133,8 +2222,15 @@ pub async fn sync_apply(
                 }
             };
             match &*guard {
-                Files::Sftp(sftp) => sftp.download(&src, &target, &mut cb, Some(&rate)).await,
-                Files::Scp { session, .. } => session.scp_download(&src, &target, &mut cb).await,
+                Files::Sftp(sftp) => {
+                    sftp.download(&src, &target, resume_of(&reg), &mut cb, Some(&rate))
+                        .await
+                }
+                Files::Scp { session, .. } => {
+                    session
+                        .scp_download(&src, &target, resume_of(&reg), &mut cb)
+                        .await
+                }
             }
             .map_err(|err| err.to_string())?;
             bytes += e.size;
@@ -2215,6 +2311,7 @@ pub async fn sync_watch_start(
         files,
         rate,
         cancel,
+        resume_of(&reg),
         local_root,
         remote_root,
     ));
@@ -2257,6 +2354,9 @@ async fn run_sync_watch(
     files: Arc<AsyncMutex<Files>>,
     rate: Arc<RateGate>,
     cancel: Arc<AtomicBool>,
+    // 开守护那一刻的续传策略。守护是长任务，中途改设置不该让同一条文件忽续忽不续，
+    // 所以这里拿的是快照，下次重开守护才换新口径。
+    resume: Resume,
     local_root: String,
     remote_root: String,
 ) {
@@ -2321,8 +2421,13 @@ async fn run_sync_watch(
             // 会让守护上传永远失败；用户正在传的那份由它自己的循环看着，不会因为这里被复活。
             cancel.store(false, Ordering::Relaxed);
             let result = match &*handle {
-                Files::Sftp(sftp) => sftp.upload(&src, &target, &mut cb, Some(&rate)).await,
-                Files::Scp { session, .. } => session.scp_upload(&src, &target, &mut cb).await,
+                Files::Sftp(sftp) => {
+                    sftp.upload(&src, &target, resume, &mut cb, Some(&rate))
+                        .await
+                }
+                Files::Scp { session, .. } => {
+                    session.scp_upload(&src, &target, resume, &mut cb).await
+                }
             };
             match result {
                 Ok(_) => {
@@ -2503,8 +2608,15 @@ pub async fn sftp_read_text(
     let tmp = edit_tmp(id, "read");
     let mut sink = |_d: u64, _t: u64| {};
     match &*guard {
-        Files::Sftp(sftp) => sftp.download(&path, &tmp, &mut sink, None).await,
-        Files::Scp { session, .. } => session.scp_download(&path, &tmp, &mut sink).await,
+        Files::Sftp(sftp) => {
+            sftp.download(&path, &tmp, resume_of(&reg), &mut sink, None)
+                .await
+        }
+        Files::Scp { session, .. } => {
+            session
+                .scp_download(&path, &tmp, resume_of(&reg), &mut sink)
+                .await
+        }
     }
     .map_err(|e| e.to_string())?;
     let size = std::fs::metadata(&tmp).map(|m| m.len()).unwrap_or(0);
@@ -2542,8 +2654,15 @@ pub async fn sftp_write_text(
     std::fs::write(&tmp, text.as_bytes()).map_err(|e| format!("写临时文件失败：{e}"))?;
     let mut sink = |_d: u64, _t: u64| {};
     let res = match &*guard {
-        Files::Sftp(sftp) => sftp.upload(&tmp, &path, &mut sink, None).await,
-        Files::Scp { session, .. } => session.scp_upload(&tmp, &path, &mut sink).await,
+        Files::Sftp(sftp) => {
+            sftp.upload(&tmp, &path, resume_of(&reg), &mut sink, None)
+                .await
+        }
+        Files::Scp { session, .. } => {
+            session
+                .scp_upload(&tmp, &path, resume_of(&reg), &mut sink)
+                .await
+        }
     };
     let _ = std::fs::remove_file(&tmp);
     res.map_err(|e| e.to_string())?;
