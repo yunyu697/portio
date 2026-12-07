@@ -5,6 +5,70 @@
 
 ## [Unreleased]
 
+## [1.2.7-Alpha3] - 2026-12-08
+
+Alpha2 把「续不续」做成了可配。这一版补**目录比较**：Xshell 有会话日志、WinSCP 有「比较目录」，
+Portio 把两件事放在同一块面板里——左边本机、右边远端，八种状态直接标出来，不下载也能先看差在哪。
+顺带把 Alpha1 遗留的「连接前询问日志保存位置」并进本版：同属日志设置，分两次改成本更高。
+
+### Added
+
+- **比较内核**：`crates/ssh/src/compare.rs`（纯函数，不碰 IO）。`MTIME_SLACK = 2` 秒，与 WinSCP 的
+  默认口径一致——FAT32、归档解压会把秒级时间抹平，卡死等值必然整屏误报「都不同」。口径三档
+  `By{SizeTime,Size,Time}`，空值或老前端不传一律回落 `SizeTime`。同名配对后判八种状态：
+  `same / dir / local-only / remote-only / local-newer / remote-newer / size-differ / type-mismatch`；
+  两边大小不同但时间在容差内只报 `size-differ`，不编「谁新」。
+- **`dir_compare` 命令**：本地只读一层（跳过符号链接），远端走 SFTP `list`；SCP 后路直接说明
+  「目录比较需要 SFTP」而不静默返回空表。返回 `DirCompareView`（total/same/dirs/各差异计数 + rows），
+  `onlyDiff` 只过滤列表，汇总仍按全量算——否则「只看差异」会把 8 项说成 5 项，数就对不上了。
+- **比较面板**：文件抽屉工具栏新增比较钮，弹窗里本机路径可改、远端只读、口径三档、
+  「只看差异」、重新比较；每行四列（名称 / 本机大小·时间 / 远端大小·时间 / 状态），状态靠左侧 2 px 色条 +
+  文字，不铺底色（暗色下底色一铺时间列就看不清）。比过一次就记住本机那一侧，下次打开不用重填。
+- **连接前询问日志保存位置**：连接弹窗日志分组多一个勾选；勾了就在连之前弹系统保存对话框
+  （`log_pick_path`，默认目录取日志目录、默认文件名按模板展开），挑中的整条路径压过「目录 + 模板」。
+  取消对话框＝本次不记日志但连接照走，并给一条说明——不静默改成别的路径。勾选随连接存进清单。
+- **Alpha3 真链路门禁**：`scripts/alpha3_e2e.py` 新增 `alpha3` 组 18 条。比较用例在盘上真造八种状态
+  （含 1 秒时间差落进容差、大小差 10 字节、目录 vs 文件、子目录里各放不同文件），核对状态映射与汇总数；
+  再验三档口径、`onlyDiff`、面板 UI 汇总与列表行数、口径切换重算、行状态 class、再次打开沿用本机路径；
+  日志侧验「询问」勾选存清单与回填、挑中的路径压过模板并逐字写进该文件。整份 e2e 从 88 条扩到 106 条，
+  本轮 106/106 通过。
+- **Alpha3 证据图**：比较面板浅 / 暗各一张，并入 `docs/shots/manifest.json`。
+
+### Changed
+
+- `crates/app/src/session_log.rs`：`LogSpec` 多 `file` 字段（显式整条路径）；非空时不再展开目录 + 模板，
+  父目录自动建，`new` 档仍按序号另起。新增两条单测锁住「覆盖模板」与「new 档找下一个序号」。
+- `crates/app/src/sessions.rs`：`LogInput` 透传 `path`；新增 `log_pick_path`（rfd 保存对话框，
+  默认名过滤非法字符、无扩展名补 `.log`）；`local_pick_dir` 之外的第二处系统对话框用法统一走
+  `spawn_blocking`。
+- `crates/core/src/store.rs`：`LogRecord` 多 `ask`（serde default，老清单读进来就是 false）。
+- `ui/main.js`：`connect()` 在连接前处理询问（挑到路径就塞进这次 payload，取消就清空本次日志配置），
+  `logPayload` 带上 `path`；比较面板的「只看差异」以勾选框为准而非缓存字段——程序改 `checked` 不派发
+  `change` 时两处状态会打架。
+- `ui/index.html` 加 `#d-compare` 与 `#cmp` 弹窗、日志分组加询问勾选；`ui/skins/ant.css` 加 `.cmp-*`
+  与 `.crumb-row .icon-btn { flex: none }`——多一个按钮后图标被挤到 29.2 px，32×32 命中区必须先保。
+- `scripts/rc.py` 的 A14 分组加上 `alpha3`。
+- 版本进位到 `1.2.7-Alpha3`，`docs/feature-gaps.md`、`docs/site/index.html` 的基线跟到本版。
+
+### Known limitations
+
+- 比较只比一层，不递归子目录；两侧都是目录的只标「目录」，要比整棵树用同步面板。
+- 只出清单，不动数据：差异行还不能一键上传 / 下载（下一步再补动作列）。
+- SCP 后路没有目录列举，比较直接报错要求 SFTP——OpenWrt 这类只有 dropbear 的机器用不了这项。
+- 时间容差固定 2 秒，没有做成可调；遇到 NFS 这类秒级时间本身就抖的环境可能仍会误报「较新」。
+- 挑日志路径只记住勾选，不记住上次挑的那条路径——每次连接都重新问，符合「连接前询问」的本意。
+
+### 验证方式
+
+- `python scripts\alpha3_e2e.py`：106/106，含 `alpha3` 组 18 条；`cargo test -p portio-ssh` 46 条通过
+  （新增 `identical_files_are_same_within_slack`、`slack_boundary_is_inclusive`、
+  `newer_side_is_reported_by_time`、`same_time_different_size_has_no_direction`、
+  `size_only_and_time_only_modes`、`only_one_side_and_type_mismatch`、
+  `only_diff_keeps_totals_intact`、`dirs_sort_before_files_and_mode_parses`），
+  `cargo test -p portio-app` 52 条通过（新增 `explicit_file_beats_dir_and_template`、
+  `explicit_file_with_new_mode_finds_next_number`）。
+- 完整 RC 结果落在 `docs/rc-last-run.json`，逐项状态见 `docs/rc-checklist.md`。
+
 ## [1.2.7-Alpha2] - 2026-12-07
 
 Alpha1 把日志补上了，接着补**续传阈值**。续传本身早就有（半截文件比目标小就接），但「接不接」是一条写死的
