@@ -4,6 +4,7 @@
 //! 存储路径与 UI 都在 `app` 层，这一层可以被独立测试或给 CLI 复用。
 
 pub mod client;
+pub mod compare;
 pub mod known_hosts;
 pub mod resume;
 pub mod scp;
@@ -13,6 +14,7 @@ pub mod tunnels;
 use portio_core::HostId;
 
 pub use client::{options, PtySize, RemoteRoute, ShellCommand, ShellEvent, SshSession};
+pub use compare::{compare, By, Plan as ComparePlan, Side, Totals, MTIME_SLACK};
 pub use known_hosts::{HostKeyVerdict, KnownHostRecord, KnownHosts};
 pub use resume::{
     part_path, remote_part_path, resume_offset, Resume, ResumeMode, ResumePlan, DEFAULT_MIN_BYTES,

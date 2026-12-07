@@ -1271,6 +1271,194 @@ def main():
         app.shot("portio-dark-resume.png")
         app.js("$('settings').hidden=true; applySettings(Object.assign(readSettings(),{theme:'light'})); 'ok'")
 
+        # ---------- Alpha3：目录比较 + 连接前询问日志保存位置 ----------
+        # 比较只比一层、只出清单不动数据，所以断言全靠盘上真实条目与 mtime 构造：
+        # 每一类状态都有对应的对照组，状态落错位置就对不上。
+        group = "alpha3"
+        print("Alpha3 目录比较：八种状态、三档口径、只看差异；连接前挑日志路径")
+        cmp_remote_dir = os.path.join(root, "a3cmp")
+        cmp_local_dir = os.path.join(tmp, "a3cmp-local")
+        for d in (cmp_remote_dir, cmp_local_dir):
+            shutil.rmtree(d, ignore_errors=True)
+            os.makedirs(d)
+        T0 = 1_700_000_100
+
+        def put(path, size, mtime, is_dir=False):
+            if is_dir:
+                os.makedirs(path, exist_ok=True)
+            else:
+                with open(path, "wb") as f:
+                    f.write(b"x" * size)
+            os.utime(path, (mtime, mtime))
+
+        # 同名同大小同时间 → 相同
+        put(os.path.join(cmp_local_dir, "same.txt"), 10, T0)
+        put(os.path.join(cmp_remote_dir, "same.txt"), 10, T0)
+        # 差 1 秒：容差 2 秒内也算相同（WinSCP 默认口径）
+        put(os.path.join(cmp_local_dir, "lag.txt"), 10, T0)
+        put(os.path.join(cmp_remote_dir, "lag.txt"), 10, T0 + 1)
+        # 同大小、远端早 10 秒 → 本机较新
+        put(os.path.join(cmp_local_dir, "newer.txt"), 10, T0 + 10)
+        put(os.path.join(cmp_remote_dir, "newer.txt"), 10, T0)
+        # 大小不同、时间一样 → 大小不同（不编方向）
+        put(os.path.join(cmp_local_dir, "size.txt"), 10, T0)
+        put(os.path.join(cmp_remote_dir, "size.txt"), 20, T0)
+        # 只有一边有
+        put(os.path.join(cmp_local_dir, "lonly.txt"), 10, T0)
+        put(os.path.join(cmp_remote_dir, "ronly.txt"), 10, T0)
+        # 一边目录一边文件 → 类型冲突
+        put(os.path.join(cmp_local_dir, "clash"), 0, T0, is_dir=True)
+        put(os.path.join(cmp_remote_dir, "clash"), 10, T0)
+        # 两侧都是目录：只标「目录」，不递归进去比内容
+        put(os.path.join(cmp_local_dir, "sub"), 0, T0, is_dir=True)
+        put(os.path.join(cmp_remote_dir, "sub"), 0, T0, is_dir=True)
+        put(os.path.join(cmp_local_dir, "sub", "inside.txt"), 10, T0)
+        put(os.path.join(cmp_remote_dir, "sub", "inside-other.txt"), 30, T0)
+
+        def dc(**kw):
+            q = {"id": app.js("cur.id"), "localRoot": cmp_local_dir, "remoteRoot": "/a3cmp"}
+            q.update(kw)
+            return app.js("(async()=>{const r=await call('dir_compare',%s);return r})()"
+                          % json.dumps(q)) or {}
+
+        d1 = dc()
+        st_map = {r["name"]: r["status"] for r in (d1.get("rows") or [])}
+        want = {"same.txt": "same", "lag.txt": "same", "newer.txt": "local-newer",
+                "size.txt": "size-differ", "lonly.txt": "local-only",
+                "ronly.txt": "remote-only", "clash": "type-mismatch", "sub": "dir"}
+        check("alpha3 八种状态一字不差（含 2 秒容差内算相同）", st_map == want,
+              json.dumps(st_map, ensure_ascii=False))
+        tt = {k: d1.get(k) for k in ("total", "same", "localOnly", "remoteOnly",
+                                     "localNewer", "remoteNewer", "sizeDiffer",
+                                     "typeMismatch", "dirs")}
+        check("alpha3 汇总数对得上（8 项 / 同 2 / 目录 1 / 各差异 1）",
+              tt == {"total": 8, "same": 2, "localOnly": 1, "remoteOnly": 1,
+                     "localNewer": 1, "remoteNewer": 0, "sizeDiffer": 1,
+                     "typeMismatch": 1, "dirs": 1}, json.dumps(tt))
+        names = [r["name"] for r in (d1.get("rows") or [])]
+        # clash 本机侧是目录，按「任一侧是目录就先排」的口径也该在前
+        check("alpha3 目录排在前、同级按名字排序",
+              names[:2] == ["clash", "sub"]
+              and names[2:] == sorted(names[2:], key=str.lower), str(names))
+        check("alpha3 子目录只标一行，不递归进去比内容",
+              "inside.txt" not in names and "inside-other.txt" not in names, str(names))
+
+        d2 = dc(by="size")
+        m2 = {r["name"]: r["status"] for r in (d2.get("rows") or [])}
+        check("alpha3 只比大小档：同大小的时间差不再算差异、大小不同照报",
+              m2.get("newer.txt") == "same" and m2.get("size.txt") == "size-differ", str(m2))
+        d3 = dc(by="time")
+        m3 = {r["name"]: r["status"] for r in (d3.get("rows") or [])}
+        check("alpha3 只比时间档：时间一样的即使大小差很多也算相同",
+              m3.get("size.txt") == "same" and m3.get("newer.txt") == "local-newer", str(m3))
+        check("alpha3 口径写错时回落到「大小 + 时间」",
+              len((dc(by="garbage").get("rows") or [])) == 8, "")
+
+        d4 = dc(onlyDiff=True)
+        # 差异行 = 8 - 相同 2 - 目录 1：两侧都是目录的不算差异（要比内容得往下钻，那是同步的活）
+        check("alpha3 只看差异：列表只剩 5 行，但汇总仍是全量 8 项",
+              len(d4.get("rows") or []) == 5 and d4.get("total") == 8 and d4.get("same") == 2,
+              f"rows={len(d4.get('rows') or [])} total={d4.get('total')} same={d4.get('same')}")
+
+        # UI 层：按钮开面板、自动跑一次、口径切换与「只看差异」都会重算
+        ui_cmp = app.js("(()=>{const b=$('d-compare'),pan=$('cmp');"
+                        "b.click();return {btn:!!b,open:!pan.hidden,"
+                        "local:$('cmp-local').value,remote:$('cmp-remote').value,sum:$('cmp-sum').textContent}})()") or {}
+        # 本机栏没开过时不知道本地路径，面板就只给提示、不瞎猜一个目录
+        check("alpha3 抽屉里有比较钮，点开就是面板并带出远端路径",
+              ui_cmp.get("btn") is True and ui_cmp.get("open") is True
+              and bool(ui_cmp.get("remote"))
+              and (bool(ui_cmp.get("local")) or "先选个目录" in (ui_cmp.get("sum") or "")),
+              str(ui_cmp)[:160])
+        wait_for(lambda: app.js("typeof cmp!=='undefined' && !cmp.busy"), 12, "首次自动比较收尾")
+        app.js("$('cmp-local').value=%s; $('cmp-remote').value='/a3cmp';"
+               "cmp.onlyDiff=false; $('cmp-diff').checked=false;"
+               "$('cmp-rescan').click(); 'ok'" % json.dumps(cmp_local_dir))
+        wait_for(lambda: "8 项" in (app.js("$('cmp-sum').textContent") or ""), 12, "面板里跑出汇总")
+        ui_sum = app.js("$('cmp-sum').textContent") or ""
+        ui_rows = app.js("$('cmp-list').children.length") or 0
+        check("alpha3 面板汇总含 8 项与各类计数、列表 8 行",
+              "8 项" in ui_sum and "仅本机 1" in ui_sum and ui_rows == 8,
+              f"{ui_sum} rows={ui_rows}")
+        app.js("[...$('cmp-by').children].find(b=>b.dataset.v==='time').click(); 'ok'")
+        time.sleep(0.6)
+        ui_t = app.js("$('cmp-sum').textContent") or ""
+        check("alpha3 面板切到只比时间后重算（汇总口径跟着改）",
+              "只比时间" in ui_t and "8 项" in ui_t, ui_t[:80])
+        app.js("$('cmp-diff').checked=true; $('cmp-diff').dispatchEvent(new Event('change')); 'ok'")
+        time.sleep(0.6)
+        ui_d = app.js("(()=>{const s=$('cmp-sum').textContent;"
+                      "return {sum:s,rows:$('cmp-list').children.length}})()") or {}
+        # 只比时间档下相同的是 3 项（same/lag/size），目录 1 项不算差异 → 4 行
+        check("alpha3 勾上只看差异列表只剩差异行、汇总仍报全量",
+              ui_d.get("rows") == 4 and "8 项" in (ui_d.get("sum") or ""),
+              str(ui_d))
+        tag_kinds = app.js("[...new Set([...$('cmp-list').children].map(li=>"
+                           "li.className.replace('cmp-row st-','')))]") or []
+        check("alpha3 行上带状态 class，颜色不靠猜", len(tag_kinds) >= 3, str(tag_kinds))
+        app.js("$('cmp-diff').checked=false; [...$('cmp-by').children].find(b=>b.dataset.v==='size-time').click(); 'ok'")
+        time.sleep(0.6)
+        app.js("applySettings(Object.assign(readSettings(),{theme:'light'})); 'ok'")
+        time.sleep(0.5)
+        app.shot("portio-light-compare.png")
+        app.js("applySettings(Object.assign(readSettings(),{theme:'dark'})); 'ok'")
+        time.sleep(0.5)
+        app.shot("portio-dark-compare.png")
+        # 比过一次就记住本机那一侧，下次打开不用再填
+        app.js("closeCompare(); $('d-compare').click(); 'ok'")
+        wait_for(lambda: app.js("!cmp.busy"), 12, "再次打开")
+        again = app.js("$('cmp-local').value") or ""
+        check("alpha3 再次打开时本机路径沿用上次比较的那一侧",
+              os.path.normcase(again) == os.path.normcase(cmp_local_dir), again)
+        app.js("closeCompare(); applySettings(Object.assign(readSettings(),{theme:'light'})); 'ok'")
+
+        # 连接前询问：勾选随记录持久化；真挑到的路径压过目录 + 模板（这里直接传 path，
+        # 原生保存对话框无法在无人值守 e2e 里点，所以验的是对话框之后那一段链路）
+        app.js("(()=>{openConn(null); $('c-host').value='10.9.9.8'; $('c-user').value='u';"
+               "$('c-name').value='a3-ask'; $('c-log-on').checked=true;"
+               "$('c-log-ask').checked=true; $('c-log-wrap').open=true; return 'ok'})()")
+        ask_res = app.js("(async()=>{try{await saveConn({preventDefault(){}});"
+                         "const raw=await call('sessions_read');const p=JSON.parse(raw||'{}');"
+                         "const st=JSON.parse(p.text||'{}');"
+                         "return (st.records||[]).find(x=>x.host==='10.9.9.8')||null}"
+                         "catch(e){return {err:String(e)}}})()") or {}
+        time.sleep(0.4)
+        app.js("unask(); 'ok'")
+        lg_ask = (ask_res.get("log") or {}) if isinstance(ask_res, dict) else {}
+        check("alpha3 「连接前询问」随连接存进清单", lg_ask.get("ask") is True, json.dumps(ask_res, ensure_ascii=False)[:140])
+        asked = app.js("(()=>{openConn(%s);return $('c-log-ask').checked})()"
+                       % json.dumps(ask_res)) if ask_res else None
+        check("alpha3 再打开连接时回填询问勾选", asked is True, str(asked))
+        app.js("unask(); 'ok'")
+        if ask_res:
+            app.js("(async()=>{await removeRecord(%s);return 'ok'})()" % json.dumps(ask_res))
+            time.sleep(0.4)
+
+        picked = os.path.join(tmp, "a3-picked.log")
+        if os.path.isfile(picked):
+            os.remove(picked)
+        # 直接给整条路径：后端必须丢掉「目录 + 模板」，就写这个文件
+        app.js("connect({host:'127.0.0.1',port:%d,user:'demo',name:'a3-pick',"
+               "log:{on:true,ask:false,dir:'',tpl:'never.log',scope:'text',mode:'append'"
+               ",path:%s}}, '', %s, false)"
+               % (PORT, json.dumps(picked), json.dumps(ck)))
+        wait_for(lambda: app.js("(cur&&cur.logPath)?1:0"), 30, "picked 路径的会话")
+        got_path = app.js("cur.logPath") or ""
+        wait_for(lambda: os.path.isfile(picked), 8, "挑的路径真的落盘")
+        check("alpha3 挑到的整条路径压过目录 + 模板",
+              os.path.normcase(got_path) == os.path.normcase(picked)
+              and os.path.isfile(picked), f"{got_path}")
+        app.js("cur.term.input('echo A3-PICK-OK\\r')")
+        wait_for(lambda: os.path.isfile(picked) and b"A3-PICK-OK" in open(picked, "rb").read(),
+                 8, "挑的路径里也有输出")
+        check("alpha3 挑的路径照样逐字写进去", b"A3-PICK-OK" in open(picked, "rb").read(), "")
+        os.remove(picked)
+        # 收掉这条测试会话，G11 仍用早先那条干净的活会话
+        app.js("(async()=>{try{await call('ssh_disconnect',{id:cur.id})}catch(_){};"
+               "try{cur.view&&cur.view.remove()}catch(_){};S.delete(cur.id);"
+               "cur=[...S.values()].find(s=>s.id&&s.state!=='closed')||null;"
+               "renderBar();return 'ok'})()")
+        time.sleep(0.6)
         # ---------- G11 权限 ----------
         group = "perm"
         print("G11 chmod：rwx 矩阵与八进制互算，落盘核对 st_mode")

@@ -193,6 +193,8 @@ pub fn run() {
             sessions::forward_list,
             sessions::sftp_home,
             sessions::files_status,
+            sessions::dir_compare,
+            sessions::log_pick_path,
             sessions::resume_settings,
             sessions::resume_settings_set,
             sessions::local_stat,

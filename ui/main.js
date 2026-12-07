@@ -1348,11 +1348,53 @@ function logPayload(t) {
     template: lg.tpl || "",
     scope: lg.scope || "text",
     mode: lg.mode || "append",
+    // 连接前挑的整条路径：非空时后端不再按目录 + 模板展开
+    path: lg.path || "",
   };
+}
+
+// 模板展开只认 {name}/{host}/{user}/{port}/{date}/{time}，其余原样留着（后端 expand 同口径）
+function logStamp(t) {
+  const d = new Date();
+  const z = (x) => String(x).padStart(2, "0");
+  return {
+    name: t.name || `${t.user}@${t.host}`,
+    host: t.host, user: t.user, port: String(t.port || 22),
+    date: `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}`,
+    time: `${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}`,
+  };
+}
+
+function expandLogName(tpl, st) {
+  return String(tpl || "{name}-{date}.log")
+    .replace(/\{(name|host|user|port|date|time)\}/g, (_, k) => st[k]);
+}
+
+// 连接前问一次保存位置；取消返回空串，调用方据此本次不记日志
+async function pickLogFor(t) {
+  const st = logStamp(t);
+  try {
+    const p = await call("log_pick_path", {
+      defaultDir: t.log?.dir || null,
+      defaultName: expandLogName(t.log?.tpl, st),
+    });
+    return p || "";
+  } catch (e) {
+    toast(String(e && e.message ? e.message : e));
+    return "";
+  }
 }
 
 async function connect(t, password, keyfile, keep, jump, rememberPass) {
   if (!t.user) { showAlert("缺用户名：写成 用户名@主机"); return; }
+  // 记录里勾了「连接前询问」才问；取消对话框＝本次不记日志，连接照走
+  if (t.log?.on && t.log.ask) {
+    const picked = await pickLogFor(t);
+    t = picked
+      ? { ...t, log: { ...t.log, path: picked, ask: false } }
+      : { ...t, log: null };
+    if (!picked) toast("没挑日志文件，本次不记录会话");
+  }
   const btn = $("a-go");
   btn.disabled = true; btn.textContent = "连接中…";
 
@@ -2058,6 +2100,122 @@ function note(text, revealTo) {
   el.onclick = revealTo ? () => call("reveal_path", { path: revealTo }).catch(() => {}) : null;
   clearTimeout(noteTimer);
   noteTimer = setTimeout(() => { el.hidden = true; el.classList.remove("done"); }, 8000);
+}
+
+/* ---------- 目录比较：只比一层，照 WinSCP 的「比较目录」 ---------- */
+// 后端 dir_compare 只读两边同级条目：子目录不递归进去比内容，要比整棵树用同步。
+// 口径三档（大小+时间 / 只比大小 / 只比时间），时间容差 2 秒——FAT、归档解压会把秒级时间抹平，
+// 卡死等值必然误报「全都不同」。
+
+const CMP_TAG = {
+  same: "相同", dir: "目录", "local-only": "仅本机", "remote-only": "仅远端",
+  "local-newer": "本机较新", "remote-newer": "远端较新",
+  "size-differ": "大小不同", "type-mismatch": "类型冲突",
+};
+const cmp = { by: "size-time", onlyDiff: false, busy: false, lastLocal: "" };
+
+function cmpSize(n) {
+  if (n == null) return "—";
+  const v = Number(n) || 0;
+  if (v >= 1024 * 1024) return `${(v / 1024 / 1024).toFixed(1)} MB`;
+  if (v >= 1024) return `${(v / 1024).toFixed(0)} KB`;
+  return `${v} B`;
+}
+
+function cmpTime(t) {
+  if (!t) return "—";
+  const d = new Date(Number(t) * 1000);
+  if (Number.isNaN(d.getTime())) return "—";
+  const p = (x) => String(x).padStart(2, "0");
+  return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+function cmpPaintBy() {
+  for (const b of $("cmp-by").children) b.classList.toggle("on", b.dataset.v === cmp.by);
+}
+
+async function openCompare() {
+  if (!cur) { toast("先连一台机器"); return; }
+  cmp.by = "size-time";
+  cmp.onlyDiff = false;
+  cmp.busy = false;
+  cmpPaintBy();
+  $("cmp-diff").checked = false;
+  $("cmp-who").textContent = cur.t.name || `${cur.t.user}@${cur.t.host}`;
+  // 本机路径只取已经知道的：本机栏当前目录 / 这条会话自己的落地目录。
+  // 不再异步去问 home——那是个 await，晚到的结果会把用户刚填的路径覆盖掉。
+  $("cmp-local").value = cur.localDir || localCwd || cmp.lastLocal || "";
+  $("cmp").hidden = false;
+  const remote = cur.cwd || cur.home || "/";
+  $("cmp-remote").value = remote;
+  if ($("cmp-local").value && remote) await runCompare();
+  else $("cmp-sum").textContent = "本机栏先选个目录，再比较";
+}
+
+function closeCompare() {
+  $("cmp").hidden = true;
+}
+
+async function runCompare() {
+  if (!cur || cmp.busy) return;
+  const localRoot = $("cmp-local").value.trim();
+  const remoteRoot = $("cmp-remote").value.trim();
+  if (!localRoot || !remoteRoot) { $("cmp-sum").textContent = "两边路径都要填"; return; }
+  // 「只看差异」以勾选框为准，不吃缓存字段：程序改 checked 不派发 change 时会两边打架
+  cmp.onlyDiff = $("cmp-diff").checked;
+  cmp.busy = true;
+  $("cmp-sum").textContent = "比较中…";
+  try {
+    const d = await call("dir_compare", {
+      id: cur.id, localRoot, remoteRoot, by: cmp.by, onlyDiff: cmp.onlyDiff,
+    });
+    cmp.busy = false;
+    cmp.lastLocal = localRoot;
+    renderCompare(d);
+  } catch (e) {
+    cmp.busy = false;
+    $("cmp-sum").textContent = String(e && e.message ? e.message : e);
+    $("cmp-list").textContent = "";
+    toast($("cmp-sum").textContent);
+  }
+}
+
+function renderCompare(d) {
+  const sameTag = d.by === "size-time" ? "大小与时间都一样" : d.by === "size" ? "只比大小，一样" : "只比时间，在 2 秒内";
+  $("cmp-sum").textContent = `${d.total} 项：${sameTag} ${d.same}，两边都有目录 ${d.dirs}，`
+    + `仅本机 ${d.localOnly}，仅远端 ${d.remoteOnly}，本机较新 ${d.localNewer}，`
+    + `远端较新 ${d.remoteNewer}，大小不同 ${d.sizeDiffer}，类型冲突 ${d.typeMismatch}`
+    + (d.onlyDiff ? `（只显示差异，列表 ${d.rows.length} 行）` : "");
+  const list = $("cmp-list");
+  list.textContent = "";
+  if (!d.rows.length) {
+    const li = document.createElement("li");
+    li.className = "cmp-empty";
+    li.textContent = d.onlyDiff ? "没有差异" : "两边都是空的？检查一下路径";
+    list.append(li);
+    return;
+  }
+  for (const r of d.rows) {
+    const li = document.createElement("li");
+    li.className = `cmp-row st-${r.status}`;
+    li.title = r.name;
+    const name = document.createElement("span");
+    name.className = "cmp-name";
+    name.textContent = (r.isDir ? "▸ " : "") + r.name;
+    // 目录没有「大小」这回事，写 0 B 会让人以为是个空文件
+    const side = (size, time) => (size == null ? "—" : (size === 0 && time === "—" ? "—" : `${cmpSize(size)} · ${cmpTime(time)}`));
+    const left = document.createElement("span");
+    left.className = "cmp-side";
+    left.textContent = r.isDir ? "—" : side(r.localSize, r.localModified);
+    const right = document.createElement("span");
+    right.className = "cmp-side";
+    right.textContent = r.isDir ? "—" : side(r.remoteSize, r.remoteModified);
+    const tag = document.createElement("span");
+    tag.className = "cmp-tag";
+    tag.textContent = CMP_TAG[r.status] || r.status;
+    li.append(name, left, right, tag);
+    list.append(li);
+  }
 }
 
 /* ---------- 同步：单向 / 双向合并 / 守护上传 ---------- */
@@ -3387,6 +3545,7 @@ function openConn(rec) {
   $("c-jump-wrap").open = !!j;
   const lg = rec?.log || null;
   $("c-log-on").checked = !!lg?.on;
+  $("c-log-ask").checked = !!lg?.ask;
   $("c-log-dir").value = lg?.dir || "";
   $("c-log-tpl").value = lg?.tpl || "{name}-{date}.log";
   setSeg("c-log-scope", lg?.scope === "all" ? "all" : "text");
@@ -3476,6 +3635,7 @@ async function saveConn(e) {
     tpl: logOn ? ($("c-log-tpl").value.trim() || "{name}-{date}.log") : "{name}-{date}.log",
     scope: logOn ? segOf("c-log-scope") : "text",
     mode: logOn ? segOf("c-log-mode") : "append",
+    ask: logOn ? $("c-log-ask").checked : false,
   };
   const rec = {
     name: $("c-name").value.trim(),
@@ -4488,6 +4648,21 @@ $("btn-split").addEventListener("click", toggleSplit);
 $("btn-disc").addEventListener("click", () => closeSession(cur));
 $("d-close").addEventListener("click", closeFiles);
 $("d-sync").addEventListener("click", openSync);
+$("d-compare").addEventListener("click", openCompare);
+$("cmp-close").addEventListener("click", closeCompare);
+$("cmp").addEventListener("click", (e) => { if (e.target === $("cmp")) closeCompare(); });
+for (const b of $("cmp-by").children) {
+  b.addEventListener("click", () => { cmp.by = b.dataset.v; cmpPaintBy(); runCompare(); });
+}
+$("cmp-diff").addEventListener("change", () => { cmp.onlyDiff = $("cmp-diff").checked; runCompare(); });
+$("cmp-rescan").addEventListener("click", runCompare);
+$("cmp-pick").addEventListener("click", async () => {
+  const dir = await call("local_pick_dir", { default: $("cmp-local").value.trim() || null });
+  if (dir) { $("cmp-local").value = dir; runCompare(); }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !$("cmp").hidden) { e.preventDefault(); closeCompare(); }
+});
 $("d-mkdir").addEventListener("click", () => doMkdir());
 $("d-queue").addEventListener("click", openQueue);
 

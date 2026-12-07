@@ -187,6 +187,8 @@ h1, h2 { margin: 0; font-weight: 600; }
   background: transparent; color: var(--text-2);
   cursor: pointer; transition: background var(--motion), color var(--motion);
 }
+/* 抽屉工具栏里的图标钮是 32×32 命中区，宁让面包屑截断也不许挤窄 */
+.crumb-row .icon-btn { flex: none; }
 .icon-btn:hover { background: var(--fill); color: var(--text); }
 .icon-btn.on { background: var(--primary-bg); color: var(--primary-ink); }
 .icon-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; }
@@ -1200,3 +1202,56 @@ button.q-act:focus-visible { outline: 2px solid var(--primary); outline-offset: 
 .perm-pre { font-size: 12px; color: var(--text-3); }
 #perm-hint { margin: 8px 0 0; }
 #p-sess > .p-list, #p-fwd > .p-list { min-height: 0; }
+
+/* 目录比较：一行四列（名称 / 本机 / 远端 / 状态），状态只用文字与左侧 2px 色条区分，
+   不靠底色——暗色下底色一铺就看不清时间列。 */
+.modal-cmp { width: 720px; max-width: calc(100vw - 32px); }
+.cmp-paths { display: flex; align-items: flex-end; gap: 8px; margin-bottom: 10px; }
+.cmp-paths .field { margin: 0; }
+.cmp-paths .field:first-of-type { flex: 1 1 auto; min-width: 0; }
+.cmp-paths .field:last-of-type { flex: 1 1 auto; min-width: 0; }
+.cmp-paths .field .label { font-size: 11.5px; }
+.cmp-paths input { height: var(--h-sm); font-size: 12px; }
+.cmp-paths .btn { flex: none; height: var(--h-sm); }
+.cmp-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.cmp-bar .check { font-size: 12px; white-space: nowrap; }
+.cmp-bar .check input { width: 13px; height: 13px; }
+.cmp-head, .cmp-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) 132px 132px 92px;
+  align-items: center; gap: 10px;
+}
+.cmp-head {
+  padding: 0 12px 4px; font-size: 11.5px; color: var(--text-4);
+  border-bottom: 1px solid var(--border-2);
+}
+.cmp-head span:last-child { text-align: right; }
+/* p-list 自带 6px 横向内边距，这里去掉，表头与行才对得齐 */
+.cmp-list { max-height: min(52vh, 460px); min-height: 120px; padding: 0 0 6px; }
+.cmp-row {
+  height: 30px; padding: 0 12px; border-radius: var(--r-sm);
+  border-left: 2px solid transparent;
+  transition: background var(--motion);
+}
+.cmp-row:hover { background: var(--fill); }
+.cmp-name {
+  min-width: 0; font-size: 12.5px; color: var(--text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.cmp-side { font-family: var(--mono); font-size: 11.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cmp-tag { justify-self: end; font-size: 11.5px; white-space: nowrap; }
+.cmp-empty { padding: 28px 12px; text-align: center; font-size: 12px; color: var(--text-4); }
+.cmp-row.st-same { border-left-color: transparent; }
+.cmp-row.st-same .cmp-name { color: var(--text-2); }
+.cmp-row.st-same .cmp-tag { color: var(--text-4); }
+.cmp-row.st-dir .cmp-tag { color: var(--text-3); }
+.cmp-row.st-local-only, .cmp-row.st-local-newer { border-left-color: var(--primary); }
+.cmp-row.st-local-only .cmp-tag, .cmp-row.st-local-newer .cmp-tag { color: var(--primary-ink); }
+.cmp-row.st-remote-only, .cmp-row.st-remote-newer { border-left-color: var(--warning); }
+.cmp-row.st-remote-only .cmp-tag, .cmp-row.st-remote-newer .cmp-tag { color: #ad6800; }
+.cmp-row.st-size-differ, .cmp-row.st-type-mismatch { border-left-color: var(--error); }
+.cmp-row.st-size-differ .cmp-tag, .cmp-row.st-type-mismatch .cmp-tag { color: var(--error); }
+@media (prefers-color-scheme: dark) {
+  /* antd darkAlgorithm：warning 文字提亮到 d89614 的浅一档，error 用 ff7875 */
+  .cmp-row.st-remote-only .cmp-tag, .cmp-row.st-remote-newer .cmp-tag { color: #d89614; }
+  .cmp-row.st-size-differ .cmp-tag, .cmp-row.st-type-mismatch .cmp-tag { color: #ff7875; }
+}

@@ -26,6 +26,8 @@ pub struct LogSpec {
     pub scope: String,
     /// `append`（默认，同名接着写）或 `new`（同名另起序号）。
     pub mode: String,
+    /// 用户在连接前自己挑的整条路径。非空时压过 `dir` + `template`。
+    pub file: String,
 }
 
 /// 模板里能替换的几个值。时间由调用方给，测试才能钉住结果。
@@ -132,28 +134,47 @@ impl SessionLog {
         if !spec.enabled {
             return Ok(None);
         }
-        let dir = if spec.dir.trim().is_empty() {
-            default_dir.to_path_buf()
-        } else {
-            PathBuf::from(spec.dir.trim())
-        };
-        if !dir.is_absolute() {
-            return Err(format!("日志目录要是绝对路径：{}", dir.display()));
-        }
-        std::fs::create_dir_all(&dir).map_err(|e| format!("建日志目录失败：{e}"))?;
-
-        let name = expand(&spec.template, st);
         let scope = if spec.scope.trim().eq_ignore_ascii_case("all") {
             Scope::All
         } else {
             Scope::Text
         };
         let mode = spec.mode.trim().to_ascii_lowercase();
-
-        let path = if mode == "new" {
-            unique_path(&dir, &name)
+        // 连接前用户自己挑的路径优先：不再按目录 + 模板展开，同名处理仍走 mode。
+        let path = if spec.file.trim().is_empty() {
+            let dir = if spec.dir.trim().is_empty() {
+                default_dir.to_path_buf()
+            } else {
+                PathBuf::from(spec.dir.trim())
+            };
+            if !dir.is_absolute() {
+                return Err(format!("日志目录要是绝对路径：{}", dir.display()));
+            }
+            std::fs::create_dir_all(&dir).map_err(|e| format!("建日志目录失败：{e}"))?;
+            let name = expand(&spec.template, st);
+            if mode == "new" {
+                unique_path(&dir, &name)
+            } else {
+                dir.join(&name)
+            }
         } else {
-            dir.join(&name)
+            let p = PathBuf::from(spec.file.trim());
+            if !p.is_absolute() {
+                return Err(format!("日志文件要是绝对路径：{}", p.display()));
+            }
+            let parent = p
+                .parent()
+                .map_or_else(|| default_dir.to_path_buf(), Path::to_path_buf);
+            std::fs::create_dir_all(&parent).map_err(|e| format!("建日志目录失败：{e}"))?;
+            let name = p.file_name().map_or_else(
+                || expand(&spec.template, st),
+                |n| n.to_string_lossy().into_owned(),
+            );
+            if mode == "new" && p.exists() {
+                unique_path(&parent, &name)
+            } else {
+                p
+            }
         };
         let file = OpenOptions::new()
             .create(true)
@@ -326,6 +347,7 @@ mod tests {
             template: "t.log".into(),
             scope: "text".into(),
             mode: "append".into(),
+            ..Default::default()
         };
         let mut log = SessionLog::open(&spec, &stamp(), &dir).unwrap().unwrap();
         log.write(b"\x1b[32mgreen\x1b[0m\r\n").unwrap();
@@ -348,6 +370,7 @@ mod tests {
             template: "raw.log".into(),
             scope: "all".into(),
             mode: "append".into(),
+            ..Default::default()
         };
         let mut log = SessionLog::open(&spec, &stamp(), &dir).unwrap().unwrap();
         let raw = b"\x1b[1mhi\x1b[0m\n";
@@ -367,6 +390,7 @@ mod tests {
             template: "{name}-{date}.log".into(),
             scope: "text".into(),
             mode: "append".into(),
+            ..Default::default()
         };
         let mut a = SessionLog::open(&base, &stamp(), &dir).unwrap().unwrap();
         a.write(b"one\n").unwrap();
@@ -404,5 +428,56 @@ mod tests {
         };
         let err = SessionLog::open(&spec, &stamp(), Path::new("C:\\")).unwrap_err();
         assert!(err.contains("绝对路径"), "err={err}");
+    }
+
+    #[test]
+    fn explicit_file_beats_dir_and_template() {
+        let dir = std::env::temp_dir().join("portio_log_explicit_单元");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let picked = dir.join("我挑的.log");
+        let spec = LogSpec {
+            enabled: true,
+            dir: "C:\\不存在的目录".into(),
+            template: "不会用到.log".into(),
+            file: picked.display().to_string(),
+            ..Default::default()
+        };
+        let mut a = SessionLog::open(&spec, &stamp(), &dir).unwrap().unwrap();
+        assert_eq!(a.path(), picked);
+        a.write(b"one\n").unwrap();
+
+        // append 档：再开一次还是同一个文件，不另起序号
+        let mut b = SessionLog::open(&spec, &stamp(), &dir).unwrap().unwrap();
+        assert_eq!(b.path(), picked);
+        b.write(b"two\n").unwrap();
+        drop(a);
+        drop(b);
+        let body = std::fs::read_to_string(&picked).unwrap();
+        assert_eq!(body, "one\ntwo\n");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn explicit_file_with_new_mode_finds_next_number() {
+        let dir = std::env::temp_dir().join("portio_log_explicit_new_单元");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let picked = dir.join("我挑的.log");
+        std::fs::write(&picked, b"old\n").unwrap();
+        let spec = LogSpec {
+            enabled: true,
+            file: picked.display().to_string(),
+            mode: "new".into(),
+            ..Default::default()
+        };
+        let c = SessionLog::open(&spec, &stamp(), &dir).unwrap().unwrap();
+        assert!(
+            c.path().to_string_lossy().ends_with("我挑的-2.log"),
+            "path={:?}",
+            c.path()
+        );
+        drop(c);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

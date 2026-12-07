@@ -68,7 +68,7 @@
         </span>
       </div>
       <ul class="list" id="recent"></ul>
-      <p class="verline"><span class="ver">1.2.7-Alpha2</span></p>
+      <p class="verline"><span class="ver">1.2.7-Alpha3</span></p>
     </div>
   </section>
 
@@ -189,6 +189,9 @@
     <button class="icon-btn" id="d-sync" title="同步：本机 ⇄ 远端" aria-haspopup="dialog">
       <svg viewBox="0 0 16 16"><path d="M2.6 5.6h8.2M8.6 3.4l2.2 2.2-2.2 2.2"/><path d="M13.4 10.4H5.2M7.4 8.2L5.2 10.4l2.2 2.2"/></svg>
     </button>
+    <button class="icon-btn" id="d-compare" title="比较两侧目录（本机 vs 远端）" aria-haspopup="dialog">
+      <svg viewBox="0 0 16 16"><path d="M3 2.6h4.4v10.8H3zM8.6 2.6H13v10.8H8.6z"/><path d="M4.4 6.2h1.6M4.4 8.4h1.6M10 6.2h1.6M10 8.4h1.6"/></svg>
+    </button>
     <button class="icon-btn" id="d-mkdir" title="新建文件夹（Ctrl+Shift+N）"><svg viewBox="0 0 16 16"><path d="M2 4.2h4.4l1.3 1.6H14v6.4H2z"/><path d="M8 8.4v3.2M6.4 10h3.2"/></svg></button>
     <button class="icon-btn q-entry" id="d-queue" title="传输队列（Ctrl+J）" aria-haspopup="dialog">
       <svg viewBox="0 0 16 16"><path d="M5.6 4.4h7M5.6 8h7M5.6 11.6h7"/><path d="M3 4.4h.01M3 8h.01M3 11.6h.01" stroke-width="2"/></svg>
@@ -284,6 +287,7 @@
         <details class="more-fields" id="c-log-wrap">
           <summary>记录会话日志（可选）</summary>
           <label class="check"><input type="checkbox" id="c-log-on"><span>连上后自动记录终端输出</span></label>
+          <label class="check"><input type="checkbox" id="c-log-ask"><span>连接前先问保存位置（取消则本次不记录）</span></label>
           <div class="grid2">
             <label class="field"><span class="label">日志目录</span><input id="c-log-dir" placeholder="留空用默认目录" spellcheck="false"></label>
             <label class="field"><span class="label">文件名模板</span><input id="c-log-tpl" value="{name}-{date}.log" spellcheck="false"></label>
@@ -608,6 +612,37 @@
       <button type="button" class="btn" id="sy-cancel" hidden>取消同步</button>
       <button type="button" class="btn" id="sy-scan">扫描</button>
       <button type="button" class="btn btn-primary" id="sy-apply" disabled>开始同步</button>
+    </div>
+  </div>
+</div>
+
+<!-- 目录比较：只比一层，照 WinSCP 的口径（默认先比大小再比时间，2 秒容差） -->
+<div class="modal-wrap" id="cmp" hidden>
+  <div class="modal modal-cmp" role="dialog" aria-modal="true" aria-labelledby="cmp-title">
+    <div class="modal-head">
+      <h2 id="cmp-title">比较目录</h2>
+      <span class="p-count" id="cmp-who"></span>
+      <button class="icon-btn" id="cmp-close" title="关闭（Esc）"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l7.6 7.6"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="cmp-paths">
+        <label class="field"><span class="label">本机</span><input id="cmp-local" spellcheck="false" autocomplete="off"></label>
+        <button class="btn btn-sm btn-text" type="button" id="cmp-pick">选…</button>
+        <label class="field"><span class="label">远端</span><input id="cmp-remote" class="mono" spellcheck="false" autocomplete="off"></label>
+      </div>
+      <div class="cmp-bar">
+        <div class="seg" id="cmp-by">
+          <button type="button" data-v="size-time" class="on">大小 + 时间</button>
+          <button type="button" data-v="size">只比大小</button>
+          <button type="button" data-v="time">只比时间</button>
+        </div>
+        <label class="check"><input type="checkbox" id="cmp-diff"><span>只看差异</span></label>
+        <span class="q-spacer"></span>
+        <button class="btn btn-sm" type="button" id="cmp-rescan">重新比较</button>
+      </div>
+      <p class="small muted" id="cmp-sum">还没比较</p>
+      <div class="cmp-head"><span>名称</span><span>本机</span><span>远端</span><span>状态</span></div>
+      <ul class="p-list cmp-list" id="cmp-list"></ul>
     </div>
   </div>
 </div>

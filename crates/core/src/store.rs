@@ -71,6 +71,9 @@ pub struct LogRecord {
     pub scope: String,
     #[serde(default)]
     pub mode: String,
+    /// 连接前先弹保存对话框挑日志文件（Xshell 的「连接时询问」）。
+    #[serde(default)]
+    pub ask: bool,
 }
 
 impl SessionRecord {
@@ -228,6 +231,7 @@ mod tests {
             tpl: "{name}-{date}.log".into(),
             scope: "text".into(),
             mode: "append".into(),
+            ask: false,
         });
         s.upsert(r).unwrap();
         let back = SessionStore::from_json(&serde_json::to_string(&s).unwrap()).unwrap();

@@ -1,7 +1,12 @@
-"""把 alpha3_e2e.py 拍的 6 张证据图并进 docs/shots/manifest.json。
+"""把 alpha3_e2e.py 的 alpha3 组拍的两张证据图并进 docs/shots/manifest.json。
 
-shots.py 整份重写 manifest，只认识它自己那批；e2e 出的真链路证据会被写丢。
-这里按文件名 upsert，不动其它条目。
+为什么单独一步：shots.py 只认识它自己那 12 张基础场景，整份重写会吞掉
+e2e 出的历史证据（Alpha9 就丢过 9 条）。这里按文件名 upsert，另把仍在盘上、
+已被 e2e 重拍过的老条目按实际字节刷新——A31 要拿清单记的字节逐张对盘上那份，
+图换了不刷新就是假绿。
+
+用法：
+    python scripts/merge_alpha3_shots.py
 """
 
 import json
@@ -13,17 +18,15 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "docs", "shots")
 MAN = os.path.join(OUT, "manifest.json")
 
-A3 = [
-    ("portio-light-queue.png", "queue", "light", "传输队列：并发 1 / 限速 1 MB/s / 暂停中，逐条进度"),
-    ("portio-dark-queue.png", "queue", "dark", "传输队列（深色）：暂停态与逐条进度"),
-    ("portio-light-forward.png", "forward", "light", "端口转发页：local / dynamic 两条在跑 + 新增表单"),
-    ("portio-dark-forward.png", "forward", "dark", "端口转发页（深色）"),
-    ("portio-light-perm.png", "perm", "light", "远端权限：3×3 rwx 勾选 + 三位八进制"),
-    ("portio-dark-perm.png", "perm", "dark", "远端权限（深色）"),
-]
+ALPHA3 = [
+    ("portio-light-compare.png", "compare", "light",
+     "目录比较：本机 ⇄ 远端，八种状态、三档口径、只看差异"),
+    ("portio-dark-compare.png", "compare", "dark",
+     "目录比较：本机 ⇄ 远端，八种状态、三档口径、只看差异"),
+    ]
 
 
-def size_of(path):
+def png_size(path):
     with open(path, "rb") as f:
         data = f.read()
     if data[:8] != b"\x89PNG\r\n\x1a\n":
@@ -36,11 +39,12 @@ def main():
     with open(MAN, encoding="utf-8") as f:
         man = json.load(f)
     shots = man.setdefault("shots", [])
-    for file, scene, theme, label in A3:
+
+    for file, scene, theme, label in ALPHA3:
         path = os.path.join(OUT, file)
         if not os.path.isfile(path):
-            raise SystemExit(f"缺文件：{file}（先跑 scripts/alpha3_e2e.py）")
-        w, h, n = size_of(path)
+            raise SystemExit(f"缺文件：{file}（先跑 python scripts\\alpha3_e2e.py）")
+        w, h, n = png_size(path)
         row = {"file": file, "scene": scene, "theme": theme, "label": label,
                "width": w, "height": h, "bytes": n}
         for i, old in enumerate(shots):
@@ -49,15 +53,33 @@ def main():
                 break
         else:
             shots.append(row)
-        print(f"  {file}  {w}×{h}  {n} B")
-    man["version"] = "1.2.6-Alpha3"
+        print(f"  + {file}  {w}×{h}  {n} B")
+
+    fresh = 0
+    for item in shots:
+        if not isinstance(item, dict):
+            continue
+        path = os.path.join(OUT, str(item.get("file") or ""))
+        if not item.get("file") or not os.path.isfile(path):
+            continue
+        w, h, n = png_size(path)
+        if (item.get("width"), item.get("height"), item.get("bytes")) != (w, h, n):
+            item["width"], item["height"], item["bytes"] = w, h, n
+            fresh += 1
+            print(f"  ~ {item['file']}  {n} B")
+    print(f"刷新了 {fresh} 条字节数")
+
+    ver = "1.2.7-Alpha1"
+    with open(os.path.join(ROOT, "package.json"), encoding="utf-8") as f:
+        ver = json.load(f).get("version") or ver
+    man["version"] = ver
     man["generated"] = time.strftime("%Y-%m-%dT%H:%M:%S+08:00")
     tmp = MAN + ".tmp"
     with open(tmp, "w", encoding="utf-8", newline="\n") as f:
         json.dump(man, f, ensure_ascii=False, indent=2)
         f.write("\n")
     os.replace(tmp, MAN)
-    print(f"manifest 现有 {len(shots)} 条")
+    print(f"manifest 现有 {len(shots)} 条，版本 {ver}")
 
 
 if __name__ == "__main__":

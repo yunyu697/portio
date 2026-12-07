@@ -136,6 +136,8 @@ pub struct LogInput {
     template: Option<String>,
     scope: Option<String>,
     mode: Option<String>,
+    /// 连接前用户自己挑的整条路径；空则仍按 dir + template 展开。
+    path: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -447,6 +449,7 @@ pub async fn ssh_connect(
         template: log_cfg.template.unwrap_or_default(),
         scope: log_cfg.scope.unwrap_or_default(),
         mode: log_cfg.mode.unwrap_or_default(),
+        file: log_cfg.path.unwrap_or_default(),
     };
     let (date, time) = session_log::now_date_time();
     let default_name = format!("{}@{}", opts.user, opts.host.host);
@@ -831,6 +834,144 @@ pub async fn files_status(reg: State<'_, Registry>, id: u32) -> Result<FilesStat
 pub struct LocalStat {
     is_dir: bool,
     size: u64,
+}
+
+/// 一条目录比较结果。缺的那一侧字段是 `None`。
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CompareRowView {
+    name: String,
+    is_dir: bool,
+    local_size: Option<u64>,
+    local_modified: Option<i64>,
+    remote_size: Option<u64>,
+    remote_modified: Option<i64>,
+    status: String,
+}
+
+/// 一次目录比较的整份结果：逐行 + 汇总。
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DirCompareView {
+    local_root: String,
+    remote_root: String,
+    by: String,
+    only_diff: bool,
+    rows: Vec<CompareRowView>,
+    total: u64,
+    same: u64,
+    local_only: u64,
+    remote_only: u64,
+    local_newer: u64,
+    remote_newer: u64,
+    size_differ: u64,
+    type_mismatch: u64,
+    dirs: u64,
+}
+
+/// 只比一层：和 WinSCP 的「比较目录」一致，子目录只报「两边都有 / 只有一边有」，
+/// 不递归进去比内容。要比整棵树就用同步（`sync_scan`）。
+#[tauri::command]
+pub async fn dir_compare(
+    reg: State<'_, Registry>,
+    id: u32,
+    local_root: String,
+    remote_root: String,
+    by: Option<String>,
+    only_diff: Option<bool>,
+) -> Result<DirCompareView, String> {
+    let by = portio_ssh::By::parse(by.as_deref().unwrap_or(""));
+    let only_diff = only_diff.unwrap_or(false);
+
+    let local_dir = PathBuf::from(local_root.trim());
+    if !local_dir.is_dir() {
+        return Err(format!("本机这一侧不是目录：{}", local_dir.display()));
+    }
+    let local = read_local_sides(&local_dir)?;
+
+    let handle = files_of(&reg, id)?;
+    let guard = handle.lock().await;
+    let remote = match &*guard {
+        Files::Sftp(s) => s.list(&remote_root).await.map_err(|e| e.to_string())?,
+        Files::Scp { note, .. } => {
+            return Err(format!(
+                "目录比较需要 SFTP，这台主机退到了 SCP（{note}），列不出两边条目"
+            ))
+        }
+    };
+
+    let remote_sides: Vec<portio_ssh::Side> = remote
+        .into_iter()
+        .map(|e| portio_ssh::Side {
+            name: e.name,
+            is_dir: e.is_dir,
+            size: e.size,
+            modified: e.modified,
+        })
+        .collect();
+
+    let plan = portio_ssh::compare(local, remote_sides, by, only_diff);
+    let tot = plan.totals;
+    Ok(DirCompareView {
+        local_root: local_dir.to_string_lossy().to_string(),
+        remote_root,
+        by: by.as_str().to_string(),
+        only_diff,
+        rows: plan
+            .rows
+            .into_iter()
+            .map(|r| CompareRowView {
+                name: r.name,
+                is_dir: r.is_dir,
+                local_size: r.local_size,
+                local_modified: r.local_modified,
+                remote_size: r.remote_size,
+                remote_modified: r.remote_modified,
+                status: r.status.to_string(),
+            })
+            .collect(),
+        total: tot.total,
+        same: tot.same,
+        local_only: tot.local_only,
+        remote_only: tot.remote_only,
+        local_newer: tot.local_newer,
+        remote_newer: tot.remote_newer,
+        size_differ: tot.size_differ,
+        type_mismatch: tot.type_mismatch,
+        dirs: tot.dirs,
+    })
+}
+
+/// 本地目录只读一层；软链接不跟（和同步同一套理由：跟进去可能绕圈）。
+fn read_local_sides(dir: &std::path::Path) -> Result<Vec<portio_ssh::Side>, String> {
+    let rd = std::fs::read_dir(dir).map_err(|e| format!("读本地目录失败：{e}"))?;
+    let mut out = Vec::new();
+    for ent in rd.flatten() {
+        let ft = match ent.file_type() {
+            Ok(t) => t,
+            Err(_) => continue,
+        };
+        if ft.is_symlink() {
+            continue;
+        }
+        let meta = match ent.metadata() {
+            Ok(m) => m,
+            Err(_) => continue,
+        };
+        let modified = meta
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_secs() as i64)
+            .unwrap_or(0);
+        out.push(portio_ssh::Side {
+            name: ent.file_name().to_string_lossy().to_string(),
+            is_dir: meta.is_dir(),
+            size: if meta.is_dir() { 0 } else { meta.len() },
+            modified,
+        });
+    }
+    Ok(out)
 }
 
 #[tauri::command]
@@ -2685,6 +2826,42 @@ pub async fn local_pick_dir(default: Option<String>) -> Option<String> {
     .await
     .ok()
     .flatten()
+}
+
+/// 连接前挑日志文件路径（Xshell 的「连接时询问日志文件」）。取消返回 None。
+#[tauri::command]
+pub async fn log_pick_path(
+    default_dir: Option<String>,
+    default_name: Option<String>,
+) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut dlg = rfd::FileDialog::new().add_filter("会话日志", &["log", "txt"]);
+        if let Some(d) = default_dir {
+            let d = PathBuf::from(d);
+            if d.is_dir() {
+                dlg = dlg.set_directory(d);
+            }
+        }
+        let name = default_name
+            .map(|n| n.trim().to_string())
+            .filter(|n| !n.is_empty())
+            .unwrap_or_else(|| "session.log".into());
+        let name = name.replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], "-");
+        dlg = dlg.set_file_name(if name.to_ascii_lowercase().ends_with(".log") {
+            name
+        } else {
+            format!("{name}.log")
+        });
+        let Some(mut path) = dlg.save_file() else {
+            return Ok(None);
+        };
+        if path.extension().is_none() {
+            path.set_extension("log");
+        }
+        Ok(Some(path.display().to_string()))
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// 配色方案文件：路径、显示名、正文。前端只负责解析和落盘到 localStorage。
