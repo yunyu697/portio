@@ -205,7 +205,7 @@ html{scroll-behavior:smooth}
       <rect x="11.2" y="16.1" width="4.2" height="1.5" rx=".75" fill="var(--mark-accent)"/>
     </svg>
     <span class="name">Portio</span>
-    <span class="ver">1.2.6-Alpha9</span>
+    <span class="ver">1.2.6-Alpha10</span>
   </div>
   <nav id="toc">
     <a href="#install">安装</a>
@@ -232,7 +232,7 @@ html{scroll-behavior:smooth}
   <h1>一个窗口，两件事</h1>
   <p class="lead">连机器、搬文件本来是一件事：提示符里敲命令，要拿文件时把抽屉拉出来。
   不用在 <code>ssh</code> 和另一个客户端之间来回切。</p>
-  <p class="sub">Windows 版，当前 <span class="verchip">1.2.6-Alpha9</span>。装完双击图标就能用。</p>
+  <p class="sub">Windows 版，当前 <span class="verchip">1.2.6-Alpha10</span>。装完双击图标就能用。</p>
 
   <div class="mock" aria-hidden="true">
     <div class="bar">
@@ -255,7 +255,7 @@ html{scroll-behavior:smooth}
 <!-- ===== 安装 ===== -->
 <section id="install">
   <h2><span class="n">01</span>安装</h2>
-  <p>拿到的文件形如 <code>Portio_1.2.6-Alpha9_x64-setup.exe</code>，双击、下一步、装完。</p>
+  <p>拿到的文件形如 <code>Portio_1.2.6-Alpha10_x64-setup.exe</code>，双击、下一步、装完。</p>
   <ol class="steps">
     <li>双击安装包。装的是<strong>当前用户</strong>，不弹管理员授权，位置在 <code>%LOCALAPPDATA%\Portio</code>。</li>
     <li>桌面和开始菜单都会出现 Portio 快捷方式。</li>
@@ -432,7 +432,7 @@ html{scroll-behavior:smooth}
 <!-- ===== 版本 ===== -->
 <section id="ver">
   <h2><span class="n">09</span>版本与进度</h2>
-  <p>版本号形如 <code>v1.2.6-Alpha9</code>：<strong>每完成一个交付单元进一位，满 10 进 patch 再回到 1</strong>。
+  <p>版本号形如 <code>v1.2.6-Alpha10</code>：<strong>每完成一个交付单元进一位，满 10 进 patch 再回到 1</strong>。
   进 RC 后只修 Bug 与补齐缺口，进位规则不变。门厅页脚显示的就是当前版本。</p>
   <table>
     <thead><tr><th class="w">版本</th><th>范围</th></tr></thead>
@@ -444,12 +444,13 @@ html{scroll-behavior:smooth}
       <tr><td class="w">1.2.6-Alpha7</td><td>27 条旧界面自检收敛成 6 组现行界面检查（ux_smoke 23 条 + 真链路 e2e 36 条共用结果）；修 --fast 文案与陈旧站点黑名单</td></tr>
       <tr><td class="w">1.2.6-Alpha8</td><td>终端复制 / 粘贴键位补回（Ctrl+Shift+C / Ctrl+V，Ctrl+C 有选中复制、没选中发 ^C）；查找跟活动会话重算；已知主机过滤与完整指纹复制；e2e 增加终端交互组</td></tr>
       <tr><td class="w">1.2.6-Alpha9</td><td>命令历史（Ctrl+R，80 条去重，浮层过滤发送）、按站点的书签 / 最近目录（6 + 5，抽屉星标）、终端配色导入导出 .xcs（16 色自定义，不跟界面深浅）</td></tr>
-      <tr><td class="w">下一版</td><td>G8 余下三项——命令栏、撰写窗格、触发规则；再往后按功能缺口清单继续收敛</td></tr>
+      <tr><td class="w">1.2.6-Alpha10</td><td>命令栏（Ctrl+Shift+K，芯片点了就发并补回车，本机 20 条）、撰写窗格（Ctrl+Shift+E，终端底部常驻草稿，换行统一成回车）、触发规则（Ctrl+Shift+R，文本 / 正则匹配，标色 / 提示 / 回发三种动作）</td></tr>
+      <tr><td class="w">下一版</td><td>1.2.6 的界面功能组到此收齐；再往后按功能缺口清单继续收敛</td></tr>
     </tbody>
   </table>
-  <p>逐版做了什么写在仓库根的 <code>CHANGELOG.md</code>；这一版撤掉了什么，写在 <code>docs/release-notes.md</code> 的 RC9 段——升级前请先看一眼。</p>
+  <p>逐版做了什么写在仓库根的 <code>CHANGELOG.md</code>；已知限制与没做的部分，写在 <code>docs/release-notes.md</code> 对应版本段——升级前请先看一眼。</p>
   <footer>
-    Portio 1.2.6-Alpha9 · 这一页随仓库走（<code>docs/site/index.html</code>） · 没有任何外部资源请求，断网也能打开
+    Portio 1.2.6-Alpha10 · 这一页随仓库走（<code>docs/site/index.html</code>） · 没有任何外部资源请求，断网也能打开
   </footer>
 </section>
 

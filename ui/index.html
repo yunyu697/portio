@@ -68,7 +68,7 @@
         </span>
       </div>
       <ul class="list" id="recent"></ul>
-      <p class="verline"><span class="ver">1.2.6-Alpha9</span></p>
+      <p class="verline"><span class="ver">1.2.6-Alpha10</span></p>
     </div>
   </section>
 
@@ -119,6 +119,64 @@
   </div>
 </div>
 
+<!-- 命令栏（1.2.6-Alpha10）：芯片列表只存本机，点芯片发命令并补回车 -->
+<div class="palette-wrap" id="quick" hidden>
+  <div class="palette" role="dialog" aria-modal="true" aria-labelledby="quick-title">
+    <div class="p-head">
+      <h2 id="quick-title" class="p-title">命令栏</h2>
+      <span class="p-count" id="quick-count"></span>
+      <button class="icon-btn" id="quick-close" title="关闭（Esc）"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
+    </div>
+    <ul class="p-list" id="quick-list"></ul>
+    <form class="quick-form" id="quick-form" autocomplete="off">
+      <label class="field q-name"><span class="label">名称</span><input id="quick-name" placeholder="可留空" maxlength="12" spellcheck="false"></label>
+      <label class="field q-cmd"><span class="label">命令</span><input id="quick-cmd" placeholder="systemctl restart nginx" spellcheck="false" autocomplete="off"></label>
+      <button class="btn btn-primary btn-sm" type="submit" id="quick-add">加一条</button>
+    </form>
+    <div class="p-foot">
+      <span class="p-note">点芯片发送并补回车 · 最多 20 条 · 只存本机</span>
+      <button class="btn btn-sm btn-text" id="quick-clear" type="button">清空</button>
+    </div>
+  </div>
+</div>
+
+<!-- 触发规则（1.2.6-Alpha10）：按行匹配新输出，标色 / 提示 / 发送 -->
+<div class="palette-wrap" id="rules" hidden>
+  <div class="palette palette-rule" role="dialog" aria-modal="true" aria-labelledby="rules-title">
+    <div class="p-head">
+      <h2 id="rules-title" class="p-title">触发规则</h2>
+      <span class="p-count" id="rules-count"></span>
+      <button class="icon-btn" id="rules-close" title="关闭（Esc）"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
+    </div>
+    <ul class="p-list" id="rules-list"></ul>
+    <form class="rule-form" id="rule-form" autocomplete="off">
+      <div class="rule-line">
+        <label class="field r-match"><span class="label">匹配</span><input id="rule-match" placeholder="文本或正则" spellcheck="false" autocomplete="off"></label>
+        <div class="seg" id="rule-kind">
+          <button type="button" data-v="text" class="on">文本</button><button type="button" data-v="regex">正则</button>
+        </div>
+        <div class="seg" id="rule-action">
+          <button type="button" data-v="color" class="on">标色</button><button type="button" data-v="notify">提示</button><button type="button" data-v="send">发送</button>
+        </div>
+      </div>
+      <div class="rule-line">
+        <div class="swatches rule-sw" id="rule-color" title="命中的行标成这个颜色">
+          <button type="button" data-v="blue" class="sw on" style="--sw:#1677ff" title="蓝"></button>
+          <button type="button" data-v="green" class="sw" style="--sw:#52c41a" title="绿"></button>
+          <button type="button" data-v="orange" class="sw" style="--sw:#fa8c16" title="橙"></button>
+          <button type="button" data-v="red" class="sw" style="--sw:#ff4d4f" title="红"></button>
+        </div>
+        <label class="field r-send" id="rule-send-wrap" hidden><span class="label">回发内容（不补回车）</span><input id="rule-send" placeholder="echo hit" spellcheck="false" autocomplete="off"></label>
+        <button class="btn btn-primary btn-sm" type="submit" id="rule-add">加一条</button>
+      </div>
+    </form>
+    <div class="p-foot">
+      <span class="p-note">同一规则同一行只触发一次 · 发送冷却 3 秒 · 只对已连接会话的新输出生效</span>
+      <button class="btn btn-sm btn-text" id="rules-clear" type="button">清空</button>
+    </div>
+  </div>
+</div>
+
 <aside class="drawer" id="drawer" hidden aria-label="文件">
   <div class="crumb-row" id="crumb-row" title="点空白处或 Ctrl+L 直接输路径">
     <div class="seg" id="mode">
@@ -156,6 +214,9 @@
   <button role="menuitem" data-act="sessions">会话<span class="kbd">Ctrl P</span></button>
   <button role="menuitem" data-act="history">命令历史<span class="kbd">Ctrl R</span></button>
   <button role="menuitem" data-act="bookmarks">书签与最近目录</button>
+  <button role="menuitem" data-act="cmdbar" id="menu-cmdbar">命令栏<span class="kbd">Ctrl Shift K</span></button>
+  <button role="menuitem" data-act="compose" id="menu-compose">撰写窗格<span class="kbd">Ctrl Shift E</span></button>
+  <button role="menuitem" data-act="rules" id="menu-rules">触发规则…</button>
   <button role="menuitem" data-act="new">新建连接<span class="kbd">Ctrl N</span></button>
   <button role="menuitem" data-act="settings">设置<span class="kbd">Ctrl ,</span></button>
   <button role="menuitem" data-act="hosts">已知主机</button>

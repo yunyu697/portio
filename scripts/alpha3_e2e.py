@@ -132,18 +132,24 @@ class Srv(paramiko.ServerInterface):
         return True
 
     def check_channel_shell_request(self, channel):
+        self._log("shell")
         threading.Thread(target=self._pump_shell, args=(channel,), daemon=True).start()
         return True
 
-    @staticmethod
-    def _pump_shell(channel):
+    def _pump_shell(self, channel):
         try:
             channel.sendall(b"\r\nE2E-SHELL-OK\r\n$ ")
             while not channel.closed:
                 data = channel.recv(1024)
                 if not data:
                     break
+                # 记下真写进通道的字节：回显会被 \r 覆盖，光看终端缓冲验不出「一次送了几行」
+                self._log("input", data)
                 channel.sendall(data)
+                # 纯回显的假 shell 自己不带换行，验不了「远端主动吐一整行」那条链路。
+                # 认一个暗号命令，收到就补一行带 \r\n 的输出，别的命令行为一字不变。
+                if b"e2e-emit-warn" in data:
+                    channel.sendall("\r\nWARN 磁盘 92%\r\n$ ".encode("utf-8"))
         except Exception:
             pass
 
@@ -403,6 +409,15 @@ def main():
     cli_key = paramiko.Ed25519Key(filename=ck)
 
     keep = saved_bytes()
+    # 每轮假服务器的主机密钥都是新生成的，上一轮留下的 127.0.0.1:2225 指纹会让本轮
+    # 一启动就卡在「主机密钥变了」的核对框，一条会话都开不起来。起跑前摘掉这一行，
+    # 跑完 restore_bytes 按 keep 原样写回，产品数据净变化为零。
+    kh_path = os.path.join(APP_DATA, "known_hosts")
+    if os.path.isfile(kh_path):
+        with open(kh_path, "rb") as f:
+            rows = [x for x in f.read().split(b"\n") if b"127.0.0.1:2225" not in x]
+        with open(kh_path, "wb") as f:
+            f.write(b"\n".join(rows))
     checks = []
     events, ops = [], []
     echo, echo_stop = echo_server(ECHO_PORT)
@@ -834,6 +849,174 @@ def main():
             restore += "applySettings(readSettings()); closeHistory(); closeFavs();"
             restore += "document.getElementById('settings').hidden=true; return 'ok'})()"
             app.js(restore)
+            time.sleep(0.4)
+
+        # ---------- Alpha10：命令栏 / 撰写窗格 / 触发规则 ----------
+        group = "alpha10"
+        print("Alpha10：命令栏芯片、撰写窗格（草稿与录制）、触发规则（标色/提示/发送）")
+        a10_keys = ["portio.quick", "portio.draft", "portio.rules", "portio.ui", "portio.hist"]
+        a10_saved = {k: app.js(f"localStorage.getItem({json.dumps(k)})") for k in a10_keys}
+        try:
+            app.js("(()=>{for(const k of %s)localStorage.removeItem(k);"
+                   "__portioAlpha10.rules.clear(); __portioAlpha10.cmdbar.clear();"
+                   "__portioAlpha10.cmdbar.toggle(false); __portioAlpha10.compose.close(); return 'ok'})()"
+                   % json.dumps(a10_keys))
+
+            # 1) 命令栏：空命令不收、点芯片真的发到远端并补回车
+            empty_add = app.js("JSON.stringify(__portioAlpha10.cmdbar.add('', '   '))")
+            check("alpha10 空命令不进命令栏", '"ok":false' in (empty_add or "").replace(" ", ""), str(empty_add))
+            app.js("__portioAlpha10.cmdbar.add('', 'echo ALPHA10-QUICK');"
+                   "__portioAlpha10.cmdbar.toggle(true); 'ok'")
+            time.sleep(0.5)
+            bar = app.js("(()=>{const r=cur.cmdbarEl.getBoundingClientRect();"
+                         "return {hidden:cur.cmdbarEl.hidden,h:+r.height.toFixed(1),"
+                         "chips:cur.cmdbarEl.querySelectorAll('.chip').length,"
+                         "text:(cur.cmdbarEl.querySelector('.chip')||{}).textContent||''}})()") or {}
+            check("alpha10 命令栏是 pane 顶上 40 高的一条",
+                  bar.get("hidden") is False and bar.get("h") == 40 and bar.get("chips") == 1,
+                  str(bar))
+            check("alpha10 芯片印出命令本身", "echo ALPHA10-QUICK" in (bar.get("text") or ""), str(bar.get("text")))
+            app.js("cur.cmdbarEl.querySelector('.chip').click(); 'ok'")
+            wait_for(lambda: "ALPHA10-QUICK" in (app.js(
+                "(()=>{const b=cur.term.buffer.active;let s='';for(let i=Math.max(0,b.length-80);i<b.length;i++){"
+                "const l=b.getLine(i); if(l)s+=l.translateToString(true)+'\\n'} return s})()") or ""), 8, "芯片命令回显")
+            check("alpha10 点芯片发命令并补回车", app.js("(readHistory()[0]||'')") == "echo ALPHA10-QUICK",
+                  str(app.js("readHistory()")[:2]))
+
+            # 2) 上限 20：满了拒收第 21 条，清空后归零
+            cap = app.js("(()=>{let last=null;for(let i=0;i<21;i++)last=__portioAlpha10.cmdbar.add('','echo CAP-'+i);"
+                         "return {n:__portioAlpha10.cmdbar.read().length, last:last&&last.ok, why:last&&last.why}})()") or {}
+            check("alpha10 命令栏最多 20 条", cap.get("n") == 20 and cap.get("last") is False
+                  and "20" in (cap.get("why") or ""), str(cap))
+            app.js("__portioAlpha10.cmdbar.clear();"
+                   "__portioAlpha10.cmdbar.add('看负载','uptime');"
+                   "__portioAlpha10.cmdbar.add('','docker ps --format \"table {{.Names}}\\t{{.Status}}\"');"
+                   "__portioAlpha10.cmdbar.add('日志','journalctl -u app -n 100'); 'ok'")
+
+            # 3) 撰写窗格：多行换行统一成 \r、补一个尾回车、发完清草稿
+            payload = app.js("JSON.stringify(composePayload('echo A\\necho B\\n\\n'))")
+            check("alpha10 撰写发送把换行换成回车并补尾回车", '"echo A\\recho B\\r"' in (payload or ""), str(payload))
+            app.js("__portioAlpha10.compose.open();"
+                   "__portioAlpha10.compose.setText('echo ALPHA10-COMPOSE-A\\necho ALPHA10-COMPOSE-B'); 'ok'")
+            time.sleep(0.4)
+            site = app.js("siteOf(cur)")
+            draft = app.js(f"localStorage.getItem('portio.draft')")
+            check("alpha10 草稿按站点落本机", bool(draft) and site in (draft or ""), str(draft)[:120])
+            ev0 = len(events)
+            app.js("__portioAlpha10.compose.send(); 'ok'")
+            time.sleep(1.0)
+            # 回显会被 \r 覆盖，终端缓冲里验不出两行；直接看写进通道的字节
+            sent = b"".join(e[2] for e in events[ev0:] if e[1] == "input")
+            want = b"echo ALPHA10-COMPOSE-A\recho ALPHA10-COMPOSE-B\r"
+            check("alpha10 撰写两行一次性送下去", want in sent, repr(sent[-80:]))
+            draft_after = app.js("localStorage.getItem('portio.draft')") or ""
+            check("alpha10 发完清空草稿", app.js("__portioAlpha10.compose.text()") == "" and site not in draft_after,
+                  f"text={app.js('__portioAlpha10.compose.text()')!r} draft={draft_after[:80]}")
+
+            # 4) 录制：只收输入字符，Enter 断行，控制序列不进草稿
+            app.js("__portioAlpha10.compose.record(true); cur.term.input('echo REC-1'); 'ok'")
+            app.js("cur.term.input('\\r'); 'ok'")
+            time.sleep(0.4)
+            rec = app.js("__portioAlpha10.compose.text()")
+            app.js("__portioAlpha10.compose.record(false); 'ok'")
+            check("alpha10 录制把输入按 Enter 断行写进草稿", rec == "echo REC-1\n", repr(rec))
+
+            # 5) 触发规则：非法正则拒收，文本/正则各自命中
+            bad = app.js("JSON.stringify(__portioAlpha10.rules.add({match:'[',kind:'regex',action:'notify'}))")
+            check("alpha10 非法正则不许存", '"ok":false' in (bad or "").replace(" ", ""), str(bad))
+            app.js("__portioAlpha10.rules.clear();"
+                   "__portioAlpha10.rules.add({match:'^WARN',kind:'regex',action:'color',color:'orange'});"
+                   "__portioAlpha10.rules.add({match:'ALPHA10-NOTE',kind:'text',action:'notify'});"
+                   "__portioAlpha10.rules.add({match:'ALPHA10-SEND-HIT',kind:'text',action:'send',send:'echo ALPHA10-SENT'});"
+                   "'ok'")
+            hit = app.js("JSON.stringify({head:__portioAlpha10.rules.hit('WARN disk').length,"
+                         "tail:__portioAlpha10.rules.hit('x WARN disk').length})")
+            check("alpha10 正则规则按整行匹配", (hit or "").replace(" ", "") == '{"head":1,"tail":0}', str(hit))
+
+            # 标色：点芯片发暗号，假 shell 会主动吐一整行 WARN，decoration 要自己出现
+            app.js("__portioAlpha10.cmdbar.add('', 'e2e-emit-warn'); 'ok'")
+            app.js("cur.cmdbarEl.querySelectorAll('.chip')[0].click(); 'ok'")
+            wait_for(lambda: (app.js("__portioAlpha10.decos()") or 0) >= 1, 10, "命中行标色")
+            deco = app.js("(()=>{const el=document.querySelector('.xterm-decoration');"
+                          "if(!el)return null;const g=getComputedStyle(el);"
+                          "return {bg:g.backgroundColor,shadow:g.boxShadow,h:+el.getBoundingClientRect().height.toFixed(1)}})()") or {}
+            check("alpha10 标色只盖命中那一行且有底色", "rgba" in (deco.get("bg") or "") and deco.get("h", 0) > 10,
+                  str(deco))
+
+            # 提示：命中后条内提示带上规则名
+            app.js("__portioAlpha10.rules.feed('ALPHA10-NOTE first\\n'); 'ok'")
+            time.sleep(0.4)
+            note = app.js("(()=>{const t=document.getElementById('toast');return t.hidden?'':t.textContent})()") or ""
+            check("alpha10 提示动作落在条内提示", "ALPHA10-NOTE" in note, note[:80])
+
+            # 发送 + 冷却：3 秒内同一规则只发一次（回显里只出现一次那句）
+            count_sent = ("(()=>{const b=cur.term.buffer.active;let n=0;"
+                          "for(let i=0;i<b.length;i++){const l=b.getLine(i);"
+                          "if(l&&l.translateToString(true).includes('ALPHA10-SENT'))n++}return n})()")
+            before = app.js(count_sent)
+            app.js("__portioAlpha10.rules.feed('ALPHA10-SEND-HIT one\\n');"
+                   "__portioAlpha10.rules.feed('ALPHA10-SEND-HIT two\\n'); 'ok'")
+            time.sleep(1.0)
+            after = app.js(count_sent)
+            check("alpha10 发送动作 3 秒冷却只发一次", after - before == 1 and before == 0, f"before={before} after={after}")
+
+            # 同一规则同一行只触发一次：半行先到不触发，补齐换行才触发一次
+            app.js("__portioAlpha10.rules.clear();"
+                   "__portioAlpha10.rules.add({match:'ALPHA10-SPLIT',kind:'text',action:'notify'});"
+                   "document.getElementById('toast').hidden=true;"
+                   "__portioAlpha10.rules.feed('ALPHA10-SPLIT');"
+                   "__portioAlpha10.rules.feed(' tail\\n'); 'ok'")
+            time.sleep(0.5)
+            toast_n = app.js("(()=>{const t=document.getElementById('toast');return t.hidden?0:"
+                             "(t.textContent.match(/命中/g)||[]).length})()")
+            check("alpha10 半行到齐才触发一次", toast_n == 1, f"hits={toast_n}")
+
+            # 6) 40 条上限
+            cap_r = app.js("(()=>{__portioAlpha10.rules.clear();let last=null;"
+                           "for(let i=0;i<41;i++)last=__portioAlpha10.rules.add({match:'R'+i,kind:'text',action:'notify'});"
+                           "return {n:__portioAlpha10.rules.read().length, ok:last&&last.ok, why:last&&last.why}})()") or {}
+            check("alpha10 触发规则最多 40 条", cap_r.get("n") == 40 and cap_r.get("ok") is False
+                  and "40" in (cap_r.get("why") or ""), str(cap_r))
+
+            # 证据图：命令栏 / 撰写 / 规则三组，亮暗各一张
+            app.js("__portioAlpha10.rules.clear();"
+                   "__portioAlpha10.rules.add({match:'ERROR|FATAL',kind:'regex',action:'color',color:'red'});"
+                   "__portioAlpha10.rules.add({match:'WARN',kind:'text',action:'color',color:'orange'});"
+                   "__portioAlpha10.rules.add({match:'password',kind:'text',action:'notify'});"
+                   "__portioAlpha10.rules.add({match:'Connection refused',kind:'text',action:'send',send:'reconnect'});"
+                   "__portioAlpha10.compose.close(); 'ok'")
+            app.js("applySettings(Object.assign(readSettings(), {theme:'light'})); 'ok'")
+            time.sleep(0.6)
+            app.shot("portio-light-cmdbar.png")
+            app.js("applySettings(Object.assign(readSettings(), {theme:'dark'})); 'ok'")
+            time.sleep(0.6)
+            app.shot("portio-dark-cmdbar.png")
+
+            app.js("__portioAlpha10.compose.open();"
+                   "__portioAlpha10.compose.setText('cd /srv/app\\n"
+                   "set -a && . ./.env\\n"
+                   "docker compose up -d --remove-orphans'); 'ok'")
+            app.js("applySettings(Object.assign(readSettings(), {theme:'light'})); 'ok'")
+            time.sleep(0.6)
+            app.shot("portio-light-compose.png")
+            app.js("applySettings(Object.assign(readSettings(), {theme:'dark'})); 'ok'")
+            time.sleep(0.6)
+            app.shot("portio-dark-compose.png")
+
+            app.js("__portioAlpha10.compose.close(); openRules(); 'ok'")
+            app.js("applySettings(Object.assign(readSettings(), {theme:'light'})); 'ok'")
+            time.sleep(0.6)
+            app.shot("portio-light-rules.png")
+            app.js("applySettings(Object.assign(readSettings(), {theme:'dark'})); 'ok'")
+            time.sleep(0.6)
+            app.shot("portio-dark-rules.png")
+            app.js("closeRules(); 'ok'")
+        finally:
+            a10_restore = "(()=>{const o=%s;" % json.dumps(a10_saved)
+            a10_restore += "for(const [k,v] of Object.entries(o)){if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}"
+            a10_restore += "rulesCache=null; applySettings(readSettings()); closeRules(); closeQuick();"
+            a10_restore += "__portioAlpha10.compose.close(); __portioAlpha10.compose.record(false); return 'ok'})()"
+            app.js(a10_restore)
             time.sleep(0.4)
 
         # ---------- G11 权限 ----------

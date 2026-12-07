@@ -372,17 +372,18 @@ h1, h2 { margin: 0; font-weight: 600; }
 /* 空会话容器也必须让点击穿透：它 absolute inset:0 盖在门厅上，
    不设 pointer-events:none 的话输入框、连接钮、最近连接整片都点不动 */
 .views { position: absolute; inset: 0; pointer-events: none; }
-.view { position: absolute; inset: 0; display: none; pointer-events: auto; }
-.view.active { display: block; }
+/* 竖排：命令栏在上、终端吃满中间、撰写抽屉贴底（1.2.6-Alpha10） */
+.view { position: absolute; inset: 0; display: none; flex-direction: column; pointer-events: auto; }
+.view.active { display: flex; }
 /* 分屏：两栏各占一半，活动栏顶上留一条 2px 主色，说明键盘归谁。
    order 固定按 a/b 排，不跟着会话创建先后跑。 */
 .views.split { display: flex; }
 .views.split > .view { position: relative; inset: auto; flex: 1 1 0; min-width: 0; }
-.views.split > .view.pane-a { display: block; order: 1; }
-.views.split > .view.pane-b { display: block; order: 2; border-left: 1px solid var(--border-2); }
+.views.split > .view.pane-a { display: flex; order: 1; }
+.views.split > .view.pane-b { display: flex; order: 2; border-left: 1px solid var(--border-2); }
 .views.split > .view.pane-a.active .term-holder,
 .views.split > .view.pane-b.active .term-holder { box-shadow: inset 0 2px 0 var(--primary); }
-.term-holder { height: 100%; padding: 8px; background: var(--term-bg); }
+.term-holder { flex: 1 1 auto; min-height: 0; padding: 8px; background: var(--term-bg); }
 .term-holder .xterm { height: 100%; }
 .term-holder .xterm-viewport { border-radius: var(--r); }
 .term-holder .xterm-screen { padding: 0; }
@@ -879,6 +880,110 @@ h1, h2 { margin: 0; font-weight: 600; }
 #edit-text:hover { border-color: var(--primary-hover); }
 #edit-text:focus { border-color: var(--primary); box-shadow: 0 0 0 2px var(--control-outline, rgba(5, 145, 255, .1)); }
 #edit-text.dirty { border-color: var(--warning, #faad14); }
+
+/* ============ 终端侧肌肉记忆（1.2.6-Alpha10） ============
+   命令栏是 pane 顶上的一条 40（8 内边距 + 24 芯片），撰写是贴底抽屉，
+   两个都不浮在终端上，终端只让出高度。数值全用既有 Ant 令牌：
+   控件 24 / 32、圆角 4 / 8、间距 8 / 12、字号 13 / 12，不新增专属值。 */
+
+.cmdbar {
+  flex: none;
+  display: flex; align-items: center; gap: 8px;
+  height: 40px; padding: 0 8px;
+  border-bottom: 1px solid var(--border-2);
+  background: var(--bg-container);
+}
+.cmdbar-scroll {
+  flex: 1 1 auto; min-width: 0;
+  display: flex; align-items: center; gap: 8px;
+  overflow-x: auto; overflow-y: hidden;
+  scrollbar-width: none;
+}
+.cmdbar-scroll::-webkit-scrollbar { height: 0; }
+.chip {
+  flex: none;
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 24px; max-width: 240px; padding: 0 10px;
+  border: 1px solid var(--border); border-radius: var(--r-sm);
+  background: var(--bg-container); color: var(--text);
+  font-size: 12px; cursor: pointer;
+  transition: border-color var(--motion), background var(--motion), color var(--motion);
+}
+.chip:hover { border-color: var(--primary-hover); background: var(--primary-bg); color: var(--primary-ink); }
+.chip:active { border-color: var(--primary-active); }
+.chip-name { flex: none; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.chip-cmd { flex: 0 1 auto; min-width: 0; font-family: var(--mono); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip:hover .chip-cmd { color: inherit; }
+.chip-add {
+  flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; padding: 0;
+  border: 1px dashed var(--border); border-radius: var(--r-sm);
+  background: transparent; color: var(--text-3);
+  cursor: pointer;
+  transition: border-color var(--motion), color var(--motion);
+}
+.chip-add:hover { border-color: var(--primary); color: var(--primary-ink); }
+.chip-add svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.cmdbar-empty { flex: none; font-size: 12px; color: var(--text-4); }
+
+/* 撰写抽屉：头 40、正文 96 起、脚 40；草稿只在本机，发送后清空 */
+.compose {
+  flex: none;
+  display: flex; flex-direction: column;
+  padding-bottom: 4px;                 /* 发送钮不贴着窗口底，留一格呼吸 */
+  border-top: 1px solid var(--border);
+  background: var(--bg-container);
+}
+.compose-head { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 6px 0 12px; }
+.compose-title { flex: none; font-size: 12.5px; font-weight: 600; color: var(--text); }
+.compose-who {
+  flex: 1 1 auto; min-width: 0;
+  font-family: var(--mono); font-size: 11.5px; color: var(--text-4);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.compose-rec.on { color: var(--error); border-color: rgba(255, 77, 79, .45); background: rgba(255, 77, 79, .08); }
+.compose-text {
+  flex: 1 1 auto;
+  height: 96px; min-height: 72px; max-height: 32vh;
+  margin: 0 12px; padding: 8px 10px;
+  border: 1px solid var(--border); border-radius: var(--r-sm);
+  background: var(--bg-container); color: var(--text);
+  font-family: var(--mono); font-size: 12.5px; line-height: 1.7;
+  resize: none; outline: none; tab-size: 4;
+}
+.compose-text:hover { border-color: var(--primary-hover); }
+.compose-text:focus { border-color: var(--primary); box-shadow: 0 0 0 2px var(--control-outline, rgba(5, 145, 255, .1)); }
+.compose-text::placeholder { color: var(--text-4); }
+.compose-foot { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 6px 0 12px; }
+.compose-count { flex: none; font-size: 11.5px; color: var(--text-4); }
+.compose-hint { flex: 1 1 auto; font-size: 11.5px; color: var(--text-4); }
+
+/* 命令栏与触发规则的编辑区：都挂在各自 palette 底部，字段贴底不跳 */
+.quick-form { flex: none; display: flex; align-items: flex-end; gap: 8px; padding: 10px 12px 4px; border-top: 1px solid var(--border-2); }
+.quick-form .field { margin: 0; }
+.quick-form .q-name { flex: 0 0 112px; }
+.quick-form .q-cmd { flex: 1 1 auto; min-width: 0; }
+.rule-form { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 4px; border-top: 1px solid var(--border-2); }
+.rule-line { display: flex; align-items: flex-end; gap: 8px; }
+.rule-line .field { margin: 0; }
+.rule-line .r-match, .rule-line .r-send { flex: 1 1 auto; min-width: 0; }
+.rule-line .btn { margin-left: auto; }
+/* 列表右侧的等宽内容：命令 / 匹配式，长了一律截断，行高不变 */
+.p-item .p-cmd {
+  flex: 1 1 auto; min-width: 0;
+  font-family: var(--mono); font-size: 11.5px; color: var(--text-3);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.p-item .p-name + .p-cmd { margin-left: 4px; }
+.rule-sw { flex: none; height: 24px; align-items: center; }
+.palette-rule .p-list { min-height: 88px; }
+.p-item .rule-when { flex: none; font-size: 11.5px; color: var(--text-4); }
+.p-item.off .p-name, .p-item.off .p-addr { color: var(--text-4); }
+
+/* 规则标色：只覆盖命中那一行，跟着缓冲滚动，不重排文本 */
+.xterm-decoration { pointer-events: none; border-radius: 2px; }
+
 .foot-hint { flex: 1; min-width: 0; font-size: 12px; color: var(--text-4); }
 .modal-foot .foot-hint { padding-right: 4px; }
 

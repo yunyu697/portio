@@ -315,7 +315,565 @@ function favGo(path) {
   cur.term.focus();
 }
 
-/* ---------- 会话清单 ---------- */
+/* ---------- 命令栏 / 撰写窗格 / 触发规则（1.2.6-Alpha10） ----------
+   三样都只存本机，谁也不上云：
+   · 命令栏 portio.quick = [{name, cmd}]，最多 20 条、空命令不收，点芯片发 cmd + \r；
+   · 撰写窗格草稿按站点存 portio.draft，发送时换行统一成 \r 并补一个尾回车；
+   · 触发规则 portio.rules 最多 40 条，只对已连接会话的新输出生效——标色用 xterm decoration
+     盖住命中那一行，提示走条内提示，发送默认不补回车且 3 秒冷却；同一规则同一行只触发一次。 */
+
+const QUICK_KEY = "portio.quick";
+const QUICK_MAX = 20;
+const DRAFT_KEY = "portio.draft";
+const RULES_KEY = "portio.rules";
+const RULES_MAX = 40;
+const UI_KEY = "portio.ui";
+const RULE_COLORS = { blue: "#1677ff", green: "#52c41a", orange: "#fa8c16", red: "#ff4d4f" };
+const RULE_COOLDOWN = 3000;
+// 同一规则的回发冷却：3 秒内只发一次，别让一条刷屏把远端敲爆
+const ruleCool = new Map();
+
+/* ---- 界面开关：命令栏 / 撰写窗格是全局状态，跟着机器走 ---- */
+
+function readUi() {
+  try {
+    const o = JSON.parse(localStorage.getItem(UI_KEY) || "{}");
+    return { cmdbar: !!(o && o.cmdbar), compose: !!(o && o.compose) };
+  } catch (_) { return { cmdbar: false, compose: false }; }
+}
+function saveUi(patch) {
+  const next = Object.assign(readUi(), patch);
+  try { localStorage.setItem(UI_KEY, JSON.stringify(next)); } catch (_) {}
+  return next;
+}
+function applyPaneUi(s) {
+  if (!s) return;
+  const ui = readUi();
+  if (s.cmdbarEl) { s.cmdbarEl.hidden = !ui.cmdbar; renderCmdbar(s); }
+  if (s.composeEl) { s.composeEl.hidden = !ui.compose; paintCompose(s); }
+  if (s.view && s.view.offsetParent !== null) requestAnimationFrame(() => { try { s.fit.fit(); } catch (_) {} });
+}
+function toggleCmdbar(force) {
+  if (!cur) { toast("先连一台机器，命令栏才有可发的地方"); return; }
+  const on = force === undefined ? !readUi().cmdbar : !!force;
+  saveUi({ cmdbar: on });
+  for (const s of S.values()) applyPaneUi(s);
+  if (on) renderCmdbar(cur);
+}
+
+/* ---- 命令栏：芯片列表 ---- */
+
+function readQuick() {
+  try {
+    const list = JSON.parse(localStorage.getItem(QUICK_KEY) || "[]");
+    if (!Array.isArray(list)) return [];
+    return list
+      .map((x) => ({
+        name: String((x && x.name) || "").trim().slice(0, 12),
+        cmd: String((x && x.cmd) || "").trim(),
+        auto: !!(x && x.auto),
+      }))
+      .filter((x) => x.cmd)
+      .slice(0, QUICK_MAX);
+  } catch (_) { return []; }
+}
+function writeQuick(list) {
+  try { localStorage.setItem(QUICK_KEY, JSON.stringify(list.slice(0, QUICK_MAX))); } catch (_) {}
+}
+function defaultChipName(cmd) {
+  const head = String(cmd || "").trim().split(/\s+/)[0] || "命令";
+  return head.slice(0, 12);
+}
+function quickAdd(name, cmd) {
+  const text = String(cmd || "").trim();
+  if (!text) return { ok: false, why: "命令不能为空，空命令不存" };
+  const list = readQuick();
+  if (list.length >= QUICK_MAX && !list.some((x) => x.cmd === text)) {
+    return { ok: false, why: `命令栏最多 ${QUICK_MAX} 条，先删一条` };
+  }
+  const row = { name: String(name || "").trim().slice(0, 12) || defaultChipName(text), cmd: text };
+  row.auto = !String(name || "").trim();
+  const rest = list.filter((x) => x.cmd !== text);
+  writeQuick([row, ...rest].slice(0, QUICK_MAX));
+  paintQuick();
+  return { ok: true, row };
+}
+function quickRemove(cmd) {
+  writeQuick(readQuick().filter((x) => x.cmd !== cmd));
+  paintQuick();
+}
+function quickClear() {
+  writeQuick([]);
+  paintQuick();
+}
+function paintQuick() {
+  for (const s of S.values()) renderCmdbar(s);
+  renderQuick();
+}
+function renderCmdbar(s) {
+  const box = s && s.cmdbarScroll;
+  if (!box) return;
+  const list = readQuick();
+  box.textContent = "";
+  if (!list.length) {
+    const tip = document.createElement("span");
+    tip.className = "cmdbar-empty";
+    tip.textContent = "还没有快捷命令：点右边 + 加一条";
+    box.append(tip);
+    return;
+  }
+  list.forEach((item) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "chip";
+    chip.dataset.cmd = item.cmd;
+    chip.title = `${item.cmd}（点击发送并回车）`;
+    if (item.auto) {
+      // 没起名字的芯片直接印命令本身，别再重复一遍首词
+      const code = document.createElement("span");
+      code.className = "chip-cmd";
+      code.textContent = item.cmd;
+      chip.append(code);
+    } else {
+      const name = document.createElement("span");
+      name.className = "chip-name";
+      name.textContent = item.name;
+      chip.append(name);
+      if (item.name !== item.cmd) {
+        const code = document.createElement("span");
+        code.className = "chip-cmd";
+        code.textContent = item.cmd;
+        chip.append(code);
+      }
+    }
+    chip.addEventListener("click", () => sendQuick(item));
+    box.append(chip);
+  });
+}
+function sendQuick(item) {
+  const s = cur;
+  if (!s || !item || !item.cmd) return false;
+  const data = item.cmd + "\r";
+  if (s.demo) s.term.write(`${item.cmd}\r\n`);
+  else if (s.id) call("ssh_input", { id: s.id, data }).catch(() => toast("这条命令没发出去"));
+  else { toast("当前会话还没连上"); return false; }
+  pushHistory(item.cmd);
+  s.term.focus();
+  return true;
+}
+function renderQuick() {
+  const list = $("quick-list");
+  if (!list) return;
+  const rows = readQuick();
+  list.textContent = "";
+  $("quick-count").textContent = `${rows.length}/${QUICK_MAX} 条`;
+  if (!rows.length) {
+    const empty = document.createElement("li");
+    empty.className = "p-empty";
+    empty.textContent = "还没有快捷命令；下面填命令再加一条";
+    list.append(empty);
+    return;
+  }
+  rows.forEach((item, i) => {
+    const li = document.createElement("li");
+    li.className = "p-item";
+    li.dataset.idx = String(i);
+    li.tabIndex = 0;
+    const name = document.createElement("span");
+    name.className = "p-name";
+    name.textContent = item.name;
+    const cmd = document.createElement("span");
+    cmd.className = "p-cmd";
+    cmd.textContent = item.cmd;
+    cmd.title = item.cmd;
+    const right = document.createElement("span");
+    right.className = "p-right";
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "icon-btn";
+    del.title = "删掉这条";
+    del.innerHTML = `<svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg>`;
+    del.addEventListener("click", (e) => { e.stopPropagation(); quickRemove(item.cmd); });
+    right.append(del);
+    li.append(name, cmd, right);
+    li.addEventListener("click", () => { $("quick-cmd").value = item.cmd; $("quick-name").value = item.name; $("quick-cmd").focus(); });
+    list.append(li);
+  });
+}
+function openQuick() {
+  closeHistory();
+  closeFavs();
+  renderQuick();
+  $("quick").hidden = false;
+  setTimeout(() => $("quick-cmd").focus(), 0);
+}
+function closeQuick() { $("quick").hidden = true; }
+
+/* ---- 撰写窗格：按站点存草稿，发送时统一成回车 ---- */
+
+function siteOf(s) {
+  const t = s && s.t;
+  return t && t.host ? `${t.user || ""}@${t.host}:${t.port || 22}` : "";
+}
+function readDrafts() {
+  try {
+    const o = JSON.parse(localStorage.getItem(DRAFT_KEY) || "{}");
+    return o && typeof o === "object" && !Array.isArray(o) ? o : {};
+  } catch (_) { return {}; }
+}
+function draftGet(site) {
+  return String(readDrafts()[site] || "").slice(0, 20000);
+}
+function draftSet(site, text) {
+  if (!site) return;
+  const db = readDrafts();
+  const v = String(text || "").slice(0, 20000);
+  if (v) db[site] = v; else delete db[site];
+  try { localStorage.setItem(DRAFT_KEY, JSON.stringify(db)); } catch (_) {}
+}
+function buildPaneChrome(s) {
+  const bar = document.createElement("div");
+  bar.className = "cmdbar";
+  bar.hidden = true;
+  bar.innerHTML = `<div class="cmdbar-scroll"></div>`
+    + `<button class="chip-add" type="button" title="编辑命令栏"><svg viewBox="0 0 16 16"><path d="M8 3.4v9.2M3.4 8h9.2"/></svg></button>`;
+  s.view.insertBefore(bar, s.holder);
+  s.cmdbarEl = bar;
+  s.cmdbarScroll = bar.querySelector(".cmdbar-scroll");
+  bar.querySelector(".chip-add").addEventListener("click", openQuick);
+
+  const box = document.createElement("div");
+  box.className = "compose";
+  box.hidden = true;
+  box.innerHTML = `
+    <div class="compose-head">
+      <span class="compose-title">撰写</span>
+      <span class="compose-who"></span>
+      <button class="btn btn-sm btn-text compose-rec" type="button" title="录制终端里敲的字符，直接进草稿">录制</button>
+      <button class="icon-btn compose-close" type="button" title="收起（Ctrl+Shift+E）"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
+    </div>
+    <textarea class="compose-text" spellcheck="false" autocapitalize="off" placeholder="写多行命令：Enter 换行，Ctrl+Enter 发送；发送时统一换成回车并补一个尾回车"></textarea>
+    <div class="compose-foot">
+      <span class="compose-count"></span>
+      <span class="compose-hint">草稿只存本机</span>
+      <button class="btn btn-primary btn-sm compose-send" type="button">发送</button>
+    </div>`;
+  s.view.append(box);
+  s.composeEl = box;
+  s.composeTa = box.querySelector(".compose-text");
+  s.composeWho = box.querySelector(".compose-who");
+  s.composeCount = box.querySelector(".compose-count");
+  s.recBtn = box.querySelector(".compose-rec");
+  box.querySelector(".compose-close").addEventListener("click", () => toggleCompose(false));
+  box.querySelector(".compose-send").addEventListener("click", composeSend);
+  s.recBtn.addEventListener("click", () => toggleRecord());
+  s.composeTa.addEventListener("input", () => {
+    const site = siteOf(s);
+    draftSet(site, s.composeTa.value);
+    paintCompose(s);
+  });
+  s.composeTa.addEventListener("keydown", (e) => {
+    e.stopPropagation();
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); composeSend(); }
+    else if (e.key === "Escape") { e.preventDefault(); toggleCompose(false); }
+  });
+}
+function paintCompose(s) {
+  if (!s || !s.composeEl) return;
+  const t = s.t || {};
+  s.composeWho.textContent = t.host ? `${t.user || ""}@${t.host}:${t.port || 22}` : "";
+  const text = s.composeTa.value;
+  const lines = text ? text.replace(/\r\n?/g, "\n").replace(/\n$/, "").split("\n").length : 0;
+  s.composeCount.textContent = text ? `${text.length} 字符 · ${lines} 行` : "空草稿";
+  s.recBtn.textContent = s.rec ? "录制中" : "录制";
+  s.recBtn.classList.toggle("on", !!s.rec);
+}
+function toggleCompose(force) {
+  if (!cur) { toast("先连一台机器，撰写窗格才有可发的地方"); return; }
+  const on = force === undefined ? !readUi().compose : !!force;
+  saveUi({ compose: on });
+  for (const s of S.values()) applyPaneUi(s);
+  if (on) {
+    paintCompose(cur);
+    setTimeout(() => { try { cur.composeTa.focus(); } catch (_) {} }, 0);
+  } else {
+    cur.term.focus();
+  }
+}
+function composePayload(raw) {
+  const lines = String(raw || "").replace(/\r\n?/g, "\n").split("\n");
+  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+  return { lines, data: lines.length ? lines.join("\r") + "\r" : "" };
+}
+function composeSend() {
+  const s = cur;
+  if (!s) return false;
+  const { lines, data } = composePayload(s.composeTa.value);
+  if (!data) { toast("撰写窗格里还没有内容"); s.composeTa.focus(); return false; }
+  if (s.demo) s.term.write(data.replace(/\r/g, "\r\n"));
+  else if (s.id) call("ssh_input", { id: s.id, data }).catch(() => toast("草稿没发出去，检查连接"));
+  else { toast("当前会话还没连上"); return false; }
+  lines.filter((x) => x.trim()).forEach((x) => pushHistory(x));
+  s.composeTa.value = "";
+  draftSet(siteOf(s), "");
+  paintCompose(s);
+  s.term.focus();
+  // 多行会一次性送下去，回一条行数，好对账
+  if (lines.length > 1) toast(`已发送 ${lines.length} 行，换行都换成了回车`);
+  return true;
+}
+function toggleRecord(force) {
+  const s = cur;
+  if (!s || !s.composeEl) return;
+  s.rec = force === undefined ? !s.rec : !!force;
+  paintCompose(s);
+  if (s.rec) toast("录制已开：终端里敲的字符会按 Enter 断行写进草稿");
+}
+// 录制只记输入字符：Enter 断行、Backspace 删一格、转义序列整段丢掉，不录远端输出
+function recordCompose(s, data) {
+  const raw = String(data || "");
+  if (!raw) return;
+  let text = raw.replace(/\x1b\[200~/g, "").replace(/\x1b\[201~/g, "")
+    .replace(/\x1b\][^\x07]*(?:\x07|\x1b\\)/g, "")
+    .replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, "")
+    .replace(/\x1bO[@-~]/g, "");
+  if (!text) return;
+  let draft = s.composeTa.value;
+  for (const ch of text) {
+    if (ch === "\r" || ch === "\n") draft += "\n";
+    else if (ch === "\x7f" || ch === "\b") draft = draft.slice(0, -1);
+    else if (ch === "\x03" || ch === "\x15") draft = "";
+    else if (ch === "\t" || ch >= " ") draft += ch;
+  }
+  if (draft === s.composeTa.value) return;
+  s.composeTa.value = draft.slice(0, 20000);
+  s.composeTa.scrollTop = s.composeTa.scrollHeight;
+  draftSet(siteOf(s), s.composeTa.value);
+  paintCompose(s);
+}
+
+/* ---- 触发规则：按行匹配新输出 ---- */
+
+let rulesCache = null;
+function readRules() {
+  if (rulesCache) return rulesCache;
+  try {
+    const list = JSON.parse(localStorage.getItem(RULES_KEY) || "[]");
+    rulesCache = Array.isArray(list) ? list.filter((r) => r && r.match).map((r) => ({
+      id: String(r.id || r.match.slice(0, 8)),
+      name: String(r.name || "").slice(0, 12),
+      match: String(r.match).slice(0, 200),
+      kind: r.kind === "regex" ? "regex" : "text",
+      action: ["color", "notify", "send"].includes(r.action) ? r.action : "color",
+      color: RULE_COLORS[r.color] ? r.color : "blue",
+      send: String(r.send || "").slice(0, 200),
+      on: r.on !== false,
+    })).slice(0, RULES_MAX) : [];
+  } catch (_) { rulesCache = []; }
+  return rulesCache;
+}
+function writeRules(list) {
+  rulesCache = list.slice(0, RULES_MAX);
+  try { localStorage.setItem(RULES_KEY, JSON.stringify(rulesCache)); } catch (_) {}
+}
+function ruleAdd(spec) {
+  const match = String((spec && spec.match) || "").trim();
+  if (!match) return { ok: false, why: "匹配内容不能为空" };
+  const kind = spec.kind === "regex" ? "regex" : "text";
+  if (kind === "regex") {
+    try { new RegExp(match); } catch (_) { return { ok: false, why: "这段正则编译不过，换一种写法" }; }
+  }
+  const list = readRules();
+  if (list.length >= RULES_MAX) return { ok: false, why: `最多 ${RULES_MAX} 条规则，先删一条` };
+  const action = ["color", "notify", "send"].includes(spec.action) ? spec.action : "color";
+  const row = {
+    id: `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+    name: String(spec.name || "").trim().slice(0, 12),
+    match, kind, action,
+    color: RULE_COLORS[spec.color] ? spec.color : "blue",
+    send: String(spec.send || "").slice(0, 200),
+    on: true,
+  };
+  if (action === "send" && !row.send) return { ok: false, why: "发送动作要写清楚回发什么" };
+  writeRules([...list, row]);
+  renderRules();
+  return { ok: true, row };
+}
+function ruleRemove(id) {
+  writeRules(readRules().filter((r) => r.id !== id));
+  renderRules();
+}
+function ruleToggle(id) {
+  writeRules(readRules().map((r) => (r.id === id ? Object.assign({}, r, { on: r.on === false }) : r)));
+  renderRules();
+}
+function ruleClear() {
+  writeRules([]);
+  renderRules();
+}
+function ruleHit(rule, line) {
+  if (rule.kind === "regex") {
+    try { return new RegExp(rule.match).test(line); } catch (_) { return false; }
+  }
+  return !!rule.match && line.includes(rule.match);
+}
+// 标色只盖命中那一行：marker 跟着缓冲滚动，decoration 在最上层画一层底色，不动文本。
+// xterm 只把这层做成空壳 div（背景色要宿主自己刷），所以底色与左侧色条都在 onRender 里写。
+function hexA(hex, a) {
+  const h = String(hex || "").replace("#", "");
+  if (h.length !== 6) return `rgba(22, 119, 255, ${a})`;
+  const n = parseInt(h, 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+}
+function decorateLine(s, row, color) {
+  try {
+    const b = s.term.buffer.active;
+    // 只覆盖可见行：滚出视口的那一行不再往上贴底色
+    if (row < b.viewportY || row >= b.viewportY + s.term.rows) return false;
+    const marker = s.term.registerMarker(row - (b.baseY + b.cursorY));
+    if (!marker) return false;
+    const dec = s.term.registerDecoration({
+      marker, width: Math.max(1, s.term.cols), height: 1, layer: "top",
+    });
+    if (!dec) return false;
+    const ink = RULE_COLORS[color] || RULE_COLORS.blue;
+    dec.onRender((el) => {
+      if (!el) return;
+      el.style.background = hexA(ink, 0.22);
+      el.style.boxShadow = `inset 2px 0 0 ${ink}`;
+    });
+    s.decos = s.decos || [];
+    s.decos.push(dec);
+    while (s.decos.length > 80) {
+      const old = s.decos.shift();
+      try { old.dispose(); } catch (_) {}
+    }
+    return true;
+  } catch (_) { return false; }
+}
+// 在缓冲里找这条输出落在哪一行：从最后一行往前找最近的一次「结尾对得上」。
+// 不靠写回调拿行号——隐藏窗口里 xterm 的解析会被节流，回调可能迟到好几秒。
+function rowOfLine(s, line) {
+  try {
+    const b = s.term.buffer.active;
+    const want = line.trimEnd();
+    const from = Math.max(0, b.length - 200);
+    for (let i = b.length - 1; i >= from; i--) {
+      const row = b.getLine(i);
+      if (!row) continue;
+      const text = row.translateToString(true);
+      if (text.endsWith(want) || text.includes(want)) return i;
+    }
+  } catch (_) {}
+  return -1;
+}
+// 标色时先等输出真的落到缓冲上：最多重试 12 次、每次 80 ms（约 1 秒）。
+function paintLine(s, line, color, tries) {
+  const left = tries === undefined ? 12 : tries;
+  const row = rowOfLine(s, line);
+  if (row >= 0 && decorateLine(s, row, color)) return true;
+  if (left > 0) {
+    setTimeout(() => paintLine(s, line, color, left - 1), 80);
+    return false;
+  }
+  return false;
+}
+function fireRule(s, rule, line) {
+  if (rule.action === "color") paintLine(s, line, rule.color);
+  else if (rule.action === "notify") toast(`规则「${rule.name || rule.match.slice(0, 12)}」命中：${line.trim().slice(0, 40)}`);
+  else if (rule.action === "send") {
+    if (!rule.send || !s.id) return;
+    const now = Date.now();
+    if (now - (ruleCool.get(rule.id) || 0) < RULE_COOLDOWN) return;
+    ruleCool.set(rule.id, now);
+    call("ssh_input", { id: s.id, data: rule.send }).catch(() => {});
+  }
+}
+// 把上一段剩下的半行拼上，只按完整的行匹配：一条输出只扫一遍，同一行不会重复触发。
+// 行号不在这里算——Xterm 的解析是异步的，隐藏窗口里还会被节流；标色交给 paintLine
+// 到缓冲里找最近那一行，找不到就隔 80 ms 再试。
+function triggerChunk(s, text) {
+  if (!s || !s.term || !text) return 0;
+  if (s.demo || !s.id || s.state === "closed") return 0;
+  const rules = readRules().filter((r) => r.on !== false);
+  const buf = (s.outBuf || "") + String(text);
+  const parts = buf.split("\n");
+  const total = parts.length - 1;
+  s.outBuf = total >= 0 ? parts[parts.length - 1].slice(-4000) : "";
+  if (!rules.length || total <= 0) return 0;
+  let fired = 0;
+  for (let j = 0; j < total; j++) {
+    const line = parts[j].replace(/\r$/, "");
+    if (!line) continue;
+    for (const r of rules) {
+      if (!ruleHit(r, line)) continue;
+      fired += 1;
+      fireRule(s, r, line);
+    }
+  }
+  return fired;
+}
+function renderRules() {
+  const list = $("rules-list");
+  if (!list) return;
+  const rows = readRules();
+  list.textContent = "";
+  if ($("rules-count")) {
+    $("rules-count").textContent = `${rows.length}/${RULES_MAX} 条 · ${rows.filter((r) => r.on !== false).length} 条启用`;
+  }
+  if (!rows.length) {
+    const empty = document.createElement("li");
+    empty.className = "p-empty";
+    empty.textContent = "还没有规则：下面写一条匹配，选个动作";
+    list.append(empty);
+    return;
+  }
+  rows.forEach((r) => {
+    const li = document.createElement("li");
+    li.className = "p-item" + (r.on === false ? " off" : "");
+    li.dataset.id = r.id;
+    if (r.name) {
+      const name = document.createElement("span");
+      name.className = "p-name";
+      name.textContent = r.name;
+      li.append(name);
+    }
+    const match = document.createElement("span");
+    match.className = "p-cmd";
+    match.textContent = r.kind === "regex" ? `/${r.match}/` : r.match;
+    match.title = match.textContent;
+    const tag = document.createElement("span");
+    tag.className = "p-tag";
+    tag.textContent = r.action === "color" ? `标色 · ${r.color}` : r.action === "notify" ? "提示" : `发送 · ${r.send}`;
+    tag.title = tag.textContent;
+    const right = document.createElement("span");
+    right.className = "p-right";
+    const sw = document.createElement("button");
+    sw.type = "button";
+    sw.className = "btn btn-sm btn-text";
+    sw.textContent = r.on === false ? "启用" : "停用";
+    sw.addEventListener("click", (e) => { e.stopPropagation(); ruleToggle(r.id); });
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "icon-btn";
+    del.title = "删掉这条规则";
+    del.innerHTML = `<svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg>`;
+    del.addEventListener("click", (e) => { e.stopPropagation(); ruleRemove(r.id); });
+    right.append(sw, del);
+    li.append(match, tag, right);
+    list.append(li);
+  });
+}
+function openRules() {
+  closeHistory();
+  closeFavs();
+  closeQuick();
+  renderRules();
+  $("rules").hidden = false;
+  setTimeout(() => $("rule-match").focus(), 0);
+}
+function closeRules() { $("rules").hidden = true; }
+
 
 // 读清单只走这一处。后端读不懂时会先另存再回空清单，并把副本名字递回来——
 // 那个名字必须让用户看见：不然他只会觉得「这次没会话」，随手存一条就把原记录盖掉了。
@@ -434,6 +992,9 @@ function ensureTerm(s) {
   holder.className = "term-holder";
   view.append(holder);
   $("views").append(view);
+  s.view = view; s.holder = holder;
+  // 命令栏在终端上方、撰写抽屉在下方，都是 pane 里让出高度的一条，不浮在终端上
+  buildPaneChrome(s);
 
   const term = new Terminal({
     fontFamily: css.getPropertyValue("--mono").trim() || "Consolas, monospace",
@@ -441,6 +1002,8 @@ function ensureTerm(s) {
     lineHeight: 1.2,
     cursorBlink: true,
     theme: termPalette(),
+    // 触发规则的标色走 decoration，xterm 把它归在 proposed API 里，必须显式开
+    allowProposedApi: true,
   });
   const fit = new FitAddon.FitAddon();
   term.loadAddon(fit);
@@ -451,6 +1014,7 @@ function ensureTerm(s) {
 
   term.onData((d) => {
     recordTermInput(s, d);
+    if (s.rec) recordCompose(s, d);
     if (s.id && !s.demo) call("ssh_input", { id: s.id, data: d }).catch(() => {});
   });
   // 终端里的复制/粘贴与查找键位：xterm 默认会把 Ctrl 组合当输入发出去，必须先拦住。
@@ -475,6 +1039,9 @@ function ensureTerm(s) {
     try { s.fit.fit(); } catch (_) {}
     if (s.id && !s.demo) call("ssh_resize", { id: s.id, cols: s.term.cols, rows: s.term.rows }).catch(() => {});
   }).observe(view);
+  const site = siteOf(s);
+  if (site) s.composeTa.value = draftGet(site);
+  applyPaneUi(s);
 }
 
 // 键盘 → 剪贴板动作的映射。纯函数，供 #clip-test 与 e2e 直接断言，不依赖真实键盘。
@@ -557,6 +1124,7 @@ function setActive(s) {
   for (const v of S.values()) v.view.classList.toggle("active", v === s);
   renderBar();
   paintFav();
+  paintCompose(s);
   // 文件域跟随会话：换会话即换目录，不把上一台的列表留在面板上
   if (!$("drawer").hidden && $("drawer").dataset.sid !== String(s.id)) {
     if (s.cwd || s.home) openFiles(); else closeFiles();
@@ -1866,7 +2434,12 @@ if (bus) {
     const p = e.payload || {};
     const s = S.get(p.id);
     if (!s || !s.term) return;
-    if (p.kind === "output") s.term.write(p.text || "");
+    if (p.kind === "output") {
+      const text = p.text || "";
+      // 触发规则按这一段输出自己扫行，不等 xterm 的写回调（隐藏窗口里会被节流）
+      s.term.write(text);
+      triggerChunk(s, text);
+    }
     else if (p.kind === "exit") s.term.write(`\r\n\x1b[2m[退出 ${p.text}]\x1b[0m\r\n`);
     else if (p.kind === "error") s.term.write(`\r\n\x1b[31m${p.text}\x1b[0m\r\n`);
     else if (p.kind === "closed") {
@@ -3787,6 +4360,9 @@ $("menu").addEventListener("click", (e) => {
   if (act === "sessions") openSessions();
   else if (act === "history") openHistory();
   else if (act === "bookmarks") openFavs();
+  else if (act === "cmdbar") toggleCmdbar();
+  else if (act === "compose") toggleCompose();
+  else if (act === "rules") openRules();
   else if (act === "new") openConn(null);
   else if (act === "settings") openSettings();
   else if (act === "hosts") openHosts();
@@ -4033,6 +4609,95 @@ $("favs").addEventListener("click", (e) => { if (e.target === $("favs")) closeFa
 $("fav-add").addEventListener("click", toggleFavCurrent);
 $("fav-clear").addEventListener("click", clearRecent);
 
+// 命令栏：编辑区在浮层里，芯片在 pane 顶上
+$("quick-close").addEventListener("click", closeQuick);
+$("quick").addEventListener("click", (e) => { if (e.target === $("quick")) closeQuick(); });
+$("quick-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const res = quickAdd($("quick-name").value, $("quick-cmd").value);
+  if (!res.ok) {
+    toast(res.why);
+    $("quick-cmd").focus();
+    return;
+  }
+  $("quick-name").value = "";
+  $("quick-cmd").value = "";
+  $("quick-cmd").focus();
+});
+$("quick-clear").addEventListener("click", () => {
+  quickClear();
+  toast("命令栏已清空（只动本机）");
+});
+
+// 触发规则：类型 / 动作 / 颜色三组分段控件，只有「发送」才露出回发内容
+function paintRuleForm() {
+  const kind = [...$("rule-kind").children].find((b) => b.classList.contains("on"))?.dataset.v || "text";
+  const action = [...$("rule-action").children].find((b) => b.classList.contains("on"))?.dataset.v || "color";
+  $("rule-send-wrap").hidden = action !== "send";
+  $("rule-color").hidden = action !== "color";
+  $("rule-match").placeholder = kind === "regex" ? "正则，例如 ^ERROR|WARN" : "文本，例如 ERROR";
+}
+for (const b of $("rule-kind").children) b.addEventListener("click", () => {
+  for (const x of $("rule-kind").children) x.classList.toggle("on", x === b);
+  paintRuleForm();
+});
+for (const b of $("rule-action").children) b.addEventListener("click", () => {
+  for (const x of $("rule-action").children) x.classList.toggle("on", x === b);
+  paintRuleForm();
+  if (b.dataset.v === "send") setTimeout(() => $("rule-send").focus(), 0);
+});
+for (const b of $("rule-color").children) b.addEventListener("click", () => {
+  for (const x of $("rule-color").children) x.classList.toggle("on", x === b);
+});
+$("rules-close").addEventListener("click", closeRules);
+$("rules").addEventListener("click", (e) => { if (e.target === $("rules")) closeRules(); });
+$("rule-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const on = (id) => [...$(id).children].find((b) => b.classList.contains("on"))?.dataset.v;
+  const res = ruleAdd({
+    match: $("rule-match").value,
+    kind: on("rule-kind"),
+    action: on("rule-action"),
+    color: on("rule-color"),
+    send: $("rule-send").value,
+  });
+  if (!res.ok) { toast(res.why); $("rule-match").focus(); return; }
+  $("rule-match").value = "";
+  $("rule-send").value = "";
+  $("rule-match").focus();
+});
+$("rules-clear").addEventListener("click", () => {
+  ruleClear();
+  toast("触发规则已清空（只动本机）");
+});
+
+// 测试口：e2e 直接指挥三样新能力，不靠点坐标
+window.__portioAlpha10 = {
+  ui: () => readUi(),
+  cmdbar: {
+    read: readQuick, add: quickAdd, remove: quickRemove, clear: quickClear, send: sendQuick,
+    toggle: toggleCmdbar, chips: () => (cur?.cmdbarEl ? cur.cmdbarEl.querySelectorAll(".chip").length : 0),
+  },
+  compose: {
+    open: () => toggleCompose(true), close: () => toggleCompose(false),
+    text: () => (cur?.composeTa ? cur.composeTa.value : ""),
+    setText: (v) => { if (!cur) return false; cur.composeTa.value = String(v); draftSet(siteOf(cur), cur.composeTa.value); paintCompose(cur); return true; },
+    send: composeSend, record: toggleRecord, rec: () => !!(cur && cur.rec),
+  },
+  rules: {
+    read: readRules, add: ruleAdd, remove: ruleRemove, clear: ruleClear, toggle: ruleToggle,
+    feed: (text) => {
+      const s = cur;
+      if (!s) return 0;
+      s.term.write(String(text));
+      return triggerChunk(s, String(text));
+    },
+    hit: (line) => readRules().filter((r) => r.on !== false && ruleHit(r, line)).map((r) => r.id),
+  },
+  decos: () => document.querySelectorAll(".xterm-decoration").length,
+};
+paintRuleForm();
+
 $("btn-min").addEventListener("click", () => call("window_control", { action: "minimize" }).catch(() => {}));
 $("btn-max").addEventListener("click", () => call("window_control", { action: "maximize" }).catch(() => {}));
 $("btn-close").addEventListener("click", () => call("window_control", { action: "close" }).catch(() => {}));
@@ -4075,6 +4740,19 @@ window.addEventListener("keydown", (e) => {
   if (e.ctrlKey && !e.shiftKey && k === "k") {
     e.preventDefault();
     if ($("drawer").hidden) openFiles(); else closeFiles();
+  }
+  // Ctrl+Shift+K / Ctrl+Shift+E：命令栏与撰写窗格（Ctrl+Shift+R 给触发规则）
+  if (mod && e.shiftKey && k === "k" && cur) {
+    e.preventDefault();
+    toggleCmdbar();
+  }
+  if (mod && e.shiftKey && k === "e" && cur) {
+    e.preventDefault();
+    toggleCompose();
+  }
+  if (mod && e.shiftKey && k === "r" && cur) {
+    e.preventDefault();
+    if ($("rules").hidden) openRules(); else closeRules();
   }
   if (mod && !e.shiftKey && k === "l" && cur) {
     e.preventDefault();
@@ -4123,7 +4801,9 @@ window.addEventListener("keydown", (e) => {
     }
   }
   if (e.key === "Escape") {
-    if (!$("perm").hidden) closePerm();
+    if (!$("rules").hidden) closeRules();
+    else if (!$("quick").hidden) closeQuick();
+    else if (!$("perm").hidden) closePerm();
     else if (!$("syncbox").hidden) closeSync();
     else if (!$("queue").hidden) closeQueue();
     else if (!$("ctxmenu").hidden) ctxClose();
