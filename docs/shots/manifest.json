@@ -1,6 +1,6 @@
 {
-  "version": "1.2.6-Alpha6",
-  "generated": "2026-12-07T08:17:43+08:00",
+  "version": "1.2.6-Alpha7",
+  "generated": "2026-12-07T09:16:15+08:00",
   "window": [
     1180,
     690
@@ -167,7 +167,7 @@
       "label": "传输队列：一条运行中暂停在 28%，另一条排队已暂停，行尾「继续」",
       "width": 2360,
       "height": 1380,
-      "bytes": 124497
+      "bytes": 125755
     },
     {
       "file": "portio-dark-queue.png",
@@ -176,7 +176,7 @@
       "label": "传输队列（深色）：单任务暂停态与逐条进度",
       "width": 2360,
       "height": 1380,
-      "bytes": 121479
+      "bytes": 121581
     },
     {
       "file": "portio-light-forward.png",
@@ -185,7 +185,7 @@
       "label": "端口转发：本地与动态两条规则，高级绑定默认关闭",
       "width": 2360,
       "height": 1380,
-      "bytes": 131427
+      "bytes": 133586
     },
     {
       "file": "portio-dark-forward.png",
@@ -194,7 +194,7 @@
       "label": "端口转发（深色）",
       "width": 2360,
       "height": 1380,
-      "bytes": 123056
+      "bytes": 123763
     },
     {
       "file": "portio-light-perm.png",
@@ -203,7 +203,7 @@
       "label": "远端权限：3×3 rwx 勾选 + 三位八进制",
       "width": 2360,
       "height": 1380,
-      "bytes": 101142
+      "bytes": 103398
     },
     {
       "file": "portio-dark-perm.png",
@@ -212,7 +212,7 @@
       "label": "远端权限（深色）",
       "width": 2360,
       "height": 1380,
-      "bytes": 101142
+      "bytes": 101660
     },
     {
       "file": "alpha4-split-light.png",
@@ -257,7 +257,7 @@
       "label": "端口转发：高级 · 局域网已勾选，目标与端口可填",
       "width": 2360,
       "height": 1380,
-      "bytes": 133055
+      "bytes": 134397
     },
     {
       "file": "portio-dark-forward-lan.png",
@@ -266,7 +266,7 @@
       "label": "端口转发：高级 · 局域网已勾选（深色）",
       "width": 2360,
       "height": 1380,
-      "bytes": 123710
+      "bytes": 124100
     }
   ]
 }

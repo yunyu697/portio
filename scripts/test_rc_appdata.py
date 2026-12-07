@@ -208,11 +208,11 @@ class WiredTest(unittest.TestCase):
     def setUp(self):
         self.text = RC_PY.read_text(encoding="utf-8")
 
-    def test_plan_has_a39(self):
-        self.assertIn('("A39"', self.text)
+    def test_old_selftest_removed_from_plan(self):
+        self.assertNotIn('("A39"', self.text)
 
-    def test_dispatch_has_elif(self):
-        self.assertIn('elif code == "A39"', self.text)
+    def test_old_selftest_removed_from_dispatch(self):
+        self.assertNotIn('elif code == "A39"', self.text)
 
     def test_both_hooks_listed(self):
         self.assertIn('("sessions-test", "SESSIONS-SELFTEST-OK")', self.text)

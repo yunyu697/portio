@@ -309,11 +309,11 @@ class WiredTest(unittest.TestCase):
     def setUp(self):
         self.text = RC_PY.read_text(encoding="utf-8")
 
-    def test_plan_has_a40(self):
-        self.assertIn('("A40"', self.text)
+    def test_old_selftest_removed_from_plan(self):
+        self.assertNotIn('("A40"', self.text)
 
-    def test_dispatch_has_elif(self):
-        self.assertIn('elif code == "A40"', self.text)
+    def test_old_selftest_removed_from_dispatch(self):
+        self.assertNotIn('elif code == "A40"', self.text)
 
     def test_two_viewports_1024_and_900(self):
         self.assertEqual(rc.NARROW_VIEWPORTS[0][0], 1024)

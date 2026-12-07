@@ -15,6 +15,7 @@
 退出码 0 = 全过。
 """
 
+import argparse
 import base64
 import json
 import os
@@ -32,6 +33,7 @@ import traceback
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 SHOTS = os.path.join(ROOT, "docs", "shots")
+TAKE_SHOTS = True
 sys.path.insert(0, HERE)
 
 import paramiko  # noqa: E402
@@ -279,6 +281,8 @@ class App:
         return self.cdp.eval(expr)
 
     def shot(self, name):
+        if not TAKE_SHOTS:
+            return 0
         self.cdp.call("Emulation.setDeviceMetricsOverride",
                       {"width": 1180, "height": 690, "deviceScaleFactor": 2, "mobile": False})
         self.js("document.activeElement && document.activeElement.blur()")
@@ -356,6 +360,13 @@ def socks5(port, host, dport, atyp=3):
 
 
 def main():
+    ap = argparse.ArgumentParser(description="Alpha3 真链路端到端")
+    ap.add_argument("--json", metavar="PATH", help="把逐条结果落成 JSON（供 rc.py 分组读取）")
+    ap.add_argument("--no-shots", action="store_true", help="不重拍 docs/shots（RC 整跑用）")
+    args = ap.parse_args()
+    global TAKE_SHOTS
+    TAKE_SHOTS = not args.no_shots
+    json_path = args.json
     if not os.path.isfile(EXE):
         raise SystemExit(f"没有待测 exe：{EXE}")
     for port in (PORT, CDP_PORT, ECHO_PORT):
@@ -395,9 +406,10 @@ def main():
     echo, echo_stop = echo_server(ECHO_PORT)
     server = None
     app = None
+    group = "queue"
 
     def check(name, ok, detail=""):
-        checks.append((name, bool(ok), detail))
+        checks.append((name, bool(ok), detail, group))
         print(("PASS " if ok else "FAIL ") + name + (f" · {detail}" if detail else ""))
 
     def jobs():
@@ -541,6 +553,7 @@ def main():
         check("G4 取消有可见说明", "取消" in note, note[:40])
 
         # ---------- G5 端口转发 ----------
+        group = "forward"
         print("G5 转发：local 真流量 / dynamic SOCKS5 / remote 失败要说清")
         app.js("qClearDone(); q.rate=0; qApplyRate(); qPaint(); 'ok'")
         app.js("openSessions()")
@@ -648,6 +661,7 @@ def main():
         check("G5 停止后监听真的关掉", closed and fid, f"port={lport}")
 
         # ---------- G11 权限 ----------
+        group = "perm"
         print("G11 chmod：rwx 矩阵与八进制互算，落盘核对 st_mode")
         app.js("closeSessions()")
         app.js("(async()=>{await openFiles(); await ls('/'); return 'ok'})()")
@@ -693,6 +707,7 @@ def main():
               f"/a={oct(MODES.get('/a.txt', 0))} /b={oct(MODES.get('/b.txt', 0))}")
 
         # ---------- 布局量测：新增控件不越预算 ----------
+        group = "layout"
         # 密度的用户设置会影响控件高，量之前先回到标准档，量完按原设置还原
         saved_set = app.js("JSON.stringify(readSettings())")
         app.js("applySettings(Object.assign(readSettings(), {density:'normal'})); 'ok'")
@@ -736,6 +751,18 @@ def main():
 
     bad = [c for c in checks if not c[1]]
     print(f"\n{len(checks) - len(bad)}/{len(checks)} 通过")
+    if json_path:
+        payload = {
+            "passed": len(checks) - len(bad),
+            "total": len(checks),
+            "checks": [
+                {"name": name, "ok": ok, "detail": detail, "group": grp}
+                for name, ok, detail, grp in checks
+            ],
+        }
+        with open(json_path, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=2)
+            f.write("\n")
     return 0 if checks and not bad else 1
 
 

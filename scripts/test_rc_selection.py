@@ -92,7 +92,7 @@ class SelectItemsTest(unittest.TestCase):
         with redirect_stdout(buf):
             rc.main(["--list"])
         listed = buf.getvalue().split()
-        for code in ("A1", "A10", "A11", "A30"):
+        for code in ("A1", "A10", "A11", "A14"):
             self.assertIn(code, listed, f"--list 里没有 {code}")
 
 

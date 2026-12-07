@@ -25,16 +25,12 @@ class RcWiringTest(unittest.TestCase):
     def setUp(self):
         self.text = RC_PY.read_text(encoding="utf-8")
 
-    def test_plan_has_a42(self):
-        self.assertIn('("A42"', self.text)
-        # 标签得写清判的是什么：「先另存再从头开始」
-        label = self.text.split('("A42"', 1)[1].split("),", 1)[0]
-        self.assertIn("另存", label)
+    def test_old_selftest_removed_from_plan(self):
+        self.assertNotIn('("A42"', self.text)
+        self.assertNotIn("BROKEN-STORE-SELFTEST-OK", self.text)
 
-    def test_dispatch_is_headless_page(self):
-        body = self.text.split('elif code == "A42"', 1)[1].split("elif code", 1)[0]
-        self.assertIn("#broken-store-test", body)
-        self.assertIn("BROKEN-STORE-SELFTEST-OK", body)
+    def test_old_selftest_removed_from_dispatch(self):
+        self.assertNotIn('elif code == "A42"', self.text)
 
     def test_header_counts_to_last_item(self):
         m = re.search(r"A1–A(\d+)", self.text)

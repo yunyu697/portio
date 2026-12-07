@@ -967,6 +967,75 @@ def probe_launch(exe: Path, wait_window: float = LAUNCH_WAIT, hold: float = LAUN
         reap_own_processes(kill=kill, enum=enum)
 
 
+_UI_RUN_CACHE: dict[str, tuple[dict | None, str]] = {}
+
+
+def _run_ui_script(script: str) -> tuple[dict | None, str]:
+    """跑一次 ux_smoke / alpha3_e2e，把逐条 JSON 留在内存里给几个分组共用。
+
+    这两份脚本都会拉起真 exe、走真 WebView。A7/A8/A9/A12 是同一轮可用性走查的四个面，
+    A13/A14 是同一轮真链路 e2e 的两个面；每条各起一次既慢，又会把同一个界面在
+    不同轮次里量出不同结果。这里只跑一次，按脚本给的 group 字段分组判。
+    """
+    if script in _UI_RUN_CACHE:
+        return _UI_RUN_CACHE[script]
+    exe, kind = find_app_exe(app_exe_dirs())
+    if exe is None:
+        _UI_RUN_CACHE[script] = (None, "还没构建 portio-app.exe（先 tauri build）")
+        return _UI_RUN_CACHE[script]
+    fd, out = tempfile.mkstemp(prefix="portio-rc-ui-", suffix=".json")
+    os.close(fd)
+    env = dict(os.environ)
+    env["PORTIO_EXE"] = str(exe)
+    try:
+        try:
+            cmd = [sys.executable, str(ROOT / "scripts" / script), "--json", out]
+            if script == "alpha3_e2e.py":
+                # RC 只核功能，不重拍证据图：A31 要拿清单记的字节对盘上那份，
+                # e2e 每跑一次都会重拍，图一换 A31 必红。证据图由出包前单独跑一次并 upsert。
+                cmd.append("--no-shots")
+            proc = run(cmd, 300, env=env)
+        except subprocess.TimeoutExpired:
+            _UI_RUN_CACHE[script] = (None, f"{script} 超过 300s 没跑完")
+            return _UI_RUN_CACHE[script]
+        except OSError as e:
+            _UI_RUN_CACHE[script] = (None, f"{script} 起不来：{e}")
+            return _UI_RUN_CACHE[script]
+        try:
+            data = json.loads(Path(out).read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as e:
+            detail = tail((proc.stdout or "") + (proc.stderr or "")) or str(e)
+            _UI_RUN_CACHE[script] = (None, f"{script} 没落出可读结果：{detail}")
+            return _UI_RUN_CACHE[script]
+        if not data.get("checks"):
+            _UI_RUN_CACHE[script] = (None, f"{script} 一条检查都没跑")
+        else:
+            _UI_RUN_CACHE[script] = (data, f"{kind_label(kind)}")
+        return _UI_RUN_CACHE[script]
+    finally:
+        try:
+            os.unlink(out)
+        except OSError:
+            pass
+
+
+def ui_group(script: str, groups: list[str], label: str) -> tuple[str, str]:
+    data, err = _run_ui_script(script)
+    if data is None:
+        if err.startswith("还没构建"):
+            return SKIP, err
+        return FAIL, err
+    rows = [c for c in data["checks"] if c.get("group") in groups]
+    if not rows:
+        return FAIL, f"{label}：{script} 里没有分组 {'/'.join(groups)} 的结果"
+    bad = [c for c in rows if not c.get("ok")]
+    if bad:
+        first = bad[0]
+        more = f"（另有 {len(bad) - 1} 条红）" if len(bad) > 1 else ""
+        return FAIL, f"{label}：{first['name']} · {first.get('detail', '')}{more}"
+    return PASS, f"{label} {len(rows)}/{len(rows)} 条（{err}，同轮共 {data['total']} 条）"
+
+
 def a33_launch() -> tuple[str, str]:
     if sys.platform != "win32":
         return SKIP, "只在 Windows 上核（mac / linux 的包由 CI 的 build 那关负责起来）"
@@ -3143,30 +3212,14 @@ def main(argv: list[str]) -> int:
         ("A2", "node --check ui/main.js", True),
         ("A5", "check_versions.py（七处版本一致：清单三处 + 标题栏 + Cargo.lock 三个 crate）", True),
         ("A6", "默认页 title 无 ERR:", True),
-        ("A7", "#split-test = SELFTEST-OK", False),
-        ("A8", "#clip-test = CLIP-SELFTEST-OK 10", False),
-        ("A9", "#fold-test = FOLD-SELFTEST-OK", False),
+        ("A7", "现行界面外壳：门厅三件套命中、最近连接、新建表单能开能填能取消（ux_smoke.py 的 shell 组）", True),
+        ("A8", "现行界面设置与快捷键：更多菜单、设置面板、强调色/主题真生效、Ctrl+N（ux_smoke.py 的 settings + shortcuts 组）", True),
+        ("A9", "现行界面已知主机、导入反馈与提示条：面板与路径、导入有话、长说明不挤、指纹可展开可复制（ux_smoke.py 的 hosts + alert 组）", True),
         ("A10", "portio-app.exe 子系统 = GUI（沿 CARGO_TARGET_DIR 找这一轮构建出来的那份）", True),
         ("A11", "NSIS 安装包体积与文件名（只认当前版本的 Portio_<版本>_x64-setup.exe，旧包不算）", True),
-        ("A12", "#ctx-test = CTX-SELFTEST-OK 9（九处面板右键菜单）", False),
-        ("A13", "#narrow-test 两档窄窗（1024 / 900）几何", False),
-        ("A14", "#theme-test = THEME-SELFTEST-OK（深浅两套几何一致 + 令牌对比度）", False),
-        ("A15", "#find-test = FIND-SELFTEST-OK（900 宽下查找：计数/坐标/环回/无命中/几何 + 800 行长 buffer、宽字符、emoji、组合字符、ANSI、居中、贴底 + 跨折行命中与硬换行不许拼）", False),
-        ("A16", "#density-test = DENSITY-SELFTEST-OK（三档 24/28/32：九处行高严丝合缝等于 --row、相邻两档只差 4px、切档不横向错位）", False),
-        ("A17", "#find-pane-test = FIND-PANE-SELFTEST-OK（分屏后查找只认当前格：计数/命中/选区/高亮跟着换格走）", False),
-        ("A18", "#connect-entry-test = CONNECT-ENTRY-SELFTEST-OK（新建连接/快速连接回车/双击会话三条入口，外加\"新建连接从空白起\"与括号 IPv6 解析）", False),
-        ("A19", "#sessions-test = SESSIONS-SELFTEST-OK（会话增删改/分组/折叠/搜索，以及磁盘上的 last_used 读回来还认不认\"最近用过\"）", False),
-        ("A20", "#hosts-test = HOSTS-SELFTEST-OK（已知主机：列出/指纹截断/按端口删/删空后的空态）", False),
-        ("A21", "#accent-test = ACCENT-SELFTEST-OK（强调色六套：主色与色片同源/按钮跟着走/深浅各一档/认不出的回默认/ANSI 语义色不被拐）", False),
-        ("A22", "#term-theme-test = TERM-THEME-SELFTEST-OK（终端配色三套：成套换/跟界面主题解耦/真终端对象也换了/与强调色互不干扰）", False),
-        ("A23", "#font-test = FONT-SELFTEST-OK（界面字号两档与终端字号互不带动/字号越界回落/等宽字体四选落到真终端且带 monospace 兜底/密度三档各差 4px）", False),
-        ("A24", "#boot-test = BOOT-SELFTEST-OK（启动布局三档：记住上次/总是展开/总是收起，改设置不动眼前布局也不污染记忆态，模拟启动后两处面板真的收放）", False),
-        ("A25", "#perm-test = PERM-SELFTEST-OK（文件面板权限列：关掉后整条轨道收走、名字列吃掉权限列那一格、右对齐两列与行高一点不动，认不出的值回「显示」且不回写）", False),
-        ("A26", "#panes-test = PANES-SELFTEST-OK（终端开局格数：只管打开应用时第一个标签、改设置不动眼前、第二标签仍一格、认不出的值回单屏且不回写）", False),
-        ("A27", "#layout-test = LAYOUT-SELFTEST-OK（面板宽度两层：拖拽落记忆层、用默认按三档落宽度且分栏回 50/50 抽屉回一行、记忆层一个字不改，认不出的值各回各的默认且不回写）", False),
-        ("A28", "check_site.py（说明页不写这一版没有的能力：版本串三处以上对得上、目录与章节双向对齐、越界承诺与点名的文档路径）", True),
-        ("A29", "#transfer-test = TRANSFER-SELFTEST-OK（空态随第一行消失、计数跟实际行数、43% 与完成/排队文案、行不出抽屉；6px 包边胶囊的边/圆角/列宽/4px 填充也核）", False),
-        ("A30", "#net-fail-test = NET-FAIL-SELFTEST-OK（后端出错也要有话说：列目录失败留话、传输失败落红条而不是永远排队、错因翻成人话）", False),
+        ("A12", "现行界面会话面板：入口命中、搜索框占满、空态、长名省略、Esc（ux_smoke.py 的 sessions 组）", True),
+        ("A13", "传输队列与端口转发真链路：并发/限速/逐条进度、单任务与队列暂停、取消、LAN/local/dynamic/remote 说明（alpha3_e2e.py 的 queue + forward 组）", True),
+        ("A14", "权限与布局真链路：chmod rwx/八进制互算落盘、队列入口命中区/行高/面包屑（alpha3_e2e.py 的 perm + layout 组）", True),
         ("A31", "发布截图是本版本那一套（docs/shots/manifest.json 的版本串与当前一致、十张图逐张对得上字节数）", True),
         ("A32", "cargo fmt --check + cargo clippy -D warnings（本地的绿要等于 CI 的绿）", True),
         ("A33", "portio-app.exe 真的起得来（拉起这份 exe 等窗口、核标题带 Portio、再确认没当场退出，用完收干净）", True),
@@ -3177,12 +3230,6 @@ def main(argv: list[str]) -> int:
         ("A48", "交出去的那份就是核的那份（docs/artifacts.json 里这一版那几条：记录自洽、盘上那份字节与 sha256 对得上、包体内版本串是这一版、记录里那个 tag 也真指在写着这一版的提交上、Release 上挂着的大小一字不差）", True),
         ("A35", "回归脚本自己那批单测（scripts/test_*.py 全跑，口径跟 CI 的 discover 一致；一条都没跑到也算红）", True),
         ("A36", "窗口起来了，门厅也真画出来了（走 WebView2 调试口进真 webview：加载完没、版本串是不是这一版、样式表加载了没、门厅与提示符在不在、DOM 有没有肉）", True),
-        ("A37", "旧界面的十三条自检在真窗口里也跑得动（未验：2026-12-05 界面重写，自检随旧前端整体移除，新界面还没有等价自检）", False),
-        ("A38", "旧界面那批会改设置的自检在一次性 profile 里跑（未验：同上，设置面板随重写下线，九条自检没有对应实现）", False),
-        ("A39", "旧界面那两条会写盘的自检也在真窗口 + 真后端里跑（#sessions-test / #hosts-test；跑前把 theme.txt / sessions.json / known_hosts 按字节存下，跑完收进程再按原字节收回、逐字节核对；还要证明会话清单确实落了盘）（未验：2026-12-05 界面重写，自检随旧前端整体移除，新界面还没有等价自检）", False),
-        ("A40", "旧界面 #narrow-test 在真窗口里按 1024 / 900 两档视口跑（调试口改布局视口，两档得一根长连胜跑完；判据拿界面自报的 innerWidth 对我要求的那档，对不上就是拿宽窗冒充窄窗；一次性 profile 里跑，核我自己的偏好库没被动）（未验：2026-12-05 界面重写，自检随旧前端整体移除，新界面还没有等价自检）", False),
-        ("A41", "旧界面最后两条自检也在真窗口 + 真后端里跑（#net-fail-test / #connect-entry-test；先证明这轮真在我的真偏好与真后端上（Tauri 桥、真偏好、底色对得上、sessions_read 真回话），跑前存下 theme.txt / sessions.json / known_hosts、跑完按原字节收回并独立复量）（未验：2026-12-05 界面重写，自检随旧前端整体移除，新界面还没有等价自检）", False),
-        ("A42", "旧界面 #broken-store-test = BROKEN-STORE-SELFTEST-OK（会话清单读坏时先另存再从头开始：半截写入 / 版本比程序新 / 合法 JSON 但不是清单都算读不懂，好文件与空清单不许被另存；读失败与急救失败各有各的话；坏档之后还存得进新会话）（未验：2026-12-05 界面重写，自检随旧前端整体移除，新界面还没有等价自检）", False),
         ("A43", "坏档急救在真 exe 上真跑一遍（把真 app-data 的 sessions.json 种成半截写入、拉起 release exe，核真后端有没有另存出 .broken-<毫秒>、副本逐字节对得上、原文件没被改写、提示条写清另存成了什么；再拿「还没有这份清单」跑一趟对照，好档一个副本都不许冒；跑完按原字节收回、独立复量）", True),
         ("A44", "一次性 profile 自己建自己删（盘不够先拦、并说清差多少；删不掉要判 False 并点名登记，不许再一声不响；跑前只清自己前缀且够旧的残留：刚建的那份、别人前缀的目录、同前缀的文件都不许动）", True),
         ("A45", "check_changelog.py（每个版本的更新内容能直接贴到 Release：`## [Unreleased]` 在最前、版本标题带日期且能解析、当前版本必须有自己那一节且排最前、那节里不许连续空行 / 不许空行切断续行 / 行尾不留空白、每节都得有白名单子标题；历史小节只查硬伤、不重排）", True),
@@ -3245,8 +3292,9 @@ def main(argv: list[str]) -> int:
     for code, label, on in plan:
         if not on:
             timings[code] = 0.0
-            results.append((code, label, SKIP, "本轮用 --fast 跳过"))
-            print(f"[{LABEL[SKIP]}] {code}  {label}  ← --fast")
+            why = "本轮用 --fast 跳过" if args.fast else "计划表里标了不跑（不是本轮 --fast 跳的）"
+            results.append((code, label, SKIP, why))
+            print(f"[{LABEL[SKIP]}] {code}  {label}  ← {'--fast' if args.fast else '计划表关闭'}")
             continue
         if code == "A49" and defer_a49:
             print(f"[ .... ] {code}  {label}  ← 排在成绩单落盘、清单首部重写之后再跑")
@@ -3264,59 +3312,27 @@ def main(argv: list[str]) -> int:
         elif code == "A6":
             status, detail = a_page(chrome, profile, "", "Portio")
         elif code == "A7":
-            status, detail = a_page(chrome, profile, "#split-test", "SELFTEST-OK")
+            # 现行界面外壳：门厅命中 / 最近连接 / 新建表单（与 A8/A9/A12 共用同一次 ux_smoke）
+            status, detail = ui_group("ux_smoke.py", ["shell"], "现行界面外壳")
         elif code == "A8":
-            status, detail = a_page(chrome, profile, "#clip-test", "CLIP-SELFTEST-OK 10")
+            # 设置面板与 Ctrl+N：强调色 / 主题真生效，跑完把原设置写回
+            status, detail = ui_group("ux_smoke.py", ["settings", "shortcuts"], "设置与快捷键")
         elif code == "A9":
-            status, detail = a_page(chrome, profile, "#fold-test", "FOLD-SELFTEST-OK")
+            # 已知主机 / 导入反馈 / 提示条展开与复制
+            status, detail = ui_group("ux_smoke.py", ["hosts", "alert"], "已知主机与提示条")
         elif code == "A10":
             status, detail = a10_pe_subsystem()
         elif code == "A11":
             status, detail = a11_bundle()
         elif code == "A12":
-            status, detail = a_page(chrome, profile, "#ctx-test", "CTX-SELFTEST-OK 9")
+            # 会话面板：入口命中 / 搜索框 / 空态 / 长名省略 / Esc
+            status, detail = ui_group("ux_smoke.py", ["sessions"], "会话面板")
         elif code == "A13":
-            status, detail = a_narrow(chrome, profile)
+            # 真链路队列与转发：G4 并发 / 限速 / 暂停 / 取消，G5 LAN / local / dynamic / remote
+            status, detail = ui_group("alpha3_e2e.py", ["queue", "forward"], "队列与转发真链路")
         elif code == "A14":
-            status, detail = a_page(chrome, profile, "#theme-test", "THEME-SELFTEST-OK")
-        elif code == "A15":
-            # 800 行素材 + 80 次跳转比别的探针吃虚拟时间，预算给到 20s
-            status, detail = a_page(chrome, profile, "#find-test", "FIND-SELFTEST-OK", "900,620", 20000)
-        elif code == "A16":
-            status, detail = a_page(chrome, profile, "#density-test", "DENSITY-SELFTEST-OK")
-        elif code == "A17":
-            # 四格各写素材再来回切格，给 8s 虚拟时间
-            status, detail = a_page(chrome, profile, "#find-pane-test", "FIND-PANE-SELFTEST-OK", "1180,690", 8000)
-        elif code == "A18":
-            # 三条入口一条条点，再钉住"新建连接从空白起"，给 8s 虚拟时间
-            status, detail = a_page(chrome, profile, "#connect-entry-test", "CONNECT-ENTRY-SELFTEST-OK", "1180,690", 8000)
-        elif code == "A19":
-            # 会话增删改与分组要反复重画列表，给 8s 虚拟时间
-            status, detail = a_page(chrome, profile, "#sessions-test", "SESSIONS-SELFTEST-OK", "1180,690", 8000)
-        elif code == "A20":
-            # 已知主机面板连点三次删除再重建，给 8s 虚拟时间
-            status, detail = a_page(chrome, profile, "#hosts-test", "HOSTS-SELFTEST-OK", "1180,690", 8000)
-        elif code == "A21":
-            # 强调色六套轮着换、还要切深浅主题，给 8s 虚拟时间
-            status, detail = a_page(chrome, profile, "#accent-test", "ACCENT-SELFTEST-OK", "1180,690", 8000)
-        elif code == "A22":
-            # 终端配色三套轮着换、还要切主题并核真终端对象，给 8s 虚拟时间
-            status, detail = a_page(chrome, profile, "#term-theme-test", "TERM-THEME-SELFTEST-OK", "1180,690", 8000)
-        elif code == "A23":
-            # 字号 / 字体 / 密度三套设置轮着换、每处都要读真终端对象，给 8s 虚拟时间
-            status, detail = a_page(chrome, profile, "#font-test", "FONT-SELFTEST-OK", "1180,690", 8000)
-        elif code == "A24":
-            # 启动布局三档来回切、还要模拟两次启动（收放面板会改终端宽高、要重量格子），给 8s 虚拟时间
-            status, detail = a_page(chrome, profile, "#boot-test", "BOOT-SELFTEST-OK", "1180,690", 8000)
-        elif code == "A25":
-            # 权限列开关要在同一条真行上量「关前 / 关后」的列宽与右缘，给 8s 虚拟时间
-            status, detail = a_page(chrome, profile, "#perm-test", "PERM-SELFTEST-OK", "1180,690", 8000)
-        elif code == "A26":
-            # 开局格数要连着建四个标签（其中一个是四格摊开）再全关掉，给 8s 虚拟时间
-            status, detail = a_page(chrome, profile, "#panes-test", "PANES-SELFTEST-OK", "1180,690", 8000)
-        elif code == "A27":
-            # 面板宽度要连着落三次尺寸（拖动 / 用默认 / 换回记住上次）再逐项读内联变量，给 9s 虚拟时间
-            status, detail = a_page(chrome, profile, "#layout-test", "LAYOUT-SELFTEST-OK", "1180,690", 9000)
+            # 真链路权限与布局：G11 chmod 落盘，队列入口 / 行高 / 面包屑
+            status, detail = ui_group("alpha3_e2e.py", ["perm", "layout"], "权限与布局真链路")
         elif code == "A28":
             # 纯 Python 对表，不开浏览器
             status, detail = a_script("check_site.py", "说明页与代码对表")
@@ -3329,12 +3345,6 @@ def main(argv: list[str]) -> int:
         elif code == "A49":
             # 清单首部那串数字得是这一跑真跑出来的那份成绩单（纯 Python，读 docs/rc-last-run.json）
             status, detail = a_script("check_rc_record.py", "整跑成绩单对表", skip_exit=4)
-        elif code == "A29":
-            # 塞三条演示传输（一条在跑、一条完成、一条排队），量空态是否消失与计数、文案、几何
-            status, detail = a_page(chrome, profile, "#transfer-test", "TRANSFER-SELFTEST-OK", "1180,690", 8000)
-        elif code == "A30":
-            # 塞一个会抛错的后端替身，量列目录失败有没有话说、传输失败落不落红条、错因翻没翻成人话
-            status, detail = a_page(chrome, profile, "#net-fail-test", "NET-FAIL-SELFTEST-OK", "1180,690", 8000)
         elif code == "A31":
             # 纯 Python 读清单对图，不开浏览器
             status, detail = a31_shots()
@@ -3365,24 +3375,6 @@ def main(argv: list[str]) -> int:
         elif code == "A36":
             # 进真 webview 读 DOM：拉起、等导航、读一句话、收掉
             status, detail = a36_webview()
-        elif code == "A37":
-            # 在真窗口里把这八条自检跑一遍，跑完把偏好写回去
-            status, detail = a37_selftests()
-        elif code == "A38":
-            # 会改设置的那批：换一份一次性 profile 跑，跑完核我自己的偏好库没被动
-            status, detail = a38_fresh_selftests()
-        elif code == "A39":
-            # 会写盘的那两条：真窗口 + 真后端，跑前存字节、跑完收回、再读一遍核对
-            status, detail = a39_appdata_selftests()
-        elif code == "A40":
-            # 窄窗那条：真窗口 + 两档视口（一根长连会话里设视口、导航、读标题）
-            status, detail = a40_narrow_viewports()
-        elif code == "A41":
-            # 最后两条：真窗口 + 真后端，先证「真跑在我的真偏好上」，再存/收/核后端三份文件
-            status, detail = a41_real_selftests()
-        elif code == "A42":
-            # 坏掉的清单不许被下一次存盘盖掉：无头里用后端替身跑（真 exe 那一版是 A43）
-            status, detail = a_page(chrome, profile, "#broken-store-test", "BROKEN-STORE-SELFTEST-OK")
         elif code == "A43":
             # 坏档急救在真 exe + 真后端上真跑一遍：种半截清单、看副本与原文件、好档对照、收场收回
             status, detail = a43_broken_store_real()

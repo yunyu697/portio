@@ -187,12 +187,12 @@ class WiredTest(unittest.TestCase):
         self.body = self.src.split("def probe_fresh_selftests(", 1)[1].split(
             "def a38_fresh_selftests", 1)[0]
 
-    def test_in_plan_table(self):
-        self.assertRegex(self.src, r'\("A38",\s*"旧界面那批会改设置的自检在一次性 profile 里跑（未验：')
+    def test_old_selftest_removed_from_plan(self):
+        self.assertNotIn('("A38"', self.src)
+        self.assertNotIn("旧界面那批会改设置的自检", self.src)
 
-    def test_in_dispatch_chain(self):
-        self.assertIn('elif code == "A38":', self.src)
-        self.assertIn("a38_fresh_selftests()", self.src)
+    def test_old_selftest_removed_from_dispatch(self):
+        self.assertNotIn('elif code == "A38":', self.src)
 
     def test_nine_settings_changing_hooks(self):
         expects = dict(rc.FRESH_SELFTESTS)

@@ -11,6 +11,7 @@
 退出码 0 = 全过。用 PORTIO_EXE 指向待测 exe（默认取安装目录那份）。
 """
 
+import argparse
 import json
 import os
 import subprocess
@@ -87,6 +88,9 @@ def wait_target(port, title="Portio", timeout=30):
 
 
 def main():
+    ap = argparse.ArgumentParser(description="Portio 现行界面可用性走查")
+    ap.add_argument("--json", metavar="PATH", help="把逐条结果落成 JSON（供 rc.py 分组读取）")
+    args = ap.parse_args()
     if not os.path.isfile(EXE):
         raise SystemExit(f"没有待测 exe：{EXE}")
 
@@ -100,9 +104,11 @@ def main():
         cdp.call("Page.enable")
         cdp.call("Runtime.enable")
         time.sleep(1.2)
+        saved_settings = cdp.eval("JSON.stringify(readSettings())")
+        group = "shell"
 
         def check(name, ok, detail=""):
-            checks.append({"name": name, "ok": bool(ok), "detail": detail})
+            checks.append({"name": name, "ok": bool(ok), "detail": detail, "group": group})
 
         # 0) 命中测试：门厅三件套必须点得着（RC9 就是这儿全被 .views 吃掉）
         for sel, label in (("#go", "门厅输入框"), ("#btn-connect", "连接按钮"), ("#btn-new-inline", "新建连接")):
@@ -140,6 +146,7 @@ def main():
         check("表单能取消且不回写", cdp.eval("document.getElementById('conn').hidden"))
 
         # 3) 设置：主题与强调色真的生效
+        group = "settings"
         cdp.click("#btn-more")
         check("更多菜单能开", cdp.eval("!document.getElementById('menu').hidden"))
         cdp.eval("document.querySelector('#menu [data-act=settings]').click()")
@@ -151,11 +158,11 @@ def main():
         cdp.eval("document.querySelector('#s-theme [data-v=dark]').click()")
         theme = cdp.eval("document.documentElement.dataset.theme")
         check("主题能切到暗色", theme == "dark", theme)
-        cdp.eval("document.querySelector('#s-theme [data-v=auto]').click()")
-        cdp.eval("document.querySelector('#s-accent [data-v=blue]').click()")
+        cdp.eval(f"applySettings({saved_settings}); 'ok'")
         cdp.eval("document.getElementById('s-close').click()")
 
         # 4) 已知主机
+        group = "hosts"
         cdp.eval("document.getElementById('btn-more').click()")
         cdp.eval("document.querySelector('#menu [data-act=hosts]').click()")
         time.sleep(0.6)
@@ -172,6 +179,7 @@ def main():
         check("导入会给出结果提示", bool(toast), toast)
 
         # 6) 提示条：长说明不能把动作钮挤成两行或挤出条外；完整指纹能在条内核对、复制
+        group = "alert"
         fp_old = "SHA256:" + "a" * 43
         fp_new = "SHA256:" + "b" * 43
         cdp.eval(
@@ -226,6 +234,7 @@ def main():
         cdp.eval("hideAlert()")
 
         # 7) 会话面板：终端里能直接换机器，不用退回门厅
+        group = "sessions"
         check("顶栏会话按钮能接到鼠标", cdp.hit_ok("#btn-sessions"))
         cdp.click("#btn-sessions")
         time.sleep(0.9)
@@ -274,6 +283,7 @@ def main():
         check("Esc 能关掉会话面板", cdp.eval("document.getElementById('palette').hidden"))
 
         # 8) 快捷键：Ctrl+N 打开新建
+        group = "shortcuts"
         cdp.eval("document.getElementById('conn').hidden=true")
         for kind, extra in (("keyDown", {"text": "\x0e"}), ("keyUp", {})):
             cdp.call("Input.dispatchKeyEvent", {
@@ -290,7 +300,12 @@ def main():
             proc.kill()
 
     passed = sum(1 for c in checks if c["ok"])
-    print(json.dumps({"passed": passed, "total": len(checks), "checks": checks}, ensure_ascii=False, indent=2))
+    payload = {"passed": passed, "total": len(checks), "checks": checks}
+    print(json.dumps(payload, ensure_ascii=False, indent=2))
+    if args.json:
+        with open(args.json, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=2)
+            f.write("\n")
     return 0 if passed == len(checks) else 1
 
 

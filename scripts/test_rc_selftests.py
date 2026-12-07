@@ -1,9 +1,8 @@
-"""A37 的单测：真窗口里跑自检这件事，判据本身也得被核。
+"""旧 A37 的单测：真窗口里跑 hash 自检的判据本身也被核过。
 
-这里钉三件事：
-① 认的是「这条钩子自己的标题」，读到上一条的结果必须红（实测 `/json/list` 慢一拍）；
-② 只跑不动设置的几条——凡是要改主题 / 字号 / 会话 / 已知主机的都不许进这张表；
-③ 偏好真的被挪过、又没写回去，必须红（实测自检会把 `portio.drawer` 改掉）。
+2026-12-05 界面重写后，这批 `#*-test` 钩子已从产品里整体移除；Alpha7 把 A37–A42
+从 RC 计划表里撤掉，改由 A7–A14 的现行界面分组接管。下面的 Verdict/Run/Settings
+用例仍留着，钉的是当时踩过的判据坑；WiredTest 改成「计划表与分发链里不许再出现 A37」。
 """
 
 from __future__ import annotations
@@ -153,11 +152,15 @@ class WiredTest(unittest.TestCase):
         self.src = RC_PY.read_text(encoding="utf-8")
 
     def test_in_plan_table(self):
-        self.assertRegex(self.src, r'\("A37",\s*"旧界面的十三条自检在真窗口里也跑得动（未验：')
+        # Alpha7 起 A37 已从计划表移除：旧 hash 自检随 2026-12-05 界面重写一起没了。
+        # 计划表里不许再留这条「未验」占位，否则整跑永远收不了绿。
+        self.assertNotIn('("A37"', self.src)
+        self.assertNotIn("旧界面的十三条", self.src)
 
     def test_in_dispatch_chain(self):
-        self.assertIn('elif code == "A37":', self.src)
-        self.assertIn("a37_selftests()", self.src)
+        # 分发处也不许再挂 A37；函数体暂留（单测还在核旧判据），但计划表不再调用。
+        self.assertNotIn('elif code == "A37":', self.src)
+        self.assertIn("def a37_selftests(", self.src)
 
     def test_only_memory_only_hooks(self):
         # 会写设置的（主题 / 字号 / 密度 / 强调色 / 终端配色 / 启动布局 / 权限列 /

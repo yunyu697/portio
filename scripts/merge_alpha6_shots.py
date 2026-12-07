@@ -1,12 +1,13 @@
-"""把 Alpha6 单任务暂停的证据图并进 docs/shots/manifest.json。
+"""把 alpha3_e2e 这一轮重拍的证据图并进 docs/shots/manifest.json。
 
-alpha3_e2e.py 这轮重拍了队列 / 转发 / 权限三组图：队列布局没变，但画面从
-「队列级暂停」换成了「某一行已暂停、行尾继续」；其余几组是同一轮重拍，字节也变了。
-shots.py 整份重写 manifest 只认识它自己那批，所以这里按文件名 upsert。
+按文件名 upsert：队列 / 转发 / 权限这几组图每轮都由真链路重拍，字节会变，
+但 shots.py 整份重写 manifest 只认识它自己那批；这里只改这批行的宽高与字节数。
+版本串从 ui/index.html 现读，不再写死某一版。
 """
 
 import json
 import os
+import re
 import struct
 import time
 
@@ -53,7 +54,10 @@ def main():
         else:
             shots.append(row)
         print(f"  {file}  {w}×{h}  {n} B")
-    man["version"] = "1.2.6-Alpha6"
+    man["version"] = re.search(
+        r'<span class="ver"[^>]*>([^<]+)</span>',
+        open(os.path.join(ROOT, "ui", "index.html"), encoding="utf-8").read(),
+    ).group(1).strip()
     man["generated"] = time.strftime("%Y-%m-%dT%H:%M:%S+08:00")
     tmp = MAN + ".tmp"
     with open(tmp, "w", encoding="utf-8", newline="\n") as f:

@@ -298,11 +298,11 @@ class WiredTest(unittest.TestCase):
     def setUp(self):
         self.text = RC_PY.read_text(encoding="utf-8")
 
-    def test_plan_has_a41(self):
-        self.assertIn('("A41"', self.text)
+    def test_old_selftest_removed_from_plan(self):
+        self.assertNotIn('("A41"', self.text)
 
-    def test_dispatch_has_elif(self):
-        self.assertIn('elif code == "A41"', self.text)
+    def test_old_selftest_removed_from_dispatch(self):
+        self.assertNotIn('elif code == "A41"', self.text)
 
     def test_header_counts_to_last_item(self):
         # 同上：不写死编号，按计划表里最大的那个编号比
