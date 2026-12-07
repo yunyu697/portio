@@ -308,6 +308,26 @@ class SyncTest(unittest.TestCase):
             self.assertIn("A43", flat)
             self.assertEqual(crr.check_header(rec, flat), [])
 
+    def test_sync_drops_stale_pending_note_when_all_pass(self):
+        """上一轮留的「没核到的还有 A36」不能跟着抄到 0 未验这一轮。"""
+        with tempfile.TemporaryDirectory() as td:
+            root = write_root(Path(td) / "portio", CUR)
+            write_rc(root, ("A1", "A2"))
+            items = [item("A1"), item("A2")]
+            rec = record(items)
+            record_path = root / "docs" / "rc-last-run.json"
+            record_path.parent.mkdir(parents=True, exist_ok=True)
+            record_path.write_text(json.dumps(rec, ensure_ascii=False), encoding="utf-8")
+            chk = root / "docs" / "rc-checklist.md"
+            old = checklist(total=2, passed=2, failed=0, pending=0, seconds="0.1", exit_code=0)
+            old = old.replace("这一版收的是那句话。\n",
+                              "这一版收的是那句话。\n没核到的还有 **A36**（理由见上面那一跑）。\n")
+            chk.write_text(old, encoding="utf-8")
+            self.assertEqual(crr.sync(record_path, chk, when="2026-11-21"), 0)
+            flat = crr.header_paragraph(chk.read_text(encoding="utf-8"))
+            self.assertNotIn("没核到的还有", flat)
+            self.assertEqual(crr.check_header(rec, flat), [])
+
     def test_sync_keeps_already_named_pending_alone(self):
         with tempfile.TemporaryDirectory() as td:
             root = write_root(Path(td) / "portio", CUR)

@@ -339,13 +339,17 @@ def sync(record_path: Path = RECORD, checklist_path: Path = CHECKLIST,
         return EXIT_NOTHING
     start, end = span
     old = "".join(lines[start:end])
-    # 上一次「唯一失败是…」「失败的是…」那几句是上一轮的事实，不能留到这一轮；其余说明原样继承
+    # 上一次「唯一失败是…」「失败的是…」「没核到的还有…」那几句是上一轮的事实，不能留到这一轮；
+    # 其余说明原样继承。尤其 pending 归零后，旧的「没核到的还有 A48」不清掉就会纸面自相矛盾。
     tail = old
     cut = tail.find("**。")
     tail = tail[cut + 3:] if cut >= 0 else ""
-    while tail.startswith(("失败的是 ", "唯一失败是 ")):
-        stop = tail.find("。")
-        tail = tail[stop + 1:] if stop >= 0 else ""
+    for prefix in ("失败的是 ", "唯一失败是 "):
+        while tail.startswith(prefix):
+            stop = tail.find("。")
+            tail = tail[stop + 1:] if stop >= 0 else ""
+    # 「没核到的还有…」是上一轮追加在段末的，可能夹在保留的文字后面，按整句删。
+    tail = re.sub(r"没核到的还有 \*\*[^*]+\*\*（理由见上面那一跑）。\s*", "", tail)
     new = compose_header(rec, tail, when or datetime.now().strftime("%Y-%m-%d"))
     lines[start:end] = [new]
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
