@@ -3748,7 +3748,7 @@ dependencies = [
 
 [[package]]
 name = "portio-app"
-version = "1.2.6-Alpha8"
+version = "1.2.6-Alpha9"
 dependencies = [
  "drag",
  "futures-util",
@@ -3767,7 +3767,7 @@ dependencies = [
 
 [[package]]
 name = "portio-core"
-version = "1.2.6-Alpha8"
+version = "1.2.6-Alpha9"
 dependencies = [
  "ring",
  "serde",
@@ -3777,7 +3777,7 @@ dependencies = [
 
 [[package]]
 name = "portio-ssh"
-version = "1.2.6-Alpha8"
+version = "1.2.6-Alpha9"
 dependencies = [
  "portio-core",
  "russh",

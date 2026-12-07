@@ -68,7 +68,7 @@
         </span>
       </div>
       <ul class="list" id="recent"></ul>
-      <p class="verline"><span class="ver">1.2.6-Alpha8</span></p>
+      <p class="verline"><span class="ver">1.2.6-Alpha9</span></p>
     </div>
   </section>
 
@@ -83,12 +83,51 @@
   </div>
 </main>
 
+<!-- 命令历史（1.2.6-Alpha9）：Ctrl+R / Ctrl+H 打开，↑↓ 选、Enter 发送、单击只填入 -->
+<div class="palette-wrap" id="history" hidden>
+  <div class="palette" role="dialog" aria-modal="true" aria-labelledby="hist-title">
+    <div class="p-head">
+      <h2 id="hist-title" class="p-title">命令历史</h2>
+      <span class="p-count" id="hist-count"></span>
+      <button class="icon-btn" id="hist-close" title="关闭（Esc）"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
+    </div>
+    <label class="p-search">
+      <svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.2"/><path d="M10.2 10.2L14 14"/></svg>
+      <input id="hist-q" placeholder="过滤命令" autocomplete="off" spellcheck="false">
+    </label>
+    <ul class="p-list" id="hist-list"></ul>
+    <div class="p-foot">
+      <span class="p-note">Enter 发送 · 单击只填入 · 只记本机</span>
+      <button class="btn btn-sm btn-text" id="hist-clear" type="button">清空</button>
+    </div>
+  </div>
+</div>
+
+<!-- 书签 / 最近目录（1.2.6-Alpha9）：按站点分桶，只存绝对路径 -->
+<div class="palette-wrap" id="favs" hidden>
+  <div class="palette" role="dialog" aria-modal="true" aria-labelledby="favs-title">
+    <div class="p-head">
+      <h2 id="favs-title" class="p-title">书签与最近目录</h2>
+      <span class="p-count" id="favs-count"></span>
+      <button class="icon-btn" id="favs-close" title="关闭（Esc）"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
+    </div>
+    <ul class="p-list" id="favs-list"></ul>
+    <div class="p-foot">
+      <button class="btn btn-sm btn-primary" id="fav-add" type="button">收藏当前</button>
+      <button class="btn btn-sm btn-text" id="fav-clear" type="button">清空最近</button>
+    </div>
+  </div>
+</div>
+
 <aside class="drawer" id="drawer" hidden aria-label="文件">
   <div class="crumb-row" id="crumb-row" title="点空白处或 Ctrl+L 直接输路径">
     <div class="seg" id="mode">
       <button type="button" data-m="remote" class="on">远端</button><button type="button" data-m="local">本机</button>
     </div>
     <nav class="crumb" id="crumb"></nav>
+    <button class="icon-btn" id="d-fav" title="书签与最近目录" aria-haspopup="dialog">
+      <svg viewBox="0 0 16 16"><path d="M8 2.4l1.7 3.4 3.8.5-2.8 2.7.7 3.8L8 11.1l-3.4 1.7.7-3.8L2.5 6.3l3.8-.5z"/></svg>
+    </button>
     <button class="icon-btn" id="d-sync" title="同步：本机 ⇄ 远端" aria-haspopup="dialog">
       <svg viewBox="0 0 16 16"><path d="M2.6 5.6h8.2M8.6 3.4l2.2 2.2-2.2 2.2"/><path d="M13.4 10.4H5.2M7.4 8.2L5.2 10.4l2.2 2.2"/></svg>
     </button>
@@ -115,6 +154,8 @@
 <!-- 更多菜单 -->
 <div class="menu" id="menu" hidden role="menu">
   <button role="menuitem" data-act="sessions">会话<span class="kbd">Ctrl P</span></button>
+  <button role="menuitem" data-act="history">命令历史<span class="kbd">Ctrl R</span></button>
+  <button role="menuitem" data-act="bookmarks">书签与最近目录</button>
   <button role="menuitem" data-act="new">新建连接<span class="kbd">Ctrl N</span></button>
   <button role="menuitem" data-act="settings">设置<span class="kbd">Ctrl ,</span></button>
   <button role="menuitem" data-act="hosts">已知主机</button>
@@ -231,8 +272,13 @@
       </div>
       <div class="setting-row">
         <span class="label">终端配色</span>
-        <div class="seg" id="s-term-theme">
-          <button type="button" data-v="auto">跟随</button><button type="button" data-v="dark">暗</button><button type="button" data-v="light">亮</button>
+        <div class="term-theme-row">
+          <div class="seg" id="s-term-theme">
+            <button type="button" data-v="auto">跟随</button><button type="button" data-v="dark">暗</button><button type="button" data-v="light">亮</button><button type="button" data-v="custom">自定义</button>
+          </div>
+          <button class="btn btn-sm btn-text" id="scheme-import" type="button">导入 .xcs</button>
+          <button class="btn btn-sm btn-text" id="scheme-export" type="button">导出 .xcs</button>
+          <span class="small muted" id="scheme-name"></span>
         </div>
       </div>
       <div class="setting-row upd-row">

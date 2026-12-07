@@ -554,6 +554,9 @@ h1, h2 { margin: 0; font-weight: 600; }
   min-height: var(--h); margin-bottom: 12px;
 }
 .setting-row > .label { margin: 0; }
+/* 终端配色一行：四档分段 + 导入/导出 + 当前方案名；沿用 8 间距与 4 圆角，不另造数值 */
+.term-theme-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.term-theme-row #scheme-name { flex-basis: 100%; }
 .seg button { min-width: 56px; }
 .seg button:disabled { color: var(--text-4); cursor: not-allowed; }
 

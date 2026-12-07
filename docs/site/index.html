@@ -205,7 +205,7 @@ html{scroll-behavior:smooth}
       <rect x="11.2" y="16.1" width="4.2" height="1.5" rx=".75" fill="var(--mark-accent)"/>
     </svg>
     <span class="name">Portio</span>
-    <span class="ver">1.2.6-Alpha8</span>
+    <span class="ver">1.2.6-Alpha9</span>
   </div>
   <nav id="toc">
     <a href="#install">安装</a>
@@ -232,7 +232,7 @@ html{scroll-behavior:smooth}
   <h1>一个窗口，两件事</h1>
   <p class="lead">连机器、搬文件本来是一件事：提示符里敲命令，要拿文件时把抽屉拉出来。
   不用在 <code>ssh</code> 和另一个客户端之间来回切。</p>
-  <p class="sub">Windows 版，当前 <span class="verchip">1.2.6-Alpha8</span>。装完双击图标就能用。</p>
+  <p class="sub">Windows 版，当前 <span class="verchip">1.2.6-Alpha9</span>。装完双击图标就能用。</p>
 
   <div class="mock" aria-hidden="true">
     <div class="bar">
@@ -255,7 +255,7 @@ html{scroll-behavior:smooth}
 <!-- ===== 安装 ===== -->
 <section id="install">
   <h2><span class="n">01</span>安装</h2>
-  <p>拿到的文件形如 <code>Portio_1.2.6-Alpha8_x64-setup.exe</code>，双击、下一步、装完。</p>
+  <p>拿到的文件形如 <code>Portio_1.2.6-Alpha9_x64-setup.exe</code>，双击、下一步、装完。</p>
   <ol class="steps">
     <li>双击安装包。装的是<strong>当前用户</strong>，不弹管理员授权，位置在 <code>%LOCALAPPDATA%\Portio</code>。</li>
     <li>桌面和开始菜单都会出现 Portio 快捷方式。</li>
@@ -268,7 +268,7 @@ html{scroll-behavior:smooth}
   <h3>它现在还不做的三件事</h3>
   <ul>
     <li><strong>没有代码签名</strong>：Windows 可能先提示「未知发布者」，选「仍要运行」即可。</li>
-    <li><strong>没有自动更新</strong>：新版本自己下安装包装一遍，覆盖安装不会丢会话。</li>
+    <li><strong>更新不静默</strong>：设置里能检查、下载新版本并校验，安装那一步要你自己点；预发布通道不会自动替换。</li>
     <li><strong>崩溃只落本地</strong>：出问题写在本机日志里，不往任何服务器发（见下文「出问题先看这里」）。</li>
   </ul>
 </section>
@@ -342,21 +342,26 @@ html{scroll-behavior:smooth}
 <!-- ===== 终端与快捷键 ===== -->
 <section id="terminal">
   <h2><span class="n">05</span>终端与键位</h2>
-  <p>终端是 xterm.js 渲染、russh 走协议，VT 序列、颜色、滚动缓冲都在。这一版窗口里只有这些键位：</p>
+  <p>终端是 xterm.js 渲染、russh 走协议，VT 序列、颜色、滚动缓冲都在。这一版窗口里常用的键位：</p>
   <table>
     <tbody>
       <tr><td class="w"><kbd>Enter</kbd></td><td>门厅里回车即连接</td></tr>
       <tr><td class="w"><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>拉出 / 收起文件抽屉</td></tr>
       <tr><td class="w"><kbd>Ctrl</kbd>+<kbd>L</kbd></td><td>抽屉里把路径变成输入框（回车直达）</td></tr>
-      <tr><td class="w"><kbd>Ctrl</kbd>+<kbd>V</kbd></td><td>抽屉里把剪贴板路径灌进输入框</td></tr>
+      <tr><td class="w"><kbd>Ctrl</kbd>+<kbd>V</kbd></td><td>抽屉里把剪贴板路径灌进输入框；终端里粘贴</td></tr>
       <tr><td class="w"><kbd>Ctrl</kbd>+<kbd>A</kbd></td><td>抽屉里全选当前列表的文件</td></tr>
-      <tr><td class="w"><kbd>Esc</kbd></td><td>按层关闭：先关凭据弹窗，再关抽屉，再关错误条</td></tr>
-      <tr><td class="w"><kbd>Ctrl</kbd>+<kbd>C</kbd></td><td>终端里照发中断，不去抢复制</td></tr>
+      <tr><td class="w"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd></td><td>终端里复制选中；<kbd>Ctrl</kbd>+<kbd>Insert</kbd> 同效</td></tr>
+      <tr><td class="w"><kbd>Ctrl</kbd>+<kbd>C</kbd></td><td>终端有选中时复制，没选中时照发中断</td></tr>
+      <tr><td class="w"><kbd>Ctrl</kbd>+<kbd>R</kbd></td><td>打开命令历史（过滤、↑↓、Enter 发送）</td></tr>
+      <tr><td class="w"><kbd>Ctrl</kbd>+<kbd>F</kbd></td><td>终端内查找</td></tr>
+      <tr><td class="w"><kbd>Ctrl</kbd>+<kbd>\</kbd></td><td>会话分屏 / 退出分屏</td></tr>
+      <tr><td class="w"><kbd>Esc</kbd></td><td>按层关闭：先关浮层，再关抽屉，再关错误条</td></tr>
     </tbody>
   </table>
+  <p>文件抽屉 crumb 行的星标是书签与最近目录：按站点记最近打开的远端目录，深目录不用每次从头点。
+  设置 →「终端配色」可以导入 Xshell 的 <code>.xcs</code>，也能把当前配色导出；自定义配色不跟界面深浅走。</p>
   <div class="note warn">
-    这一版<strong>还没有</strong>终端内的查找、分屏与专用的复制/粘贴键位：拖选只是高亮，不会自动进剪贴板。
-    要这些功能请先用 RC8 那版，它们会在后续版本里按新界面重做。
+    这一版<strong>还没有</strong>命令栏、撰写窗格与触发规则；命令历史已经回来，但批量编排仍要回终端手敲。
   </div>
 </section>
 
@@ -427,7 +432,7 @@ html{scroll-behavior:smooth}
 <!-- ===== 版本 ===== -->
 <section id="ver">
   <h2><span class="n">09</span>版本与进度</h2>
-  <p>版本号形如 <code>v1.2.6-Alpha8</code>：<strong>每完成一个交付单元进一位，满 10 进 patch 再回到 1</strong>。
+  <p>版本号形如 <code>v1.2.6-Alpha9</code>：<strong>每完成一个交付单元进一位，满 10 进 patch 再回到 1</strong>。
   进 RC 后只修 Bug 与补齐缺口，进位规则不变。门厅页脚显示的就是当前版本。</p>
   <table>
     <thead><tr><th class="w">版本</th><th>范围</th></tr></thead>
@@ -438,12 +443,13 @@ html{scroll-behavior:smooth}
       <tr><td class="w">1.2.6-Alpha6</td><td>上传 / 下载队列每行单独暂停 / 继续；运行中 SFTP 在 32 KB 分片边界停，排队暂停按原顺序不插队</td></tr>
       <tr><td class="w">1.2.6-Alpha7</td><td>27 条旧界面自检收敛成 6 组现行界面检查（ux_smoke 23 条 + 真链路 e2e 36 条共用结果）；修 --fast 文案与陈旧站点黑名单</td></tr>
       <tr><td class="w">1.2.6-Alpha8</td><td>终端复制 / 粘贴键位补回（Ctrl+Shift+C / Ctrl+V，Ctrl+C 有选中复制、没选中发 ^C）；查找跟活动会话重算；已知主机过滤与完整指纹复制；e2e 增加终端交互组</td></tr>
-      <tr><td class="w">下一版</td><td>把 RC8 里还没搬回来的终端效率能力（命令历史、书签 / 最近目录、配色导入导出）按新界面重做</td></tr>
+      <tr><td class="w">1.2.6-Alpha9</td><td>命令历史（Ctrl+R，80 条去重，浮层过滤发送）、按站点的书签 / 最近目录（6 + 5，抽屉星标）、终端配色导入导出 .xcs（16 色自定义，不跟界面深浅）</td></tr>
+      <tr><td class="w">下一版</td><td>命令栏与触发规则（G8 余下部分），以及按功能缺口清单继续收敛</td></tr>
     </tbody>
   </table>
   <p>逐版做了什么写在仓库根的 <code>CHANGELOG.md</code>；这一版撤掉了什么，写在 <code>docs/release-notes.md</code> 的 RC9 段——升级前请先看一眼。</p>
   <footer>
-    Portio 1.2.6-Alpha8 · 这一页随仓库走（<code>docs/site/index.html</code>） · 没有任何外部资源请求，断网也能打开
+    Portio 1.2.6-Alpha9 · 这一页随仓库走（<code>docs/site/index.html</code>） · 没有任何外部资源请求，断网也能打开
   </footer>
 </section>
 

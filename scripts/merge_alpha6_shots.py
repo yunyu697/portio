@@ -28,6 +28,12 @@ A6 = [
     ("portio-dark-find.png", "find", "dark", "终端查找（深色）"),
     ("portio-light-split.png", "split", "light", "会话分屏：两栏各占一半，各有自己的回滚与列数"),
     ("portio-dark-split.png", "split", "dark", "会话分屏（深色）"),
+    ("portio-light-history.png", "history", "light", "命令历史：过滤命中 docker compose ps，Enter 发送 / 单击只填入"),
+    ("portio-dark-history.png", "history", "dark", "命令历史（深色）"),
+    ("portio-light-favs.png", "favs", "light", "书签与最近目录：按站点分桶，2/6 书签、2/5 最近"),
+    ("portio-dark-favs.png", "favs", "dark", "书签与最近目录（深色）"),
+    ("portio-light-scheme.png", "scheme", "light", "终端配色：Monokai .xcs 已导入，自定义档点亮"),
+    ("portio-dark-scheme.png", "scheme", "dark", "终端配色（深色界面，终端配色不跟界面）"),
 ]
 
 

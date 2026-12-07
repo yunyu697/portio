@@ -15,6 +15,305 @@ const store = new Map();   // user@host:port → 记录
 const key = (r) => `${r.user}@${r.host}:${r.port || 22}`;
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const initials = (s) => String(s || "?").trim().slice(0, 1).toUpperCase();
+const cssToken = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+/* ---------- 命令历史（1.2.6-Alpha9） ----------
+   只记本机；最多 80 条、去重、最近在队头。写入前先看终端当前行是否真的回显了这段输入，
+   口令提示这类不回显的内容不会进历史。 */
+const HIST_KEY = "portio.hist";
+const HIST_MAX = 80;
+let histRows = [];
+let histIdx = -1;
+
+function readHistory() {
+  try {
+    const list = JSON.parse(localStorage.getItem(HIST_KEY) || "[]");
+    if (!Array.isArray(list)) return [];
+    return list.map((x) => String(x || "").trim()).filter(Boolean).slice(0, HIST_MAX);
+  } catch (_) { return []; }
+}
+function writeHistory(list) {
+  try { localStorage.setItem(HIST_KEY, JSON.stringify(list.slice(0, HIST_MAX))); } catch (_) {}
+}
+function pushHistory(cmd) {
+  const text = String(cmd || "").replace(/[\r\n]+/g, " ").trim().slice(0, 300);
+  if (!text) return;
+  const list = readHistory().filter((x) => x !== text);
+  list.unshift(text);
+  writeHistory(list);
+}
+function visibleEndsWith(s, cmd) {
+  try {
+    const b = s.term.buffer.active;
+    const line = b.getLine(b.baseY + b.cursorY);
+    const text = line ? line.translateToString(true) : "";
+    return !!text && text.endsWith(cmd);
+  } catch (_) { return false; }
+}
+function recordTermInput(s, data) {
+  const raw = String(data || "");
+  if (!raw) return;
+  const pasted = raw.includes("\x1b[200~");
+  let text = raw.replace(/\x1b\[200~/g, "").replace(/\x1b\[201~/g, "");
+  text = text.replace(/\x1b\][^\x07]*(?:\x07|\x1b\\)/g, "")
+    .replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, "")
+    .replace(/\x1bO[@-~]/g, "");
+  if (!text) return;
+  s.cmdBuf = s.cmdBuf || "";
+  // 多行粘贴直接按行记，不依赖回显检查；单行粘贴仍等回车时核一次回显。
+  if (pasted && /[\r\n]/.test(text)) {
+    const lines = text.split(/\r?\n/);
+    for (let i = 0; i < lines.length - 1; i++) pushHistory(lines[i]);
+    s.cmdBuf = lines[lines.length - 1] || "";
+    return;
+  }
+  for (const ch of text) {
+    if (ch === "\r" || ch === "\n") {
+      const cmd = s.cmdBuf.trim();
+      s.cmdBuf = "";
+      if (cmd && visibleEndsWith(s, cmd)) pushHistory(cmd);
+    } else if (ch === "\x7f" || ch === "\b") {
+      s.cmdBuf = s.cmdBuf.slice(0, -1);
+    } else if (ch === "\x03" || ch === "\x15") {
+      s.cmdBuf = "";
+    } else if (ch === "\t" || ch >= " ") {
+      s.cmdBuf += ch;
+    }
+  }
+}
+function openHistory() {
+  if (!cur) { toast("先连一台机器，命令历史才有内容"); return; }
+  closeFavs();
+  histRows = readHistory();
+  histIdx = -1;
+  $("hist-q").value = "";
+  $("history").hidden = false;
+  renderHistory("");
+  setTimeout(() => $("hist-q").focus(), 0);
+}
+function closeHistory() {
+  $("history").hidden = true;
+  histRows = [];
+  histIdx = -1;
+  cur?.term.focus();
+}
+function renderHistory(q) {
+  const query = String(q || "").trim().toLowerCase();
+  histRows = readHistory().filter((x) => !query || x.toLowerCase().includes(query));
+  if (histIdx >= histRows.length) histIdx = histRows.length - 1;
+  const list = $("hist-list");
+  list.textContent = "";
+  $("hist-count").textContent = histRows.length ? `${histRows.length} 条` : "没有匹配";
+  if (!histRows.length) {
+    const li = document.createElement("li");
+    li.className = "p-empty";
+    li.textContent = query ? "没有匹配的命令" : "还没有记录；在终端里敲一条命令再回来";
+    list.append(li);
+    return;
+  }
+  histRows.forEach((cmd, i) => {
+    const li = document.createElement("li");
+    li.className = "p-item";
+    li.dataset.plain = "1";
+    li.dataset.idx = String(i);
+    li.tabIndex = 0;
+    if (i === histIdx) li.classList.add("sel");
+    li.innerHTML = `<span class="p-addr">${esc(cmd)}</span>`;
+    li.addEventListener("click", () => histPick(cmd, false));
+    li.addEventListener("dblclick", () => histPick(cmd, true));
+    list.append(li);
+  });
+}
+function histMove(d) {
+  if (!histRows.length) return;
+  histIdx = (histIdx + d + histRows.length) % histRows.length;
+  [...$("hist-list").children].forEach((el, i) => el.classList.toggle("sel", i === histIdx));
+  $("hist-list").children[histIdx]?.scrollIntoView({ block: "nearest" });
+}
+function histPick(cmd, send) {
+  const s = cur;
+  closeHistory();
+  if (!s) return;
+  try {
+    s.term.paste(cmd);
+    if (send && !s.demo) call("ssh_input", { id: s.id, data: "\r" }).catch(() => {});
+    else if (send && s.demo) s.term.write("\r\n");
+  } catch (_) { toast("这条命令填不进终端"); }
+}
+
+/* ---------- 书签 / 最近目录（1.2.6-Alpha9） ----------
+   按站点分桶，只存绝对路径；收藏上限 6、最近上限 5，最近在队头。 */
+const BM_KEY = "portio.bookmarks";
+const BM_MAX = 6;
+const RECENT_MAX = 5;
+
+function readBookmarks() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(BM_KEY) || "{}");
+    if (!raw || typeof raw !== "object") return {};
+    const out = {};
+    for (const [k, v] of Object.entries(raw)) {
+      if (!v || typeof v !== "object") continue;
+      out[k] = {
+        bookmarks: Array.isArray(v.bookmarks) ? v.bookmarks.map(String).filter(Boolean).slice(0, BM_MAX) : [],
+        recent: Array.isArray(v.recent) ? v.recent.map(String).filter(Boolean).slice(0, RECENT_MAX) : [],
+      };
+    }
+    return out;
+  } catch (_) { return {}; }
+}
+function writeBookmarks(db) {
+  try { localStorage.setItem(BM_KEY, JSON.stringify(db)); } catch (_) {}
+}
+function bookmarkSite(t = cur?.t) {
+  return t && t.host ? `${t.user || ""}@${t.host}:${t.port || 22}` : "";
+}
+function bmBucket(db, site) {
+  if (!db[site]) db[site] = { bookmarks: [], recent: [] };
+  return db[site];
+}
+function normRemotePath(p) {
+  let t = String(p || "").trim();
+  if (!t || t === ".") return "";
+  if (!t.startsWith("/")) t = "/" + t;
+  t = t.replace(/\/+/g, "/");
+  if (t.length > 1) t = t.replace(/\/+$/, "");
+  return t;
+}
+function addRecentRemote(path) {
+  const site = bookmarkSite();
+  const p = normRemotePath(path);
+  if (!site || !p) return;
+  const db = readBookmarks();
+  const b = bmBucket(db, site);
+  b.recent = [p, ...b.recent.filter((x) => x !== p)].slice(0, RECENT_MAX);
+  writeBookmarks(db);
+  paintFav();
+}
+function favPaths() {
+  const site = bookmarkSite();
+  return site ? (readBookmarks()[site]?.bookmarks || []) : [];
+}
+function isFav(path) {
+  const p = normRemotePath(path);
+  return !!p && favPaths().includes(p);
+}
+function paintFav() {
+  const btn = $("d-fav");
+  if (!btn) return;
+  const on = !!cur && fmode === "remote" && isFav(cur.cwd);
+  btn.classList.toggle("on", on);
+  btn.title = on ? "已收藏当前目录 · 点开管理" : "书签与最近目录";
+}
+function toggleFavCurrent() {
+  if (!cur || fmode !== "remote") { toast("先切到远端文件栏"); return; }
+  const p = normRemotePath(cur.cwd);
+  if (!p) { toast("还没有可收藏的远端目录"); return; }
+  const site = bookmarkSite();
+  const db = readBookmarks();
+  const b = bmBucket(db, site);
+  if (b.bookmarks.includes(p)) {
+    b.bookmarks = b.bookmarks.filter((x) => x !== p);
+    toast(`已取消收藏 ${p}`);
+  } else {
+    if (b.bookmarks.length >= BM_MAX) { toast(`每个站点最多 ${BM_MAX} 个书签，先删一个`); return; }
+    b.bookmarks = [p, ...b.bookmarks];
+    toast(`已收藏 ${p}`);
+  }
+  writeBookmarks(db);
+  paintFav();
+  renderFavs();
+}
+function removeFav(path) {
+  const site = bookmarkSite();
+  const p = normRemotePath(path);
+  const db = readBookmarks();
+  const b = bmBucket(db, site);
+  b.bookmarks = b.bookmarks.filter((x) => x !== p);
+  writeBookmarks(db);
+  paintFav();
+  renderFavs();
+}
+function clearRecent() {
+  const site = bookmarkSite();
+  const db = readBookmarks();
+  if (site) bmBucket(db, site).recent = [];
+  writeBookmarks(db);
+  renderFavs();
+}
+function favRow(path, kind) {
+  const li = document.createElement("li");
+  li.className = "p-item";
+  li.dataset.plain = "1";
+  li.dataset.path = path;
+  li.tabIndex = 0;
+  const addr = document.createElement("span");
+  addr.className = "p-addr";
+  addr.textContent = path;
+  li.append(addr);
+  if (kind === "bookmark") {
+    const right = document.createElement("span");
+    right.className = "p-right";
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "icon-btn";
+    del.title = "取消收藏";
+    del.innerHTML = `<svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg>`;
+    del.addEventListener("click", (e) => { e.stopPropagation(); removeFav(path); });
+    right.append(del);
+    li.append(right);
+  }
+  li.addEventListener("click", () => favGo(path));
+  li.addEventListener("keydown", (e) => { if (e.key === "Enter") favGo(path); });
+  return li;
+}
+function renderFavs() {
+  const list = $("favs-list");
+  if (!list) return;
+  list.textContent = "";
+  const site = bookmarkSite();
+  const db = readBookmarks();
+  const b = site ? bmBucket(db, site) : { bookmarks: [], recent: [] };
+  $("favs-title").textContent = cur ? `书签与最近目录 · ${cur.t.name || cur.t.host}` : "书签与最近目录";
+  $("favs-count").textContent = `${b.bookmarks.length}/${BM_MAX} 书签 · ${b.recent.length}/${RECENT_MAX} 最近`;
+  const add = document.createElement("li");
+  add.className = "p-group";
+  add.textContent = "书签";
+  list.append(add);
+  if (!b.bookmarks.length) {
+    const empty = document.createElement("li");
+    empty.className = "p-empty";
+    empty.textContent = "当前站点还没有书签";
+    list.append(empty);
+  } else b.bookmarks.forEach((p) => list.append(favRow(p, "bookmark")));
+  const rg = document.createElement("li");
+  rg.className = "p-group";
+  rg.textContent = "最近目录";
+  list.append(rg);
+  if (!b.recent.length) {
+    const empty = document.createElement("li");
+    empty.className = "p-empty";
+    empty.textContent = "还没有打开过远端目录";
+    list.append(empty);
+  } else b.recent.forEach((p) => list.append(favRow(p, "recent")));
+  $("fav-add").textContent = isFav(cur?.cwd) ? "取消收藏当前" : "收藏当前";
+}
+function openFavs() {
+  if (!cur) { toast("先连一台机器"); return; }
+  closeHistory();
+  renderFavs();
+  $("favs").hidden = false;
+}
+function closeFavs() { $("favs").hidden = true; }
+function favGo(path) {
+  const p = normRemotePath(path);
+  if (!p || !cur) return;
+  closeFavs();
+  if ($("drawer").hidden) openFiles(p);
+  else if (fmode !== "remote") setMode("remote", p);
+  else ls(p);
+  cur.term.focus();
+}
 
 /* ---------- 会话清单 ---------- */
 
@@ -150,13 +449,17 @@ function ensureTerm(s) {
   // 分屏里点哪一栏，活动会话就跟着哪一栏；不点也各跑各的
   view.addEventListener("mousedown", () => paneFocus(s));
 
-  term.onData((d) => { if (s.id && !s.demo) call("ssh_input", { id: s.id, data: d }).catch(() => {}); });
+  term.onData((d) => {
+    recordTermInput(s, d);
+    if (s.id && !s.demo) call("ssh_input", { id: s.id, data: d }).catch(() => {});
+  });
   // 终端里的复制/粘贴与查找键位：xterm 默认会把 Ctrl 组合当输入发出去，必须先拦住。
   // Ctrl+C 只有“有选中”时才当复制，没选中照发 ^C，中断命令不能失效。
   term.attachCustomKeyEventHandler((ev) => {
     if (ev.type !== "keydown") return true;
     const mod = ev.ctrlKey || ev.metaKey;
     const k = String(ev.key || "").toLowerCase();
+    if (mod && !ev.altKey && (k === "r" || k === "h")) { openHistory(); return false; }
     if (mod && !ev.altKey && k === "f") return false; // 交给全局 Ctrl+F 开查找条
     const act = clipboardAction(
       { ctrl: mod, shift: ev.shiftKey, alt: ev.altKey, key: ev.key },
@@ -235,7 +538,7 @@ async function pasteTerm(s) {
 }
 
 function newSession(id, t, demoMode) {
-  const s = { id, t, demo: !!demoMode, home: "", cwd: "", rows: [], sel: new Set(), anchor: -1, xfer: null };
+  const s = { id, t, demo: !!demoMode, home: "", cwd: "", rows: [], sel: new Set(), anchor: -1, xfer: null, cmdBuf: "" };
   S.set(id, s);
   ensureTerm(s);
   setActive(s);
@@ -253,6 +556,7 @@ function setActive(s) {
   cur = s;
   for (const v of S.values()) v.view.classList.toggle("active", v === s);
   renderBar();
+  paintFav();
   // 文件域跟随会话：换会话即换目录，不把上一台的列表留在面板上
   if (!$("drawer").hidden && $("drawer").dataset.sid !== String(s.id)) {
     if (s.cwd || s.home) openFiles(); else closeFiles();
@@ -569,14 +873,14 @@ const ICO_FILE = `<svg viewBox="0 0 16 16"><path d="M4.2 2h4.8L12 4.9V14H4.2z"/>
 let fmode = "remote";   // 远端 / 本机，只影响抽屉内容，不影响会话
 let localCwd = "";
 
-async function openFiles() {
+async function openFiles(path) {
   if (!cur) return;
   $("foot-note").hidden = true;
   $("drawer").hidden = false;
   $("drawer").dataset.sid = String(cur.id);
-  setMode("remote");
+  setMode("remote", path);
 }
-function closeFiles() { $("drawer").hidden = true; delete $("drawer").dataset.sid; cur?.term.focus(); }
+function closeFiles() { $("drawer").hidden = true; delete $("drawer").dataset.sid; paintFav(); cur?.term.focus(); }
 
 function crumb(path, isLocal) {
   const box = $("crumb");
@@ -616,6 +920,8 @@ async function ls(path) {
   }
   s.cwd = path; s.sel.clear(); s.anchor = -1;
   if (fmode === "remote") { crumb(path, false); fill(s.rows); }
+  addRecentRemote(path);
+  paintFav();
 }
 
 async function lsLocal(path) {
@@ -728,7 +1034,7 @@ function fill(rows) {
   paintSel();
 }
 
-function setMode(m) {
+function setMode(m, path) {
   fmode = m;
   for (const b of $("mode").children) b.classList.toggle("on", b.dataset.m === m);
   const remote = m === "remote";
@@ -736,8 +1042,9 @@ function setMode(m) {
   $("d-down").hidden = !remote;
   $("d-up").hidden = remote;
   $("foot-note").hidden = true;
+  paintFav();
   if (!cur) return;
-  if (remote) ls(cur.cwd || cur.home || ".");
+  if (remote) ls(path || cur.cwd || cur.home || ".");
   // 本机栏优先落在"这台机器的下载落点"：刚下过东西，切过来就该看见那些文件
   else lsLocal(cur.localDir || localCwd || null);
 }
@@ -2167,9 +2474,195 @@ async function saveEditor() {
 
 const SETTINGS_KEY = "portio.settings.v1";
 const ACCENTS = ["blue", "cyan", "green", "orange", "purple"];
+const SCHEME_KEY = "portio.termScheme";
+const SCHEME_ANSI = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"];
+const SCHEME_STATUS = [...SCHEME_ANSI, ...SCHEME_ANSI.map((k) => "bright" + k[0].toUpperCase() + k.slice(1))];
+const DEFAULT_ANSI = {
+  black: "#000000", red: "#cd0000", green: "#00cd00", yellow: "#cdcd00",
+  blue: "#0000ee", magenta: "#cd00cd", cyan: "#00cdcd", white: "#e5e5e5",
+  brightBlack: "#7f7f7f", brightRed: "#ff0000", brightGreen: "#00ff00", brightYellow: "#ffff00",
+  brightBlue: "#5c5cff", brightMagenta: "#ff00ff", brightCyan: "#00ffff", brightWhite: "#ffffff",
+};
 
 function readSettings() {
   try { return JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}") || {}; } catch (_) { return {}; }
+}
+
+function normHex(v) {
+  const m = String(v ?? "").trim().match(/^#?([0-9a-f]{6})(?:[0-9a-f]{2})?$/i);
+  return m ? "#" + m[1].toLowerCase() : null;
+}
+function readTermScheme() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SCHEME_KEY) || "null");
+    if (!s || !normHex(s.background) || !normHex(s.foreground)) return null;
+    const out = { name: String(s.name || "导入的配色").slice(0, 40) };
+    out.background = normHex(s.background);
+    out.foreground = normHex(s.foreground);
+    out.selectionBackground = normHex(s.selectionBackground) || null;
+    out.cursor = normHex(s.cursor) || null;
+    for (const k of SCHEME_ANSI) {
+      out[k] = normHex(s[k]) || DEFAULT_ANSI[k];
+      out["bright" + k[0].toUpperCase() + k.slice(1)] =
+        normHex(s["bright" + k[0].toUpperCase() + k.slice(1)]) || DEFAULT_ANSI["bright" + k[0].toUpperCase() + k.slice(1)];
+    }
+    return out;
+  } catch (_) { return null; }
+}
+function baseScheme() {
+  const s = {
+    name: "当前配色",
+    background: cssToken("--term-bg") || "#000000",
+    foreground: cssToken("--term-fg") || "rgba(255,255,255,.85)",
+    selectionBackground: cssToken("--term-selection") || null,
+  };
+  for (const k of SCHEME_STATUS) s[k] = DEFAULT_ANSI[k];
+  return s;
+}
+function parseXcs(text, hintName) {
+  const sections = new Map();
+  let cur = "";
+  for (const raw of String(text || "").replace(/^\uFEFF/, "").split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith(";") || line.startsWith("#")) continue;
+    const sec = line.match(/^\[(.+)\]$/);
+    if (sec) {
+      cur = sec[1].trim();
+      if (!sections.has(cur)) sections.set(cur, {});
+      continue;
+    }
+    const eq = line.indexOf("=");
+    if (eq < 0 || !cur) continue;
+    const k = line.slice(0, eq).toLowerCase().replace(/\s+/g, "");
+    const v = line.slice(eq + 1).trim();
+    if (v) sections.get(cur)[k] = v;
+  }
+  const colors = [...sections.entries()].filter(([name]) => name.toLowerCase() !== "names");
+  const pick = colors.find(([, m]) => m.background) || colors[0];
+  if (!pick) throw new Error("文件里没有配色节（缺 [名称]）");
+  const [sectionName, m] = pick;
+  const aliases = {
+    text: "foreground", foreground: "foreground", background: "background",
+    cursor: "cursor", cursorcolor: "cursor",
+    selection: "selectionBackground", selectionbackground: "selectionBackground",
+  };
+  for (const k of SCHEME_ANSI) {
+    aliases[k] = k;
+    aliases[`${k}(bold)`] = "bright" + k[0].toUpperCase() + k.slice(1);
+    aliases["bright" + k] = "bright" + k[0].toUpperCase() + k.slice(1);
+  }
+  const out = baseScheme();
+  let sawFg = false;
+  let sawBg = false;
+  for (const [k, v] of Object.entries(m)) {
+    const field = aliases[k];
+    const hex = normHex(v);
+    if (!field || !hex) continue;
+    out[field] = hex;
+    if (field === "foreground") sawFg = true;
+    if (field === "background") sawBg = true;
+  }
+  if (!sawBg || !sawFg) throw new Error("配色缺少 background 或 text");
+  const names = [...sections.entries()].find(([name]) => name.toLowerCase() === "names")?.[1] || {};
+  const named = names.name0 || names.Name0 || sectionName;
+  out.name = String(named || hintName || "导入的配色").slice(0, 40);
+  return out;
+}
+function schemeXcs(s) {
+  const clean = String((s && s.name) || "Portio 配色").replace(/[\[\]\r\n]/g, " ").trim().slice(0, 40) || "Portio 配色";
+  const hex = (v) => (normHex(v) || "#000000").slice(1);
+  const lines = [
+    `[${clean}]`,
+    `text=${hex(s.foreground)}`,
+    `text(bold)=${hex(s.foreground)}`,
+    `background=${hex(s.background)}`,
+  ];
+  for (const k of SCHEME_ANSI) {
+    const bright = "bright" + k[0].toUpperCase() + k.slice(1);
+    lines.push(`${k}=${hex(s[k])}`);
+    lines.push(`${k}(bold)=${hex(s[bright] || s[k])}`);
+  }
+  lines.push("[Names]", "count=1", `name0=${clean}`);
+  return lines.join("\r\n") + "\r\n";
+}
+function schemePalette() {
+  const s = readTermScheme();
+  if (!s) return null;
+  const out = {
+    background: s.background,
+    foreground: s.foreground,
+    cursor: s.cursor || cssToken("--primary") || "#1677ff",
+    selectionBackground: s.selectionBackground || "rgba(22,119,255,.35)",
+  };
+  for (const k of SCHEME_STATUS) out[k] = s[k];
+  return out;
+}
+function syncSchemeName() {
+  const el = $("scheme-name");
+  if (!el) return;
+  const s = readSettings();
+  const mode = s.termTheme || "auto";
+  const scheme = readTermScheme();
+  if (mode === "custom") {
+    el.textContent = scheme ? `${scheme.name} · 自定义` : "还没有自定义配色；先导入 .xcs";
+  } else if (mode === "auto") {
+    el.textContent = "跟随界面深浅 · 导入 .xcs 可覆盖";
+  } else {
+    el.textContent = `${mode === "dark" ? "暗" : "亮"}色终端 · 导入 .xcs 可覆盖`;
+  }
+}
+async function schemeImport() {
+  let picked = null;
+  if (core) {
+    try { picked = await call("scheme_pick", {}); }
+    catch (err) { toast(`配色没读成：${err}`); return; }
+    if (!picked) return;
+  } else {
+    picked = await new Promise((resolve) => {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = ".xcs,text/plain";
+      input.onchange = () => {
+        const f = input.files && input.files[0];
+        if (!f) return resolve(null);
+        const r = new FileReader();
+        r.onload = () => resolve({ name: f.name.replace(/\.xcs$/i, ""), text: String(r.result || "") });
+        r.onerror = () => resolve(null);
+        r.readAsText(f);
+      };
+      input.click();
+    });
+    if (!picked) return;
+  }
+  try {
+    const scheme = parseXcs(picked.text, picked.name);
+    localStorage.setItem(SCHEME_KEY, JSON.stringify(scheme));
+    saveSettings({ termTheme: "custom" });
+    syncSchemeName();
+    toast(`已导入配色：${scheme.name}`);
+  } catch (err) {
+    toast(`配色没读成：${err && err.message ? err.message : err}`);
+  }
+}
+async function schemeExport() {
+  const mode = readSettings().termTheme || "auto";
+  const scheme = readTermScheme();
+  const pal = mode === "custom" && scheme ? scheme : { ...baseScheme(), ...termPalette() };
+  const name = (mode === "custom" && scheme ? scheme.name : (mode === "auto" ? "Portio" : mode)) || "Portio 配色";
+  const text = schemeXcs({ ...pal, name });
+  if (!core) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+    a.download = `${String(name).replace(/[/\\:*?"<>|]/g, "-") || "Portio 配色"}.xcs`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    toast("浏览器里已按下载处理；桌面端会开保存框");
+    return;
+  }
+  try {
+    const path = await call("scheme_save", { defaultName: name, text });
+    if (path) toast(`已导出：${path}`);
+  } catch (err) { toast(`配色没导成：${err}`); }
 }
 
 function termPalette() {
@@ -2177,7 +2670,11 @@ function termPalette() {
   const auto = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   const mode = s.termTheme && s.termTheme !== "auto" ? s.termTheme
     : (s.theme && s.theme !== "auto" ? s.theme : auto);
-  const light = mode === "light";
+  if (mode === "custom") {
+    const custom = schemePalette();
+    if (custom) return custom;
+  }
+  const light = mode === "light" || (mode === "custom" && !window.matchMedia("(prefers-color-scheme: dark)").matches);
   const primary = getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() || "#1677ff";
   return {
     background: light ? "#ffffff" : "#000000",
@@ -2207,12 +2704,16 @@ function applySettings(s) {
   on("s-term-font", s.termFont || 13);
   on("s-term-theme", s.termTheme || "auto");
   if ($("s-accent")) for (const b of $("s-accent").children) b.classList.toggle("on", b.dataset.v === (s.accent || "blue"));
+  syncSchemeName();
 
-  // 终端跟着设置走：字号改 options 后重排，配色改 theme
+  // 终端跟着设置走：字号改 options 后重排，配色改 theme；自定义配色同时把 holder 底色压成同一色
+  const custom = s.termTheme === "custom" ? readTermScheme() : null;
   for (const sess of S.values()) {
     try {
       sess.term.options.fontSize = Number(s.termFont || 13);
       sess.term.options.theme = termPalette();
+      const holder = sess.view.querySelector(".term-holder");
+      if (holder) holder.style.background = custom ? custom.background : "";
       sess.fit.fit();
     } catch (_) {}
   }
@@ -3284,6 +3785,8 @@ $("menu").addEventListener("click", (e) => {
   if (!act) return;
   closeMenu();
   if (act === "sessions") openSessions();
+  else if (act === "history") openHistory();
+  else if (act === "bookmarks") openFavs();
   else if (act === "new") openConn(null);
   else if (act === "settings") openSettings();
   else if (act === "hosts") openHosts();
@@ -3298,9 +3801,15 @@ document.addEventListener("click", (e) => {
 });
 
 // 设置
-for (const [id, k] of [["s-theme", "theme"], ["s-font", "uiSize"], ["s-density", "density"], ["s-term-font", "termFont"], ["s-term-theme", "termTheme"]]) {
+for (const [id, k] of [["s-theme", "theme"], ["s-font", "uiSize"], ["s-density", "density"], ["s-term-font", "termFont"]]) {
   for (const b of $(id).children) b.addEventListener("click", () => saveSettings({ [k]: b.dataset.v }));
 }
+for (const b of $("s-term-theme").children) b.addEventListener("click", () => {
+  if (b.dataset.v === "custom" && !readTermScheme()) { schemeImport(); return; }
+  saveSettings({ termTheme: b.dataset.v });
+});
+$("scheme-import").addEventListener("click", schemeImport);
+$("scheme-export").addEventListener("click", schemeExport);
 for (const b of $("s-accent").children) b.addEventListener("click", () => saveSettings({ accent: b.dataset.v }));
 $("s-close").addEventListener("click", () => { $("settings").hidden = true; });
 $("settings").addEventListener("click", (e) => { if (e.target === $("settings")) $("settings").hidden = true; });
@@ -3493,6 +4002,37 @@ $("p-q").addEventListener("keydown", (e) => {
 });
 $("palette").addEventListener("click", (e) => { if (e.target === $("palette")) closeSessions(); });
 
+// 命令历史浮层：↑↓ 选、Enter 发送、单击只填入
+$("hist-close").addEventListener("click", closeHistory);
+$("history").addEventListener("click", (e) => { if (e.target === $("history")) closeHistory(); });
+$("hist-q").addEventListener("input", (e) => { histIdx = -1; renderHistory(e.target.value); });
+$("hist-q").addEventListener("keydown", (e) => {
+  e.stopPropagation();
+  if (e.key === "ArrowDown") { e.preventDefault(); histMove(1); }
+  else if (e.key === "ArrowUp") { e.preventDefault(); histMove(-1); }
+  else if (e.key === "Enter") { e.preventDefault(); const cmd = histRows[histIdx >= 0 ? histIdx : 0]; if (cmd) histPick(cmd, true); }
+  else if (e.key === "Escape") { e.preventDefault(); closeHistory(); }
+});
+$("hist-list").addEventListener("keydown", (e) => {
+  if (e.key === "ArrowDown") { e.preventDefault(); histMove(1); }
+  else if (e.key === "ArrowUp") { e.preventDefault(); histMove(-1); }
+  else if (e.key === "Enter") { e.preventDefault(); const cmd = histRows[histIdx >= 0 ? histIdx : 0]; if (cmd) histPick(cmd, true); }
+  else if (e.key === "Escape") { e.preventDefault(); closeHistory(); }
+});
+$("hist-clear").addEventListener("click", () => {
+  writeHistory([]);
+  histRows = []; histIdx = -1;
+  renderHistory($("hist-q").value);
+  toast("本机命令历史已清空");
+});
+
+// 书签 / 最近目录
+$("d-fav").addEventListener("click", (e) => { e.stopPropagation(); if ($("favs").hidden) openFavs(); else closeFavs(); });
+$("favs-close").addEventListener("click", closeFavs);
+$("favs").addEventListener("click", (e) => { if (e.target === $("favs")) closeFavs(); });
+$("fav-add").addEventListener("click", toggleFavCurrent);
+$("fav-clear").addEventListener("click", clearRecent);
+
 $("btn-min").addEventListener("click", () => call("window_control", { action: "minimize" }).catch(() => {}));
 $("btn-max").addEventListener("click", () => call("window_control", { action: "maximize" }).catch(() => {}));
 $("btn-close").addEventListener("click", () => call("window_control", { action: "close" }).catch(() => {}));
@@ -3526,6 +4066,11 @@ window.addEventListener("keydown", (e) => {
   if (mod && !e.shiftKey && k === "f" && cur) {
     e.preventDefault();
     openFind();
+  }
+  // Ctrl+R / Ctrl+H：命令历史。输入框里不抢，避免过滤时按不出来
+  if (mod && !e.shiftKey && (k === "r" || k === "h") && cur && !e.target.closest("input, textarea, [contenteditable=true]")) {
+    e.preventDefault();
+    if ($("history").hidden) openHistory(); else closeHistory();
   }
   if (e.ctrlKey && !e.shiftKey && k === "k") {
     e.preventDefault();
@@ -3586,6 +4131,8 @@ window.addEventListener("keydown", (e) => {
     else if (!$("confirm").hidden) closeConfirm();
     else if (!$("namebox").hidden) closeName();
     else if (!$("find").hidden) closeFind();
+    else if (!$("history").hidden) closeHistory();
+    else if (!$("favs").hidden) closeFavs();
     else if (!$("palette").hidden) closeSessions();
     else if (!$("menu").hidden) closeMenu();
     else if (!$("conn").hidden) closeConn();
@@ -3709,6 +4256,14 @@ updWire();
 call("window_ready").catch(() => {});
 // 启动后按「检查周期」静默查一次：有新版就一条提醒，不拦启动；查不到就只在设置里留原因。
 setTimeout(() => { if (core && updShouldAuto()) updCheck({ manual: false }); }, 1500);
+
+// 端到端测试口：命令历史 / 书签 / .xcs 的纯函数与状态直接从门禁断言，不另造一套逻辑。
+window.__portioAlpha9 = {
+  readHistory, writeHistory, pushHistory, readBookmarks, writeBookmarks,
+  normRemotePath, bookmarkSite, addRecentRemote, toggleFavCurrent, removeFav, clearRecent,
+  parseXcs, schemeXcs, readTermScheme, termPalette, schemePalette,
+  openHistory, closeHistory, openFavs, closeFavs, renderHistory, renderFavs,
+};
 
 // #clip-test：复制粘贴按键映射自检，结果写进 <title>，供无头门禁读取。
 // 只测纯函数 clipboardAction，不依赖真实键盘 / 系统剪贴板。

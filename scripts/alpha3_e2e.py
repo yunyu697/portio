@@ -378,6 +378,8 @@ def main():
     ldir = os.path.join(tmp, "local")
     os.makedirs(root)
     os.makedirs(ldir)
+    for d in ("srv/app/current", "srv/app/releases", "etc/nginx"):
+        os.makedirs(os.path.join(root, *d.split("/")))
     with open(os.path.join(root, "a.txt"), "w", encoding="utf-8") as f:
         f.write("hello alpha3\n")
 
@@ -749,6 +751,91 @@ def main():
         app.shot("portio-dark-split.png")
         app.js("document.documentElement.dataset.theme='light'; toggleSplit(); 'ok'")
 
+        # ---------- Alpha9：命令历史 / 书签 / .xcs 配色 ----------
+        group = "alpha9"
+        print("Alpha9：命令历史、书签与最近目录、配色导入导出")
+        ls_keys = ["portio.hist", "portio.bookmarks", "portio.termScheme", "portio.settings.v1"]
+        saved_ls = {k: app.js(f"localStorage.getItem({json.dumps(k)})") for k in ls_keys}
+        try:
+            app.js("closeHistory(); closeFavs(); document.getElementById('settings').hidden=true;"
+                   "localStorage.removeItem('portio.hist'); 'ok'")
+            # 真链路录一条：先 paste（触发 onData 并得到远端回显），再 input 回车
+            app.js("cur.term.write('\\r\\nroot@alpha9:~$ ');"
+                   "cur.term.paste('echo ALPHA9-HISTORY'); 'ok'")
+            wait_for(lambda: app.js("cur.cmdBuf") == "echo ALPHA9-HISTORY", 5, "命令行缓冲")
+            # 服务端原样回显后再回车：历史只在终端当前行确实回显了输入时落库
+            wait_for(lambda: app.js(
+                "(()=>{const b=cur.term.buffer.active;const l=b.getLine(b.baseY+b.cursorY);"
+                "return !!l&&l.translateToString(true).includes('echo ALPHA9-HISTORY')})()"), 5, "远端回显")
+            app.js("cur.term.input('\\r'); 'ok'")
+            wait_for(lambda: app.js("(readHistory()[0]||'')") == "echo ALPHA9-HISTORY", 6, "历史落库")
+            check("Alpha9 命令历史能记住真输入", app.js("(readHistory()[0]||'')") == "echo ALPHA9-HISTORY",
+                  str(app.js("readHistory()")[:2]))
+            # 口令提示不回显：同一段输入不能被记进历史
+            app.js("cur.term.write('\\r\\nPassword: '); recordTermInput(cur, 's3cret\\r'); 'ok'")
+            check("Alpha9 不回显的输入不入历史", "s3cret" not in (app.js("JSON.stringify(readHistory())") or ""),
+                  "")
+            app.js("writeHistory(['git status','docker compose ps','systemctl restart nginx',"
+                   "'journalctl -u app -n 100','ssh-keygen -t ed25519']);"
+                   "openHistory(); document.getElementById('hist-q').value='docker';"
+                   "renderHistory('docker'); 'ok'")
+            hist_count = app.js("document.querySelectorAll('#hist-list .p-item').length")
+            hist_text = app.js("(document.querySelector('#hist-list .p-item .p-addr')||{}).textContent")
+            check("Alpha9 命令历史过滤只留命中项", hist_count == 1 and hist_text == "docker compose ps",
+                  f"count={hist_count} text={hist_text!r}")
+            app.js("document.getElementById('hist-q').value=''; renderHistory(''); 'ok'")
+            app.js("document.documentElement.dataset.theme='light'")
+            app.shot("portio-light-history.png")
+            app.js("document.documentElement.dataset.theme='dark'")
+            app.shot("portio-dark-history.png")
+            app.js("closeHistory(); document.documentElement.dataset.theme='light'; 'ok'")
+
+            # 书签 / 最近目录：按当前站点分桶，收藏当前目录后星标点亮
+            site = app.js("bookmarkSite()")
+            bm_blob = json.dumps({site: {"bookmarks": ["/srv/app", "/etc/nginx"],
+                                         "recent": ["/srv/app/current", "/srv/app/releases"]}},
+                                 ensure_ascii=False)
+            app.js(f"localStorage.setItem('portio.bookmarks', {json.dumps(bm_blob)}); openFavs(); 'ok'")
+            bm_count = app.js("document.querySelectorAll('#favs-list .p-item').length")
+            bm_groups = app.js("[...document.querySelectorAll('#favs-list .p-group')].map(x=>x.textContent).join('|')")
+            check("Alpha9 书签与最近目录按站点列出", bm_count == 4 and bm_groups == "书签|最近目录",
+                  f"count={bm_count} groups={bm_groups}")
+            app.shot("portio-light-favs.png")
+            app.js("document.documentElement.dataset.theme='dark'")
+            app.shot("portio-dark-favs.png")
+            app.js("closeFavs(); document.documentElement.dataset.theme='light'; 'ok'")
+            app.js("cur.cwd='/srv/app'; paintFav(); 'ok'")
+            check("Alpha9 收藏目录时星标点亮", app.js("document.getElementById('d-fav').classList.contains('on')"),
+                  str(app.js("document.getElementById('d-fav').title")))
+            app.js("openFavs(); favGo('/etc/nginx'); 'ok'")
+            wait_for(lambda: app.js("cur.cwd") == "/etc/nginx", 5, "书签跳转")
+            check("Alpha9 书签能跳到远端目录", app.js("cur.cwd") == "/etc/nginx", str(app.js("cur.cwd")))
+            app.js("closeFavs(); cur.cwd='/srv/app'; 'ok'")
+
+            # .xcs：解析 -> 自定义 -> xterm options 真正挂上，界面切深浅不带动
+            app.js("(()=>{const s=parseXcs('[Monokai]\\ntext=cacaca\\nbackground=272822\\n"
+                   "red(bold)=de8e30\\n[Names]\\nname0=Monokai','x');"
+                   "localStorage.setItem('portio.termScheme',JSON.stringify(s));"
+                   "saveSettings({termTheme:'custom'}); return 'ok'})()")
+            pal = app.js("JSON.stringify({bg:termPalette().background,red:termPalette().brightRed})")
+            app.js("openSettings(); 'ok'")
+            check("Alpha9 .xcs 导入后终端主题生效", pal == '{"bg":"#272822","red":"#de8e30"}', pal or "")
+            check("Alpha9 自定义配色与界面深浅解耦", app.js("termPalette().background") == "#272822",
+                  str(app.js("termPalette()")))
+            app.js("applySettings(Object.assign(readSettings(), {theme:'light'})); 'ok'")
+            app.shot("portio-light-scheme.png")
+            app.js("applySettings(Object.assign(readSettings(), {theme:'dark'})); 'ok'")
+            app.shot("portio-dark-scheme.png")
+            app.js("document.getElementById('settings').hidden=true;"
+                   "applySettings(readSettings()); 'ok'")
+        finally:
+            restore = "(()=>{const o=%s;" % json.dumps(saved_ls)
+            restore += "for(const [k,v] of Object.entries(o)){if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}"
+            restore += "applySettings(readSettings()); closeHistory(); closeFavs();"
+            restore += "document.getElementById('settings').hidden=true; return 'ok'})()"
+            app.js(restore)
+            time.sleep(0.4)
+
         # ---------- G11 权限 ----------
         group = "perm"
         print("G11 chmod：rwx 矩阵与八进制互算，落盘核对 st_mode")
@@ -767,10 +854,11 @@ def main():
                "i.dispatchEvent(new Event('input')); return 'ok'})()")
         grid = app.js("[...document.querySelectorAll('#perm-grid input[data-bit]')].filter(b=>b.checked).length")
         check("G11 八进制输入驱动 rwx 勾选", grid == 7, f"checked={grid}")
+        app.js("applySettings(Object.assign(readSettings(), {theme:'light'})); 'ok'")
         app.shot("portio-light-perm.png")
-        app.js("document.documentElement.dataset.theme='dark'")
+        app.js("applySettings(Object.assign(readSettings(), {theme:'dark'})); 'ok'")
         app.shot("portio-dark-perm.png")
-        app.js("document.documentElement.dataset.theme='light'")
+        app.js("applySettings(Object.assign(readSettings(), {theme:'light'})); 'ok'")
         app.js("document.getElementById('perm-mode').value='600';"
                "document.getElementById('perm-mode').dispatchEvent(new Event('input')); 'ok'")
         app.js("applyPerm()")
