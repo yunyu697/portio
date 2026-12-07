@@ -1,14 +1,14 @@
 {
   "note": "这一轮整跑的成绩单。逐项状态 / 耗时 / 理由都在 items 里，summary 是从 items 数出来的；docs/rc-checklist.md 首部那串数字要对得上它（门禁 A49）。",
   "version": "1.2.6-Alpha6",
-  "when": "2026-12-07T08:24:17+08:00",
+  "when": "2026-12-07T08:44:42+08:00",
   "exit": 3,
   "summary": {
     "total": 50,
-    "pass": 22,
+    "pass": 23,
     "fail": 0,
-    "pending": 28,
-    "seconds": 185.3
+    "pending": 27,
+    "seconds": 177.8
   },
   "items": [
     {
@@ -20,7 +20,7 @@
     {
       "code": "A1",
       "status": "PASS",
-      "seconds": 14.3,
+      "seconds": 12.4,
       "detail": "129 passed, 0 failed"
     },
     {
@@ -32,13 +32,13 @@
     {
       "code": "A5",
       "status": "PASS",
-      "seconds": 0.2,
+      "seconds": 0.1,
       "detail": "OK v1.2.6-Alpha6（7 处一致；最小与补丁位均在 0–10）"
     },
     {
       "code": "A6",
       "status": "PASS",
-      "seconds": 4.7,
+      "seconds": 1.5,
       "detail": "title = Portio"
     },
     {
@@ -170,7 +170,7 @@
     {
       "code": "A28",
       "status": "PASS",
-      "seconds": 0.2,
+      "seconds": 0.1,
       "detail": "OK 说明页 9 节、目录一致、无越界承诺、版本 v1.2.6-Alpha6 三处以上对得上"
     },
     {
@@ -194,55 +194,55 @@
     {
       "code": "A32",
       "status": "PASS",
-      "seconds": 7.5,
+      "seconds": 4.5,
       "detail": "fmt 干净、clippy 零警告（与 CI 那关同口径）"
     },
     {
       "code": "A33",
       "status": "PASS",
-      "seconds": 18.1,
+      "seconds": 17.9,
       "detail": "窗口标题 'Portio'，撑过 14s 没退（release 构建）"
     },
     {
       "code": "A34",
       "status": "PASS",
-      "seconds": 0.3,
+      "seconds": 0.4,
       "detail": "包里那份 18227712 字节，跟构建产物逐字节一致（只差打包器写的标记：UNK → NSS） ← Portio_1.2.6-Alpha6_x64-setup.exe（release 构建）"
     },
     {
       "code": "A50",
       "status": "PASS",
-      "seconds": 17.8,
+      "seconds": 18.0,
       "detail": "窗口标题 'Portio'，撑过 14s 没退（安装版 1.2.6-Alpha6）"
     },
     {
       "code": "A51",
       "status": "PASS",
-      "seconds": 0.8,
+      "seconds": 0.9,
       "detail": "2 个快捷方式都指向本版图标 portio-1.2.6-Alpha6.ico（28388 字节）"
     },
     {
       "code": "A52",
       "status": "PASS",
-      "seconds": 1.0,
+      "seconds": 0.5,
       "detail": "OK crates\\app\\icons\\icon.icns 95728 B：7 档齐（16–1024），主体 824/1024 居中、超椭圆四角透出、四边留透明安全边"
     },
     {
       "code": "A48",
-      "status": "SKIP",
-      "seconds": 35.7,
-      "detail": "未验 这一版（1.2.6-Alpha6）还没有可核的那一份——没有记录，或者记录里那份不在盘上，或者 tag / Release 那一组没得核"
+      "status": "PASS",
+      "seconds": 37.6,
+      "detail": "OK 1.2.6-Alpha6 那 4 条记录里，盘上核过 4 份（Portio_1.2.6-Alpha6_x64-setup.exe，4474631 字节，sha256 1257d3f36255…），包体内版本串也是 1.2.6-Alpha6；Release 大小对得上 209 条；记录里那 209 个 tag 也都真指在写着这一版的那次提交上；另有 205 条历史记录（历史那几份不在盘上时只核记录本身）"
     },
     {
       "code": "A35",
       "status": "PASS",
-      "seconds": 60.4,
+      "seconds": 60.0,
       "detail": "614 条通过（按平台跳 1 条，清单里算未验的那几条）"
     },
     {
       "code": "A36",
       "status": "PASS",
-      "seconds": 5.5,
+      "seconds": 5.6,
       "detail": "界面已加载：标题 'Portio'、版本 1.2.6-Alpha6、DOM 27498 字节、门厅在、最近连接 2 条、标签 1 个（release 构建）"
     },
     {
@@ -284,13 +284,13 @@
     {
       "code": "A43",
       "status": "PASS",
-      "seconds": 13.8,
-      "detail": "坏档：真后端另存出 sessions.json.broken-1796603041050，跟种下去那份逐字节一致；原文件一个字没动；提示条原话「会话清单读不懂，已另存为 sessions.json.broken-1796603041050，这次从空清单开始」；同一份坏档再拉一次没再冒新副本（报的还是 sessions.json.broken-1796603041050）；好档对照那趟一个副本都没冒；跑完按跑前状态收回、独立复量一致（release 构建）"
+      "seconds": 13.4,
+      "detail": "坏档：真后端另存出 sessions.json.broken-1796604267504，跟种下去那份逐字节一致；原文件一个字没动；提示条原话「会话清单读不懂，已另存为 sessions.json.broken-1796604267504，这次从空清单开始」；同一份坏档再拉一次没再冒新副本（报的还是 sessions.json.broken-1796604267504）；好档对照那趟一个副本都没冒；跑完按跑前状态收回、独立复量一致（release 构建）"
     },
     {
       "code": "A44",
       "status": "PASS",
-      "seconds": 0.1,
+      "seconds": 0.0,
       "detail": "盘不够会拦（「差 180 MB」说得出来，也没往里写东西）；建 2 份、收 1 份、删不掉那份判 False 并点名登记；陈旧清理清掉 1 份 / 放回 4 KB，放过刚建的那份、别人的目录、同前缀的文件各 1 个"
     },
     {
@@ -302,14 +302,14 @@
     {
       "code": "A46",
       "status": "PASS",
-      "seconds": 1.2,
+      "seconds": 1.1,
       "detail": "OK 「1.2.6-Alpha6」对得上这一版的改动（对照 v1.2.6-Alpha5：30 个文件有改动、新增 1 个；门禁 50 项都对得上分发处）"
     },
     {
       "code": "A49",
       "status": "PASS",
-      "seconds": 0.2,
-      "detail": "OK 成绩单 1.2.6-Alpha6：49 项 → 21 通过 / 0 失败 / 28 未验，185.0s，退出码 3；清单首部那串数字与它一字不差"
+      "seconds": 0.1,
+      "detail": "OK 成绩单 1.2.6-Alpha6：49 项 → 22 通过 / 0 失败 / 27 未验，177.5s，退出码 3；清单首部那串数字与它一字不差"
     }
   ]
 }
