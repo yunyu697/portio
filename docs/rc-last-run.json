@@ -1,14 +1,14 @@
 {
   "note": "这一轮整跑的成绩单。逐项状态 / 耗时 / 理由都在 items 里，summary 是从 items 数出来的；docs/rc-checklist.md 首部那串数字要对得上它（门禁 A49）。",
   "version": "1.2.6-Alpha7",
-  "when": "2026-12-07T09:19:53+08:00",
-  "exit": 3,
+  "when": "2026-12-07T09:52:34+08:00",
+  "exit": 0,
   "summary": {
     "total": 28,
-    "pass": 27,
+    "pass": 28,
     "fail": 0,
-    "pending": 1,
-    "seconds": 210.5
+    "pending": 0,
+    "seconds": 215.4
   },
   "items": [
     {
@@ -20,13 +20,13 @@
     {
       "code": "A1",
       "status": "PASS",
-      "seconds": 11.9,
+      "seconds": 7.5,
       "detail": "129 passed, 0 failed"
     },
     {
       "code": "A2",
       "status": "PASS",
-      "seconds": 0.1,
+      "seconds": 0.2,
       "detail": "ui/main.js 语法通过"
     },
     {
@@ -38,13 +38,13 @@
     {
       "code": "A6",
       "status": "PASS",
-      "seconds": 1.4,
+      "seconds": 1.5,
       "detail": "title = Portio"
     },
     {
       "code": "A7",
       "status": "PASS",
-      "seconds": 5.9,
+      "seconds": 5.7,
       "detail": "现行界面外壳 8/8 条（release 构建，同轮共 23 条）"
     },
     {
@@ -80,7 +80,7 @@
     {
       "code": "A13",
       "status": "PASS",
-      "seconds": 26.5,
+      "seconds": 27.8,
       "detail": "队列与转发真链路 28/28 条（release 构建，同轮共 36 条）"
     },
     {
@@ -98,13 +98,13 @@
     {
       "code": "A32",
       "status": "PASS",
-      "seconds": 6.4,
+      "seconds": 6.8,
       "detail": "fmt 干净、clippy 零警告（与 CI 那关同口径）"
     },
     {
       "code": "A33",
       "status": "PASS",
-      "seconds": 17.8,
+      "seconds": 17.9,
       "detail": "窗口标题 'Portio'，撑过 14s 没退（release 构建）"
     },
     {
@@ -116,13 +116,13 @@
     {
       "code": "A50",
       "status": "PASS",
-      "seconds": 17.5,
+      "seconds": 17.8,
       "detail": "窗口标题 'Portio'，撑过 14s 没退（安装版 1.2.6-Alpha7）"
     },
     {
       "code": "A51",
       "status": "PASS",
-      "seconds": 0.7,
+      "seconds": 0.8,
       "detail": "2 个快捷方式都指向本版图标 portio-1.2.6-Alpha7.ico（28388 字节）"
     },
     {
@@ -133,51 +133,51 @@
     },
     {
       "code": "A48",
-      "status": "SKIP",
-      "seconds": 36.8,
-      "detail": "未验 这一版（1.2.6-Alpha7）还没有可核的那一份——没有记录，或者记录里那份不在盘上，或者 tag / Release 那一组没得核"
+      "status": "PASS",
+      "seconds": 40.6,
+      "detail": "OK 1.2.6-Alpha7 那 4 条记录里，盘上核过 4 份（Portio_1.2.6-Alpha7_x64-setup.exe，4477138 字节，sha256 f3f90dd08ef8…），包体内版本串也是 1.2.6-Alpha7；Release 大小对得上 213 条；记录里那 213 个 tag 也都真指在写着这一版的那次提交上；另有 209 条历史记录（历史那几份不在盘上时只核记录本身）"
     },
     {
       "code": "A35",
       "status": "PASS",
-      "seconds": 60.0,
+      "seconds": 61.5,
       "detail": "614 条通过（按平台跳 1 条，清单里算未验的那几条）"
     },
     {
       "code": "A36",
       "status": "PASS",
-      "seconds": 5.7,
+      "seconds": 6.2,
       "detail": "界面已加载：标题 'Portio'、版本 1.2.6-Alpha7、DOM 27498 字节、门厅在、最近连接 2 条、标签 1 个（release 构建）"
     },
     {
       "code": "A43",
       "status": "PASS",
-      "seconds": 14.3,
-      "detail": "坏档：真后端另存出 sessions.json.broken-1796606377670，跟种下去那份逐字节一致；原文件一个字没动；提示条原话「会话清单读不懂，已另存为 sessions.json.broken-1796606377670，这次从空清单开始」；同一份坏档再拉一次没再冒新副本（报的还是 sessions.json.broken-1796606377670）；好档对照那趟一个副本都没冒；跑完按跑前状态收回、独立复量一致（release 构建）"
+      "seconds": 16.0,
+      "detail": "坏档：真后端另存出 sessions.json.broken-1796608337244，跟种下去那份逐字节一致；原文件一个字没动；提示条原话「会话清单读不懂，已另存为 sessions.json.broken-1796608337244，这次从空清单开始」；同一份坏档再拉一次没再冒新副本（报的还是 sessions.json.broken-1796608337244）；好档对照那趟一个副本都没冒；跑完按跑前状态收回、独立复量一致（release 构建）"
     },
     {
       "code": "A44",
       "status": "PASS",
-      "seconds": 0.1,
+      "seconds": 0.0,
       "detail": "盘不够会拦（「差 180 MB」说得出来，也没往里写东西）；建 2 份、收 1 份、删不掉那份判 False 并点名登记；陈旧清理清掉 1 份 / 放回 4 KB，放过刚建的那份、别人的目录、同前缀的文件各 1 个"
     },
     {
       "code": "A45",
       "status": "PASS",
-      "seconds": 0.2,
+      "seconds": 0.1,
       "detail": "OK 164 个版本小节；当前 1.2.6-Alpha7 排在最前、排版干净"
     },
     {
       "code": "A46",
       "status": "PASS",
-      "seconds": 1.1,
+      "seconds": 1.0,
       "detail": "OK 「1.2.6-Alpha7」对得上这一版的改动（对照 v1.2.6-Alpha6：33 个文件有改动、新增 0 个；门禁 28 项都对得上分发处）"
     },
     {
       "code": "A49",
       "status": "PASS",
       "seconds": 0.1,
-      "detail": "OK 成绩单 1.2.6-Alpha7：27 项 → 26 通过 / 0 失败 / 1 未验，210.3s，退出码 3；清单首部那串数字与它一字不差"
+      "detail": "OK 成绩单 1.2.6-Alpha7：27 项 → 27 通过 / 0 失败 / 0 未验，215.1s，退出码 0；清单首部那串数字与它一字不差"
     }
   ]
 }
