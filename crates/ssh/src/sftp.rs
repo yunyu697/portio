@@ -13,7 +13,7 @@ use russh_sftp::client::error::Error as SftpError;
 use russh_sftp::client::SftpSession;
 use russh_sftp::protocol::{FileAttributes, OpenFlags};
 use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
-use tokio::sync::Mutex as AsyncMutex;
+use tokio::sync::{Mutex as AsyncMutex, Notify};
 
 use crate::{SshError, SshSession};
 
@@ -48,6 +48,7 @@ impl SshSession {
         Ok(Sftp {
             inner: session,
             cancel: None,
+            pause: None,
         })
     }
 
@@ -126,6 +127,47 @@ pub struct Sftp {
     /// 界面按下"取消"后置 true：单文件搬运也要能在半路停下，
     /// 不能只在每个文件之间看一眼标记（大文件一传半小时就取消不掉）。
     cancel: Option<Arc<AtomicBool>>,
+    /// 单任务暂停：只冻住挂了这个门的这一条传输，同一会话的其它并发任务照跑。
+    pause: Option<Arc<PauseGate>>,
+}
+
+/// 一条传输自己的暂停开关。`wait` 每 250ms 醒一次，顺带让取消
+/// 在暂停期间也能立刻生效（否则取消要等恢复才看得见）。
+pub struct PauseGate {
+    paused: AtomicBool,
+    wake: Notify,
+}
+
+impl PauseGate {
+    pub fn new() -> Self {
+        Self {
+            paused: AtomicBool::new(false),
+            wake: Notify::new(),
+        }
+    }
+
+    pub fn set(&self, paused: bool) {
+        self.paused.store(paused, Ordering::Relaxed);
+        if !paused {
+            self.wake.notify_waiters();
+        }
+    }
+
+    pub fn is_paused(&self) -> bool {
+        self.paused.load(Ordering::Relaxed)
+    }
+
+    pub async fn wait(&self) {
+        while self.is_paused() {
+            let _ = tokio::time::timeout(Duration::from_millis(250), self.wake.notified()).await;
+        }
+    }
+}
+
+impl Default for PauseGate {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl Sftp {
@@ -134,11 +176,30 @@ impl Sftp {
         self.cancel = Some(flag);
     }
 
+    /// 单条传输的暂停门。目录传输复用同一条 SFTP 通道时，每次开跑前换成本任务的。
+    pub fn set_pause(&mut self, gate: Arc<PauseGate>) {
+        self.pause = Some(gate);
+    }
+
     fn stopped(&self) -> bool {
         self.cancel
             .as_ref()
             .map(|c| c.load(Ordering::Relaxed))
             .unwrap_or(false)
+    }
+
+    /// 每个 32 KB 分片前过一道：先看取消，再等暂停，恢复后重新确认取消。
+    async fn checkpoint(&self) -> Result<(), SshError> {
+        if self.stopped() {
+            return Err(SshError::Protocol("已取消".into()));
+        }
+        if let Some(pause) = &self.pause {
+            pause.wait().await;
+        }
+        if self.stopped() {
+            return Err(SshError::Protocol("已取消".into()));
+        }
+        Ok(())
     }
 }
 
@@ -300,9 +361,7 @@ impl Sftp {
         let mut done = start;
         progress(done, total);
         loop {
-            if self.stopped() {
-                return Err(SshError::Protocol("已取消".into()));
-            }
+            self.checkpoint().await?;
             let n = file
                 .read(&mut buf)
                 .await
@@ -383,10 +442,8 @@ impl Sftp {
         let mut done = start;
         progress(done, total);
         loop {
-            if self.stopped() {
-                // 半截远端文件留着，下次上传还能接着走
-                return Err(SshError::Protocol("已取消".into()));
-            }
+            // 半截远端文件留着，下次上传还能接着走
+            self.checkpoint().await?;
             let n = input
                 .read(&mut buf)
                 .await

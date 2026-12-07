@@ -11,8 +11,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use portio_ssh::{
     options, perm_string, start_forward, AuthMethod, ForwardInfo, ForwardKind, ForwardRuntime,
-    ForwardSpec, HostKeyVerdict, KnownHosts, PtySize, RateGate, RemoteEntry, Sftp, ShellCommand,
-    ShellEvent, SshError, SshSession,
+    ForwardSpec, HostKeyVerdict, KnownHosts, PauseGate, PtySize, RateGate, RemoteEntry, Sftp,
+    ShellCommand, ShellEvent, SshError, SshSession,
 };
 use serde::{Deserialize, Serialize};
 use tauri::ipc::Channel;
@@ -61,6 +61,9 @@ pub struct Registry {
     /// 每会话一个"要不要停"的开关。整目录传输是长动作，用户点取消就得真的停；
     /// 单文件传到一半没法中断（协议层没有 abort），所以这个开关只在文件与文件之间生效。
     cancels: Mutex<HashMap<u32, Arc<AtomicBool>>>,
+    /// 单任务暂停门，按前端传下来的 job 令牌索引。同一个会话并发两条传输时，
+    /// 暂停只冻住自己那条，不能像取消那样一刀切整台会话。
+    pauses: Arc<Mutex<HashMap<String, Arc<PauseGate>>>>,
     /// 端口转发。按转发 id 存，条目里记住属于哪条会话，断开时一起撤。
     forwards: Mutex<HashMap<u32, ForwardEntry>>,
     next_forward_id: Mutex<u32>,
@@ -178,6 +181,44 @@ fn cancel_of(reg: &Registry, id: u32) -> Arc<AtomicBool> {
     map.entry(id)
         .or_insert_with(|| Arc::new(AtomicBool::new(false)))
         .clone()
+}
+
+/// 取（或先建）一条传输的暂停门。先建出来再开跑，才不会漏掉
+/// "刚点开始就点暂停"那一拍：那时传输命令还没走到挂门的地方。
+fn pause_of(reg: &Registry, job: &str) -> Arc<PauseGate> {
+    let mut map = match reg.pauses.lock() {
+        Ok(m) => m,
+        Err(e) => e.into_inner(),
+    };
+    map.entry(job.to_string())
+        .or_insert_with(|| Arc::new(PauseGate::new()))
+        .clone()
+}
+
+/// 命令退出时把暂停门收掉。用 RAII 而不是在每个 `?` 前手写清理：
+/// 远端 mkdir / 单文件传输出错时也能把表项删掉，跑一天不会攒一堆死令牌。
+struct PauseLease {
+    map: Arc<Mutex<HashMap<String, Arc<PauseGate>>>>,
+    job: String,
+}
+
+impl PauseLease {
+    fn new(reg: &Registry, job: String) -> Self {
+        Self {
+            map: Arc::clone(&reg.pauses),
+            job,
+        }
+    }
+}
+
+impl Drop for PauseLease {
+    fn drop(&mut self) {
+        let mut map = match self.map.lock() {
+            Ok(m) => m,
+            Err(e) => e.into_inner(),
+        };
+        map.remove(&self.job);
+    }
 }
 
 #[derive(Serialize, Clone)]
@@ -759,11 +800,14 @@ pub async fn sftp_download(
     app: AppHandle,
     reg: State<'_, Registry>,
     id: u32,
+    job: String,
     remote: String,
     local: String,
 ) -> Result<u64, String> {
     let sftp_mode = is_sftp(&reg, id)?;
     let rate = rate_of(&reg, id)?;
+    let pause = pause_of(&reg, &job);
+    let _lease = PauseLease::new(&reg, job.clone());
 
     let name = remote.rsplit('/').next().unwrap_or("file").to_string();
 
@@ -784,7 +828,7 @@ pub async fn sftp_download(
         }
     };
     let local_path = PathBuf::from(&local);
-    if sftp_mode {
+    let result = if sftp_mode {
         // 每条传输单开一条 SFTP 通道：同一 SSH 连接可以挂多条子系统通道，
         // 这样并发下载不会互相等 files 锁，断线重连也不用为每条任务重建 SSH。
         let session = session_of(&reg, id)?;
@@ -796,6 +840,7 @@ pub async fn sftp_download(
         let cancel = cancel_of(&reg, id);
         cancel.store(false, Ordering::Relaxed);
         sftp.set_cancel(cancel);
+        sftp.set_pause(pause.clone());
         sftp.download(&remote, &local_path, &mut cb, Some(&rate))
             .await
     } else {
@@ -805,8 +850,8 @@ pub async fn sftp_download(
             Files::Scp { session, .. } => session.scp_download(&remote, &local_path, &mut cb).await,
             Files::Sftp(_) => unreachable!(),
         }
-    }
-    .map_err(|e| e.to_string())
+    };
+    result.map_err(|e| e.to_string())
 }
 
 /// 拖出前把远端项目落到本地临时目录。目录会递归拉整棵树，文件按原始字节下载；
@@ -1003,11 +1048,14 @@ pub async fn sftp_upload(
     app: AppHandle,
     reg: State<'_, Registry>,
     id: u32,
+    job: String,
     local: String,
     remote: String,
 ) -> Result<u64, String> {
     let sftp_mode = is_sftp(&reg, id)?;
     let rate = rate_of(&reg, id)?;
+    let pause = pause_of(&reg, &job);
+    let _lease = PauseLease::new(&reg, job.clone());
     let name = local
         .rsplit(['\\', '/'])
         .next()
@@ -1031,7 +1079,7 @@ pub async fn sftp_upload(
         }
     };
     let local_path = PathBuf::from(&local);
-    if sftp_mode {
+    let result = if sftp_mode {
         let session = session_of(&reg, id)?;
         let mut sftp = session
             .open_sftp_for_transfer()
@@ -1040,6 +1088,7 @@ pub async fn sftp_upload(
         let cancel = cancel_of(&reg, id);
         cancel.store(false, Ordering::Relaxed);
         sftp.set_cancel(cancel);
+        sftp.set_pause(pause.clone());
         sftp.upload(&local_path, &remote, &mut cb, Some(&rate))
             .await
     } else {
@@ -1049,8 +1098,8 @@ pub async fn sftp_upload(
             Files::Scp { session, .. } => session.scp_upload(&local_path, &remote, &mut cb).await,
             Files::Sftp(_) => unreachable!(),
         }
-    }
-    .map_err(|e| e.to_string())
+    };
+    result.map_err(|e| e.to_string())
 }
 
 /// 设置这台会话的传输总带宽上限。0 = 不限速。
@@ -1109,6 +1158,28 @@ pub fn sftp_cancel(reg: State<'_, Registry>, id: u32) {
     cancel_of(&reg, id).store(true, Ordering::Relaxed);
 }
 
+/// 暂停 / 继续一条传输。`job` 是前端队列行的令牌，只冻住这一条；
+/// SFTP 在 32 KB 分片边界停，SCP 没有中途暂停、只在一份文件传完后停。
+#[tauri::command]
+pub fn sftp_pause_job(reg: State<'_, Registry>, job: String, paused: bool) -> bool {
+    if job.trim().is_empty() {
+        return false;
+    }
+    // 只改已经开跑那条的门，不在这里新建：传输命令自己会在开跑前建门，
+    // 在这里补建会把「任务已经结束、晚到的暂停点击」留成永不回收的死条目。
+    let map = match reg.pauses.lock() {
+        Ok(m) => m,
+        Err(e) => e.into_inner(),
+    };
+    match map.get(&job) {
+        Some(gate) => {
+            gate.set(paused);
+            true
+        }
+        None => false,
+    }
+}
+
 /// 远端目录整棵扫一遍：给递归下载和同步比较共用，保留修改时间。
 struct RemoteNode {
     path: String,
@@ -1158,6 +1229,7 @@ pub async fn sftp_upload_dir(
     app: AppHandle,
     reg: State<'_, Registry>,
     id: u32,
+    job: String,
     local: String,
     remote: String,
 ) -> Result<u64, String> {
@@ -1199,8 +1271,14 @@ pub async fn sftp_upload_dir(
 
     let cancel = cancel_of(&reg, id);
     cancel.store(false, Ordering::Relaxed);
+    let pause = pause_of(&reg, &job);
+    let _lease = PauseLease::new(&reg, job.clone());
     let handle = files_of(&reg, id)?;
-    let guard = handle.lock().await;
+    let mut guard = handle.lock().await;
+    if let Files::Sftp(sftp) = &mut *guard {
+        sftp.set_cancel(cancel.clone());
+        sftp.set_pause(pause.clone());
+    }
     let rate = rate_of(&reg, id)?;
 
     // 根目录可能已经存在（用户重传），建失败就按"已存在"处理，真正的错留到具体文件上报
@@ -1209,6 +1287,7 @@ pub async fn sftp_upload_dir(
         Files::Scp { session, .. } => session.scp_mkdir(&remote_root).await,
     };
     for d in &dirs {
+        pause.wait().await;
         if cancel.load(Ordering::Relaxed) {
             return Err("已取消".into());
         }
@@ -1223,6 +1302,7 @@ pub async fn sftp_upload_dir(
     let mut last = 0u64;
     let mut sent = 0u64;
     for (path, rel, size) in &files {
+        pause.wait().await;
         if cancel.load(Ordering::Relaxed) {
             return Err("已取消".into());
         }
@@ -1271,12 +1351,21 @@ pub async fn sftp_download_dir(
     app: AppHandle,
     reg: State<'_, Registry>,
     id: u32,
+    job: String,
     remote: String,
     local: String,
 ) -> Result<u64, String> {
     let handle = files_of(&reg, id)?;
-    let guard = handle.lock().await;
+    let mut guard = handle.lock().await;
     let rate = rate_of(&reg, id)?;
+    let pause = pause_of(&reg, &job);
+    let _lease = PauseLease::new(&reg, job.clone());
+    let cancel = cancel_of(&reg, id);
+    cancel.store(false, Ordering::Relaxed);
+    if let Files::Sftp(sftp) = &mut *guard {
+        sftp.set_cancel(cancel.clone());
+        sftp.set_pause(pause.clone());
+    }
     let tree = remote_tree(&guard, &remote).await?;
     let total: u64 = tree.iter().filter(|e| !e.is_dir).map(|e| e.size).sum();
     let root_name = remote
@@ -1295,8 +1384,6 @@ pub async fn sftp_download_dir(
         }
     }
 
-    let cancel = cancel_of(&reg, id);
-    cancel.store(false, Ordering::Relaxed);
     let mut done = 0u64;
     let mut last = 0u64;
     let mut sent = 0u64;
@@ -1304,6 +1391,7 @@ pub async fn sftp_download_dir(
         if e.is_dir {
             continue;
         }
+        pause.wait().await;
         if cancel.load(Ordering::Relaxed) {
             return Err("已取消".into());
         }

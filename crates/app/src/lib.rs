@@ -206,6 +206,7 @@ pub fn run() {
             sessions::sync_watch_stop,
             sessions::sync_watch_status,
             sessions::sftp_cancel,
+            sessions::sftp_pause_job,
             sessions::sftp_set_rate,
             sessions::sftp_chmod,
             sessions::sftp_read_text,

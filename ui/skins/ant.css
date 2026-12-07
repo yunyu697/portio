@@ -928,7 +928,17 @@ h1, h2 { margin: 0; font-weight: 600; }
 .q-state { flex: none; width: 52px; text-align: right; font-size: 12px; color: var(--text-3); }
 .q-state[data-s="done"] { color: var(--success); }
 .q-state[data-s="fail"], .q-state[data-s="cancel"] { color: var(--error); }
+.q-state[data-s="paused"] { color: var(--warning); }
 .q-row[data-s="fail"] .q-name { color: var(--error); }
+.q-act {
+  flex: none; width: 40px; height: 24px; padding: 0;
+  border: 1px solid var(--border); border-radius: var(--r-sm);
+  background: transparent; color: var(--text-2);
+  font: inherit; font-size: 12px; line-height: 22px; text-align: center;
+}
+button.q-act { cursor: pointer; }
+button.q-act:hover { background: var(--bg-spot); color: var(--text); }
+button.q-act:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 .q-empty { padding: 24px 12px; text-align: center; font-size: 13px; color: var(--text-3); }
 .q-note { margin: 8px 0 0; }
 

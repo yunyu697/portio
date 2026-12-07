@@ -459,8 +459,8 @@ def main():
         fast = time.time() - t1
         check("G4 关掉限速后同样的量更快", fast < elapsed * 0.6, f"limited={elapsed:.1f}s unlimited={fast:.1f}s")
 
-        # ---------- G4-2 暂停队列 ----------
-        print("G4 暂停：不再开始新任务，正在传的跑到边界")
+        # ---------- G4-2 单任务暂停 ----------
+        print("G4 单任务暂停：只冻住这一条，排队的不插队")
         app.js("q.rate=1048576; qApplyRate(); qSetConc(1); qClearDone(); qPaint(); 'ok'")
         time.sleep(0.3)
         for n in ("v1.bin", "v2.bin", "v3.bin"):
@@ -470,19 +470,51 @@ def main():
         enqueue(["v1.bin", "v2.bin", "v3.bin"], 3)
         wait_for(lambda: app.js("qRunning().length") == 1, 8, "第一份在传")
         time.sleep(0.4)
-        app.js("qTogglePause()")
-        before = app.js("q.jobs.filter(j=>j.state==='queue').length")
-        time.sleep(1.2)
-        after = app.js("q.jobs.filter(j=>j.state==='queue').length")
-        still_one = app.js("qRunning().length") == 1
-        check("G4 暂停后不再开新任务", before == after and still_one, f"queued {before}→{after} running=1:{still_one}")
+        app.js("openQueue(); 'ok'")
+        uid1 = app.js("q.jobs.find(j=>j.name==='v1.bin').uid")
+        uid2 = app.js("q.jobs.find(j=>j.name==='v2.bin').uid")
+        app.js(f"qToggleJob(q.jobs.find(j=>j.uid==={uid1})); 'ok'")
+        wait_for(lambda: app.js("q.jobs.find(j=>j.name==='v1.bin').state==='paused'"), 4, "第一份标暂停")
+        app.js(f"qToggleJob(q.jobs.find(j=>j.uid==={uid2})); 'ok'")
+        time.sleep(0.8)
+        d1 = app.js("q.jobs.find(j=>j.name==='v1.bin').done")
+        time.sleep(1.0)
+        d2 = app.js("q.jobs.find(j=>j.name==='v1.bin').done")
+        st = app.js("q.jobs.filter(j=>['v1.bin','v2.bin','v3.bin'].includes(j.name)).map(j=>j.state)")
+        run_now = app.js("qRunning().length")
+        check("G4 运行中暂停后字节不再增长", d1 > 0 and d2 == d1, f"done {d1}→{d2}")
+        check("G4 暂停只冻住选中的一条", st.count("paused") == 2 and run_now == 0, f"{st} running={run_now}")
+        check("G4 暂停的排队任务没有抢先开跑", app.js("q.jobs.find(j=>j.name==='v2.bin').done") == 0, "")
         app.shot("portio-light-queue.png")
         app.js("document.documentElement.dataset.theme='dark'")
         app.shot("portio-dark-queue.png")
         app.js("document.documentElement.dataset.theme='light'")
+        app.js(f"qToggleJob(q.jobs.find(j=>j.uid==={uid1})); 'ok'")
+        wait_for(lambda: app.js("q.jobs.find(j=>j.name==='v1.bin').state==='done'"), 15, "第一份恢复后传完")
+        st2 = app.js("q.jobs.filter(j=>['v1.bin','v2.bin','v3.bin'].includes(j.name)).map(j=>j.state)")
+        check("G4 恢复一条后，仍暂停的排队任务不启动", st2.count("paused") == 1 and st2[0] == "done", f"{st2}")
+        app.js(f"qToggleJob(q.jobs.find(j=>j.uid==={uid2})); 'ok'")
+        wait_for(lambda: app.js("qActive().length") == 0, 30, "两条都恢复后跑完")
+        check("G4 恢复后三份都传完", all(os.path.isfile(os.path.join(root, n)) for n in ("v1.bin", "v2.bin", "v3.bin")), "")
+
+        # ---------- G4-2b 暂停队列 ----------
+        print("G4 暂停队列：不再开始新任务")
+        for n in ("u1.bin", "u2.bin", "u3.bin"):
+            p = os.path.join(root, n)
+            if os.path.isfile(p):
+                os.remove(p)
+        app.js("qClearDone(); q.paused=false; q.stopAll=false; qSetConc(1); qPaint(); 'ok'")
+        enqueue(["u1.bin", "u2.bin", "u3.bin"], 4)
+        wait_for(lambda: app.js("qRunning().length") == 1, 8, "第一份在传")
+        time.sleep(0.4)
+        app.js("qTogglePause()")
+        before = app.js("q.jobs.filter(j=>j.state==='queue').length")
+        time.sleep(1.0)
+        after = app.js("q.jobs.filter(j=>j.state==='queue').length")
+        still_one = app.js("qRunning().length") == 1
+        check("G4 队列暂停后不再开新任务", before == after, f"queued {before}→{after}")
         app.js("qTogglePause()")
         wait_for(lambda: app.js("qActive().length") == 0, 30, "恢复后跑完")
-        check("G4 恢复后三份都传完", all(os.path.isfile(os.path.join(root, n)) for n in ("v1.bin", "v2.bin", "v3.bin")), "")
 
         # ---------- G4-3 取消剩余 ----------
         print("G4 取消剩余：队列里的不落地")

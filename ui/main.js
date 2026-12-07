@@ -681,13 +681,14 @@ function size(n) {
   return `${v < 10 && i ? v.toFixed(1) : Math.round(v)}${u[i]}`;
 }
 
-/* ---------- 传输队列：并发 / 总限速 / 暂停队列 / 取消剩余 ---------- */
-// 后端只有两把闸：sftp_set_rate（会话级总限速，0 = 不限）与 sftp_cancel（当前文件传完就停）。
-// 没有"冻住字节"的单任务暂停，所以这里的「暂停」只表示"不再开始新任务"，
-// 正在传的那份跑到文件边界。文案照这个写，不假装能停在中途。
+/* ---------- 传输队列：并发 / 总限速 / 单任务暂停 / 取消剩余 ---------- */
+// 后端有两把闸：sftp_set_rate（会话级总限速，0 = 不限）与 sftp_cancel（整会话取消）。
+// 单任务暂停走 sftp_pause_job：只冻住这一条，SFTP 在 32 KB 分片边界停；
+// SCP 没有中途暂停，只能停在这份文件的边界上。
 
 const Q_PREF = "portio.queue.pref.v1";
 const q = { jobs: [], seq: 1, group: 0, conc: 2, rate: 0, paused: false, stopAll: false };
+const qJobKey = (j) => `q-${j.sid}-${j.uid}`;
 
 (function qPrefRead() {
   try {
@@ -700,8 +701,10 @@ function qPrefWrite() {
   try { localStorage.setItem(Q_PREF, JSON.stringify({ conc: q.conc, rate: q.rate })); } catch (_) {}
 }
 
-const qActive = () => q.jobs.filter((j) => j.state === "queue" || j.state === "run");
+const qActive = () => q.jobs.filter((j) => j.state === "queue" || j.state === "run" || j.state === "paused");
 const qRunning = () => q.jobs.filter((j) => j.state === "run");
+// 暂停中的「已开跑」那条还占着一条 SFTP 通道与一个并发位；排队时按的暂停不占位
+const qOccupied = () => q.jobs.filter((j) => j.state === "run" || (j.state === "paused" && j.pausedRun));
 
 function qAdd(spec) {
   const s = S.get(spec.sid);
@@ -711,7 +714,7 @@ function qAdd(spec) {
     dir: spec.dir, isDir: !!spec.isDir, name: spec.name,
     from: spec.from, base: spec.base || "",
     size: Number(spec.size) || 0, done: 0, total: Number(spec.size) || 0,
-    state: "queue", err: "", group: spec.group || 0, started: 0,
+    state: "queue", err: "", group: spec.group || 0, started: 0, pausedRun: false,
   };
   q.jobs.push(j);
   // 队列只留最近 60 条已完成，跑长活时不至于越攒越重
@@ -728,9 +731,10 @@ function qAdd(spec) {
 
 function qPump() {
   if (q.paused || q.stopAll) return;
-  while (qRunning().length < q.conc) {
-    const j = q.jobs.find((x) => x.state === "queue");
-    if (!j) break;
+  while (qOccupied().length < q.conc) {
+    // 队列按加入顺序走：排在最前面的若被按了暂停，后面的不能插队
+    const j = q.jobs.find((x) => x.state === "queue" || (x.state === "paused" && !x.pausedRun));
+    if (!j || j.state !== "queue") break;
     qRun(j);
   }
 }
@@ -750,7 +754,7 @@ async function qRun(j) {
       return;
     }
   }
-  j.state = "run"; j.started = Date.now();
+  j.state = "run"; j.started = Date.now(); j.pausedRun = false;
   qPaint(); qSyncProg();
   try {
     if (s.demo) {
@@ -764,11 +768,11 @@ async function qRun(j) {
       j.state = "done";
     } else if (j.dir === "down") {
       const local = j.isDir ? s.localDir : joinLocal(s.localDir, j.name);
-      await call(j.isDir ? "sftp_download_dir" : "sftp_download", { id: s.id, remote: j.from, local });
+      await call(j.isDir ? "sftp_download_dir" : "sftp_download", { id: s.id, job: qJobKey(j), remote: j.from, local });
       j.state = "done";
     } else {
       const remote = j.isDir ? j.base : joinRemote(j.base, j.name);
-      await call(j.isDir ? "sftp_upload_dir" : "sftp_upload", { id: s.id, local: j.from, remote });
+      await call(j.isDir ? "sftp_upload_dir" : "sftp_upload", { id: s.id, job: qJobKey(j), local: j.from, remote });
       j.state = "done";
     }
     j.done = j.total || j.size || 0;
@@ -782,7 +786,7 @@ async function qRun(j) {
 
 // 一组跑完才说话：中途每份都弹一句会把脚注刷成流水账
 function qAfter(j) {
-  const still = q.jobs.some((x) => x.group && x.group === j.group && (x.state === "queue" || x.state === "run"));
+  const still = q.jobs.some((x) => x.group && x.group === j.group && (x.state === "queue" || x.state === "run" || x.state === "paused"));
   if (!qActive().length) q.stopAll = false;
   if (still) return;
   const g = j.group ? q.jobs.filter((x) => x.group === j.group) : [j];
@@ -818,7 +822,7 @@ async function qApplyRate() {
 
 function qSyncProg() {
   for (const s of S.values()) {
-    const run = q.jobs.filter((j) => j.sid === s.id && j.state === "run");
+    const run = q.jobs.filter((j) => j.sid === s.id && (j.state === "run" || j.state === "paused"));
     if (!run.length) { if (s.xfer != null) setProg(s, null); continue; }
     const tot = run.reduce((a, j) => a + (j.total || 0), 0);
     const done = run.reduce((a, j) => a + (j.done || 0), 0);
@@ -832,7 +836,7 @@ function qPct(j) {
   return Math.max(0, Math.min(100, Math.round((j.done / j.total) * 100)));
 }
 
-const Q_STATE = { queue: "等待", run: "传输中", done: "完成", fail: "失败", cancel: "取消" };
+const Q_STATE = { queue: "等待", run: "传输中", paused: "已暂停", done: "完成", fail: "失败", cancel: "取消" };
 
 function qPaint() {
   const act = qActive().length;
@@ -841,8 +845,9 @@ function qPaint() {
   badge.textContent = act > 99 ? "99+" : String(act);
   $("d-queue").dataset.active = act ? "1" : "0";
   const run = qRunning().length, queued = q.jobs.filter((j) => j.state === "queue").length;
+  const paused = q.jobs.filter((j) => j.state === "paused").length;
   $("q-sum").textContent = act
-    ? (q.paused ? `已暂停 · 剩 ${act} 项` : `${run} 进行 / ${queued} 等待`)
+    ? (q.paused ? `队列暂停 · 剩 ${act} 项` : `${run} 进行 / ${paused} 暂停 / ${queued} 等待`)
     : "空闲";
   $("q-pause").textContent = q.paused ? "继续" : "暂停";
   $("q-pause").disabled = !act && !q.paused;
@@ -867,12 +872,17 @@ function qPaint() {
     li.dataset.uid = String(j.uid);
     if (j.err) li.title = j.err;
     const pct = qPct(j);
+    const active = j.state === "queue" || j.state === "run" || j.state === "paused";
+    const act = active
+      ? `<button class="q-act" type="button" data-uid="${j.uid}" title="${j.state === "paused" ? "继续这一条" : "暂停这一条"}">${j.state === "paused" ? "继续" : "暂停"}</button>`
+      : `<span class="q-act" aria-hidden="true"></span>`;
     li.innerHTML = `<span class="q-dir">${j.dir === "up" ? "↑" : "↓"}</span>
       <span class="q-main"><span class="q-name">${esc(j.name)}${j.isDir ? "/" : ""}</span>
       <span class="q-sub">${esc(j.sname)} · ${j.total ? `${size(j.done)} / ${size(j.total)}` : (j.err ? esc(j.err) : "大小未知")}</span></span>
       <span class="q-bar"><i style="width:${pct}%"></i></span>
       <span class="q-pct">${pct}%</span>
-      <span class="q-state" data-s="${j.state}">${Q_STATE[j.state] || ""}</span>`;
+      <span class="q-state" data-s="${j.state}">${Q_STATE[j.state] || ""}</span>
+      ${act}`;
     ul.append(li);
   }
 }
@@ -897,19 +907,74 @@ function qTogglePause() {
   qPaint();
 }
 
+// 后端只改已经存在的门。命令刚发出时门可能还没建好，重试一次再判失败。
+async function qSetJobPause(j, paused) {
+  const key = qJobKey(j);
+  for (let i = 0; i < 2; i += 1) {
+    if (await call("sftp_pause_job", { job: key, paused })) return true;
+    if (i === 0) await new Promise((r) => setTimeout(r, 60));
+  }
+  return false;
+}
+
+// 行尾的暂停只管这一条：排队中的先按住不启动，正在跑的让后端在分片边界冻住。
+async function qToggleJob(j) {
+  if (!j || (j.state !== "queue" && j.state !== "run" && j.state !== "paused")) return;
+  if (j.state === "paused") {
+    if (j.pausedRun) {
+      let ok = false;
+      try { ok = await qSetJobPause(j, false); }
+      catch (err) { showAlert(`继续 ${j.name} 失败：${err}`); return; }
+      if (!ok) {
+        // 门已经收了，多半是后端刚好传完；回到运行态等 qRun 收尾，不再干等
+        j.state = "run";
+        j.pausedRun = false;
+        qPaint();
+        return;
+      }
+      j.state = "run";
+    } else {
+      j.state = "queue";
+      qPump();
+    }
+    j.pausedRun = false;
+    qPaint();
+    return;
+  }
+  const wasRun = j.state === "run";
+  j.state = "paused";
+  j.pausedRun = wasRun;
+  qPaint();
+  if (!wasRun) return;
+  let ok = false;
+  try { ok = await qSetJobPause(j, true); }
+  catch (err) {
+    // 后端没接住就退回运行态，不能留一个假装冻住的进度条
+    j.state = "run"; j.pausedRun = false; qPaint();
+    showAlert(`暂停 ${j.name} 失败：${err}`);
+    return;
+  }
+  if (!ok) {
+    j.state = "run"; j.pausedRun = false; qPaint();
+    showAlert(`暂停 ${j.name} 失败：这条传输已经结束`);
+  }
+}
+
 async function qCancelRest() {
   if (!qActive().length) return;
   q.stopAll = true;
   q.paused = false;
-  for (const j of q.jobs) if (j.state === "queue") j.state = "cancel";
+  for (const j of q.jobs) {
+    if (j.state === "queue" || (j.state === "paused" && !j.pausedRun)) j.state = "cancel";
+  }
   qPaint(); qSyncProg();
-  // 正在传的那几份：后端标记"传完当前文件就停"，不硬断通道
-  for (const id of [...new Set(qRunning().map((j) => j.sid))]) {
+  // 正在传的那几份（含已冻住的）：后端标记"传完当前文件就停"，不硬断通道
+  for (const id of [...new Set(qOccupied().map((j) => j.sid))]) {
     const s = S.get(id);
     if (!s || s.demo) continue;
     try { await call("sftp_cancel", { id: s.id }); } catch (_) {}
   }
-  if (qRunning().length) note("已取消队列：正在传的这份到文件边界停");
+  if (qOccupied().length) note("已取消队列：正在传的这份到文件边界停");
   qPump();
 }
 
@@ -3166,6 +3231,12 @@ for (const b of $("q-rate").children) b.addEventListener("click", () => {
 $("q-pause").addEventListener("click", qTogglePause);
 $("q-cancel").addEventListener("click", qCancelRest);
 $("q-clear").addEventListener("click", qClearDone);
+$("q-list").addEventListener("click", (e) => {
+  const b = e.target.closest(".q-act");
+  if (!b || !b.dataset.uid) return;
+  const j = q.jobs.find((x) => x.uid === Number(b.dataset.uid));
+  if (j) qToggleJob(j);
+});
 
 // 同步面板：方向 / 路径 / 扫描 / 开始 / 取消 / 守护上传
 for (const b of $("sy-dir").children) b.addEventListener("click", () => {
