@@ -305,6 +305,22 @@ function openFavs() {
   $("favs").hidden = false;
 }
 function closeFavs() { $("favs").hidden = true; }
+
+// 会话日志：拿到路径就在资源管理器里定位；没开日志就说清楚在哪儿开
+async function openSessionLog() {
+  if (!cur) { toast("先连一台机器，再打开它的日志"); return; }
+  if (cur.demo) { toast("示例会话不写日志"); return; }
+  let p = cur.logPath || "";
+  if (!p && cur.id) {
+    try { p = (await call("session_log_path", { id: cur.id })) || ""; } catch (_) { p = ""; }
+    cur.logPath = p;
+  }
+  if (!p) {
+    toast("这台会话没开日志：连接设置 →「记录会话日志」，下次连接开始记");
+    return;
+  }
+  try { await call("reveal_path", { path: p }); } catch (err) { toast(`打开日志失败：${err}`); }
+}
 function favGo(path) {
   const p = normRemotePath(path);
   if (!p || !cur) return;
@@ -1309,7 +1325,7 @@ async function submit() {
   $("tip").classList.remove("bad");
   $("tip").textContent = `去 ${t.user || "?"}@${t.host}:${t.port}`;
   const known = [...store.values()].find((r) => r.host === t.host && (r.port || 22) === t.port && r.user === t.user);
-  const target = { ...t, jump: known ? await jumpOf(known, t) : null };
+  const target = { ...t, jump: known ? await jumpOf(known, t) : null, name: known?.name || "", log: known?.log || null };
   if (known && known.keyfile) { connect(target, "", known.keyfile, false, target.jump); return; }
   // 记住过口令就直接走，不再弹一次「补全连接信息」
   if (known && known.remember) {
@@ -1321,6 +1337,20 @@ async function submit() {
   ask({ ...target, keyfile: known?.keyfile || "" });
 }
 
+// 清单里的 log 是 {on, dir, tpl, scope, mode}；后端要的是 {enabled, name, dir, template, scope, mode}
+function logPayload(t) {
+  const lg = t?.log;
+  if (!lg || !lg.on) return null;
+  return {
+    enabled: true,
+    name: t.name || "",
+    dir: lg.dir || "",
+    template: lg.tpl || "",
+    scope: lg.scope || "text",
+    mode: lg.mode || "append",
+  };
+}
+
 async function connect(t, password, keyfile, keep, jump, rememberPass) {
   if (!t.user) { showAlert("缺用户名：写成 用户名@主机"); return; }
   const btn = $("a-go");
@@ -1330,6 +1360,7 @@ async function connect(t, password, keyfile, keep, jump, rememberPass) {
     const id = await call("ssh_connect", {
       host: t.host, port: t.port, user: t.user,
       password: password || null, keyfile: keyfile || null, jump: jump || null,
+      log: logPayload(t),
       cols: 120, rows: 32, onHandshake: new core.Channel(),
     });
     unask();
@@ -1337,6 +1368,8 @@ async function connect(t, password, keyfile, keep, jump, rememberPass) {
     creds.set(ckey(t), { password: password || "", keyfile: keyfile || "" });
     const s = newSession(id, t, false);
     s.cwd = "";
+    try { s.logPath = await call("session_log_path", { id }) || ""; } catch (_) { s.logPath = ""; }
+    if (s.logPath) toast(`本次会话记日志：${s.logPath}`);
     try { s.home = await call("sftp_home", { id }); } catch (_) { s.home = ""; }
     if (keep) await remember(t, keyfile);
     if (rememberPass && password) {
@@ -3305,6 +3338,12 @@ let editingKey = "";
 function connAuth() {
   return [...$("c-auth").children].find((b) => b.classList.contains("on"))?.dataset.v || "password";
 }
+function segOf(id) {
+  return [...$(id).children].find((b) => b.classList.contains("on"))?.dataset.v || "";
+}
+function setSeg(id, v) {
+  for (const b of $(id).children) b.classList.toggle("on", b.dataset.v === v);
+}
 function setConnAuth(v) {
   for (const b of $("c-auth").children) b.classList.toggle("on", b.dataset.v === v);
   $("c-pass-field").hidden = v !== "password";
@@ -3329,6 +3368,13 @@ function openConn(rec) {
   $("c-jump-user").value = j?.user || "";
   $("c-jump-pass").value = "";
   $("c-jump-wrap").open = !!j;
+  const lg = rec?.log || null;
+  $("c-log-on").checked = !!lg?.on;
+  $("c-log-dir").value = lg?.dir || "";
+  $("c-log-tpl").value = lg?.tpl || "{name}-{date}.log";
+  setSeg("c-log-scope", lg?.scope === "all" ? "all" : "text");
+  setSeg("c-log-mode", lg?.mode === "new" ? "new" : "append");
+  $("c-log-wrap").open = !!lg?.on;
   $("c-keep-pass").checked = !!rec?.remember;
   $("conn").hidden = false;
   (rec?.host ? $("c-name") : $("c-host")).focus();
@@ -3406,18 +3452,27 @@ async function saveConn(e) {
   if (jump && !jump.user) { toast("跳板机用户名不能空"); $("c-jump-user").focus(); return; }
 
   const rememberPass = $("c-keep-pass").checked;
+  const logOn = $("c-log-on").checked;
+  const log = {
+    on: logOn,
+    dir: logOn ? $("c-log-dir").value.trim() : "",
+    tpl: logOn ? ($("c-log-tpl").value.trim() || "{name}-{date}.log") : "{name}-{date}.log",
+    scope: logOn ? segOf("c-log-scope") : "text",
+    mode: logOn ? segOf("c-log-mode") : "append",
+  };
   const rec = {
     name: $("c-name").value.trim(),
     host, port, user, auth,
     keyfile: keyfile || null,
     // 清单里只存跳板机「是谁」，口令一个字都不许落进 sessions.json
     jump: jump ? { host: jump.host, port: jump.port, user: jump.user, keyfile: null } : null,
+    log: logOn ? log : null,
     remember: rememberPass,
     last_used: Date.now(),
   };
   if (!(await upsertRecord(rec, editingKey))) return;
 
-  const t = { host, port, user, keyfile: keyfile || "" };
+  const t = { host, port, user, keyfile: keyfile || "", name: rec.name, log: rec.log };
   if (rememberPass && jump && jump.password) {
     try { await call("cred_set", { key: jkey(t), password: jump.password }); } catch (_) {}
   }
@@ -3753,7 +3808,7 @@ async function openRecord(r) {
   closeSessions();
   const same = [...S.values()].find((s) => key(s.t) === key(r));
   if (same) { setActive(same); return; }
-  const t = { host: r.host, port: r.port || 22, user: r.user, keyfile: r.keyfile || "" };
+  const t = { host: r.host, port: r.port || 22, user: r.user, keyfile: r.keyfile || "", name: r.name || "", log: r.log || null };
   const jump = await jumpOf(r, t);
   // 跳板机口令没存过就先别连：直连过去会连到目标机的 22，等于白白失败一次
   if (jump && !jump.keyfile && !jump.password) {
@@ -4360,6 +4415,7 @@ $("menu").addEventListener("click", (e) => {
   if (act === "sessions") openSessions();
   else if (act === "history") openHistory();
   else if (act === "bookmarks") openFavs();
+  else if (act === "sessionlog") openSessionLog();
   else if (act === "cmdbar") toggleCmdbar();
   else if (act === "compose") toggleCompose();
   else if (act === "rules") openRules();

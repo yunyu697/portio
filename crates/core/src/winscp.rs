@@ -42,6 +42,7 @@ pub fn parse_winscp_ini(text: &str) -> ImportOutcome {
                 last_used: 0,
                 remember: false,
                 jump: None,
+                log: None,
             });
         } else if *in_sessions {
             out.skipped += 1;

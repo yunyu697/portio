@@ -1019,6 +1019,132 @@ def main():
             app.js(a10_restore)
             time.sleep(0.4)
 
+        # ---------- Alpha1：会话日志 ----------
+        group = "alpha1"
+        print("Alpha1 会话日志：模板落盘、中文逐字、仅文本去转义、重连追加、同名新建、不勾不建")
+        logdir = os.path.join(tmp, "logs")
+        os.makedirs(logdir, exist_ok=True)
+
+        def rd(p):
+            with open(p, "rb") as f:
+                return f.read()
+
+        def conn_log(extra, key=None):
+            body = ("{host:'127.0.0.1',port:%d,user:'demo'" % PORT) + extra + "}"
+            app.js("connect(%s,'',%s,false)" % (body, json.dumps(key or ck)))
+
+        # 1) 开日志连接：文件按 {name}-{date}.log 落在指定目录
+        conn_log(",name:'alpha1',log:{on:true,dir:%s,tpl:'{name}-{date}.log',scope:'text',mode:'append'}"
+                 % json.dumps(logdir))
+        wait_for(lambda: app.js("(cur&&cur.logPath)?1:0"), 30, "带日志的会话打开")
+        p1 = app.js("cur.logPath") or ""
+        base1 = os.path.basename(p1)
+        check("alpha1 日志按模板命名并落在指定目录",
+              bool(p1) and base1.startswith("alpha1-") and base1.endswith(".log")
+              and os.path.normcase(os.path.dirname(p1)) == os.path.normcase(logdir), p1)
+        wait_for(lambda: os.path.isfile(p1), 8, "日志文件落地")
+
+        # 2) 远端输出逐字进日志；仅文本模式不许夹带转义序列
+        app.js("cur.term.input('echo 中文日志-测试\\r')")
+        wait_for(lambda: os.path.isfile(p1) and "中文日志-测试".encode() in rd(p1), 8, "中文进日志")
+        b1 = rd(p1)
+        check("alpha1 中文输出逐字落盘（UTF-8）", "中文日志-测试".encode() in b1,
+              b1[-100:].decode("utf-8", "replace"))
+        check("alpha1 仅文本模式不写转义序列", b"\x1b" not in b1, f"esc={b1.count(b'\x1b')}")
+        check("alpha1 登录横幅也进日志", b"E2E-SHELL-OK" in b1, "")
+
+        # 3) 重连：同一模板 + 追加，旧内容不动，新会话接着写
+        size1 = len(b1)
+        app.js("reconnect(cur); 'ok'")
+        wait_for(lambda: os.path.isfile(p1) and len(rd(p1)) > size1, 30, "重连后日志继续增长")
+        b2 = rd(p1)
+        check("alpha1 重连追加同一文件、不覆盖旧内容", b2[:len(b1)] == b1 and b2.count(b"E2E-SHELL-OK") >= 2,
+              f"{len(b1)}->{len(b2)} banner={b2.count(b'E2E-SHELL-OK')}")
+
+        # 4) 模板占位符：user/host/port/date 都按真值展开
+        conn_log(",log:{on:true,dir:%s,tpl:'{user}-{host}-{port}-{date}.log',scope:'text',mode:'append'}"
+                 % json.dumps(logdir))
+        wait_for(lambda: app.js("(cur&&cur.logPath)?1:0"), 30, "模板会话打开")
+        p2 = app.js("cur.logPath") or ""
+        check("alpha1 模板展开 user/host/port/date",
+              os.path.basename(p2).startswith("demo-127.0.0.1-2225-") and os.path.isfile(p2), p2)
+
+        # 5) 同名「新建」：不串写，另起 -2
+        conn_log(",name:'alpha1',log:{on:true,dir:%s,tpl:'{name}-{date}.log',scope:'text',mode:'new'}"
+                 % json.dumps(logdir))
+        wait_for(lambda: app.js("(cur&&cur.logPath)?1:0"), 30, "同名新建会话打开")
+        p3 = app.js("cur.logPath") or ""
+        check("alpha1 同名新建另起序号不串写",
+              p3 and p3 != p1 and os.path.basename(p3) == base1.replace(".log", "-2.log")
+              and os.path.isfile(p3), p3)
+
+        # 6) 不勾日志：connection 里没有 log，后端不给路径，也不该新建文件
+        before = set(os.listdir(logdir))
+        conn_log("")
+        wait_for(lambda: app.js("(cur&&cur.state!=='closed')?1:0"), 30, "无日志会话打开")
+        lp = app.js("call('session_log_path',{id:cur.id})")
+        check("alpha1 不勾日志就没有日志文件", lp in (None, "") and set(os.listdir(logdir)) == before,
+              f"path={lp}")
+
+        # 7) 菜单入口 + 表单 → sessions.json → 再打开表单：日志设置能存能回填
+        menu = app.js("!!document.querySelector('#menu [data-act=\\\"sessionlog\\\"]')")
+        check("alpha1 更多菜单里有「会话日志…」入口", menu is True, str(menu))
+
+        app.js("(()=>{openConn(null);"
+               "$('c-host').value='10.9.9.9'; $('c-user').value='u'; $('c-name').value='alpha1-ui';"
+               "$('c-log-on').checked=true; $('c-log-dir').value='D:\\\\logs';"
+               "$('c-log-tpl').value='{host}.log'; setSeg('c-log-scope','all'); setSeg('c-log-mode','new');"
+               "return 'ok'})()")
+        res = app.js("(async()=>{try{await saveConn({preventDefault(){}});"
+                     "const raw=await call('sessions_read');const p=JSON.parse(raw||'{}');"
+                     "const st=JSON.parse(p.text||'{}');"
+                     "const r=(st.records||[]).find(x=>x.host==='10.9.9.9')||null;"
+                     "return {rec:r,toast:document.getElementById('toast').textContent}}"
+                     "catch(e){return {err:String(e)}}})()") or {}
+        time.sleep(0.4)
+        app.js("unask(); 'ok'")
+        ui = res.get("rec") or {}
+        lg = ui.get("log") or {}
+        check("alpha1 日志设置随连接存进清单",
+              lg.get("on") is True and lg.get("dir") == "D:\\logs" and lg.get("tpl") == "{host}.log"
+              and lg.get("scope") == "all" and lg.get("mode") == "new",
+              json.dumps(lg, ensure_ascii=False) + ((" err=" + res["err"]) if res.get("err") else ""))
+        back = app.js("(()=>{openConn(%s);return {on:$('c-log-on').checked,dir:$('c-log-dir').value,"
+                      "tpl:$('c-log-tpl').value,scope:segOf('c-log-scope'),mode:segOf('c-log-mode')}})()"
+                      % json.dumps(ui)) or {}
+        check("alpha1 再打开连接时回填日志设置",
+              back.get("on") is True and back.get("dir") == "D:\\logs" and back.get("tpl") == "{host}.log"
+              and back.get("scope") == "all" and back.get("mode") == "new", str(back))
+        # 这条只是给测试用的记录，走界面自己的删除路径清掉，产品清单不留脏
+        if ui:
+            app.js("(async()=>{await removeRecord(%s);return 'ok'})()" % json.dumps(ui))
+            time.sleep(0.5)
+
+        # 证据图：连接弹窗里的日志分组，亮暗各一张。先收掉测试留下的多余会话与提示条，
+        # 证据图上不留 e2e 的痕迹；表单从「新建连接」起，展示的是用户真会看到的样子。
+        app.js("document.getElementById('toast').hidden=true; 'ok'")
+        app.js("(async()=>{for(const s of [...S.values()]){"
+               "if(s.id){try{await call('ssh_disconnect',{id:s.id})}catch(_){}"
+               "}try{s.view&&s.view.remove()}catch(_){}S.delete(s.id)}"
+               "cur=null;renderBar();hideAlert();return 'ok'})()")
+        app.js("openConn(null); $('c-name').value='web-01'; $('c-host').value='10.0.0.9';"
+               "$('c-user').value='deploy'; $('c-log-on').checked=true;"
+               "$('c-log-dir').value=''; $('c-log-tpl').value='{name}-{date}.log';"
+               "setSeg('c-log-scope','text'); setSeg('c-log-mode','append');"
+               "$('c-log-wrap').open=true; 'ok'")
+        app.js("hideAlert(); document.getElementById('toast').hidden=true; 'ok'")
+        app.js("applySettings(Object.assign(readSettings(),{theme:'light'})); 'ok'")
+        time.sleep(0.6)
+        app.shot("portio-light-sessionlog.png")
+        app.js("applySettings(Object.assign(readSettings(),{theme:'dark'})); 'ok'")
+        time.sleep(0.6)
+        app.shot("portio-dark-sessionlog.png")
+        app.js("closeConn(); 'ok'")
+
+        # 证据图段把测试会话全收掉了，G11 要有活会话才能开文件抽屉：补一条（日志关）
+        conn_log("")
+        wait_for(lambda: app.js("cur?1:0"), 30, "G11 会话重连")
+
         # ---------- G11 权限 ----------
         group = "perm"
         print("G11 chmod：rwx 矩阵与八进制互算，落盘核对 st_mode")

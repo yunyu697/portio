@@ -52,6 +52,25 @@ pub struct SessionRecord {
     /// 走哪台跳板机。以前缺这个字段，存了跳板机的连接一重启就变成直连。
     #[serde(default)]
     pub jump: Option<JumpRecord>,
+    /// 会话日志怎么记。缺这字段时 serde 写盘会把它丢掉：勾了日志，重启就白勾。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub log: Option<LogRecord>,
+}
+
+/// 一条连接的日志设置。和 `session_log::LogSpec` 同口径，但这里只管存取，
+/// 文件名模板的展开与净化仍在写日志那一侧做。
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LogRecord {
+    #[serde(default)]
+    pub on: bool,
+    #[serde(default)]
+    pub dir: String,
+    #[serde(default)]
+    pub tpl: String,
+    #[serde(default)]
+    pub scope: String,
+    #[serde(default)]
+    pub mode: String,
 }
 
 impl SessionRecord {
@@ -195,7 +214,32 @@ mod tests {
             last_used: 0,
             remember: false,
             jump: None,
+            log: None,
         }
+    }
+
+    #[test]
+    fn log_settings_survive_round_trip() {
+        let mut s = SessionStore::new();
+        let mut r = rec("web-01", "deploy", 22);
+        r.log = Some(LogRecord {
+            on: true,
+            dir: "D:\\logs".into(),
+            tpl: "{name}-{date}.log".into(),
+            scope: "text".into(),
+            mode: "append".into(),
+        });
+        s.upsert(r).unwrap();
+        let back = SessionStore::from_json(&serde_json::to_string(&s).unwrap()).unwrap();
+        assert_eq!(
+            back.records[0].log, s.records[0].log,
+            "日志设置不能在存取途中丢掉"
+        );
+        // 没勾日志的老记录读回来仍是 None，不该被写成空对象
+        let mut s2 = SessionStore::new();
+        s2.upsert(rec("a", "root", 22)).unwrap();
+        let back2 = SessionStore::from_json(&serde_json::to_string(&s2).unwrap()).unwrap();
+        assert!(back2.records[0].log.is_none());
     }
 
     #[test]

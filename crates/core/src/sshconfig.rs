@@ -149,6 +149,7 @@ fn finish(
         last_used: 0,
         remember: false,
         jump: None,
+        log: None,
     };
     if !seen.insert(rec.key()) {
         return None;

@@ -20,6 +20,8 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::sync::mpsc::{unbounded_channel, UnboundedSender};
 use tokio::sync::Mutex as AsyncMutex;
 
+use crate::session_log::{self, LogSpec, SessionLog, Stamp};
+
 struct Entry {
     session: Option<Arc<SshSession>>,
     tx: UnboundedSender<ShellCommand>,
@@ -32,6 +34,8 @@ struct Entry {
     /// 文件面板是不是走 SFTP。放在 Entry 上而不是从 `files` 锁里读，
     /// 免得一条目录传输持锁时把并发的单文件传输也一起挡住。
     sftp: bool,
+    /// 这次连接的会话日志文件。没开日志就是 None；界面拿它做「打开日志」。
+    log_path: Option<String>,
 }
 
 /// 文件面板的两种后端。
@@ -110,13 +114,25 @@ struct ForwardEntry {
     runtime: ForwardRuntime,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Default)]
 pub struct JumpInput {
     host: String,
     port: u16,
     user: String,
     password: Option<String>,
     keyfile: Option<String>,
+}
+
+/// 前端连下来的一份日志设置。字段全可空：老清单里没有 `log` 时就是「不记」。
+#[derive(Deserialize, Default)]
+pub struct LogInput {
+    #[serde(default)]
+    enabled: bool,
+    name: Option<String>,
+    dir: Option<String>,
+    template: Option<String>,
+    scope: Option<String>,
+    mode: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -312,6 +328,7 @@ pub async fn ssh_connect(
     cols: u32,
     rows: u32,
     jump: Option<JumpInput>,
+    log: Option<LogInput>,
     on_handshake: Channel<String>,
 ) -> Result<u32, String> {
     let auth = match (password, keyfile) {
@@ -418,6 +435,38 @@ pub async fn ssh_connect(
         }
     }
 
+    // 日志在开 shell 之前就打开：连上后的第一条输出（motd / 登录横幅）也得进去。
+    // 开不了就当场报错，而不是连上之后静默不记——用户开日志就是为了"万一要看"。
+    let log_cfg = log.unwrap_or_default();
+    let spec = LogSpec {
+        enabled: log_cfg.enabled,
+        dir: log_cfg.dir.unwrap_or_default(),
+        template: log_cfg.template.unwrap_or_default(),
+        scope: log_cfg.scope.unwrap_or_default(),
+        mode: log_cfg.mode.unwrap_or_default(),
+    };
+    let (date, time) = session_log::now_date_time();
+    let default_name = format!("{}@{}", opts.user, opts.host.host);
+    let stamp = Stamp {
+        name: log_cfg
+            .name
+            .filter(|n| !n.trim().is_empty())
+            .unwrap_or(default_name),
+        host: opts.host.host.clone(),
+        user: opts.user.clone(),
+        port: opts.host.port,
+        date,
+        time,
+    };
+    let default_dir = app
+        .path()
+        .app_log_dir()
+        .map_err(|e| format!("拿不到日志目录：{e}"))?
+        .join("sessions");
+    let mut log = SessionLog::open(&spec, &stamp, &default_dir)
+        .map_err(|e| format!("会话日志：{e}（可在连接设置里关掉日志）"))?;
+    let log_path = log.as_ref().map(|l| l.path().display().to_string());
+
     let id = {
         let mut n = reg.next_id.lock().map_err(|_| "内部锁出错")?;
         *n += 1;
@@ -459,6 +508,7 @@ pub async fn ssh_connect(
             files: Arc::new(AsyncMutex::new(files)),
             rate: Arc::new(RateGate::new(0)),
             sftp,
+            log_path,
         },
     );
 
@@ -467,6 +517,17 @@ pub async fn ssh_connect(
         while let Some(ev) = ev_rx.recv().await {
             let (kind, text) = match ev {
                 ShellEvent::Output(bytes) => {
+                    // 先落盘再进界面：界面那边窗口最小化时写回调会被节流，日志不能跟着断。
+                    if let Some(l) = log.as_mut() {
+                        if let Err(err) = l.write(&bytes) {
+                            crate::diag::write_entry(
+                                &app_for_task,
+                                "warn",
+                                "session",
+                                &format!("写会话日志失败：{err}"),
+                            );
+                        }
+                    }
                     ("output", String::from_utf8_lossy(&bytes).to_string())
                 }
                 ShellEvent::Exit(code) => ("exit", code.to_string()),
@@ -485,6 +546,13 @@ pub async fn ssh_connect(
     });
 
     Ok(id)
+}
+
+/// 这次连接的日志文件路径。没开日志返回 None；界面用它做「打开日志」。
+#[tauri::command]
+pub fn session_log_path(reg: State<'_, Registry>, id: u32) -> Result<Option<String>, String> {
+    let map = reg.entries.lock().map_err(|_| "内部锁出错")?;
+    Ok(map.get(&id).and_then(|e| e.log_path.clone()))
 }
 
 #[tauri::command]

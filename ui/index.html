@@ -68,7 +68,7 @@
         </span>
       </div>
       <ul class="list" id="recent"></ul>
-      <p class="verline"><span class="ver">1.2.6-Alpha10</span></p>
+      <p class="verline"><span class="ver">1.2.7-Alpha1</span></p>
     </div>
   </section>
 
@@ -214,6 +214,7 @@
   <button role="menuitem" data-act="sessions">会话<span class="kbd">Ctrl P</span></button>
   <button role="menuitem" data-act="history">命令历史<span class="kbd">Ctrl R</span></button>
   <button role="menuitem" data-act="bookmarks">书签与最近目录</button>
+  <button role="menuitem" data-act="sessionlog" id="menu-sessionlog">会话日志…</button>
   <button role="menuitem" data-act="cmdbar" id="menu-cmdbar">命令栏<span class="kbd">Ctrl Shift K</span></button>
   <button role="menuitem" data-act="compose" id="menu-compose">撰写窗格<span class="kbd">Ctrl Shift E</span></button>
   <button role="menuitem" data-act="rules" id="menu-rules">触发规则…</button>
@@ -279,6 +280,29 @@
             <label class="field"><span class="label">用户名</span><input id="c-jump-user" spellcheck="false"></label>
             <label class="field"><span class="label">口令</span><input id="c-jump-pass" type="password" autocomplete="off"></label>
           </div>
+        </details>
+        <details class="more-fields" id="c-log-wrap">
+          <summary>记录会话日志（可选）</summary>
+          <label class="check"><input type="checkbox" id="c-log-on"><span>连上后自动记录终端输出</span></label>
+          <div class="grid2">
+            <label class="field"><span class="label">日志目录</span><input id="c-log-dir" placeholder="留空用默认目录" spellcheck="false"></label>
+            <label class="field"><span class="label">文件名模板</span><input id="c-log-tpl" value="{name}-{date}.log" spellcheck="false"></label>
+          </div>
+          <div class="setting-row">
+            <span class="label">记录范围</span>
+            <div class="seg" id="c-log-scope">
+              <button type="button" data-v="text" class="on">仅文本</button>
+              <button type="button" data-v="all">含控制码</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <span class="label">同名文件</span>
+            <div class="seg" id="c-log-mode">
+              <button type="button" data-v="append" class="on">追加</button>
+              <button type="button" data-v="new">新建</button>
+            </div>
+          </div>
+          <p class="small muted">占位符：{name} 会话名 · {host} · {user} · {port} · {date} · {time}</p>
         </details>
         <label class="check"><input type="checkbox" id="c-keep-pass"><span>记住口令（本机加密保存）</span></label>
       </div>

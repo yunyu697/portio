@@ -5,6 +5,7 @@ use tauri::{Manager, Window};
 mod credentials;
 mod diag;
 mod dragout;
+mod session_log;
 mod session_store;
 mod sessions;
 mod updater;
@@ -179,6 +180,7 @@ pub fn run() {
             session_store::sessions_import_xshell,
             session_store::sessions_import_winscp,
             sessions::ssh_connect,
+            sessions::session_log_path,
             sessions::hosts_list,
             sessions::hosts_forget,
             sessions::hosts_trust,
