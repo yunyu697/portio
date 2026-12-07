@@ -670,6 +670,85 @@ def main():
             closed = True
         check("G5 停止后监听真的关掉", closed and fid, f"port={lport}")
 
+        # ---------- 终端交互：查找 / 分屏 / 剪贴板映射 ----------
+        group = "term"
+        print("终端交互：查找、分屏、剪贴板键位")
+        # 前面队列 / 转发轮留下的浮层先关干净，证据图里只留终端本身
+        app.js("closeSessions(); closeQueue(); closeSync(); closeFiles(); closeFind();"
+               "closePerm(); hideAlert(); closeMenu(); 'ok'")
+        time.sleep(0.3)
+        app.js("cur.term.write('\\r\\nALPHA8-FIND-ONLY\\r\\n'); 'ok'")
+        time.sleep(0.5)
+        app.js("openFind(); document.getElementById('find-q').value='ALPHA8-FIND-ONLY';"
+               "searchFind('ALPHA8-FIND-ONLY', 1); 'ok'")
+        time.sleep(0.25)
+        find_hits = app.js("findHits.length")
+        find_sel = app.js("cur.term.getSelection()")
+        check("终端查找能命中并选中", find_hits == 1 and "ALPHA8-FIND-ONLY" in (find_sel or ""),
+              f"hits={find_hits} sel={find_sel!r}")
+        app.js("document.documentElement.dataset.theme='light'")
+        app.shot("portio-light-find.png")
+        app.js("document.documentElement.dataset.theme='dark'")
+        app.shot("portio-dark-find.png")
+        app.js("document.documentElement.dataset.theme='light'")
+
+        clip_cases = [
+            ("Ctrl+Shift+C", "{ctrl:true,shift:true,key:'C'}", False, "copy"),
+            ("Ctrl+Insert", "{ctrl:true,shift:false,key:'Insert'}", False, "copy"),
+            ("Ctrl+C 有选中", "{ctrl:true,shift:false,key:'c'}", True, "copy"),
+            ("Ctrl+C 无选中", "{ctrl:true,shift:false,key:'c'}", False, None),
+            ("Ctrl+V", "{ctrl:true,shift:false,key:'v'}", False, "paste"),
+            ("Ctrl+Shift+V", "{ctrl:true,shift:true,key:'V'}", False, "paste"),
+            ("Shift+Insert", "{ctrl:false,shift:true,key:'Insert'}", False, "paste"),
+            ("Ctrl+Shift+D 不抢分屏", "{ctrl:true,shift:true,key:'d'}", False, None),
+            ("Ctrl+Shift+W 不抢关标签", "{ctrl:true,shift:true,key:'w'}", False, None),
+            ("Ctrl+Alt+F 不抢应用键", "{ctrl:true,alt:true,shift:false,key:'f'}", False, None),
+        ]
+        clip_bad = []
+        for label, mods, has_sel, want in clip_cases:
+            got = app.js(f"clipboardAction({mods}, {str(has_sel).lower()})")
+            if got != want:
+                clip_bad.append(f"{label}: {got!r} != {want!r}")
+        check("终端剪贴板键位映射 10/10", not clip_bad, "; ".join(clip_bad))
+
+        # 第二台会话：验证查找跟着活动栏走，不拿上一栏的命中集
+        first_id = app.js("cur.id")
+        app.js(f"connect({{host:'127.0.0.1',port:{PORT},user:'demo'}},'',{json.dumps(ck)},false)")
+        wait_for(lambda: app.js("S.size") >= 2, 25, "第二台会话")
+        second_id = app.js("cur.id")
+        app.js("cur.term.write('\\r\\nALPHA8-SECOND-ONLY\\r\\n'); 'ok'")
+        time.sleep(0.5)
+        app.js(f"setActive([...S.values()].find(s=>s.id==={first_id})); 'ok'")
+        time.sleep(0.3)
+        app.js("openFind(); document.getElementById('find-q').value='ALPHA8-FIND-ONLY';"
+               "searchFind('ALPHA8-FIND-ONLY', 1); 'ok'")
+        app.js(f"setActive([...S.values()].find(s=>s.id==={second_id})); 'ok'")
+        time.sleep(0.4)
+        check("换会话后查找跟随活动栏", app.js("findSid") == second_id and app.js("findHits.length") == 0,
+              f"sid={app.js('findSid')} hits={app.js('findHits.length')}")
+        app.js("document.getElementById('find-q').value='ALPHA8-SECOND-ONLY';"
+               "searchFind('ALPHA8-SECOND-ONLY', 1); 'ok'")
+        check("第二栏按自己的缓冲命中", app.js("findHits.length") == 1, f"hits={app.js('findHits.length')}")
+
+        app.js("closeFind(); toggleSplit(); 'ok'")
+        time.sleep(0.6)
+        split = app.js(
+            "(()=>{const vs=document.getElementById('views');"
+            "const a=vs.querySelector('.view.pane-a'),b=vs.querySelector('.view.pane-b');"
+            "if(!a||!b)return null;const ra=a.getBoundingClientRect(),rb=b.getBoundingClientRect();"
+            "return {on:vs.classList.contains('split'),a:+ra.width.toFixed(1),b:+rb.width.toFixed(1),"
+            "cols:[...S.values()].map(s=>s.term.cols)};})()"
+        ) or {}
+        split_ok = (split.get("on") and split.get("a", 0) > 300 and split.get("b", 0) > 300
+                    and abs(split.get("a", 0) - split.get("b", 0)) <= 2
+                    and len(split.get("cols", [])) == 2 and all(40 < c < 120 for c in split.get("cols", [])))
+        check("分屏两栏各占一半且列数回传", split_ok, str(split))
+        app.js("document.documentElement.dataset.theme='light'")
+        app.shot("portio-light-split.png")
+        app.js("document.documentElement.dataset.theme='dark'")
+        app.shot("portio-dark-split.png")
+        app.js("document.documentElement.dataset.theme='light'; toggleSplit(); 'ok'")
+
         # ---------- G11 权限 ----------
         group = "perm"
         print("G11 chmod：rwx 矩阵与八进制互算，落盘核对 st_mode")

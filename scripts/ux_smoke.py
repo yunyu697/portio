@@ -169,6 +169,21 @@ def main():
         check("已知主机面板能开且有路径", cdp.eval(
             "!document.getElementById('hosts').hidden && document.getElementById('hosts-path').textContent.trim().length>0"
         ))
+        check("已知主机有过滤框", cdp.eval("!!document.getElementById('hosts-q') && !document.getElementById('hosts-q').hidden"))
+        cdp.eval("hostRows=[{host:'alpha8.example',port:22,fingerprint:'SHA256:AAA'}]; renderHosts(''); 'ok'")
+        check("已知主机行有复制指纹按钮", cdp.eval("!!document.querySelector('#hosts-list [data-copy]')"))
+        cdp.type_into("#hosts-q", "zzz-no-such-host")
+        time.sleep(0.2)
+        check("过滤无匹配时给出空态", "没有匹配" in (cdp.eval("document.getElementById('hosts-list').textContent") or ""),
+              cdp.eval("document.getElementById('hosts-list').textContent"))
+        cdp.eval("(()=>{const i=document.getElementById('hosts-q');i.value='alpha8';"
+                 "i.dispatchEvent(new Event('input'));return 'ok'})()")
+        check("过滤能收窄到目标主机", cdp.eval("document.querySelectorAll('#hosts-list li .h-main').length") == 1,
+              cdp.eval("document.getElementById('hosts-list').textContent"))
+        cdp.click("#hosts-list [data-copy]")
+        time.sleep(1.2)
+        check("复制完整指纹有反馈", "已复制" in (cdp.eval("document.getElementById('toast').textContent") or ""),
+              cdp.eval("document.getElementById('toast').textContent"))
         cdp.eval("document.getElementById('h-close').click()")
 
         # 5) 导入有反馈（没有 ssh config 时应给出失败原因，而不是沉默）

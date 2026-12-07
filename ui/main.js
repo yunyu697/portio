@@ -151,12 +151,87 @@ function ensureTerm(s) {
   view.addEventListener("mousedown", () => paneFocus(s));
 
   term.onData((d) => { if (s.id && !s.demo) call("ssh_input", { id: s.id, data: d }).catch(() => {}); });
+  // 终端里的复制/粘贴与查找键位：xterm 默认会把 Ctrl 组合当输入发出去，必须先拦住。
+  // Ctrl+C 只有“有选中”时才当复制，没选中照发 ^C，中断命令不能失效。
+  term.attachCustomKeyEventHandler((ev) => {
+    if (ev.type !== "keydown") return true;
+    const mod = ev.ctrlKey || ev.metaKey;
+    const k = String(ev.key || "").toLowerCase();
+    if (mod && !ev.altKey && k === "f") return false; // 交给全局 Ctrl+F 开查找条
+    const act = clipboardAction(
+      { ctrl: mod, shift: ev.shiftKey, alt: ev.altKey, key: ev.key },
+      term.hasSelection()
+    );
+    if (act === "copy") { copyTermSelection(s); return false; }
+    if (act === "paste") { pasteTerm(s); return false; }
+    return true;
+  });
   new ResizeObserver(() => {
     // 分屏时两栏都可见，尺寸变化都要跟着重排，不能只看 .active
     if (!s.fit || s.view.offsetParent === null) return;
     try { s.fit.fit(); } catch (_) {}
     if (s.id && !s.demo) call("ssh_resize", { id: s.id, cols: s.term.cols, rows: s.term.rows }).catch(() => {});
   }).observe(view);
+}
+
+// 键盘 → 剪贴板动作的映射。纯函数，供 #clip-test 与 e2e 直接断言，不依赖真实键盘。
+// 返回 "copy" / "paste" / null（null = 不拦，按键照常发给远端）
+function clipboardAction(mods, hasSelection) {
+  if (mods.alt) return null; // Ctrl+Alt+X 留给应用快捷键（全屏 / 折叠面板等）
+  const k = String(mods.key || "").toLowerCase();
+  if (mods.ctrl && mods.shift && k === "c") return "copy"; // Xshell / PuTTY 的显式复制
+  if (mods.ctrl && !mods.shift && k === "insert") return "copy";
+  // Ctrl+C：有选中才当复制（Windows Terminal 的习惯）；没选中就照常发 ^C
+  if (mods.ctrl && !mods.shift && k === "c") return hasSelection ? "copy" : null;
+  if (mods.ctrl && k === "v") return "paste"; // Ctrl+V 与 Ctrl+Shift+V 都是粘贴
+  if (mods.shift && !mods.ctrl && k === "insert") return "paste";
+  return null;
+}
+
+// WebView2 里 navigator.clipboard 偶尔会被权限策略挡掉；保留 execCommand 兜底，
+// 复制路径 / 指纹 / 终端选中都走这一条，失败才算真失败。
+async function writeClipboardText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch (_) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.append(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch (_) { ok = false; }
+    ta.remove();
+    return ok;
+  }
+}
+
+async function copyTermSelection(s) {
+  const text = s.term.getSelection();
+  if (!text) { toast("没有选中内容：先用鼠标拖选一段"); return; }
+  if (await writeClipboardText(text)) {
+    s.term.clearSelection();
+    toast(`已复制 ${text.length} 字符`);
+  } else {
+    toast("复制失败：剪贴板不可用");
+  }
+}
+
+async function pasteTerm(s) {
+  if (!navigator.clipboard?.readText) { toast("剪贴板读不出来，检查系统的剪贴板权限"); return; }
+  try {
+    const text = await navigator.clipboard.readText();
+    if (!text) return;
+    // term.paste 会走 xterm 的 bracketed paste，再经 onData 发给远端，不另开一条通道
+    s.term.paste(text);
+    s.term.focus();
+    const lines = text.replace(/[\r\n]+$/, "").split(/\r?\n/).length;
+    if (lines > 2) toast(`已粘贴 ${lines} 行：多行会一次性送下去，看清楚再回车`);
+  } catch (_) {
+    toast("剪贴板读不出来，检查系统的剪贴板权限");
+  }
 }
 
 function newSession(id, t, demoMode) {
@@ -181,6 +256,13 @@ function setActive(s) {
   // 文件域跟随会话：换会话即换目录，不把上一台的列表留在面板上
   if (!$("drawer").hidden && $("drawer").dataset.sid !== String(s.id)) {
     if (s.cwd || s.home) openFiles(); else closeFiles();
+  }
+  // 查找条跟着活动会话走：换栏后不能拿上一栏的命中集去选新终端
+  if (!$("find").hidden && findSid !== s.id) {
+    findSid = s.id;
+    findHits = []; findAt = -1;
+    const q = $("find-q").value;
+    if (q) searchFind(q, 1); else $("find-count").textContent = "";
   }
   requestAnimationFrame(() => { try { s.fit.fit(); } catch (_) {} s.term.focus(); });
 }
@@ -2282,26 +2364,46 @@ async function saveConn(e) {
 
 /* ---------- 已知主机 ---------- */
 
+let hostRows = [];
+
 async function openHosts() {
   $("hosts").hidden = false;
+  $("hosts-q").value = "";
   const ul = $("hosts-list");
   ul.innerHTML = `<li class="h-empty">读取中…</li>`;
   try { $("hosts-path").textContent = await call("hosts_path"); } catch (_) { $("hosts-path").textContent = ""; }
-  let rows = [];
-  try { rows = await call("hosts_list"); } catch (err) { ul.innerHTML = `<li class="h-empty">读不到：${esc(String(err))}</li>`; return; }
-  if (!rows.length) { ul.innerHTML = `<li class="h-empty">还没有记过任何主机指纹</li>`; return; }
+  try { hostRows = await call("hosts_list") || []; } catch (err) { ul.innerHTML = `<li class="h-empty">读不到：${esc(String(err))}</li>`; return; }
+  renderHosts("");
+}
+
+function renderHosts(q) {
+  const ul = $("hosts-list");
+  const needle = String(q || "").trim().toLowerCase();
+  if (!hostRows.length) { ul.innerHTML = `<li class="h-empty">还没有记过任何主机指纹</li>`; return; }
+  const rows = needle
+    ? hostRows.filter((r) => `${r.host}:${r.port} ${r.fingerprint}`.toLowerCase().includes(needle))
+    : hostRows;
+  if (!rows.length) { ul.innerHTML = `<li class="h-empty">没有匹配的主机</li>`; return; }
   ul.textContent = "";
   for (const r of rows) {
     const li = document.createElement("li");
-    li.innerHTML = `<span class="h-main"><span class="h-host">${esc(r.host)}:${r.port}</span>
+    li.innerHTML = `<span class="h-main"><span class="h-host">${esc(r.host)}:${esc(r.port)}</span>
+      <button class="btn btn-sm btn-text" data-copy="1" title="复制完整指纹">复制</button>
       <button class="btn btn-sm btn-text danger-text" data-forget="1">忘记</button></span>
       <span class="h-fp">${esc(r.fingerprint)}</span>`;
+    li.querySelector("[data-copy]").addEventListener("click", async () => {
+      if (await writeClipboardText(r.fingerprint)) {
+        toast(`已复制 ${r.host}:${r.port} 的完整指纹`);
+      } else {
+        toast("复制失败：剪贴板不可用");
+      }
+    });
     li.querySelector("[data-forget]").addEventListener("click", async () => {
       try {
         await call("hosts_forget", { host: r.host, port: r.port });
-        li.remove();
+        hostRows = hostRows.filter((x) => !(x.host === r.host && Number(x.port) === Number(r.port)));
+        renderHosts($("hosts-q").value);
         toast(`已忘记 ${r.host}:${r.port}`);
-        if (!ul.children.length) ul.innerHTML = `<li class="h-empty">还没有记过任何主机指纹</li>`;
       } catch (err) { toast(`忘记失败：${err}`); }
     });
     ul.append(li);
@@ -2626,9 +2728,12 @@ async function runImport(kind) {
 
 let findHits = [];
 let findAt = -1;
+let findSid = null;
+let findQuery = "";
 
 function openFind() {
   if (!cur) return;
+  findSid = cur.id;
   $("find").hidden = false;
   $("find-q").focus();
   $("find-q").select();
@@ -2636,13 +2741,16 @@ function openFind() {
 }
 function closeFind() {
   $("find").hidden = true;
-  findHits = []; findAt = -1;
+  findHits = []; findAt = -1; findSid = null; findQuery = "";
   $("find-count").textContent = "";
+  cur?.term?.clearSelection();
   cur?.term?.focus();
 }
 function searchFind(q, dir) {
   if (!cur) return;
   q = String(q || "");
+  if (findSid !== cur.id) { findSid = cur.id; findAt = -1; }
+  if (q !== findQuery) { findQuery = q; findAt = -1; }
   if (!q) { $("find-count").textContent = ""; findHits = []; return; }
   const buf = cur.term.buffer.active;
   const hits = [];
@@ -3197,6 +3305,7 @@ for (const b of $("s-accent").children) b.addEventListener("click", () => saveSe
 $("s-close").addEventListener("click", () => { $("settings").hidden = true; });
 $("settings").addEventListener("click", (e) => { if (e.target === $("settings")) $("settings").hidden = true; });
 $("h-close").addEventListener("click", () => { $("hosts").hidden = true; });
+$("hosts-q").addEventListener("input", (e) => renderHosts(e.target.value));
 $("hosts").addEventListener("click", (e) => { if (e.target === $("hosts")) $("hosts").hidden = true; });
 
 // 终端查找
@@ -3601,7 +3710,25 @@ call("window_ready").catch(() => {});
 // 启动后按「检查周期」静默查一次：有新版就一条提醒，不拦启动；查不到就只在设置里留原因。
 setTimeout(() => { if (core && updShouldAuto()) updCheck({ manual: false }); }, 1500);
 
-
-
+// #clip-test：复制粘贴按键映射自检，结果写进 <title>，供无头门禁读取。
+// 只测纯函数 clipboardAction，不依赖真实键盘 / 系统剪贴板。
+if (location.hash.includes("clip-test")) {
+  const cases = [
+    [{ ctrl: true, shift: true, key: "C" }, false, "copy"], // Ctrl+Shift+C
+    [{ ctrl: true, shift: false, key: "Insert" }, false, "copy"], // Ctrl+Insert
+    [{ ctrl: true, shift: false, key: "c" }, true, "copy"], // Ctrl+C 有选中 → 复制
+    [{ ctrl: true, shift: false, key: "c" }, false, null], // Ctrl+C 无选中 → 照发 ^C
+    [{ ctrl: true, shift: false, key: "v" }, false, "paste"], // Ctrl+V
+    [{ ctrl: true, shift: true, key: "V" }, false, "paste"], // Ctrl+Shift+V
+    [{ ctrl: false, shift: true, key: "Insert" }, false, "paste"], // Shift+Insert
+    [{ ctrl: true, shift: true, key: "d" }, false, null], // 不抢分屏键
+    [{ ctrl: true, shift: false, key: "w" }, false, null], // 不抢关标签键
+    [{ ctrl: true, alt: true, shift: false, key: "f" }, false, null], // Ctrl+Alt+F 留给应用
+  ];
+  const bad = cases.filter(([m, sel, want]) => clipboardAction(m, sel) !== want);
+  document.title = bad.length
+    ? `CLIP-SELFTEST-FAIL ${bad.length}/${cases.length}`
+    : `CLIP-SELFTEST-OK ${cases.length}`;
+}
 
 

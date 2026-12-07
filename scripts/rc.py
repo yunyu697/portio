@@ -3219,8 +3219,8 @@ def main(argv: list[str]) -> int:
         ("A11", "NSIS 安装包体积与文件名（只认当前版本的 Portio_<版本>_x64-setup.exe，旧包不算）", True),
         ("A12", "现行界面会话面板：入口命中、搜索框占满、空态、长名省略、Esc（ux_smoke.py 的 sessions 组）", True),
         ("A13", "传输队列与端口转发真链路：并发/限速/逐条进度、单任务与队列暂停、取消、LAN/local/dynamic/remote 说明（alpha3_e2e.py 的 queue + forward 组）", True),
-        ("A14", "权限与布局真链路：chmod rwx/八进制互算落盘、队列入口命中区/行高/面包屑（alpha3_e2e.py 的 perm + layout 组）", True),
-        ("A31", "发布截图是本版本那一套（docs/shots/manifest.json 的版本串与当前一致、十张图逐张对得上字节数）", True),
+        ("A14", "终端交互、权限与布局真链路：查找命中/换栏跟随/分屏半宽、剪贴板键位映射、chmod rwx/八进制互算落盘、队列入口命中区/行高/面包屑（alpha3_e2e.py 的 term + perm + layout 组）", True),
+        ("A31", "发布截图是本版本那一套（docs/shots/manifest.json 的版本串与当前一致、清单内每张图逐张对得上字节数）", True),
         ("A32", "cargo fmt --check + cargo clippy -D warnings（本地的绿要等于 CI 的绿）", True),
         ("A33", "portio-app.exe 真的起得来（拉起这份 exe 等窗口、核标题带 Portio、再确认没当场退出，用完收干净）", True),
         ("A34", "包里那份就是核的那份（拆开安装包、拿里面的 portio-app.exe 跟构建产物逐字节对，只放过打包器写的标记）", True),
@@ -3332,7 +3332,7 @@ def main(argv: list[str]) -> int:
             status, detail = ui_group("alpha3_e2e.py", ["queue", "forward"], "队列与转发真链路")
         elif code == "A14":
             # 真链路权限与布局：G11 chmod 落盘，队列入口 / 行高 / 面包屑
-            status, detail = ui_group("alpha3_e2e.py", ["perm", "layout"], "权限与布局真链路")
+            status, detail = ui_group("alpha3_e2e.py", ["term", "perm", "layout"], "终端交互、权限与布局真链路")
         elif code == "A28":
             # 纯 Python 对表，不开浏览器
             status, detail = a_script("check_site.py", "说明页与代码对表")

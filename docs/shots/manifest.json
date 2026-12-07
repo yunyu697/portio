@@ -1,6 +1,6 @@
 {
-  "version": "1.2.6-Alpha7",
-  "generated": "2026-12-07T09:16:15+08:00",
+  "version": "1.2.6-Alpha8",
+  "generated": "2026-12-07T10:45:25+08:00",
   "window": [
     1180,
     690
@@ -185,7 +185,7 @@
       "label": "端口转发：本地与动态两条规则，高级绑定默认关闭",
       "width": 2360,
       "height": 1380,
-      "bytes": 133586
+      "bytes": 133857
     },
     {
       "file": "portio-dark-forward.png",
@@ -194,7 +194,7 @@
       "label": "端口转发（深色）",
       "width": 2360,
       "height": 1380,
-      "bytes": 123763
+      "bytes": 123979
     },
     {
       "file": "portio-light-perm.png",
@@ -203,7 +203,7 @@
       "label": "远端权限：3×3 rwx 勾选 + 三位八进制",
       "width": 2360,
       "height": 1380,
-      "bytes": 103398
+      "bytes": 97214
     },
     {
       "file": "portio-dark-perm.png",
@@ -212,7 +212,7 @@
       "label": "远端权限（深色）",
       "width": 2360,
       "height": 1380,
-      "bytes": 101660
+      "bytes": 94750
     },
     {
       "file": "alpha4-split-light.png",
@@ -267,6 +267,42 @@
       "width": 2360,
       "height": 1380,
       "bytes": 124100
+    },
+    {
+      "file": "portio-light-find.png",
+      "scene": "find",
+      "theme": "light",
+      "label": "终端查找：ALPHA8-FIND-ONLY 命中 1/1，选中落在结果上",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 31766
+    },
+    {
+      "file": "portio-dark-find.png",
+      "scene": "find",
+      "theme": "dark",
+      "label": "终端查找（深色）",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 30383
+    },
+    {
+      "file": "portio-light-split.png",
+      "scene": "split",
+      "theme": "light",
+      "label": "会话分屏：两栏各占一半，各有自己的回滚与列数",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 34689
+    },
+    {
+      "file": "portio-dark-split.png",
+      "scene": "split",
+      "theme": "dark",
+      "label": "会话分屏（深色）",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 34048
     }
   ]
 }

@@ -24,6 +24,10 @@ A6 = [
     ("portio-dark-forward-lan.png", "forward-lan", "dark", "端口转发：高级 · 局域网已勾选（深色）"),
     ("portio-light-perm.png", "perm", "light", "远端权限：3×3 rwx 勾选 + 三位八进制"),
     ("portio-dark-perm.png", "perm", "dark", "远端权限（深色）"),
+    ("portio-light-find.png", "find", "light", "终端查找：ALPHA8-FIND-ONLY 命中 1/1，选中落在结果上"),
+    ("portio-dark-find.png", "find", "dark", "终端查找（深色）"),
+    ("portio-light-split.png", "split", "light", "会话分屏：两栏各占一半，各有自己的回滚与列数"),
+    ("portio-dark-split.png", "split", "dark", "会话分屏（深色）"),
 ]
 
 
