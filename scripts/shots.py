@@ -10,6 +10,11 @@ A31 每轮只能报未验——图不会说话，谁也没发现。这一版按�
 跑前把 `theme.txt` / `sessions.json` / `known_hosts` 按字节存下，跑完收进程再原样收回：
 切主题会写用户偏好，不能让「出图」顺手改掉我的界面。
 
+写清单是「并入」不是「重写」：这个脚本只认识自己那 12 张基础场景，队列 / 转发 / 权限 /
+历史 / 书签 / 配色这些证据图是 `alpha3_e2e.py` 拍完由 `merge_*.py` 并进来的。整份重写会
+把它们一起吞掉（2026-12-07 的 Alpha9 就丢过 9 条历史证据，图还在盘上、A31 只核条数，谁也
+没发现）。合并口径钉在 `merge_manifest()` 一个函数里，单测见 `test_shots_manifest.py`。
+
 用法：
     python scripts/shots.py              # 出图 + 写清单
     python scripts/shots.py --dry        # 只列场景，不动盘
@@ -25,16 +30,27 @@ import time
 import urllib.request
 from datetime import datetime, timezone, timedelta
 
-import websocket
-
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "docs", "shots")
 MANIFEST = os.path.join(OUT, "manifest.json")
-EXE = os.environ.get("PORTIO_EXE") or os.path.join(os.environ["LOCALAPPDATA"], "Portio", "portio-app.exe")
 PORT = 9413
 W, H, SCALE = 1180, 690, 2
-APPDATA = os.path.join(os.environ["APPDATA"], "io.portio.desktop")
 KEEP = ("theme.txt", "sessions.json", "known_hosts")
+
+
+def exe_path():
+    """待测 exe：`PORTIO_EXE` 优先，否则取安装目录那份。
+
+    不写成模块级常量：单测要能 import 这个文件，不能因为没装 Windows 的
+    `LOCALAPPDATA` / `APPDATA` 就在 import 阶段炸掉。
+    """
+    return os.environ.get("PORTIO_EXE") or os.path.join(
+        os.environ["LOCALAPPDATA"], "Portio", "portio-app.exe"
+    )
+
+
+def appdata_dir():
+    return os.path.join(os.environ["APPDATA"], "io.portio.desktop")
 
 SCENES = [
     ("main", "门厅：地址栏 + 最近连接", "recent"),
@@ -48,6 +64,8 @@ SCENES = [
 
 class Cdp:
     def __init__(self, ws_url):
+        import websocket  # 只有真要连调试口时才需要它，别拖累 import
+
         self.ws = websocket.create_connection(ws_url, timeout=20)
         self.n = 0
 
@@ -122,16 +140,18 @@ def version():
 def snapshot():
     """偏好三件套按字节存下（切主题会写盘，出图不能改掉用户的界面）。"""
     saved = {}
+    base = appdata_dir()
     for name in KEEP:
-        path = os.path.join(APPDATA, name)
+        path = os.path.join(base, name)
         if os.path.isfile(path):
             saved[name] = open(path, "rb").read()
     return saved
 
 
 def restore(saved):
+    base = appdata_dir()
     for name, data in saved.items():
-        with open(os.path.join(APPDATA, name), "wb") as f:
+        with open(os.path.join(base, name), "wb") as f:
             f.write(data)
 
 
@@ -171,20 +191,59 @@ def png_size(data):
     return w, h
 
 
+def load_manifest(path=None):
+    """读旧清单；没有或者读不动就当空的（第一次出图本来就没有）。"""
+    try:
+        with open(path or MANIFEST, encoding="utf-8") as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return None
+    return doc if isinstance(doc, dict) else None
+
+
+def merge_manifest(old, shots, ver, stamp, window, scale, out_dir):
+    """把这一轮出的图并进旧清单：同名就地换掉，没见过的追加，别的一条不动。
+
+    返回 (新清单, 换了几条, 旧清单原有条数, 清单里有但盘上没有的文件)。
+    合并只会变长或持平；真短了说明 upsert 写坏了，宁可不出清单。
+    """
+    prev = [dict(row) for row in ((old or {}).get("shots") or [])]
+    merged = list(prev)
+    index = {row.get("file"): i for i, row in enumerate(prev) if row.get("file")}
+    replaced = 0
+    for row in shots:
+        i = index.get(row["file"])
+        if i is None:
+            index[row["file"]] = len(merged)
+            merged.append(row)
+        else:
+            merged[i] = row
+            replaced += 1
+    if len(merged) < len(prev):
+        raise ValueError(f"合并后比旧清单少了 {len(prev) - len(merged)} 条")
+    missing = [row["file"] for row in merged
+               if row.get("file") and not os.path.isfile(os.path.join(out_dir, row["file"]))]
+    doc = {"version": ver, "generated": stamp, "window": list(window), "scale": scale,
+           "shots": merged}
+    return doc, replaced, len(prev), missing
+
+
 def main(argv):
     dry = "--dry" in argv
     if dry:
         for name, label, kind in SCENES:
             print(f"{name:9} {label}  →  {kind}")
         return 0
-    if not os.path.isfile(EXE):
-        raise SystemExit(f"没有待测 exe：{EXE}")
+    exe = exe_path()
+    if not os.path.isfile(exe):
+        raise SystemExit(f"没有待测 exe：{exe}")
     ver = version()
+    old = load_manifest()
     saved = snapshot()
 
     env = dict(os.environ)
     env["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = f"--remote-debugging-port={PORT}"
-    proc = subprocess.Popen([EXE], env=env)
+    proc = subprocess.Popen([exe], env=env)
     shots = []
     try:
         cdp = Cdp(wait_target(PORT))
@@ -219,11 +278,20 @@ def main(argv):
         restore(saved)
 
     stamp = datetime.now(timezone(timedelta(hours=8))).isoformat(timespec="seconds")
-    manifest = {"version": ver, "generated": stamp, "window": [W, H], "scale": SCALE, "shots": shots}
-    with open(MANIFEST, "w", encoding="utf-8") as f:
+    try:
+        manifest, replaced, prev_n, missing = merge_manifest(
+            old, shots, ver, stamp, (W, H), SCALE, OUT)
+    except ValueError as exc:
+        raise SystemExit(f"清单没动（旧清单还没被覆盖）：{exc}")
+    tmp = MANIFEST + ".tmp"
+    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
         json.dump(manifest, f, ensure_ascii=False, indent=2)
         f.write("\n")
-    print(f"清单：{os.path.relpath(MANIFEST, ROOT)} · v{ver} · {len(shots)} 张")
+    os.replace(tmp, MANIFEST)
+    print(f"清单：{os.path.relpath(MANIFEST, ROOT)} · v{ver} · {len(manifest['shots'])} 张"
+          f"（本轮 {len(shots)} 张、其中 {replaced} 条换新，沿用 {prev_n - replaced} 条）")
+    if missing:
+        print("  清单里有图不在盘上：" + "、".join(missing) + "（A31 会红，先补拍或从清单里删）")
     return 0
 
 
