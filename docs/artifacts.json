@@ -2,6 +2,50 @@
   "note": "每一版交付出去的各平台安装包都记一条：哪来的、哪个平台、多大、sha256 多少、包体内写的哪个版本。scripts/check_artifact_manifest.py（A48）拿它逐项对——记录写错了、盘上那份换成了别的版本、Release 上挂着的大小对不上，都当场判红。本机盘上没有的 dmg / deb / AppImage，字节与 sha256 这轮只能核到 Release 资产大小那一层。路径按仓库目录解（交付文件都在仓库外）。",
   "artifacts": [
     {
+      "version": "1.2.6-Alpha8",
+      "platform": "windows-x64",
+      "source": "ci",
+      "tag": "v1.2.6-Alpha8",
+      "asset": "Portio_1.2.6-Alpha8_x64-setup.exe",
+      "file": "../alpha8-assets/Portio_1.2.6-Alpha8_x64-setup.exe",
+      "bytes": 4478532,
+      "sha256": "67db82fb72fdaaea656f3c0dc9d1df57cabb921d016e14df8208444d74d3c916",
+      "delivered": "2026-12-07"
+    },
+    {
+      "version": "1.2.6-Alpha8",
+      "platform": "macos-universal",
+      "source": "ci",
+      "tag": "v1.2.6-Alpha8",
+      "asset": "Portio_1.2.6-Alpha8_universal.dmg",
+      "file": "../alpha8-assets/Portio_1.2.6-Alpha8_universal.dmg",
+      "bytes": 12985104,
+      "sha256": "f5c4ba5df8d4a59f6dbe8f4e9f52090850974afe6ef49eaf2c3af9964cd78e99",
+      "delivered": "2026-12-07"
+    },
+    {
+      "version": "1.2.6-Alpha8",
+      "platform": "linux-deb",
+      "source": "ci",
+      "tag": "v1.2.6-Alpha8",
+      "asset": "Portio_1.2.6-Alpha8_amd64.deb",
+      "file": "../alpha8-assets/Portio_1.2.6-Alpha8_amd64.deb",
+      "bytes": 8316942,
+      "sha256": "2b78af02489104459c51d3b3b10b813e07cb6c38e771e0555ec719a7af190986",
+      "delivered": "2026-12-07"
+    },
+    {
+      "version": "1.2.6-Alpha8",
+      "platform": "linux-appimage",
+      "source": "ci",
+      "tag": "v1.2.6-Alpha8",
+      "asset": "Portio_1.2.6-Alpha8_amd64.AppImage",
+      "file": "../alpha8-assets/Portio_1.2.6-Alpha8_amd64.AppImage",
+      "bytes": 86100472,
+      "sha256": "656eda60c62f20b053f1abcde7eccaf1a8f064917a1ffd2e95ff397b24f2e712",
+      "delivered": "2026-12-07"
+    },
+    {
       "version": "1.2.6-Alpha7",
       "platform": "windows-x64",
       "source": "ci",
