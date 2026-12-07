@@ -5,6 +5,55 @@
 
 ## [Unreleased]
 
+## [1.2.7-Alpha2] - 2026-12-07
+
+Alpha1 把日志补上了，接着补**续传阈值**。续传本身早就有（半截文件比目标小就接），但「接不接」是一条写死的
+规则：用户既不能关掉，也不能规定「小于多少就别费劲续」。这一版把这条规则做成三档 + 一个阈值，
+默认口径与 WinSCP 的 100 KB 对齐——没动过设置的人，行为与 WinSCP 一致。
+
+### Added
+
+- **续传策略**：`crates/ssh/src/resume.rs` 新增 `Resume{Off/Auto/Always + min_bytes}` 与 `plan()`。
+  先过尺寸关（没有半截、目标大小未知、半截不比目标小 → 整份重来并清掉残留），再按档位判：关档一律不续；
+  自动档要求半截 ≥ 阈值（默认 102,400 B，边界含等号）；总是档不看大小。旧的 `resume_offset` 保留为
+  「只看尺寸」的薄封装，已有调用与单测不受影响。
+- **设置面板「断点续传」**：三档（关 / 自动 / 总是）+ 最小续传大小（KB，默认 100，上限 1 GiB），阈值输入
+  只在「自动」档可填；改完立刻下发后端，下一次传输就生效，不用重连。
+- **Alpha2 真链路门禁**：`scripts/alpha3_e2e.py` 新增 `alpha2` 组 11 条。判据不看面板，看盘上字节：
+  在目标旁故意放一段垃圾半截，续了垃圾就留在成品开头，没续则成品必须与远端一字不差。覆盖 60 KB 不续、
+  正好 100 KB 续、99 KB 不续、关档 150 KB 不续、总是档 20 KB 续、上传方向「150 KB 续 / 20 KB 重传」两个对称检查、
+  面板默认值与阈值输入锁定、阈值上限夹到 1 GiB。整份 e2e 从 77 条扩到 88 条，本轮 88/88 通过。
+- **Alpha2 证据图**：设置面板「断点续传」一行浅 / 暗各一张，并入 `docs/shots/manifest.json`；
+  新增 `scripts/merge_alpha2_shots.py` 按文件名 upsert，并按盘上字节刷新被 e2e 重拍过的老条目。
+
+### Changed
+
+- `crates/ssh/src/sftp.rs` 与 `crates/ssh/src/scp.rs` 的下载 / 上传多了 `resume: Resume` 参数，
+  半截处置统一走 `plan()` 的 `offset` 与 `discard_part`，SFTP 与 SCP 两条后路口径一致。
+- `crates/app/src/sessions.rs`：`Registry` 多一份全局续传策略，新增 `resume_settings` / `resume_settings_set`
+  两个命令；单文件、整目录、同步、拖出、编辑器回写的 22 处（11 组 SFTP / SCP 分支）传输调用统一取 `resume_of(&reg)`。
+  守护上传在开任务时拿策略快照——长任务中途改设置，不会让同一份文件忽续忽不续。
+- `crates/app/src/lib.rs` 注册两个新命令；`ui/index.html` 设置面板加「断点续传」行，`ui/skins/ant.css`
+  给阈值输入补样式（同高同圆角，隐藏 number 输入的上下箭头）。
+- `ui/main.js` 新增 `resumePref()`（坏值回落自动 / 100 KB），`applySettings` 负责把档位与阈值同步到后端。
+- `scripts/rc.py` 的 A14 分组加上 `alpha2`，标签写明「断点续传阈值 / 档位」。
+- 版本进位到 `1.2.7-Alpha2`，`docs/feature-gaps.md`、`docs/site/index.html` 的基线跟到本版。
+
+### Known limitations
+
+- 策略是全局一份，不能按站点或单条任务覆盖（WinSCP 是站点级）；要分站点得等设置层做出站点配置。
+- 续传只比对长度，不校验已传字节的完整性。半截文件被外部改写过（字节错位）长度对得上也会接着传，
+  成品会坏——这是从旧实现继承来的限制，没在这一版动。
+- 「关」档只在遇到半截文件时才清残留；已经传到一半的任务被取消后，残留要等下一次同名传输才被丢掉。
+- 远端半截文件 `.portio-part` 仍没有独立清理入口（G18 未动），在列表里和普通文件一样。
+
+### 验证方式
+
+- `python scripts\alpha3_e2e.py`：88/88，含 `alpha2` 组 11 条；`cargo test -p portio-ssh` 38 条通过
+  （新增 `auto_mode_honours_threshold`、`off_mode_never_resumes_and_always_mode_ignores_threshold`、
+  `impossible_sizes_never_resume_but_flag_stale_part`、`mode_parsing_falls_back_to_auto`）。
+- 完整 RC 结果落在 `docs/rc-last-run.json`，逐项状态见 `docs/rc-checklist.md`。
+
 ## [1.2.7-Alpha1] - 2026-12-07
 
 Alpha10 之后回到「Xshell / WinSCP 已经有、Portio 还没做深」的那一列。这一版先补**会话日志**：
