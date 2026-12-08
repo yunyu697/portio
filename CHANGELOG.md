@@ -41,6 +41,10 @@ Xshell 有一格「快速命令」，WinSCP 没有；两家合一以后，那一
   两处弹窗关闭图标重画（原来那道笔画超出 16×16）。`ui/skins/ant.css` 末尾追加这一段的样式，
   尺寸全部取 antd 5 token（面板 680、命令行 38、分组行 30、星标钮 24、运行目标行 32）。
 - `scripts/rc.py` 的 A14 分组加上 `cmds`；`alpha3_e2e.py` 单轮变长，A14 的兜底从 300 s 放宽到 420 s（只放宽这一份脚本）。
+- 完整 RC 结果落在 `docs/rc-last-run.json`，逐项状态见 `docs/rc-checklist.md`。
+- 发版后复核：Release 上四个资产（Windows setup / dmg / deb / AppImage）全下来算 sha256，与
+  Release 给的摘要逐条一致，记进 `docs/artifacts.json`；A48 由「未验」转通过，完整 RC 复跑 **28/28**
+  （261 s，退出码 0）。
 
 ### Known limitations
 
