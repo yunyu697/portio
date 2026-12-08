@@ -3,7 +3,7 @@
 一页看进度：**做到哪、怎么验的、下一步是什么**。每版收口时更新这一页；细到每一行改动的证据在
 `CHANGELOG.md`、`docs/release-notes.md`、`docs/feature-gaps.md`，这里只留结论与口径。
 
-- 当前版本：**1.2.10-Alpha3**（2026-12-08）
+- 当前版本：**1.2.10-Alpha3**（2026-12-08，已发版：tag `v1.2.10-Alpha3` → `68fdab2`）
 - 远端：<https://github.com/yunyu697/portio>　分支 `main`
 - 真链路门禁：`scripts/alpha3_e2e.py` 整份 **216 条**（起 SSH/SFTP 服务端、开真窗口、走 CDP 断言）
 - 安装包：NSIS x64（`Portio_<version>_x64-setup.exe`）+ AppImage / deb / dmg，tag 触发 CI 出四资产
@@ -28,6 +28,9 @@
 | 新增 `twinrescan` 组 | 5 条（起点有提示 / 加别名当场消失 / 删别名自己回来 / 重开面板补回来 / 再扫幂等） |
 | 门禁 | fmt / clippy / 单测 / 版本 / 说明页 / CHANGELOG / 事实对账 / 清单，见 `docs/rc-last-run.json` |
 | 设计口径 | `.modal-set` 600 = 132 左栏 + 20 内距；导航项 32 高（antd `controlHeight`，DPP 可点行 ≥32）；颜色只用既有令牌 |
+| 完整 RC（发版后） | **28 项 / 28 通过 / 0 失败 / 0 未验 / 296.6 s / exit 0**（`docs/rc-last-run.json`） |
+| CI 与 Release | 两条 run 均 success；Release 四资产下载后逐份对 `digest` 一致（setup 4,562,519 / deb 8,484,790 / dmg 13,270,138 / AppImage 86,243,832 B） |
+| 交付记录 | `docs/artifacts.json` 273 → **277** 条，`check_artifact_manifest` exit 0 |
 
 **证据图**：`docs/shots/portio-dark-setnav.png`（深色停「站点」）、`docs/shots/portio-light-setnav.png`（浅色停「外观」）。
 
