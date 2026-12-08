@@ -2696,6 +2696,50 @@
       "file": "../alpha5-assets/Portio_1.2.7-Alpha5_amd64.AppImage",
       "bytes": 86247928,
       "sha256": "6650dda68deb90000acb4d0e3d285537653c5766372a103cfc5898283d585263"
+    },
+    {
+      "version": "1.2.7-Alpha6",
+      "source": "ci",
+      "tag": "v1.2.7-Alpha6",
+      "delivered": "2026-12-08",
+      "platform": "windows-x64",
+      "asset": "Portio_1.2.7-Alpha6_x64-setup.exe",
+      "file": "../alpha6-assets/Portio_1.2.7-Alpha6_x64-setup.exe",
+      "bytes": 4552997,
+      "sha256": "63942a1dff9bc6c6dbc1508810157c127aba21c3acf0d01649cf023238568b4e"
+    },
+    {
+      "version": "1.2.7-Alpha6",
+      "source": "ci",
+      "tag": "v1.2.7-Alpha6",
+      "delivered": "2026-12-08",
+      "platform": "macos-universal",
+      "asset": "Portio_1.2.7-Alpha6_universal.dmg",
+      "file": "../alpha6-assets/Portio_1.2.7-Alpha6_universal.dmg",
+      "bytes": 13251318,
+      "sha256": "f5842b9513f18f06f3ed93b0354aafda3d7ca86ac55ab9777fbe406d1c389b58"
+    },
+    {
+      "version": "1.2.7-Alpha6",
+      "source": "ci",
+      "tag": "v1.2.7-Alpha6",
+      "delivered": "2026-12-08",
+      "platform": "linux-deb",
+      "asset": "Portio_1.2.7-Alpha6_amd64.deb",
+      "file": "../alpha6-assets/Portio_1.2.7-Alpha6_amd64.deb",
+      "bytes": 8471750,
+      "sha256": "7edd4ec316564c67345f551e7086419b1fd2c5862b779da4003831ef12c82760"
+    },
+    {
+      "version": "1.2.7-Alpha6",
+      "source": "ci",
+      "tag": "v1.2.7-Alpha6",
+      "delivered": "2026-12-08",
+      "platform": "linux-appimage",
+      "asset": "Portio_1.2.7-Alpha6_amd64.AppImage",
+      "file": "../alpha6-assets/Portio_1.2.7-Alpha6_amd64.AppImage",
+      "bytes": 86239736,
+      "sha256": "80db7deb223bd8dc8cd217ab415d017612965eb7c09bc8a80738c9554f87140c"
     }
   ]
 }

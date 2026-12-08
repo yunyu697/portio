@@ -51,6 +51,13 @@ Alpha3 的比较面板把「哪边新」摆出来了，但看完还得回左右�
   这时按「大小 + 时间」重扫仍可能显示对方较新（内容其实已一致）。
 - SCP 后路（没装 sftp-server 的主机）没有改时间的能力，一键传完时间对不上，比较里会一直显示差异。
 
+### 验证方式
+
+- `scripts/alpha3_e2e.py` 整份 **142/142** 通过（其中 `cmpact` 组 15 条），`python -m unittest discover -s scripts` 625 条通过。
+- 完整 RC 结果落在 `docs/rc-last-run.json`，逐项状态见 `docs/rc-checklist.md`；发版前 **27 项 / 26 通过 / 1 未验**（A48 等 Release）。
+- 发版后复核：Release 上四个资产（Windows setup / dmg / deb / AppImage）全下来算 sha256，与 Release 给的摘要逐条一致，
+  记进 `docs/artifacts.json`（245 → **249** 条）；A48 由「未验」转通过，完整 RC 复跑 **28/28**（264.8 s，退出码 0）。
+
 ## [1.2.7-Alpha5] - 2026-12-08
 
 Xshell 有一格「快速命令」，WinSCP 没有；两家合一以后，那一格得能装下部署、巡检这类**要复用、还要带参数**的命令。
