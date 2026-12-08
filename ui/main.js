@@ -357,6 +357,8 @@ const LIB_VALS_KEY = "portio.cmds.vals.v1";
 const LIB_VALS_MAX = 60;
 // 1.2.7-Alpha8：「只看本站」是筛选视图，不是删分组——开关状态记本机，默认关（不偷偷藏东西）
 const LIB_HERE_KEY = "portio.lib.here.v1";
+// 1.2.8-Alpha9：搜索框查的是**全库**（不受「只看本站」影响），命中行带分组与站点徽标
+const LIB_SEARCH_MAX = 40;
 const DRAFT_KEY = "portio.draft";
 const RULES_KEY = "portio.rules";
 const RULES_MAX = 40;
@@ -574,6 +576,7 @@ function sendQuick(item) {
 /* ---- 命令库面板：左边分组、右边这一组的命令 ---- */
 
 let libGroupSel = "";
+let libQuery = "";
 
 /* 「只看本站」：开了只列「通用 + 当前这台」的分组，别的机器那些收起来。
    收起来的分组数要写在分组头，看得见「藏了几个」才不会以为命令丢了。 */
@@ -593,6 +596,74 @@ function libVisibleGroups(lib) {
 }
 
 function libRowsOf(lib, gid) { return lib.cmds.filter((c) => c.group === gid); }
+
+/* 搜索：查的是**全库**，不看「只看本站」那层筛子。名字、命令、分组名、站点四个字段里含子串就算命中，
+   命中行带分组名与站点徽标——不然一堆同名的「重启服务」分不清是哪台的。
+   上限 40 条：命令库本身最多 120 条，这里截断只是防止列表长到没法点。 */
+function libSearchMatches(lib) {
+  const q = String(libQuery || "").trim().toLowerCase();
+  if (!q) return null;
+  const out = [];
+  for (const c of lib.cmds) {
+    const g = lib.groups.find((x) => x.id === c.group) || null;
+    const hay = `${c.name} ${c.cmd} ${g ? g.name : ""} ${g ? g.site : ""}`.toLowerCase();
+    if (!hay.includes(q)) continue;
+    out.push({ c, g });
+    if (out.length >= LIB_SEARCH_MAX) break;
+  }
+  return out;
+}
+
+// 一行命令：正常运行只显示名字与命令；搜索结果多挂「分组 · 站点」小徽标
+function libCmdRow(c, group) {
+  const li = document.createElement("li");
+  li.className = "p-item lib-cmd";
+  li.dataset.id = c.id;
+  li.tabIndex = 0;
+  li.title = `${c.cmd}（点击填参数并挑会话）`;
+  const name = document.createElement("span");
+  name.className = "p-name";
+  name.textContent = c.name;
+  // 没起名字的行只印命令本身；名字再印一遍命令，读起来像两条
+  if (!c.name) name.hidden = true;
+  const text = document.createElement("span");
+  text.className = "lib-cmd-text";
+  text.textContent = c.cmd;
+  let where = null;
+  if (group) {
+    where = document.createElement("span");
+    where.className = "lib-where";
+    where.textContent = group.site ? `${group.name} · ${group.site}` : `${group.name} · 通用`;
+    where.title = group.site ? `这条属于「${group.name}」，为 ${group.site} 备的` : `这条属于通用分组「${group.name}」`;
+  }
+  const right = document.createElement("span");
+  right.className = "p-right";
+  const star = document.createElement("button");
+  star.type = "button";
+  star.className = "lib-star" + (c.star ? " on" : "");
+  star.title = c.star ? "从命令栏摘掉" : "放进命令栏";
+  star.innerHTML = `<svg viewBox="0 0 16 16"><path d="M8 2.6l1.6 3.3 3.6.5-2.6 2.5.6 3.6L8 11.3l-3.2 1.7.6-3.6L2.8 6.4l3.6-.5z"/></svg>`;
+  star.addEventListener("click", (e) => { e.stopPropagation(); libStar(c.id); });
+  const run = document.createElement("button");
+  run.type = "button";
+  run.className = "icon-btn";
+  run.title = "运行";
+  run.innerHTML = `<svg viewBox="0 0 16 16"><path d="M5.4 3.4l7 4.6-7 4.6z"/></svg>`;
+  run.addEventListener("click", (e) => { e.stopPropagation(); openRun(c.cmd, c.name || c.cmd); });
+  const del = document.createElement("button");
+  del.type = "button";
+  del.className = "icon-btn";
+  del.title = "删掉这条";
+  del.innerHTML = `<svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>`;
+  del.addEventListener("click", (e) => { e.stopPropagation(); libDelete(c.id); });
+  right.append(star, run, del);
+  // 顺序：名字 → 命令 → 来源徽标 → 按钮；徽标落在命令尾巴上，不抢名字那一格
+  li.append(name, text);
+  if (where) li.append(where);
+  li.append(right);
+  li.addEventListener("click", () => openRun(c.cmd, c.name || c.cmd));
+  return li;
+}
 
 function renderLib() {
   const lib = readLib();
@@ -647,57 +718,31 @@ function renderLib() {
     }
   }
   const sel = lib.groups.find((g) => g.id === libGroupSel);
-  if ($("lib-title")) $("lib-title").textContent = sel ? (sel.site ? `${sel.name} · ${sel.site}` : sel.name) : "—";
+  // 搜索命中：查全库，不受「只看本站」影响；空查询就按分组浏览
+  const hits = libSearchMatches(lib);
+  if ($("lib-title")) {
+    $("lib-title").textContent = hits
+      ? `全库搜「${String(libQuery).trim()}」`
+      : (sel ? (sel.site ? `${sel.name} · ${sel.site}` : sel.name) : "—");
+  }
+  if ($("lib-search-clear")) $("lib-search-clear").hidden = !String(libQuery).trim();
   const list = $("lib-list");
   if (!list) return;
-  const rows = sel ? libRowsOf(lib, sel.id) : [];
+  const rows = hits ? hits.map((x) => x.c) : (sel ? libRowsOf(lib, sel.id) : []);
   list.textContent = "";
-  $("lib-n").textContent = `${rows.length} 条`;
+  $("lib-n").textContent = hits ? `${rows.length} 条 · 搜全库` : `${rows.length} 条`;
   if (!rows.length) {
     const empty = document.createElement("li");
     empty.className = "p-empty";
-    empty.textContent = "这个分组还没有命令；下面填一条，或把别的分组里的命令打上星标放上命令栏";
+    empty.textContent = hits
+      ? "全库里没有匹配的命令：名字、命令、分组名、站点都能搜"
+      : "这个分组还没有命令；下面填一条，或把别的分组里的命令打上星标放上命令栏";
     list.append(empty);
     return;
   }
   for (const c of rows) {
-    const li = document.createElement("li");
-    li.className = "p-item lib-cmd";
-    li.dataset.id = c.id;
-    li.tabIndex = 0;
-    li.title = `${c.cmd}（点击填参数并挑会话）`;
-    const name = document.createElement("span");
-    name.className = "p-name";
-    name.textContent = c.name;
-    // 没起名字的行只印命令本身；名字再印一遍命令，读起来像两条
-    if (!c.name) name.hidden = true;
-    const text = document.createElement("span");
-    text.className = "lib-cmd-text";
-    text.textContent = c.cmd;
-    const right = document.createElement("span");
-    right.className = "p-right";
-    const star = document.createElement("button");
-    star.type = "button";
-    star.className = "lib-star" + (c.star ? " on" : "");
-    star.title = c.star ? "从命令栏摘掉" : "放进命令栏";
-    star.innerHTML = `<svg viewBox="0 0 16 16"><path d="M8 2.6l1.6 3.3 3.6.5-2.6 2.5.6 3.6L8 11.3l-3.2 1.7.6-3.6L2.8 6.4l3.6-.5z"/></svg>`;
-    star.addEventListener("click", (e) => { e.stopPropagation(); libStar(c.id); });
-    const run = document.createElement("button");
-    run.type = "button";
-    run.className = "icon-btn";
-    run.title = "运行";
-    run.innerHTML = `<svg viewBox="0 0 16 16"><path d="M5.4 3.4l7 4.6-7 4.6z"/></svg>`;
-    run.addEventListener("click", (e) => { e.stopPropagation(); openRun(c.cmd, c.name || c.cmd); });
-    const del = document.createElement("button");
-    del.type = "button";
-    del.className = "icon-btn";
-    del.title = "删掉这条";
-    del.innerHTML = `<svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>`;
-    del.addEventListener("click", (e) => { e.stopPropagation(); libDelete(c.id); });
-    right.append(star, run, del);
-    li.append(name, text, right);
-    li.addEventListener("click", () => openRun(c.cmd, c.name || c.cmd));
-    list.append(li);
+    const g = lib.groups.find((x) => x.id === c.group) || null;
+    list.append(libCmdRow(c, hits ? g : null));
   }
 }
 
@@ -799,34 +844,82 @@ function cmdFill(cmd, values) {
   });
 }
 
-/* ---- 填过的值：只存本机，按占位符名字记最后一次真正发出去的值（≤60 键，最久没用的先掉） ---- */
-function readVals() {
+/* ---- 填过的值：按站点分桶（1.2.8-Alpha9）
+   老版本按占位符名字平铺记一份，于是生产的 {{svc}} 与家里的 {{svc}} 互相覆盖。
+   现在存 {"<站点>": {名字: 值}, "": {名字: 值}}：站点键与掩码同一套（主机名优先、其次会话名、小写归一），
+   没连会话时落在 "" 通用桶。读的时候本站有就用本站，没有回落通用（只回落显示，不替人写进本站桶）；
+   老平铺格式读到就整份搬进通用桶。 ---- */
+const VAL_GENERIC = "";
+const VAL_SITE_MAX = 60;
+let valBySite = {};
+
+function valSiteKey() { return sessionSiteKey(cur) || VAL_GENERIC; }
+function valStoreWrite() {
+  try { localStorage.setItem(LIB_VALS_KEY, JSON.stringify(valBySite)); } catch (_) {}
+}
+function valClean(bucket) {
   const out = {};
-  try {
-    const o = JSON.parse(localStorage.getItem(LIB_VALS_KEY) || "{}");
-    if (!o || typeof o !== "object" || Array.isArray(o)) return out;
-    for (const k of Object.keys(o)) {
-      const v = o[k];
-      if (typeof v === "string" && v) out[k] = v.slice(0, 200);
-    }
-  } catch (_) { /* 坏档当空，不整份删：原字节还在，用户自己能拷走 */ }
+  for (const [n, v] of Object.entries(bucket || {})) {
+    if (!n || typeof v !== "string" || !v) continue;
+    out[n] = v.slice(0, 200);
+  }
   return out;
 }
-function lastVal(name) { return readVals()[String(name || "")] || ""; }
+function valRead() {
+  let p = {};
+  try { p = JSON.parse(localStorage.getItem(LIB_VALS_KEY) || "{}") || {}; } catch (_) { p = {}; }
+  if (!p || typeof p !== "object" || Array.isArray(p)) p = {};
+  const entries = Object.entries(p);
+  // 老平铺：每个值都是字符串。空对象按「还没有值」处理，不写成空桶
+  if (entries.length && entries.every(([, v]) => typeof v === "string")) {
+    valBySite = { [VAL_GENERIC]: valClean(p) };
+    valStoreWrite();
+    return;
+  }
+  valBySite = {};
+  for (const [k, v] of entries) {
+    if (!v || typeof v !== "object" || Array.isArray(v)) continue;
+    const bucket = valClean(v);
+    if (Object.keys(bucket).length) valBySite[String(k).toLowerCase()] = bucket;
+  }
+  return;
+}
+// 当前站点生效值：本站桶里有就用它，没有回落通用；都没有就是空（预填再退到命令里写的默认值）
+function valPick(name) {
+  const key = String(name || "");
+  const here = valSiteKey();
+  const own = valBySite[here];
+  if (own && Object.prototype.hasOwnProperty.call(own, key)) {
+    return { value: own[key], scope: here ? "site" : "generic", key: here };
+  }
+  const gen = valBySite[VAL_GENERIC];
+  if (gen && Object.prototype.hasOwnProperty.call(gen, key)) {
+    return { value: gen[key], scope: "generic", key: here };
+  }
+  return { value: "", scope: "none", key: here };
+}
+function lastVal(name) { return valPick(name).value; }
 function saveVals(values) {
-  const store = readVals();
-  for (const k of Object.keys(values || {})) {
-    const v = values[k];
+  const key = valSiteKey();
+  const bucket = Object.assign({}, valBySite[key] || {});
+  for (const [k, v] of Object.entries(values || {})) {
     if (!k || !v) continue;
     // 先删再插到末尾：同一个名字再发一次就算「最近用过」，淘汰时先掉最久没用的
-    delete store[k];
-    store[k] = String(v).slice(0, 200);
+    delete bucket[k];
+    bucket[k] = String(v).slice(0, 200);
   }
-  const keys = Object.keys(store);
-  for (const k of keys.slice(0, Math.max(0, keys.length - LIB_VALS_MAX))) delete store[k];
-  try { localStorage.setItem(LIB_VALS_KEY, JSON.stringify(store)); } catch (_) {}
-  return store;
+  const names = Object.keys(bucket);
+  for (const old of names.slice(0, Math.max(0, names.length - LIB_VALS_MAX))) delete bucket[old];
+  if (Object.keys(bucket).length) valBySite[key] = bucket;
+  else delete valBySite[key];
+  const sites = Object.keys(valBySite);
+  for (const old of sites.slice(0, Math.max(0, sites.length - VAL_SITE_MAX))) {
+    if (old !== VAL_GENERIC) delete valBySite[old];
+  }
+  valStoreWrite();
+  return bucket;
 }
+valRead();
 
 /* ---- 当前会话的「本站」：主机名或会话名，命中任一个就算本站 ---- */
 function curSiteNames() {
@@ -838,6 +931,15 @@ function siteIsHere(site) {
   const s = String(site || "").trim().toLowerCase();
   if (!s) return false;
   return curSiteNames().includes(s);
+}
+// 站点桶的键：主机名优先、其次会话名，小写归一后截 60 字；没会话返回空串（= 通用桶）。
+// 掩码与「填过的值」共用这一份口径，免得两处各算一遍又慢慢分叉。
+function sessionSiteKey(s) {
+  const t = s && s.t;
+  const host = String((t && t.host) || "").trim().toLowerCase();
+  if (host) return host.slice(0, 60);
+  const name = String((t && t.name) || "").trim().toLowerCase();
+  return name.slice(0, 60);
 }
 
 let runCmd = "";
@@ -860,15 +962,19 @@ function openRun(cmd, label) {
     labelEl.className = "field";
     const cap = document.createElement("span");
     cap.className = "label";
-    const last = lastVal(p.name);
+    const pick = valPick(p.name);
+    const last = pick.value;
     cap.textContent = p.name;
     if (last) {
-      // 「上次用的值」就写在标签后面：预填的是它，用户一眼看得出值从哪来
+      // 「上次用的值」就写在标签后面：预填的是它，用户一眼看得出值从哪来。
+      // 1.2.8-Alpha9：值按站点分桶，本站没填过、用的是通用那条时要写明白
       const hint = document.createElement("span");
       hint.className = "run-last";
-      hint.textContent = "上次用过";
+      hint.textContent = pick.scope === "generic" && pick.key ? "上次·通用" : "上次用过";
       cap.append(hint);
-      labelEl.title = `上次填的是「${last}」，改掉就覆盖`;
+      labelEl.title = pick.scope === "generic" && pick.key
+        ? `这台还没填过，预填的是通用那条「${last}」；改一下就单存这台`
+        : `上次填的是「${last}」，改掉就覆盖`;
     } else if (p.def) {
       const hint = document.createElement("span");
       hint.className = "run-last";
@@ -993,6 +1099,13 @@ function openQuick() {
 }
 function closeQuick() {
   $("quick").hidden = true;
+  // 关面板时把搜索收干净：下次打开是「按分组浏览」，不会一开门就停在上一轮的搜索结果里
+  if (libQuery) {
+    libQuery = "";
+    if ($("lib-search")) $("lib-search").value = "";
+    // 连标题、计数、清空钮一起复位；下次打开 openQuick 虽然会重画，但测试口与状态不该各说一套
+    renderLib();
+  }
   if ($("lib-group-form")) $("lib-group-form").hidden = true;
   if ($("lib-site-form")) $("lib-site-form").hidden = true;
 }
@@ -2611,11 +2724,8 @@ const msk = { local: "", remote: "" };
 let localHidden = 0;
 
 function mkSiteKey() {
-  const names = curSiteNames();
-  if (names.length) return names[0];
-  const t = cur && cur.t;
-  if (t && t.name) return String(t.name).trim().toLowerCase();
-  return MK_GENERIC;
+  // 1.2.8-Alpha9：站点键抽成 sessionSiteKey，跟「填过的值」共用同一份归一规则
+  return sessionSiteKey(cur) || MK_GENERIC;
 }
 function mkRead() {
   let p = {};
@@ -5629,6 +5739,27 @@ $("lib-here-only").addEventListener("click", () => {
   const hidden = readLib().groups.filter((g) => g.site && !siteIsHere(g.site)).length;
   toast(on ? (hidden ? `只看本站：${hidden} 个别站分组收起来了` : "只看本站：没有别站分组要收") : "显示全部分组");
 });
+// 全库搜索：输入即筛（≤120 条，不用防抖），Esc 清空；查询非空时右侧列表换成全库命中，
+// 「只看本站」那层筛子不参与——搜的就是「那条命令到底在哪台」。
+function libSetQuery(q) {
+  libQuery = String(q == null ? "" : q);
+  renderLib();
+  return libQuery.trim();
+}
+$("lib-search").addEventListener("input", (e) => { libSetQuery(e.target.value); });
+$("lib-search").addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    e.preventDefault();
+    e.stopPropagation();
+    libSetQuery("");
+    $("lib-search").value = "";
+  }
+});
+$("lib-search-clear").addEventListener("click", () => {
+  libSetQuery("");
+  $("lib-search").value = "";
+  $("lib-search").focus();
+});
 $("quick-clear").addEventListener("click", () => {
   const n = quickClear();
   toast(n ? `已摘掉 ${n} 条星标（库里的命令还在）` : "命令栏本来就是空的");
@@ -5703,7 +5834,7 @@ window.__portioAlpha10 = {
     })),
     here: () => curSiteNames(),
     specs: (cmd) => cmdParamSpecs(cmd),
-    vals: readVals, lastVal, saveVals,
+    vals: () => JSON.parse(JSON.stringify(valBySite)), lastVal, saveVals,
     prefill: () => [...$("cmdrun-params").querySelectorAll("input")].map((i) => ({
       name: i.dataset.param, value: i.value, ph: i.placeholder,
     })),
@@ -5736,6 +5867,17 @@ window.__portioAlpha10 = {
     })),
     hiddenGroups: () => readLib().groups.filter((g) => g.site && !siteIsHere(g.site)).length,
     hiddenNote: () => ($("lib-hidden") ? $("lib-hidden").textContent : ""),
+    // 1.2.8-Alpha9 全库搜索：查询 / 命中行（名字 + 分组 · 站点徽标）/ 清掉查询
+    search: (q) => { if ($("lib-search")) $("lib-search").value = String(q == null ? "" : q); return libSetQuery(q); },
+    query: () => libQuery,
+    hits: () => [...$("lib-list").querySelectorAll(".lib-cmd")].map((li) => ({
+      id: li.dataset.id,
+      name: li.querySelector(".p-name") && !li.querySelector(".p-name").hidden ? li.querySelector(".p-name").textContent : "",
+      cmd: li.querySelector(".lib-cmd-text") ? li.querySelector(".lib-cmd-text").textContent : "",
+      where: li.querySelector(".lib-where") ? li.querySelector(".lib-where").textContent : "",
+    })),
+    title: () => ($("lib-title") ? $("lib-title").textContent : ""),
+    n: () => ($("lib-n") ? $("lib-n").textContent : ""),
   },
   // 1.2.7-Alpha8 掩码按站点：站点 key / 生效值 / 各站桶 / 面板上那两行说明（e2e 不点坐标）
   // 放在顶层而不是 cmdbar 里：掩码不是命令栏的一部分，e2e 也是按 `__portioAlpha10.mask` 读的
@@ -5747,6 +5889,15 @@ window.__portioAlpha10 = {
     sum: () => $("mask-sum").textContent,
     scope: () => $("mask-scope").textContent,
     saved: () => localStorage.getItem(MK_PREF),
+  },
+  // 1.2.8-Alpha9「填过的值」按站点：站点键 / 当前生效与来源 / 各站桶 / 重读 / 存储原样（e2e 不点坐标）
+  vals: {
+    key: () => valSiteKey(),
+    pick: (name) => valPick(name),
+    buckets: () => JSON.parse(JSON.stringify(valBySite)),
+    reload: () => { valRead(); return { key: valSiteKey(), buckets: JSON.parse(JSON.stringify(valBySite)) }; },
+    saved: () => localStorage.getItem(LIB_VALS_KEY),
+    write: (name, value) => { const v = {}; v[name] = value; return saveVals(v); },
   },
   compose: {
     open: () => toggleCompose(true), close: () => toggleCompose(false),

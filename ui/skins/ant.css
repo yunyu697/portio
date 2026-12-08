@@ -1324,6 +1324,27 @@ button.q-act:focus-visible { outline: 2px solid var(--primary); outline-offset: 
 .lib-group.offsite .p-name { color: var(--text-3); }
 .lib-group-form { flex: none; display: flex; gap: 6px; padding: 6px 8px 8px; border-top: 1px solid var(--border-2); }
 .lib-group-form input { flex: 1 1 auto; min-width: 0; height: 26px; padding: 0 6px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--bg-container); font-size: 12.5px; color: var(--text); }
+/* 全库搜索（1.2.8-Alpha9）：26px 高、圆角 4、放大镜 13px，跟分组表单的输入框同一套数值 */
+.lib-search {
+  flex: none; display: flex; align-items: center; gap: 6px;
+  margin: 0 12px 6px; padding: 0 4px 0 7px; height: 26px;
+  border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--bg-container);
+}
+.lib-search:focus-within { border-color: var(--primary); }
+.lib-search > svg { flex: none; width: 13px; height: 13px; fill: none; stroke: var(--text-4); stroke-width: 1.5; stroke-linejoin: round; }
+.lib-search input {
+  flex: 1 1 auto; min-width: 0; height: 24px; border: 0; outline: 0;
+  background: transparent; font-size: 12px; color: var(--text);
+}
+.lib-search input::placeholder { color: var(--text-4); }
+.lib-search .icon-btn { flex: none; width: 20px; height: 20px; margin-left: 0; }
+/* 命中行的小徽标「分组 · 站点」：排在命令尾巴上，不进命令正文 */
+.lib-cmd .lib-where {
+  flex: none; max-width: 34%; margin-left: 8px; padding: 0 5px;
+  border: 1px solid var(--border); border-radius: var(--r-sm);
+  font-size: 10.5px; line-height: 15px; color: var(--text-4);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .lib-cmd { height: 38px; }
 .lib-cmd .lib-cmd-text { flex: 1 1 auto; min-width: 0; font-family: var(--mono); font-size: 11.5px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lib-cmd .p-name { flex: 0 0 auto; max-width: 38%; }

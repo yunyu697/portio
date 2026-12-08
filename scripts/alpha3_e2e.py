@@ -1839,10 +1839,19 @@ def main():
             app.js("__portioAlpha10.cmdbar.sendRun(); 'ok'")
             time.sleep(0.6)
             hits = [e for e in events[ev0:] if e[1] == "input" and b"deploy worker to staging" in e[2]]
-            vals = json.loads(app.js("JSON.stringify(__portioAlpha10.cmdbar.vals())") or "{}")
+            # 1.2.8-Alpha9：值按站点分桶，发出去的值落在当前站点那一桶
+            pick_v = json.loads(app.js("JSON.stringify({svc:__portioAlpha10.vals.pick('svc'),"
+                                       "env:__portioAlpha10.vals.pick('env'),"
+                                       "key:__portioAlpha10.vals.key(),"
+                                       "b:__portioAlpha10.vals.buckets()})") or "{}")
+            key_v = (pick_v.get("key") or "").lower()
             check("cmdscope 发出去之后记下这次的值",
-                  len(hits) == 1 and vals.get("svc") == "worker" and vals.get("env") == "staging",
-                  "vals=%s hits=%d" % (vals, len(hits)))
+                  len(hits) == 1
+                  and (pick_v.get("svc") or {}).get("value") == "worker"
+                  and (pick_v.get("env") or {}).get("value") == "staging"
+                  and (pick_v.get("svc") or {}).get("scope") == "site"
+                  and (key_v in (pick_v.get("b") or {})),
+                  "pick=%s key=%s hits=%d" % (pick_v, key_v, len(hits)))
 
             # 9) 清空必填值仍然拦下：一个字节都不许进通道
             app.js("__portioAlpha10.cmdbar.run('deploy {{svc=api}}','空值');"
@@ -2079,6 +2088,188 @@ def main():
             app.js("(()=>{const s=[...S.values()].find(x=>x.t&&x.t.host===%s); if(s){setActive(s);"
                    "ls(s.cwd||s.home||'/');} return 'ok'})()" % json.dumps("127.0.0.1"))
             time.sleep(0.6)
+
+        group = "libsearch"
+        print("Alpha9 命令库全库搜索：不看「只看本站」、命中带分组与站点、空查询复原、清空按钮")
+        srch_keys = ["portio.cmds.v1", "portio.lib.here.v1"]
+        srch_saved = {k: app.js("localStorage.getItem(%s)" % json.dumps(k)) for k in srch_keys}
+        try:
+            app.js("(()=>{for(const k of %s)localStorage.removeItem(k);"
+                   "__portioAlpha10.cmdbar.setHereOnly(false);"
+                   "__portioAlpha10.cmdbar.close(); __portioAlpha10.cmdbar.closeRun(); return 'ok'})()"
+                   % json.dumps(srch_keys))
+            site_now = (json.loads(app.js("JSON.stringify(__portioAlpha10.cmdbar.here())") or "[]") or [""])[0]
+            site_far = "web-02" if site_now.lower() != "web-02" else "db-02"
+            app.js("__portioAlpha10.cmdbar.groupAdd('通用组'); 'ok'")
+            app.js("__portioAlpha10.cmdbar.addCmd('看负载','uptime'); 'ok'")
+            app.js("__portioAlpha10.cmdbar.groupAdd('本站组'); 'ok'")
+            g_here = app.js("__portioAlpha10.cmdbar.group()")
+            app.js("__portioAlpha10.cmdbar.groupSite(%s); 'ok'" % json.dumps(site_now))
+            app.js("__portioAlpha10.cmdbar.addCmd('重启本站','systemctl restart {{svc=api}}'); 'ok'")
+            app.js("__portioAlpha10.cmdbar.groupAdd('别站组'); 'ok'")
+            g_far = app.js("__portioAlpha10.cmdbar.group()")
+            app.js("__portioAlpha10.cmdbar.groupSite(%s); 'ok'" % json.dumps(site_far))
+            app.js("__portioAlpha10.cmdbar.addCmd('重启别站','systemctl restart nginx'); 'ok'")
+            app.js("__portioAlpha10.cmdbar.setHereOnly(true); __portioAlpha10.cmdbar.open(); 'ok'")
+            time.sleep(0.4)
+
+            # 1) 搜索不受「只看本站」影响：别站那组已被收起，命令照样能搜到，命中行带「分组 · 站点」
+            s1 = json.loads(app.js("(()=>{__portioAlpha10.cmdbar.search('重启');"
+                                   "return JSON.stringify({q:__portioAlpha10.cmdbar.query(),"
+                                   "hits:__portioAlpha10.cmdbar.hits(),title:__portioAlpha10.cmdbar.title(),"
+                                   "n:__portioAlpha10.cmdbar.n(),hidden:__portioAlpha10.cmdbar.hiddenGroups()})})()")
+                           or "{}")
+            hit_where = [h.get("where") for h in (s1.get("hits") or [])]
+            check("libsearch 搜索查全库：被「只看本站」收起的别站命令也能搜到",
+                  len(s1.get("hits") or []) == 2 and any("· " + site_far in str(w) for w in hit_where)
+                  and s1.get("hidden") == 1, str(s1)[:200])
+            check("libsearch 命中行标出分组与站点、标题与计数写明是全库",
+                  "全库搜" in (s1.get("title") or "") and "搜全库" in (s1.get("n") or "")
+                  and "本站组 · " in str(hit_where) and "别站组 · " in str(hit_where),
+                  "title=%s n=%s where=%s" % (s1.get("title"), s1.get("n"), hit_where))
+
+            # 2) 通用分组的命令也搜得到，徽标写「通用」
+            s2 = json.loads(app.js("(()=>{__portioAlpha10.cmdbar.search('uptime');"
+                                   "return JSON.stringify({hits:__portioAlpha10.cmdbar.hits()})})()") or "{}")
+            check("libsearch 通用分组的命中标「通用」",
+                  len(s2.get("hits") or []) == 1 and "通用组 · 通用" == (s2.get("hits") or [{}])[0].get("where"),
+                  str(s2)[:160])
+
+            # 3) 没有匹配：列表给一句话，不是空白
+            s3 = json.loads(app.js("(()=>{__portioAlpha10.cmdbar.search('zzz-no-such');"
+                                   "return JSON.stringify({hits:__portioAlpha10.cmdbar.hits(),"
+                                   "empty:(document.querySelector('#lib-list .p-empty')||{}).textContent||''})})()") or "{}")
+            check("libsearch 没有匹配时给一句说明",
+                  len(s3.get("hits") or []) == 0 and "没有匹配的命令" in (s3.get("empty") or ""),
+                  str(s3)[:160])
+
+            # 4) 清掉查询：回到按分组浏览，标题不再是「全库搜」，清空钮也跟着藏
+            s4 = json.loads(app.js("(()=>{__portioAlpha10.cmdbar.search('');"
+                                   "return JSON.stringify({q:__portioAlpha10.cmdbar.query(),"
+                                   "title:__portioAlpha10.cmdbar.title(),n:__portioAlpha10.cmdbar.n(),"
+                                   "clearHidden:document.getElementById('lib-search-clear').hidden,"
+                                   "hits:__portioAlpha10.cmdbar.hits().length})})()") or "{}")
+            check("libsearch 清空查询回到分组浏览",
+                  s4.get("q") == "" and "全库搜" not in (s4.get("title") or "")
+                  and "搜全库" not in (s4.get("n") or "") and s4.get("clearHidden") is True, str(s4)[:160])
+            s5 = json.loads(app.js("(()=>{__portioAlpha10.cmdbar.setGroup(%s);"
+                                   "__portioAlpha10.cmdbar.search('重启');"
+                                   "const q0=__portioAlpha10.cmdbar.query();"
+                                   "__portioAlpha10.cmdbar.close();"
+                                   "return JSON.stringify({q0:q0,q1:__portioAlpha10.cmdbar.query(),"
+                                   "title:__portioAlpha10.cmdbar.title()})})()" % json.dumps(g_far)) or "{}")
+            check("libsearch 关面板把查询收干净（下次打开不是搜索结果）",
+                  s5.get("q0") and s5.get("q1") == "" and "全库搜" not in (s5.get("title") or ""),
+                  str(s5)[:160])
+
+            # 证据图：浅色、搜索开着、命中两条、每条带「分组 · 站点」
+            app.js("(()=>{__portioAlpha10.cmdbar.open(); __portioAlpha10.cmdbar.search('重启');"
+                   "saveSettings(Object.assign(readSettings(),{theme:'light',termTheme:'auto'}));"
+                   "localStorage.removeItem('portio.termScheme'); $('toast').hidden = true; return 'ok'})()")
+            time.sleep(0.6)
+            app.shot("portio-light-libsearch.png")
+        finally:
+            app.js("(()=>{const o=%s;"
+                   "for(const [k,v] of Object.entries(o)){if(v===null)localStorage.removeItem(k);"
+                   "else localStorage.setItem(k,v);}__portioAlpha10.cmdbar.search('');"
+                   "__portioAlpha10.cmdbar.setHereOnly(false);"
+                   "__portioAlpha10.cmdbar.close(); return 'ok'})()" % json.dumps(srch_saved))
+
+        group = "valssite"
+        print("Alpha9 填过的值按站点：各站一份、没填过回落通用、老平铺搬进通用桶、切站点换值")
+        vs_keys = ["portio.cmds.vals.v1"]
+        vs_saved = {k: app.js("localStorage.getItem(%s)" % json.dumps(k)) for k in vs_keys}
+        vs_sid = None
+        try:
+            app.js("localStorage.removeItem('portio.cmds.vals.v1'); __portioAlpha10.vals.reload();"
+                   "__portioAlpha10.cmdbar.closeRun(); 'ok'")
+            home_key = json.loads(app.js("JSON.stringify(__portioAlpha10.vals.key())") or '""') or ""
+            # 1) 本站写一个值：只落进本站那一桶，读回来标记来源是「本站」
+            app.js("__portioAlpha10.vals.write('svc','api'); 'ok'")
+            v1 = json.loads(app.js("JSON.stringify({b:__portioAlpha10.vals.buckets(),"
+                                   "pick:__portioAlpha10.vals.pick('svc'),key:__portioAlpha10.vals.key()})") or "{}")
+            check("valssite 本站写的值只落进本站那一桶",
+                  (v1.get("b") or {}).get(home_key.lower(), {}).get("svc") == "api"
+                  and (v1.get("pick") or {}).get("value") == "api"
+                  and (v1.get("pick") or {}).get("scope") == "site", str(v1)[:160])
+
+            # 2) 换一台（同一个假服务端的另一个写法）：没有本站值，也不回落到一个空「通用」桶
+            app.js("connect({host:'localhost',port:%d,user:'demo',name:'valssite-b'},'',%s,false)"
+                   % (PORT, json.dumps(ck)))
+            wait_for(lambda: app.js("(typeof S!=='undefined')?[...S.values()].filter(s=>s.id&&s.state!=='closed').length:1"), 30,
+                     "第二台会话打开")
+            vs_sid = app.js("(()=>{const s=[...S.values()].find(x=>x.t&&x.t.host==='localhost');return s?s.id:''})()")
+            wait_for(lambda: app.js("__portioAlpha10.vals.key().toLowerCase()==%s" % json.dumps("localhost")), 8,
+                     "站点键切到第二台")
+            v2 = json.loads(app.js("JSON.stringify({pick:__portioAlpha10.vals.pick('svc'),"
+                                   "b:__portioAlpha10.vals.buckets()})") or "{}")
+            check("valssite 切到没填过的站点：取不到值、不借用别站那份",
+                  (v2.get("pick") or {}).get("value") == "" and (v2.get("pick") or {}).get("scope") == "none"
+                  and (v2.get("b") or {}).get(home_key.lower(), {}).get("svc") == "api", str(v2)[:160])
+
+            # 3) 这台写自己的值：两桶互不覆盖，切回去还是各自那份
+            app.js("__portioAlpha10.vals.write('svc','nginx'); 'ok'")
+            v3 = json.loads(app.js("JSON.stringify(__portioAlpha10.vals.buckets())") or "{}")
+            check("valssite 两台各存一份、互不覆盖",
+                  (v3.get("localhost") or {}).get("svc") == "nginx"
+                  and (v3.get(home_key.lower()) or {}).get("svc") == "api", str(v3)[:160])
+            app.js("(()=>{const s=[...S.values()].find(x=>x.t&&x.t.host===%s); setActive(s); return 'ok'})()"
+                   % json.dumps("127.0.0.1"))
+            wait_for(lambda: app.js("__portioAlpha10.vals.key().toLowerCase()==%s" % json.dumps(home_key.lower())), 8,
+                     "切回原站点")
+            v4 = json.loads(app.js("JSON.stringify(__portioAlpha10.vals.pick('svc'))") or "{}")
+            check("valssite 切回原站点按自己那份取值", (v4 or {}).get("value") == "api", str(v4)[:120])
+
+            # 4) 老的平铺格式：整份搬进通用桶；本站没填过的名字用它，并标明「通用」
+            app.js("localStorage.setItem('portio.cmds.vals.v1', %s); __portioAlpha10.vals.reload(); 'ok'"
+                   % json.dumps(json.dumps({"svc": "legacy-api", "dest": "/srv/www"})))
+            v5 = json.loads(app.js("JSON.stringify({b:__portioAlpha10.vals.buckets(),"
+                                   "pick:__portioAlpha10.vals.pick('dest')})") or "{}")
+            check("valssite 老的平铺格式整份搬进通用桶，并回落为通用来源",
+                  (v5.get("b") or {}).get("") == {"svc": "legacy-api", "dest": "/srv/www"}
+                  and (v5.get("pick") or {}).get("value") == "/srv/www"
+                  and (v5.get("pick") or {}).get("scope") == "generic", str(v5)[:180])
+
+            # 5) 运行面板真的按这套预填：本站没值就用通用那条，标签写「上次·通用」
+            app.js("__portioAlpha10.cmdbar.run('rsync -a ./dist/ {{dest}}','发布'); 'ok'")
+            time.sleep(0.4)
+            v6 = json.loads(app.js("JSON.stringify({pre:__portioAlpha10.cmdbar.prefill(),"
+                                   "hint:(document.querySelector('#cmdrun-params .run-last')||{}).textContent||''})") or "{}")
+            check("valssite 运行面板按站点预填，通用来源写「上次·通用」",
+                  ((v6.get("pre") or [{}])[0]).get("value") == "/srv/www" and "上次·通用" in (v6.get("hint") or ""),
+                  str(v6)[:180])
+            app.js("__portioAlpha10.cmdbar.closeRun(); 'ok'")
+
+            # 证据图：暗色、运行面板里两个占位符各带自己的来源标签（本站 svc + 通用 dest）
+            # 先把为验「别站不借用」开的第二台关掉，图里只留当前这一台
+            if vs_sid:
+                app.js("(()=>{const s=[...S.values()].find(x=>x.id===%s); if(s) closeSession(s); return 'ok'})()"
+                       % json.dumps(vs_sid))
+                vs_sid = None
+                time.sleep(0.6)
+                app.js("(()=>{const s=[...S.values()].find(x=>x.t&&x.t.host===%s); if(s){setActive(s);} return 'ok'})()"
+                       % json.dumps("127.0.0.1"))
+            app.js("(()=>{localStorage.setItem('portio.cmds.vals.v1', %s); __portioAlpha10.vals.reload();"
+                   "__portioAlpha10.vals.write('svc','api');"
+                   "__portioAlpha10.cmdbar.run('rsync -a ./dist/ {{dest}} && systemctl restart {{svc}}','部署');"
+                   "saveSettings(Object.assign(readSettings(),{theme:'dark'}));"
+                   "$('toast').hidden = true; return 'ok'})()"
+                   % json.dumps(json.dumps({"": {"dest": "/srv/www"}})))
+            time.sleep(0.6)
+            app.shot("portio-dark-valssite.png")
+            app.js("__portioAlpha10.cmdbar.closeRun(); applySettings(Object.assign(readSettings(),{theme:'light'})); 'ok'")
+        finally:
+            if vs_sid:
+                app.js("(()=>{const s=[...S.values()].find(x=>x.id===%s); if(s) closeSession(s); return 'ok'})()"
+                       % json.dumps(vs_sid))
+                time.sleep(0.5)
+            app.js("(()=>{const o=%s;"
+                   "for(const [k,v] of Object.entries(o)){if(v===null)localStorage.removeItem(k);"
+                   "else localStorage.setItem(k,v);}__portioAlpha10.vals.reload();"
+                   "__portioAlpha10.cmdbar.closeRun(); return 'ok'})()" % json.dumps(vs_saved))
+            app.js("(()=>{const s=[...S.values()].find(x=>x.t&&x.t.host===%s); if(s){setActive(s);} return 'ok'})()"
+                   % json.dumps("127.0.0.1"))
+            time.sleep(0.4)
 
         group = "cmpact"
         print("Alpha6 比较行一键上传/下载：方向只按状态给、先确认、真传、时间对齐、传完重扫")

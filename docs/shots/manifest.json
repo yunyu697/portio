@@ -1,6 +1,6 @@
 {
-  "version": "1.2.7-Alpha8",
-  "generated": "2026-12-08T13:43:41+08:00",
+  "version": "1.2.8-Alpha9",
+  "generated": "2026-12-08T16:06:49+08:00",
   "window": [
     1180,
     690
@@ -122,7 +122,7 @@
       "label": "传输队列：一条运行中暂停在 28%，另一条排队已暂停，行尾「继续」",
       "width": 2360,
       "height": 1380,
-      "bytes": 134327
+      "bytes": 135001
     },
     {
       "file": "portio-dark-queue.png",
@@ -131,7 +131,7 @@
       "label": "传输队列（深色）：单任务暂停态与逐条进度",
       "width": 2360,
       "height": 1380,
-      "bytes": 131016
+      "bytes": 131349
     },
     {
       "file": "portio-light-forward.png",
@@ -140,7 +140,7 @@
       "label": "端口转发：本地与动态两条规则，高级绑定默认关闭",
       "width": 2360,
       "height": 1380,
-      "bytes": 132965
+      "bytes": 133177
     },
     {
       "file": "portio-dark-forward.png",
@@ -149,7 +149,7 @@
       "label": "端口转发（深色）",
       "width": 2360,
       "height": 1380,
-      "bytes": 124250
+      "bytes": 124292
     },
     {
       "file": "portio-light-forward-lan.png",
@@ -158,7 +158,7 @@
       "label": "端口转发：高级 · 局域网已勾选，目标与端口可填",
       "width": 2360,
       "height": 1380,
-      "bytes": 146315
+      "bytes": 146186
     },
     {
       "file": "portio-dark-forward-lan.png",
@@ -167,7 +167,7 @@
       "label": "端口转发：高级 · 局域网已勾选（深色）",
       "width": 2360,
       "height": 1380,
-      "bytes": 136075
+      "bytes": 135947
     },
     {
       "file": "portio-light-perm.png",
@@ -176,7 +176,7 @@
       "label": "远端权限：3×3 rwx 勾选 + 三位八进制",
       "width": 2360,
       "height": 1380,
-      "bytes": 133336
+      "bytes": 133108
     },
     {
       "file": "portio-dark-perm.png",
@@ -185,7 +185,7 @@
       "label": "远端权限（深色）",
       "width": 2360,
       "height": 1380,
-      "bytes": 130244
+      "bytes": 130084
     },
     {
       "file": "portio-light-find.png",
@@ -194,7 +194,7 @@
       "label": "终端查找：ALPHA8-FIND-ONLY 命中 1/1，选中落在结果上",
       "width": 2360,
       "height": 1380,
-      "bytes": 45521
+      "bytes": 45544
     },
     {
       "file": "portio-dark-find.png",
@@ -203,7 +203,7 @@
       "label": "终端查找（深色）",
       "width": 2360,
       "height": 1380,
-      "bytes": 44295
+      "bytes": 44449
     },
     {
       "file": "portio-light-split.png",
@@ -212,7 +212,7 @@
       "label": "会话分屏：两栏各占一半，各有自己的回滚与列数",
       "width": 2360,
       "height": 1380,
-      "bytes": 44172
+      "bytes": 44041
     },
     {
       "file": "portio-dark-split.png",
@@ -221,7 +221,7 @@
       "label": "会话分屏（深色）",
       "width": 2360,
       "height": 1380,
-      "bytes": 44293
+      "bytes": 44132
     },
     {
       "file": "portio-light-history.png",
@@ -230,7 +230,7 @@
       "label": "命令历史：过滤命中 docker compose ps，Enter 发送 / 单击只填入",
       "width": 2360,
       "height": 1380,
-      "bytes": 94195
+      "bytes": 93994
     },
     {
       "file": "portio-dark-history.png",
@@ -239,7 +239,7 @@
       "label": "命令历史（深色）",
       "width": 2360,
       "height": 1380,
-      "bytes": 91522
+      "bytes": 91261
     },
     {
       "file": "portio-light-favs.png",
@@ -248,7 +248,7 @@
       "label": "书签与最近目录：按站点分桶，2/6 书签、2/5 最近",
       "width": 2360,
       "height": 1380,
-      "bytes": 91588
+      "bytes": 91357
     },
     {
       "file": "portio-dark-favs.png",
@@ -257,7 +257,7 @@
       "label": "书签与最近目录（深色）",
       "width": 2360,
       "height": 1380,
-      "bytes": 88934
+      "bytes": 88662
     },
     {
       "file": "portio-light-scheme.png",
@@ -266,7 +266,7 @@
       "label": "终端配色：Monokai .xcs 已导入，自定义档点亮",
       "width": 2360,
       "height": 1380,
-      "bytes": 169710
+      "bytes": 170221
     },
     {
       "file": "portio-dark-scheme.png",
@@ -275,7 +275,7 @@
       "label": "终端配色（深色界面，终端配色不跟界面）",
       "width": 2360,
       "height": 1380,
-      "bytes": 169641
+      "bytes": 169857
     },
     {
       "file": "portio-light-files.png",
@@ -365,7 +365,7 @@
       "label": "命令栏：一格一条芯片，点一下发出去",
       "width": 2360,
       "height": 1380,
-      "bytes": 95138
+      "bytes": 95125
     },
     {
       "file": "portio-dark-cmdbar.png",
@@ -374,7 +374,7 @@
       "label": "命令栏：一格一条芯片，点一下发出去",
       "width": 2360,
       "height": 1380,
-      "bytes": 94305
+      "bytes": 94328
     },
     {
       "file": "portio-light-compose.png",
@@ -383,7 +383,7 @@
       "label": "撰写窗格：贴底抽屉，草稿只留本机",
       "width": 2360,
       "height": 1380,
-      "bytes": 119754
+      "bytes": 119887
     },
     {
       "file": "portio-dark-compose.png",
@@ -392,7 +392,7 @@
       "label": "撰写窗格：贴底抽屉，草稿只留本机",
       "width": 2360,
       "height": 1380,
-      "bytes": 107277
+      "bytes": 117041
     },
     {
       "file": "portio-light-rules.png",
@@ -401,7 +401,7 @@
       "label": "触发规则：文本/正则匹配，标色 · 提示 · 发送",
       "width": 2360,
       "height": 1380,
-      "bytes": 149579
+      "bytes": 148991
     },
     {
       "file": "portio-dark-rules.png",
@@ -410,7 +410,7 @@
       "label": "触发规则：文本/正则匹配，标色 · 提示 · 发送",
       "width": 2360,
       "height": 1380,
-      "bytes": 142122
+      "bytes": 141516
     },
     {
       "file": "portio-light-sessionlog.png",
@@ -419,7 +419,7 @@
       "label": "会话日志：连接弹窗里开，按模板落盘",
       "width": 2360,
       "height": 1380,
-      "bytes": 116403
+      "bytes": 116524
     },
     {
       "file": "portio-dark-sessionlog.png",
@@ -428,7 +428,7 @@
       "label": "会话日志：连接弹窗里开，按模板落盘",
       "width": 2360,
       "height": 1380,
-      "bytes": 113202
+      "bytes": 113506
     },
     {
       "file": "portio-light-resume.png",
@@ -437,7 +437,7 @@
       "label": "断点续传：设置里三档 + 最小续传大小",
       "width": 2360,
       "height": 1380,
-      "bytes": 147461
+      "bytes": 147820
     },
     {
       "file": "portio-dark-resume.png",
@@ -446,7 +446,7 @@
       "label": "断点续传：设置里三档 + 最小续传大小",
       "width": 2360,
       "height": 1380,
-      "bytes": 144890
+      "bytes": 145127
     },
     {
       "file": "portio-light-compare.png",
@@ -455,7 +455,7 @@
       "label": "目录比较：本机 ⇄ 远端，八种状态、三档口径、只看差异",
       "width": 2360,
       "height": 1380,
-      "bytes": 152385
+      "bytes": 152542
     },
     {
       "file": "portio-dark-compare.png",
@@ -464,7 +464,7 @@
       "label": "目录比较：本机 ⇄ 远端，八种状态、三档口径、只看差异",
       "width": 2360,
       "height": 1380,
-      "bytes": 151466
+      "bytes": 151532
     },
     {
       "file": "portio-light-mask.png",
@@ -473,7 +473,7 @@
       "label": "掩码：本机 / 远端各一条，照 WinSCP 的 file mask；抽屉脚「已按掩码隐藏 4 项」",
       "width": 2360,
       "height": 1380,
-      "bytes": 125466
+      "bytes": 126163
     },
     {
       "file": "portio-dark-mask.png",
@@ -482,7 +482,7 @@
       "label": "掩码（深色）：两侧掩码与隐藏计数同框",
       "width": 2360,
       "height": 1380,
-      "bytes": 120755
+      "bytes": 121207
     },
     {
       "file": "portio-light-cmds.png",
@@ -491,7 +491,7 @@
       "label": "自定义命令：左分组右命令，命令栏星标 2/20、库 2/120 条，旧命令栏已迁入",
       "width": 2360,
       "height": 1380,
-      "bytes": 96837
+      "bytes": 102826
     },
     {
       "file": "portio-dark-cmds.png",
@@ -500,7 +500,7 @@
       "label": "自定义命令（深色）",
       "width": 2360,
       "height": 1380,
-      "bytes": 94012
+      "bytes": 99662
     },
     {
       "file": "portio-light-cmdrun.png",
@@ -509,7 +509,7 @@
       "label": "运行命令：占位符 name 已填，两台会话都勾上再发",
       "width": 2360,
       "height": 1380,
-      "bytes": 76484
+      "bytes": 76303
     },
     {
       "file": "portio-light-cmpact.png",
@@ -518,7 +518,7 @@
       "label": "比较面板第五列「操作」：本机较新 / 仅本机的行给「上传」，远端较新 / 仅远端的给「下载」，大小不同 / 类型冲突 / 目录不给按钮",
       "width": 2360,
       "height": 1380,
-      "bytes": 167097
+      "bytes": 163459
     },
     {
       "file": "portio-dark-cmpact-confirm.png",
@@ -527,7 +527,7 @@
       "label": "差异行一键的二次确认（深色）：标题带文件名，正文给两边全路径与大小，按钮字写明「下载」",
       "width": 2360,
       "height": 1380,
-      "bytes": 187593
+      "bytes": 178962
     },
     {
       "file": "portio-light-cmdscope.png",
@@ -536,7 +536,7 @@
       "label": "命令库面板：分组头带站点徽标（本站的分组实心、别站的分组灰着显示但仍可点开），命令正文里的 {{名字=默认}} 原样显示",
       "width": 2360,
       "height": 1380,
-      "bytes": 111495
+      "bytes": 116982
     },
     {
       "file": "portio-dark-cmdscope-run.png",
@@ -545,7 +545,7 @@
       "label": "运行面板（深色）：占位符按名字预填上次真正发出去的值，标签后面写「上次用过」，没发过的退回命令里写的默认值并标「默认」",
       "width": 2360,
       "height": 1380,
-      "bytes": 77487
+      "bytes": 77445
     },
     {
       "file": "portio-light-libhere.png",
@@ -554,7 +554,7 @@
       "label": "命令库面板：分组头按下「只看本站」，只列「默认 / 通用组 / 本站组」，别站那组收起来并在分组头写「藏 1」",
       "width": 2360,
       "height": 1380,
-      "bytes": 112332
+      "bytes": 117848
     },
     {
       "file": "portio-dark-masksite.png",
@@ -563,7 +563,25 @@
       "label": "掩码面板（深色）：本站那份（本机 *.log、远端 *.txt）与通用那份分开记，面板写明「按 127.0.0.1 记」",
       "width": 2360,
       "height": 1380,
-      "bytes": 115236
+      "bytes": 115810
+    },
+    {
+      "file": "portio-light-libsearch.png",
+      "scene": "lib-search",
+      "theme": "light",
+      "label": "命令库面板（浅色）：搜索框里打「重启」，标题「全库搜「重启」」、计数「2 条 · 搜全库」，本站那条与别站那条都在，每条尾部标「分组 · 站点」",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 122938
+    },
+    {
+      "file": "portio-dark-valssite.png",
+      "scene": "vals-site",
+      "theme": "dark",
+      "label": "运行命令面板（深色）：两个占位符各带来源标签——本站填过的 svc 写「上次用过」，只有通用那条的 dest 写「上次·通用」",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 75554
     }
   ]
 }
