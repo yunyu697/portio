@@ -2828,6 +2828,50 @@
       "file": "../alpha8-assets/Portio_1.2.7-Alpha8_amd64.AppImage",
       "bytes": 86227448,
       "sha256": "7e59a8fa0eba155e55b24cd6a2c72635667c3cecd25eeeb8dd16d9e9a97cca84"
+    },
+    {
+      "version": "1.2.8-Alpha9",
+      "platform": "windows-x64",
+      "source": "ci",
+      "tag": "v1.2.8-Alpha9",
+      "asset": "Portio_1.2.8-Alpha9_x64-setup.exe",
+      "file": "../alpha9-assets/Portio_1.2.8-Alpha9_x64-setup.exe",
+      "bytes": 4558545,
+      "sha256": "9aacdf1795394a040b5920f957cb9b4e89e748f7e95f654997d5bf16d712d5a9",
+      "delivered": "2026-12-08"
+    },
+    {
+      "version": "1.2.8-Alpha9",
+      "platform": "macos-universal",
+      "source": "ci",
+      "tag": "v1.2.8-Alpha9",
+      "asset": "Portio_1.2.8-Alpha9_universal.dmg",
+      "file": "../alpha9-assets/Portio_1.2.8-Alpha9_universal.dmg",
+      "bytes": 13261287,
+      "sha256": "30b289fd4a84db65ee42970615b1e8288f298079c29e73a250d26ddfcef68b58",
+      "delivered": "2026-12-08"
+    },
+    {
+      "version": "1.2.8-Alpha9",
+      "platform": "linux-deb",
+      "source": "ci",
+      "tag": "v1.2.8-Alpha9",
+      "asset": "Portio_1.2.8-Alpha9_amd64.deb",
+      "file": "../alpha9-assets/Portio_1.2.8-Alpha9_amd64.deb",
+      "bytes": 8478852,
+      "sha256": "8ac0e2e65ffd7b02eff3a8caa462b38e7a30049cd923f9f0d25cd818f6253bb3",
+      "delivered": "2026-12-08"
+    },
+    {
+      "version": "1.2.8-Alpha9",
+      "platform": "linux-appimage",
+      "source": "ci",
+      "tag": "v1.2.8-Alpha9",
+      "asset": "Portio_1.2.8-Alpha9_amd64.AppImage",
+      "file": "../alpha9-assets/Portio_1.2.8-Alpha9_amd64.AppImage",
+      "bytes": 86235640,
+      "sha256": "487fe94a2f3ee27ae5c874798fb6084f9b992042b550078160e3c42c49c927bd",
+      "delivered": "2026-12-08"
     }
   ]
 }
