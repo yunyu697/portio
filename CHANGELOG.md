@@ -63,6 +63,9 @@ Xshell 没有这一项，WinSCP 有：**掩码**——在一堆日志、临时�
   `?` 单字符、字符集与区间、包含+排除、只有排除、连写分隔符、两侧大小写、未闭合方括号）。
 - `cargo test -p portio-app --offline --lib` 53 条通过（新增 `mask_hides_rows_and_reports_how_many`）。
 - 完整 RC 结果落在 `docs/rc-last-run.json`，逐项状态见 `docs/rc-checklist.md`。
+- 发版后复核：Release 上四个资产（Windows setup / dmg / deb / AppImage）全下来算 sha256，与
+  Release 给的摘要逐条一致，记进 `docs/artifacts.json`；A48 由「未验」转通过，完整 RC 复跑 **28/28**
+  （270 s，退出码 0）。
 
 ## [1.2.7-Alpha3] - 2026-12-08
 
