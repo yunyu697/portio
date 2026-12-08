@@ -2383,6 +2383,126 @@ def main():
                    "__portioAlpha10.mask.reload(); __portioAlpha10.cmdbar.close();"
                    "$('settings').hidden=true; return 'ok'})()" % json.dumps(al_saved))
 
+        group = "valsfan"
+        print("Alpha11 多台下发：发到哪台就记哪台——勾几台，值写进这几台各自的站点桶")
+        vf_keys = ["portio.cmds.vals.v1"]
+        vf_saved = {k: app.js("localStorage.getItem(%s)" % json.dumps(k)) for k in vf_keys}
+        vf_sid = None
+        try:
+            app.js("(()=>{localStorage.removeItem('portio.cmds.vals.v1');"
+                   "__portioAlpha10.vals.reload(); __portioAlpha10.cmdbar.closeRun();"
+                   "__portioAlpha10.cmdbar.close(); return 'ok'})()")
+            fan_site = "localhost"
+            # 站点键要在连第二台「之前」读：connect 会把活动会话换到新那台，之后 key() 就不再是本站了
+            home_site = (app.js("__portioAlpha10.vals.key()") or "").strip('"').lower()
+            app.js("connect({host:'localhost',port:%d,user:'demo',name:'fan-b'},'',%s,false)"
+                   % (PORT, json.dumps(ck)))
+            wait_for(lambda: app.js("(typeof S!=='undefined')?[...S.values()].filter(s=>s.id&&s.state!=='closed').length:2"), 30,
+                     "第二台会话打开")
+            vf_sid = app.js("(()=>{const s=[...S.values()].find(x=>x.t&&x.t.name==='fan-b');return s?s.id:''})()")
+
+            # 1) 只勾当前这一台：口径不变，只落当前站点桶
+            app.js("(()=>{__portioAlpha10.cmdbar.run('echo {{svc}}','单台'); return 'ok'})()")
+            time.sleep(0.35)
+            t1 = json.loads(app.js("JSON.stringify(__portioAlpha10.cmdbar.runTargets())") or "[]")
+            cur_id = ([t.get("id") for t in t1 if "fan-b" not in (t.get("label") or "")] or [None])[0]
+            app.js("(()=>{__portioAlpha10.cmdbar.pick([%s]);"
+                   "__portioAlpha10.cmdbar.setParam('svc','api');"
+                   "__portioAlpha10.cmdbar.sendRun(); return 'ok'})()" % json.dumps(cur_id))
+            time.sleep(0.4)
+            vf1 = json.loads(app.js("JSON.stringify(__portioAlpha10.vals.buckets())") or "{}")
+            check("valsfan 只勾一台时只写那一台的桶（老口径没变）",
+                  (vf1.get(home_site) or {}).get("svc") == "api"
+                  and (vf1.get(fan_site) or {}).get("svc") != "api", str(vf1)[:180])
+
+            # 2) 勾两台一次下发：两台各自的桶都记下这次的值，通用桶不掺和
+            app.js("(()=>{localStorage.removeItem('portio.cmds.vals.v1');"
+                   "__portioAlpha10.vals.reload();"
+                   "__portioAlpha10.cmdbar.run('systemctl restart {{svc}} && echo {{svc}}','两台'); return 'ok'})()")
+            time.sleep(0.35)
+            t2 = json.loads(app.js("JSON.stringify(__portioAlpha10.cmdbar.runTargets())") or "[]")
+            both_ids = [t.get("id") for t in t2]
+            app.js("(()=>{__portioAlpha10.cmdbar.pick(%s);"
+                   "__portioAlpha10.cmdbar.setParam('svc','api'); return 'ok'})()" % json.dumps(both_ids))
+            # 证据图：暗色运行面板，两台都勾上、参数填好（发之前的样子）
+            app.js("saveSettings(Object.assign(readSettings(),{theme:'dark'})); $('toast').hidden=true; 'ok'")
+            time.sleep(0.6)
+            app.shot("portio-dark-valsfan.png")
+            app.js("applySettings(Object.assign(readSettings(),{theme:'light'})); 'ok'")
+            app.js("__portioAlpha10.cmdbar.sendRun(); 'ok'")
+            time.sleep(0.4)
+            vf2 = json.loads(app.js("JSON.stringify({b:__portioAlpha10.vals.buckets(),"
+                                   "toast:($('toast').textContent||'')})") or "{}")
+            b2 = vf2.get("b") or {}
+            check("valsfan 勾两台：两台各记一份，通用桶不掺和",
+                  (b2.get(home_site) or {}).get("svc") == "api"
+                  and (b2.get(fan_site) or {}).get("svc") == "api"
+                  and "svc" not in (b2.get("") or {}), str(b2)[:200])
+            check("valsfan 发完那句说清值按各自站点记", "值按各自站点记" in (vf2.get("toast") or ""),
+                  repr(vf2.get("toast"))[:160])
+
+            # 3) 只勾另一台：只改那一台的桶，前一台还是原来那份
+            app.js("(()=>{__portioAlpha10.cmdbar.run('systemctl restart {{svc}}','一台'); return 'ok'})()")
+            time.sleep(0.35)
+            t3 = json.loads(app.js("JSON.stringify(__portioAlpha10.cmdbar.runTargets())") or "[]")
+            fan_id = ([t.get("id") for t in t3 if "fan-b" in (t.get("label") or "")] or [None])[0]
+            app.js("(()=>{__portioAlpha10.cmdbar.pick([%s]);"
+                   "__portioAlpha10.cmdbar.setParam('svc','nginx');"
+                   "__portioAlpha10.cmdbar.sendRun(); return 'ok'})()" % json.dumps(fan_id))
+            time.sleep(0.4)
+            vf3 = json.loads(app.js("JSON.stringify(__portioAlpha10.vals.buckets())") or "{}")
+            check("valsfan 只勾另一台：只改那一台的桶，前一台不跟着变",
+                  (vf3.get(fan_site) or {}).get("svc") == "nginx"
+                  and (vf3.get(home_site) or {}).get("svc") == "api", str(vf3)[:200])
+
+            # 4) 切到那台打开同一条命令：预填的是它自己那份，标「上次用过」
+            app.js("(()=>{const s=[...S.values()].find(x=>x.t&&x.t.name==='fan-b'); if(s) setActive(s); return 'ok'})()")
+            wait_for(lambda: app.js("__portioAlpha10.vals.key().toLowerCase()==%s" % json.dumps(fan_site)), 8,
+                     "站点键切到 fan-b")
+            app.js("__portioAlpha10.cmdbar.run('systemctl restart {{svc}}','那台'); 'ok'")
+            time.sleep(0.4)
+            vf4 = json.loads(app.js("JSON.stringify({pre:__portioAlpha10.cmdbar.prefill(),"
+                                   "hint:(document.querySelector('#cmdrun-params .run-last')||{}).textContent||''})") or "{}")
+            check("valsfan 切到发过的那台：预填的是它自己那份，标「上次用过」",
+                  ((vf4.get("pre") or [{}])[0]).get("value") == "nginx" and "上次用过" in (vf4.get("hint") or ""),
+                  str(vf4)[:180])
+            # 证据图：亮色运行面板，当前这台（fan-b）预填自己那份
+            app.js("saveSettings(Object.assign(readSettings(),{theme:'light'})); $('toast').hidden=true; 'ok'")
+            time.sleep(0.6)
+            app.shot("portio-light-valsfan.png")
+            app.js("__portioAlpha10.cmdbar.closeRun(); 'ok'")
+
+            # 5) 切回原来那台：预填的是 api，不是一个被覆盖掉的共用值
+            app.js("(()=>{const s=[...S.values()].find(x=>x.t&&x.t.host===%s); if(s) setActive(s); return 'ok'})()"
+                   % json.dumps("127.0.0.1"))
+            wait_for(lambda: app.js("__portioAlpha10.vals.key().toLowerCase()==%s" % json.dumps(home_site)), 8,
+                     "切回原站点")
+            app.js("__portioAlpha10.cmdbar.run('systemctl restart {{svc}}','原来那台'); 'ok'")
+            time.sleep(0.35)
+            vf5 = json.loads(app.js("JSON.stringify(__portioAlpha10.cmdbar.prefill())") or "[]")
+            check("valsfan 切回原来那台：预填的还是自己那份",
+                  ((vf5 or [{}])[0]).get("value") == "api", str(vf5)[:160])
+            app.js("__portioAlpha10.cmdbar.closeRun(); 'ok'")
+
+            # 6) 站点键去重：同一次下发里两台的键相同（别名归一后）只写一遍
+            vf6 = json.loads(app.js("JSON.stringify(__portioAlpha10.vals.writeFor({dest:'/srv/www'},['a','B','a']))") or "{}")
+            check("valsfan 同一次下发里重复的站点键只写一遍",
+                  sorted((vf6 or {}).keys()) == ["a", "b"] and (vf6.get("a") or {}).get("dest") == "/srv/www"
+                  and (vf6.get("b") or {}).get("dest") == "/srv/www", str(vf6)[:180])
+        finally:
+            if vf_sid:
+                app.js("(()=>{const s=[...S.values()].find(x=>x.id===%s); if(s) closeSession(s); return 'ok'})()"
+                       % json.dumps(vf_sid))
+                time.sleep(0.5)
+            app.js("(()=>{const o=%s;"
+                   "for(const [k,v] of Object.entries(o)){if(v===null)localStorage.removeItem(k);"
+                   "else localStorage.setItem(k,v);}__portioAlpha10.vals.reload();"
+                   "__portioAlpha10.cmdbar.closeRun(); return 'ok'})()" % json.dumps(vf_saved))
+            app.js("(()=>{const s=[...S.values()].find(x=>x.t&&x.t.host===%s); if(s){setActive(s);} return 'ok'})()"
+                   % json.dumps("127.0.0.1"))
+            app.js("applySettings(Object.assign(readSettings(),{theme:'light'})); 'ok'")
+            time.sleep(0.4)
+
         group = "cmpact"
         print("Alpha6 比较行一键上传/下载：方向只按状态给、先确认、真传、时间对齐、传完重扫")
         act_remote = os.path.join(root, "a6act")

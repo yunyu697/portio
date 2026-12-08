@@ -1024,25 +1024,32 @@ function valPick(name) {
   return { value: "", scope: "none", key: here };
 }
 function lastVal(name) { return valPick(name).value; }
-function saveVals(values) {
-  const key = valSiteKey();
-  const bucket = Object.assign({}, valBySite[key] || {});
-  for (const [k, v] of Object.entries(values || {})) {
-    if (!k || !v) continue;
-    // 先删再插到末尾：同一个名字再发一次就算「最近用过」，淘汰时先掉最久没用的
-    delete bucket[k];
-    bucket[k] = String(v).slice(0, 200);
+// values 写进哪些站点桶：多台一次下发时，真正发到的每一台都记一份（1.2.10-Alpha11）。
+// sites 不传就是「当前站点」——单台发送、测试口写值、老调用点都走这条，口径不变。
+function saveVals(values, sites) {
+  const keys = Array.isArray(sites) && sites.length
+    ? [...new Set(sites.map((k) => String(k || "").trim().toLowerCase() || VAL_GENERIC))]
+    : [valSiteKey()];
+  for (const key of keys) {
+    const bucket = Object.assign({}, valBySite[key] || {});
+    for (const [k, v] of Object.entries(values || {})) {
+      if (!k || !v) continue;
+      // 先删再插到末尾：同一个名字再发一次就算「最近用过」，淘汰时先掉最久没用的
+      delete bucket[k];
+      bucket[k] = String(v).slice(0, 200);
+    }
+    const names = Object.keys(bucket);
+    for (const old of names.slice(0, Math.max(0, names.length - LIB_VALS_MAX))) delete bucket[old];
+    if (Object.keys(bucket).length) valBySite[key] = bucket;
+    else delete valBySite[key];
   }
-  const names = Object.keys(bucket);
-  for (const old of names.slice(0, Math.max(0, names.length - LIB_VALS_MAX))) delete bucket[old];
-  if (Object.keys(bucket).length) valBySite[key] = bucket;
-  else delete valBySite[key];
-  const sites = Object.keys(valBySite);
-  for (const old of sites.slice(0, Math.max(0, sites.length - VAL_SITE_MAX))) {
+  const all = Object.keys(valBySite);
+  for (const old of all.slice(0, Math.max(0, all.length - VAL_SITE_MAX))) {
     if (old !== VAL_GENERIC) delete valBySite[old];
   }
   valStoreWrite();
-  return bucket;
+  if (keys.length === 1) return valBySite[keys[0]] || {};
+  return Object.fromEntries(keys.map((k) => [k, valBySite[k] || {}]));
 }
 valRead();
 
@@ -1205,6 +1212,8 @@ function sendRun() {
   if (!picked.length) { toast("至少勾一台会话再发"); return false; }
   const data = cmdFill(runCmd, values) + "\r";
   let n = 0;
+  // 发到哪台就记哪台：勾了几台，值就写进这几台各自的站点桶（1.2.10-Alpha11）
+  const sites = [];
   for (const key of picked) {
     const s = runMap.get(key);
     if (!s) continue;
@@ -1212,12 +1221,14 @@ function sendRun() {
     else if (s.id) call("ssh_input", { id: s.id, data }).catch(() => toast("有一台没发出去"));
     else continue;
     n++;
+    sites.push(sessionSiteKey(s) || VAL_GENERIC);
   }
   if (!n) { toast("没有可发的会话"); return false; }
-  // 只记真正发出去的值：名字 → 最后一次用的值，下次打开这条命令就地预填
-  saveVals(values);
+  // 只记真正发出去的值：名字 → 最后一次用的值，下次打开这条命令就地预填；
+  // 多台下发时每台各记一份，切到哪台打开都预填那一台自己的值
+  saveVals(values, sites);
   pushHistory(cmdFill(runCmd, values));
-  toast(`已发到 ${n} 台会话`);
+  toast(Object.keys(values).length && n > 1 ? `已发到 ${n} 台会话，值按各自站点记` : `已发到 ${n} 台会话`);
   closeRun();
   if (cur) cur.term.focus();
   return true;
@@ -6052,6 +6063,8 @@ window.__portioAlpha10 = {
     reload: () => { valRead(); return { key: valSiteKey(), buckets: JSON.parse(JSON.stringify(valBySite)) }; },
     saved: () => localStorage.getItem(LIB_VALS_KEY),
     write: (name, value) => { const v = {}; v[name] = value; return saveVals(v); },
+    // 1.2.10-Alpha11：多台下发时每台各记一份（e2e 直接喂站点键，不必真发一遍）
+    writeFor: (values, sites) => saveVals(values, sites),
   },
   // 1.2.9-Alpha10 站点别名：表 / 增删 / 归一键 / 存储原样（e2e 不点坐标）
   alias: {
