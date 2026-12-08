@@ -1,6 +1,6 @@
 {
-  "version": "1.2.10-Alpha9",
-  "generated": "2026-12-09T05:18:26+08:00",
+  "version": "1.2.10-Alpha10",
+  "generated": "2026-12-09T06:18:23+08:00",
   "window": [
     1180,
     690
@@ -590,7 +590,7 @@
       "label": "设置（浅色）：站点别名按站点分组，一个站点键挂三种写法",
       "width": 2360,
       "height": 1380,
-      "bytes": 105443
+      "bytes": 168544
     },
     {
       "file": "portio-dark-aliasgroup.png",
@@ -717,6 +717,33 @@
       "width": 2360,
       "height": 1380,
       "bytes": 152333
+    },
+    {
+      "file": "portio-light-twinfull.png",
+      "scene": "settings",
+      "theme": "light",
+      "label": "设置·站点（浅色）：同机提示记满 40 对，第一条带「最早」徽标，每条后面都有 ×",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 174273
+    },
+    {
+      "file": "portio-light-twinfullcount.png",
+      "scene": "settings",
+      "theme": "light",
+      "label": "设置·站点（浅色）：滚到列表下方，计数写成「已记 40 / 40 对：已满，再记一对会先让你挑挤掉哪一条」并换成提醒色",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 184183
+    },
+    {
+      "file": "portio-light-twinpick.png",
+      "scene": "settings",
+      "theme": "light",
+      "label": "同机提示已满时的候选面板（浅色）：40 条按加入先后列出、只有第一条标「最早」，点谁谁退场，底部「先不记」",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 138661
     }
   ]
 }

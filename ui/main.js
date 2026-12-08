@@ -1051,6 +1051,19 @@ function aliasTouch() {
   if (typeof mkReload === "function") mkReload();
   if ($("mask-sum") && typeof mkSum === "function") mkSum();
 }
+/* 顶层计数（1.2.10-Alpha10）：Alpha5 起别名表能一个站点挂多种写法，但满 40 条时挤掉谁看不见。
+   这里在列表上方常驻「几个站点、几条写法」，满了改成提醒色并说明会挤掉最早加的那条。 */
+function aliasCountPaint() {
+  const box = $("alias-count");
+  if (!box) return;
+  const n = Object.keys(aliasMap).length;
+  const sites = Object.keys(aliasGroups()).length;
+  const full = n >= ALIAS_MAX;
+  box.textContent = full
+    ? `已记 ${sites} 个站点、${n} 条写法：已满 ${ALIAS_MAX} 条，再记新写法会挤掉最早加的那条`
+    : `已记 ${sites} 个站点、${n} 条写法 / 上限 ${ALIAS_MAX} 条`;
+  box.classList.toggle("full", full);
+}
 function aliasPaint() {
   const box = $("alias-list");
   if (!box) return;
@@ -1062,6 +1075,7 @@ function aliasPaint() {
     p.className = "small muted alias-empty";
     p.textContent = "还没加别名：同一台机器的几种写法会各自记一份。";
     box.append(p);
+    aliasCountPaint();
     return;
   }
   for (const site of sites) {
@@ -1073,6 +1087,11 @@ function aliasPaint() {
     head.textContent = site;
     head.title = site;
     group.append(head);
+    // 每个站点几个写法（顶层计数的下钻）：多写法的站点一眼看出几条
+    const num = document.createElement("span");
+    num.className = "alias-n";
+    num.textContent = `· ${groups[site].length} 条`;
+    group.append(num);
     for (const from of groups[site]) {
       const chip = document.createElement("span");
       chip.className = "alias-chip";
@@ -1094,6 +1113,7 @@ function aliasPaint() {
     }
     box.append(group);
   }
+  aliasCountPaint();
 }
 aliasRead();
 
@@ -1319,10 +1339,65 @@ function twinOffRemove(a, b) {
 function twinOffList() {
   return twinOffRead().map((k) => { const p = k.split("\u0000"); return { a: p[0], b: p[1] }; });
 }
+/* 满了让谁来让位（1.2.10-Alpha10）：Alpha7 起是「静默挤掉最早的一对」，用户看不到也不知道挤了谁。
+   现在满了先弹一个面板，把 40 对按加入先后列出来（第一条标「最早」），点谁就让谁退场，新的一对随即记上；
+   点「先不记」就原样不动——宁可这次不记，也不替人决定丢哪一条。 */
+let twinPick = null;
+function twinOffPickOpen(s) {
+  if (!s || !s.twin) return false;
+  const me = sessionSiteKey(s);
+  const key = s.twin.key;
+  if (!twinOffKey(me, key)) return false;
+  twinPick = { s, me, key };
+  const why = $("twinpick-why");
+  if (why) why.textContent = `要记「${me}」与「${key}」，但已经记满 ${TWIN_OFF_MAX} 对。点下面任意一对让它退场，这对随即记上；点「先不记」就原样不动。`;
+  const box = $("twinpick-list");
+  if (box) {
+    box.textContent = "";
+    twinOffList().forEach((r, i) => {
+      const row = document.createElement("button");
+      row.type = "button";
+      row.className = "twin-off-chip twin-pick-row";
+      row.title = `让「${r.a}」与「${r.b}」退场，把新的一对记上`;
+      const k = document.createElement("span");
+      k.className = "twin-off-k";
+      k.textContent = `${r.a} ↔ ${r.b}`;
+      row.append(k);
+      if (!i) {
+        const old = document.createElement("span");
+        old.className = "twin-off-old";
+        old.textContent = "最早";
+        row.append(old);
+      }
+      row.addEventListener("click", () => twinOffPickChoose(r.a, r.b));
+      box.append(row);
+    });
+  }
+  const wrap = $("twinpick");
+  if (wrap) wrap.hidden = false;
+  return true;
+}
+function twinOffPickClose() {
+  twinPick = null;
+  const wrap = $("twinpick");
+  if (wrap) wrap.hidden = true;
+}
+function twinOffPickChoose(a, b) {
+  if (!twinPick) return false;
+  const { s, me, key } = twinPick;
+  if (!twinOffRemove(a, b)) { twinOffPickClose(); return false; }
+  twinOffAdd(me, key);
+  twinOffPickClose();
+  twinDrop(s);
+  twinRescan().catch(() => {});
+  toast(`「${a}」与「${b}」恢复提示，「${me}」与「${key}」记下了`);
+  return true;
+}
 function renderTwinOff() {
   const box = $("twin-off-list");
   if (!box) return;
   const rows = twinOffList();
+  const full = rows.length >= TWIN_OFF_MAX;
   box.innerHTML = "";
   if (!rows.length) {
     const p = document.createElement("p");
@@ -1330,13 +1405,21 @@ function renderTwinOff() {
     p.textContent = "没有忽略的同机提示。";
     box.append(p);
   } else {
-    for (const r of rows) {
+    rows.forEach((r, i) => {
       const chip = document.createElement("span");
       chip.className = "twin-off-chip";
       chip.title = "这两个写法之间不再提示「同机」";
       const k = document.createElement("span");
       k.className = "twin-off-k";
       k.textContent = `${r.a} ↔ ${r.b}`;
+      chip.append(k);
+      // 列表顺序就是加入先后（add 会先摘掉再追加），满 40 时把第一条标出来，好知道谁该让位
+      if (full && i === 0) {
+        const old = document.createElement("span");
+        old.className = "twin-off-old";
+        old.textContent = "最早";
+        chip.append(old);
+      }
       const del = document.createElement("button");
       del.type = "button";
       del.className = "alias-del twin-off-del";
@@ -1349,16 +1432,15 @@ function renderTwinOff() {
         twinRescan().catch(() => {});
         toast(`「${r.a}」与「${r.b}」恢复提示了`);
       });
-      chip.append(k, del);
+      chip.append(del);
       box.append(chip);
-    }
+    });
   }
-  // 上限显式化：一直是「已记 n / 40 对」，满了明说会挤掉最早的一条（Alpha7 时这是隐性行为）
+  // 上限显式化：一直是「已记 n / 40 对」，满了明说会先让人挑（Alpha7 时是静默挤掉最早的一条）
   const cnt = $("twin-off-count");
   if (cnt) {
-    const full = rows.length >= TWIN_OFF_MAX;
     cnt.textContent = full
-      ? `已记 ${rows.length} / ${TWIN_OFF_MAX} 对：已满，再记一对会挤掉最早的一条`
+      ? `已记 ${rows.length} / ${TWIN_OFF_MAX} 对：已满，再记一对会先让你挑挤掉哪一条`
       : `已记 ${rows.length} / ${TWIN_OFF_MAX} 对`;
     cnt.classList.toggle("full", full);
   }
@@ -1369,6 +1451,14 @@ function twinIgnore(s) {
   if (!s || !s.twin) return false;
   const me = sessionSiteKey(s);
   const key = s.twin.key;
+  const k = twinOffKey(me, key);
+  if (!k) { toast("这两个写法已经是同一个站点，不用再忽略"); return false; }
+  // 满了先让人挑谁退场（1.2.10-Alpha10）：不再替用户静默挤掉最早的一条
+  const list = twinOffRead();
+  if (!list.includes(k) && list.length >= TWIN_OFF_MAX) {
+    twinOffPickOpen(s);
+    return false;
+  }
   if (!twinOffAdd(me, key)) { toast("这两个写法已经是同一个站点，不用再忽略"); return false; }
   twinDrop(s);
   // 同一对是对称的：别的那台会话身上也挂着这条提示，按新表重算一遍它才会一起退场
@@ -5995,6 +6085,9 @@ $("form").addEventListener("submit", (e) => {
 });
 $("a-cancel").addEventListener("click", unask);
 $("ask").addEventListener("click", (e) => { if (e.target === $("ask")) unask(); });
+// 记满 40 对时挑一条退场：取消就原样不动，点外面也算取消
+$("twinpick-cancel").addEventListener("click", twinOffPickClose);
+$("twinpick").addEventListener("click", (e) => { if (e.target === $("twinpick")) twinOffPickClose(); });
 
 // 新建 / 编辑连接
 $("btn-new").addEventListener("click", () => openConn(null));
@@ -6592,6 +6685,29 @@ window.__portioAlpha10 = {
     offCount: () => ($("twin-off-count") ? $("twin-off-count").textContent : ""),
     offFull: () => !!($("twin-off-count") && $("twin-off-count").classList.contains("full")),
     ignore: (sid) => { const s = [...S.values()].find((x) => x.id === sid); return twinIgnore(s); },
+    // 1.2.10-Alpha10：满了先挑谁退场（e2e 用假会话喂两个键，不必真连一台）
+    offPickOpen: (me, key) => twinOffPickOpen({ t: { host: me }, twin: { key } }),
+    offPickCancel: () => { twinOffPickClose(); return true; },
+    offPickChoose: (a, b) => twinOffPickChoose(a, b),
+    offPickShown: () => {
+      const wrap = $("twinpick");
+      return {
+        open: !!(wrap && !wrap.hidden),
+        why: $("twinpick-why") ? $("twinpick-why").textContent : "",
+        rows: $("twinpick-list")
+          ? [...$("twinpick-list").children].map((b) => ({
+            k: b.querySelector(".twin-off-k") ? b.querySelector(".twin-off-k").textContent : "",
+            old: !!b.querySelector(".twin-off-old"),
+          }))
+          : [],
+      };
+    },
+    offOld: () => {
+      const chips = [...$("twin-off-list").querySelectorAll(".twin-off-chip")];
+      return chips.length && chips[0].querySelector(".twin-off-old")
+        ? chips[0].querySelector(".twin-off-old").textContent
+        : "";
+    },
     offShown: () => ({
       chips: [...$("twin-off-list").querySelectorAll(".twin-off-k")].map((e) => e.textContent),
       dels: document.querySelectorAll("#twin-off-list .twin-off-del").length,
@@ -6635,6 +6751,13 @@ window.__portioAlpha10 = {
     resolve: aliasResolve,
     saved: () => localStorage.getItem(ALIAS_PREF),
     reload: () => { aliasRead(); aliasPaint(); aliasTouch(); return aliasRows(); },
+    // 1.2.10-Alpha10：顶层计数那行字 + 每个站点头后面的条数（e2e 直接读界面）
+    count: () => ($("alias-count") ? $("alias-count").textContent : ""),
+    countFull: () => !!($("alias-count") && $("alias-count").classList.contains("full")),
+    nums: () => [...$("alias-list").querySelectorAll(".alias-group")].map((g) => ({
+      site: g.dataset.site || "",
+      n: g.querySelector(".alias-n") ? g.querySelector(".alias-n").textContent : "",
+    })),
   },
   compose: {
     open: () => toggleCompose(true), close: () => toggleCompose(false),

@@ -2526,6 +2526,22 @@ def main():
                   and (a5.get("vb") or {}).get(home, {}).get("svc") == "api"
                   and (a5.get("mask") or {}).get("local") == "*.log", str(a5)[:200])
 
+            # 顶层计数（1.2.10-Alpha10）：空表也报 0，加了写法报「站点数 · 写法数」，每个站点后面挂条数
+            an0 = json.loads(app.js("JSON.stringify({count:__portioAlpha10.alias.count(),full:__portioAlpha10.alias.countFull(),"
+                                    "nums:__portioAlpha10.alias.nums()})") or "{}")
+            check("sitalias 空表也把顶层计数写出来：0 个站点、0 条写法 / 上限 40 条",
+                  (an0.get("count") or "") == "已记 0 个站点、0 条写法 / 上限 40 条"
+                  and an0.get("full") is False and (an0.get("nums") or []) == [], str(an0)[:180])
+
+            app.js("__portioAlpha10.alias.add('num-a.test',%s); __portioAlpha10.alias.add('num-b.test',%s);'ok'"
+                   % (json.dumps(home), json.dumps(home)))
+            time.sleep(0.3)
+            an1 = json.loads(app.js("JSON.stringify({count:__portioAlpha10.alias.count(),"
+                                    "nums:__portioAlpha10.alias.nums()})") or "{}")
+            check("sitalias 加了写法后顶层计数跟着走：1 个站点、2 条写法，站点头后面写「· 2 条」",
+                  (an1.get("count") or "") == "已记 1 个站点、2 条写法 / 上限 40 条"
+                  and ((an1.get("nums") or [{}])[0].get("n") or "") == "· 2 条", str(an1)[:200])
+
             # 证据图 1：亮色设置面板里按站点分组的别名列表（一个站点挂三种写法）
             app.js("(()=>{localStorage.setItem('portio.sitalias.v1',%s);"
                    "__portioAlpha10.alias.reload();"
@@ -2933,6 +2949,92 @@ def main():
                    "applySettings(Object.assign(readSettings(),{theme:%s}));"
                    "document.querySelector('#settings').hidden=true; return 'ok'})()"
                    % (json.dumps(tn_saved), json.dumps(tn_theme)))
+            time.sleep(0.4)
+
+        group = "twinfull"
+        print("Alpha16 同机提示记满 40 对：不再静默挤掉最早的，先让人挑谁退场")
+        tf_saved = {k: app.js("localStorage.getItem(%s)" % json.dumps(k)) for k in ["portio.twin.off.v1"]}
+        tf_theme = app.js("readSettings().theme") or "light"
+        try:
+            app.js("__portioAlpha10.twin.offClear(); __portioAlpha10.cmdbar.closeRun(); __portioAlpha10.cmdbar.close();"
+                   "__portioAlpha10.setnav.pick('site'); openSettings();"
+                   "applySettings(Object.assign(readSettings(),{theme:'light'})); $('toast').hidden=true; 'ok'")
+            time.sleep(0.5)
+            app.js("(()=>{for(let i=0;i<40;i++){"
+                   "__portioAlpha10.twin.offAdd('10.5.'+i+'.1','10.6.'+i+'.1');} return 'ok'})()")
+            time.sleep(0.5)
+            tf0 = json.loads(app.js(
+                "JSON.stringify({shown:__portioAlpha10.twin.offShown(),old:__portioAlpha10.twin.offOld(),"
+                "first:document.querySelector('#twin-off-list .twin-off-chip .twin-off-k').textContent})") or "{}")
+            check("twinfull 满 40 对时列表第一条标「最早」，计数说明会先让人挑（不再静默挤掉）",
+                  tf0.get("old") == "最早" and tf0.get("first") == "10.5.0.1 ↔ 10.6.0.1"
+                  and "已满" in ((tf0.get("shown") or {}).get("count") or "")
+                  and "挑" in ((tf0.get("shown") or {}).get("count") or "")
+                  and (tf0.get("shown") or {}).get("full") is True, str(tf0)[:240])
+            app.js("$('toast').hidden=true; 'ok'")
+            time.sleep(0.4)
+            app.shot("portio-light-twinfull.png")
+            # 40 对芯片把计数行挤到面板底下去了：单独滚到那一行，把提醒色与文案拍下来
+            app.js("(()=>{const c=$('twin-off-count'); if(c) c.scrollIntoView({block:'center'}); return 'ok'})()")
+            time.sleep(0.4)
+            app.js("$('toast').hidden=true; 'ok'")
+            time.sleep(0.3)
+            app.shot("portio-light-twinfullcount.png")
+            app.js("(()=>{const l=$('twin-off-list'); if(l) l.scrollIntoView({block:'start'}); return 'ok'})()")
+            time.sleep(0.3)
+
+            # 满态下要再记一对：弹候选面板，40 条按加入先后列出、第一条标「最早」
+            app.js("__portioAlpha10.twin.offPickOpen('pick.test','otherpick.test'); 'ok'")
+            time.sleep(0.5)
+            tf1 = json.loads(app.js("JSON.stringify(__portioAlpha10.twin.offPickShown())") or "{}")
+            check("twinfull 满后又记一对：弹出候选面板，40 条全列出、只有第一条标「最早」、写清要记哪两个键",
+                  tf1.get("open") is True and len(tf1.get("rows") or []) == 40
+                  and sum(1 for r in (tf1.get("rows") or []) if r.get("old")) == 1
+                  and (tf1.get("rows") or [{}])[0].get("old") is True
+                  and "pick.test" in (tf1.get("why") or "") and "otherpick.test" in (tf1.get("why") or ""),
+                  str(tf1)[:240])
+            app.js("$('toast').hidden=true; 'ok'")
+            time.sleep(0.4)
+            app.shot("portio-light-twinpick.png")
+
+            # 点第 4 条让它退场：不挤最早的那条，新对记上，条数还是 40
+            app.js("(()=>{const rows=[...document.querySelectorAll('#twinpick-list .twin-pick-row')]"
+                   ".find(x=>{const k=x.querySelector('.twin-off-k');"
+                   "return k&&k.textContent==='10.5.3.1 ↔ 10.6.3.1';});"
+                   "if(rows) rows.click(); return 'ok'})()")
+            time.sleep(0.5)
+            tf2 = json.loads(app.js(
+                "JSON.stringify({pick:__portioAlpha10.twin.offPickShown(),shown:__portioAlpha10.twin.offShown(),"
+                "gone:__portioAlpha10.twin.offHas('10.5.3.1','10.6.3.1'),"
+                "added:__portioAlpha10.twin.offHas('pick.test','otherpick.test'),"
+                "first:document.querySelector('#twin-off-list .twin-off-chip .twin-off-k').textContent})") or "{}")
+            check("twinfull 挑第 4 条退场：那对没了、新对记上、最早那条原位没动、面板关掉且仍是满 40",
+                  tf2.get("gone") is False and tf2.get("added") is True
+                  and tf2.get("first") == "10.5.0.1 ↔ 10.6.0.1"
+                  and int((tf2.get("shown") or {}).get("dels") or 0) == 40
+                  and (tf2.get("pick") or {}).get("open") is False
+                  and (tf2.get("shown") or {}).get("full") is True, str(tf2)[:260])
+
+            # 「先不记」：宁可这次不记，也不替人丢一条
+            tf3a = app.js("JSON.stringify(__portioAlpha10.twin.offShown())")
+            app.js("__portioAlpha10.twin.offPickOpen('keep.test','nokeep.test'); 'ok'")
+            time.sleep(0.4)
+            app.js("(()=>{const b=$('twinpick-cancel'); if(b) b.click(); return 'ok'})()")
+            time.sleep(0.4)
+            tf3 = json.loads(app.js(
+                "JSON.stringify({pick:__portioAlpha10.twin.offPickShown(),shown:__portioAlpha10.twin.offShown(),"
+                "added:__portioAlpha10.twin.offHas('keep.test','nokeep.test')})") or "{}")
+            check("twinfull 点「先不记」：面板关掉、条数与存储一字未变、新对没记上",
+                  (tf3.get("pick") or {}).get("open") is False and tf3.get("added") is False
+                  and json.loads(tf3a or "{}").get("saved") == (tf3.get("shown") or {}).get("saved"),
+                  str(tf3)[:220])
+        finally:
+            app.js("(()=>{const o=%s;"
+                   "for(const [k,v] of Object.entries(o)){if(v===null)localStorage.removeItem(k);"
+                   "else localStorage.setItem(k,v);}__portioAlpha10.twin.offClear();"
+                   "applySettings(Object.assign(readSettings(),{theme:%s}));"
+                   "document.querySelector('#settings').hidden=true; return 'ok'})()"
+                   % (json.dumps(tf_saved), json.dumps(tf_theme)))
             time.sleep(0.4)
 
 

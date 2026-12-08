@@ -68,7 +68,7 @@
         </span>
       </div>
       <ul class="list" id="recent"></ul>
-      <p class="verline"><span class="ver">1.2.10-Alpha9</span></p>
+      <p class="verline"><span class="ver">1.2.10-Alpha10</span></p>
     </div>
   </section>
 
@@ -305,6 +305,20 @@
   </div>
 </div>
 
+<!-- 同机提示记满 40 对：挑一条让它退场（1.2.10-Alpha10） -->
+<div class="modal-wrap" id="twinpick" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="twinpick-title">
+    <div class="modal-head"><h2 id="twinpick-title">同机提示已满 40 对</h2></div>
+    <div class="modal-body">
+      <p class="small muted" id="twinpick-why"></p>
+      <div class="twin-pick-list" id="twinpick-list"></div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn" id="twinpick-cancel">先不记</button>
+    </div>
+  </div>
+</div>
+
 <!-- 新建 / 编辑连接 -->
 <div class="modal-wrap" id="conn" hidden>
   <div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="conn-title">
@@ -458,6 +472,7 @@
             <span class="label">站点别名</span>
             <div class="alias-box">
               <div class="alias-list" id="alias-list"></div>
+              <p class="small muted alias-count" id="alias-count"></p>
               <div class="alias-add">
                 <input id="alias-from" type="text" placeholder="写法，可多个：web-01, 10.0.0.5" spellcheck="false">
                 <span class="alias-arrow" aria-hidden="true">→</span>
@@ -475,7 +490,7 @@
                 <button class="btn btn-sm" id="twin-off-clear" type="button">全部恢复提示</button>
               </div>
               <p class="small muted twin-off-count" id="twin-off-count"></p>
-              <p class="small muted">同指纹的两种写法会被提示「同机」。同镜像、克隆盘其实是两台时，在命令面板那行点「×」就记到这里，之后这两个写法之间不再提示；要撤掉其中一对，点这一对后面的 ×。</p>
+              <p class="small muted">同指纹的两种写法会被提示「同机」。同镜像、克隆盘其实是两台时，在命令面板那行点「×」就记到这里，之后这两个写法之间不再提示；要撤掉其中一对，点这一对后面的 ×。记满 40 对时会先让你挑挤掉哪一条，不替你做主。</p>
             </div>
           </div>
         </section>
