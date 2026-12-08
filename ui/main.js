@@ -355,6 +355,8 @@ const LIB_PARAM_NAME_MAX = 24;
 const LIB_PARAM_DEF_MAX = 40;
 const LIB_VALS_KEY = "portio.cmds.vals.v1";
 const LIB_VALS_MAX = 60;
+// 1.2.7-Alpha8：「只看本站」是筛选视图，不是删分组——开关状态记本机，默认关（不偷偷藏东西）
+const LIB_HERE_KEY = "portio.lib.here.v1";
 const DRAFT_KEY = "portio.draft";
 const RULES_KEY = "portio.rules";
 const RULES_MAX = 40;
@@ -573,11 +575,41 @@ function sendQuick(item) {
 
 let libGroupSel = "";
 
+/* 「只看本站」：开了只列「通用 + 当前这台」的分组，别的机器那些收起来。
+   收起来的分组数要写在分组头，看得见「藏了几个」才不会以为命令丢了。 */
+function libHereOnlyRead() {
+  try { return localStorage.getItem(LIB_HERE_KEY) === "1"; } catch (_) { return false; }
+}
+let libHereOnly = libHereOnlyRead();
+function libSetHereOnly(on) {
+  libHereOnly = Boolean(on);
+  try { localStorage.setItem(LIB_HERE_KEY, libHereOnly ? "1" : "0"); } catch (_) {}
+  renderLib();
+  return libHereOnly;
+}
+function libVisibleGroups(lib) {
+  if (!libHereOnly) return lib.groups;
+  return lib.groups.filter((g) => !g.site || siteIsHere(g.site));
+}
+
 function libRowsOf(lib, gid) { return lib.cmds.filter((c) => c.group === gid); }
 
 function renderLib() {
   const lib = readLib();
-  if (!lib.groups.some((g) => g.id === libGroupSel)) libGroupSel = lib.groups[0].id;
+  const shown = libVisibleGroups(lib);
+  // 收起筛选时选中的那组被藏了：改选第一组可见的，别让右边停在一条看不见的组上
+  if (!shown.some((g) => g.id === libGroupSel)) libGroupSel = shown.length ? shown[0].id : "";
+  const bent = $("lib-here-only");
+  if (bent) {
+    bent.classList.toggle("on", libHereOnly);
+    bent.setAttribute("aria-pressed", libHereOnly ? "true" : "false");
+  }
+  if ($("lib-hidden")) {
+    const hidden = lib.groups.length - shown.length;
+    // 176px 的分组列放不下一句话：只写「藏 N」，完整说明放 title，别把分组名挤没了
+    $("lib-hidden").textContent = libHereOnly && hidden ? `藏 ${hidden}` : "";
+    $("lib-hidden").title = libHereOnly && hidden ? `已藏起 ${hidden} 个非本站分组（通用分组仍在）` : "";
+  }
   const stars = lib.cmds.filter((c) => c.star).length;
   if ($("quick-count")) {
     $("quick-count").textContent = `${stars}/${QUICK_MAX} 芯片 · ${lib.cmds.length}/${LIB_CMD_MAX} 条`;
@@ -585,7 +617,7 @@ function renderLib() {
   const gl = $("lib-groups");
   if (gl) {
     gl.textContent = "";
-    for (const g of lib.groups) {
+    for (const g of shown) {
       const li = document.createElement("li");
       // 标了站点、又不是当前这台的分组灰着显示：不是藏起来，是让人一眼看出「这是别人那台的」
       const here = g.site ? siteIsHere(g.site) : false;
@@ -1577,6 +1609,10 @@ function setActive(s) {
     paintSplit();
   }
   cur = s;
+  // 换会话 = 换站点：掩码要按新站点重算（本站有就按本站，没设过回落通用），列表随后按它重列
+  try { mkReload(); } catch (_) {}
+  // 库面板开着时也要重画：站点徽标、「只看本站」的可见集合都跟着会话走
+  if ($("quick") && !$("quick").hidden) { try { renderLib(); } catch (_) {} }
   for (const v of S.values()) v.view.classList.toggle("active", v === s);
   renderBar();
   paintFav();
@@ -1662,7 +1698,7 @@ function closeSession(s) {
   if (split.on && (split.a === s.id || split.b === s.id)) splitOff();
   const next = S.values().next().value || null;
   if (next) setActive(next);
-  else { cur = null; renderBar(); $("go").focus(); }
+  else { cur = null; try { mkReload(); } catch (_) {} renderBar(); $("go").focus(); }
 }
 
 /* ---------- 分屏：两台会话同屏 ---------- */
@@ -1913,6 +1949,7 @@ async function reconnect(s) {
   s.view?.remove();
   S.delete(s.id);
   cur = null;
+  try { mkReload(); } catch (_) {}
   hideAlert();
   await connect(t, c.password, c.keyfile, false);
   if (cur) {
@@ -2564,17 +2601,69 @@ function note(text, revealTo) {
 // 这里只负责：存两侧的掩码串、把当前那一侧的串递给列举命令、把"隐藏了几项"说出来。
 
 const MK_PREF = "portio.mask.v1";
+// 1.2.7-Alpha8：掩码按站点记。key 取会话主机名优先、其次会话名，小写归一（与命令库站点同一套口径）；
+// 没连会话时落到 "" 这个通用桶。老版本存的是平铺的 {local, remote}，读到就整份搬进通用桶。
+// 「当前生效值」msk 是算出来的：本站桶有就按本站，没设过就回落通用桶（只回落显示，不替人写进本站桶）。
+const MK_GENERIC = "";
+const MK_SITE_MAX = 60;
+let mkBySite = {};
 const msk = { local: "", remote: "" };
 let localHidden = 0;
-(function mkRead() {
-  try {
-    const p = JSON.parse(localStorage.getItem(MK_PREF) || "{}") || {};
-    if (typeof p.local === "string") msk.local = p.local;
-    if (typeof p.remote === "string") msk.remote = p.remote;
-  } catch (_) { /* 读坏了就当没设过，别让面板起不来 */ }
-})();
 
-function mkSave() { try { localStorage.setItem(MK_PREF, JSON.stringify(msk)); } catch (_) {} }
+function mkSiteKey() {
+  const names = curSiteNames();
+  if (names.length) return names[0];
+  const t = cur && cur.t;
+  if (t && t.name) return String(t.name).trim().toLowerCase();
+  return MK_GENERIC;
+}
+function mkRead() {
+  let p = {};
+  try { p = JSON.parse(localStorage.getItem(MK_PREF) || "{}") || {}; } catch (_) { p = {}; }
+  const hasFlat = typeof p.local === "string" || typeof p.remote === "string";
+  if (hasFlat) {
+    mkBySite = { [MK_GENERIC]: { local: String(p.local || ""), remote: String(p.remote || "") } };
+    try { localStorage.setItem(MK_PREF, JSON.stringify(mkBySite)); } catch (_) {}
+    return;
+  }
+  mkBySite = {};
+  for (const [k, v] of Object.entries(p)) {
+    if (!v || typeof v !== "object") continue;
+    mkBySite[String(k).toLowerCase()] = {
+      local: typeof v.local === "string" ? v.local : "",
+      remote: typeof v.remote === "string" ? v.remote : "",
+    };
+  }
+}
+function mkPick() {
+  const k = mkSiteKey();
+  const hit = mkBySite[k] || mkBySite[MK_GENERIC] || { local: "", remote: "" };
+  msk.local = hit.local || "";
+  msk.remote = hit.remote || "";
+  return k;
+}
+// 切会话、连上、断开都要重算一次：同一台机器两种写法（10.0.0.5 与 web-01）各自一桶，认不出来就各自记
+function mkReload() {
+  mkPick();
+  mkChip();
+  if ($("mask-sum")) mkSum();
+}
+function mkSave() {
+  const k = mkSiteKey();
+  // 清空 = 这台退回通用那条：本站桶整份不留（留一个空桶会让人以为「这台就是什么都不藏」而不是跟随通用）
+  if (!msk.local && !msk.remote) delete mkBySite[k];
+  else {
+    delete mkBySite[k];
+    mkBySite[k] = { local: msk.local, remote: msk.remote };
+    const keys = Object.keys(mkBySite);
+    for (const old of keys.slice(0, Math.max(0, keys.length - MK_SITE_MAX))) {
+      if (old !== MK_GENERIC) delete mkBySite[old];
+    }
+  }
+  try { localStorage.setItem(MK_PREF, JSON.stringify(mkBySite)); } catch (_) {}
+}
+mkRead();
+mkPick();
 function mkChip() {
   const n = fmode === "remote" ? (cur?.hidden || 0) : localHidden;
   const chip = $("mask-chip");
@@ -2589,6 +2678,15 @@ function mkSum() {
   if (msk.remote.trim()) bits.push(`远端 ${msk.remote.trim()}`);
   $("mask-sum").textContent = bits.length ? bits.join(" · ") : "两侧都没设掩码";
   $("mask-who").textContent = cur ? (cur.t.name || `${cur.t.user}@${cur.t.host}`) : "";
+  const who = mkSiteKey();
+  const own = mkBySite[who];
+  $("mask-scope").textContent = !cur
+    ? `没连会话：现在编辑的是通用那条（${bits.length ? "其它机器设过按机器的就按机器的" : "哪台没单独设过就用它"}）`
+    : own
+      ? `按 ${who} 记；这台单独一份，别的机器用通用那条`
+      : bits.length
+        ? `按 ${who} 记（这台还没单独设过，现在显示的是通用那条；改一下就单存这台）`
+        : `按 ${who} 记；哪台没单独设过就两边都不藏`;
 }
 
 function openMask() {
@@ -2605,6 +2703,8 @@ async function applyMask() {
   msk.local = $("mask-local").value.trim();
   msk.remote = $("mask-remote").value.trim();
   mkSave();
+  // 存完再按桶重算一次：清空本站那份时，生效值要立刻回落到通用那条，别让面板和列表各说一套
+  mkPick();
   mkSum();
   closeMask();
   if (!cur) return;
@@ -5523,6 +5623,12 @@ $("lib-site-form").addEventListener("submit", (e) => {
   $("lib-site-form").hidden = true;
   toast(res.site ? `「${res.group}」标成 ${res.site}` : `「${res.group}」改回通用分组`);
 });
+// 只看本站：切一下筛不筛，命中数写在分组头。筛掉了不代表删了，再点一下就回来
+$("lib-here-only").addEventListener("click", () => {
+  const on = libSetHereOnly(!libHereOnly);
+  const hidden = readLib().groups.filter((g) => g.site && !siteIsHere(g.site)).length;
+  toast(on ? (hidden ? `只看本站：${hidden} 个别站分组收起来了` : "只看本站：没有别站分组要收") : "显示全部分组");
+});
 $("quick-clear").addEventListener("click", () => {
   const n = quickClear();
   toast(n ? `已摘掉 ${n} 条星标（库里的命令还在）` : "命令栏本来就是空的");
@@ -5623,6 +5729,24 @@ window.__portioAlpha10 = {
     },
     sendRun, closeRun,
     runState: () => ({ open: !$("cmdrun").hidden, text: $("cmdrun-text").textContent }),
+    // 1.2.7-Alpha8「只看本站」：开关状态 + 当前实际列出来的组 + 被收起的数量（e2e 不点坐标）
+    hereOnly: () => libHereOnly, setHereOnly: libSetHereOnly,
+    shownGroups: () => libVisibleGroups(readLib()).map((g) => ({
+      id: g.id, name: g.name, site: g.site, here: g.site ? siteIsHere(g.site) : null,
+    })),
+    hiddenGroups: () => readLib().groups.filter((g) => g.site && !siteIsHere(g.site)).length,
+    hiddenNote: () => ($("lib-hidden") ? $("lib-hidden").textContent : ""),
+  },
+  // 1.2.7-Alpha8 掩码按站点：站点 key / 生效值 / 各站桶 / 面板上那两行说明（e2e 不点坐标）
+  // 放在顶层而不是 cmdbar 里：掩码不是命令栏的一部分，e2e 也是按 `__portioAlpha10.mask` 读的
+  mask: {
+    key: () => mkSiteKey(),
+    eff: () => ({ local: msk.local, remote: msk.remote }),
+    buckets: () => JSON.parse(JSON.stringify(mkBySite)),
+    reload: () => { mkRead(); mkReload(); return { key: mkSiteKey(), eff: { local: msk.local, remote: msk.remote } }; },
+    sum: () => $("mask-sum").textContent,
+    scope: () => $("mask-scope").textContent,
+    saved: () => localStorage.getItem(MK_PREF),
   },
   compose: {
     open: () => toggleCompose(true), close: () => toggleCompose(false),

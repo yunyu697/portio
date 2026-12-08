@@ -5,6 +5,60 @@
 
 ## [Unreleased]
 
+## [1.2.7-Alpha8] - 2026-12-08
+
+Alpha7 把站点标在了分组上，但库里堆到十几个组以后，别站那些「灰着显示」的组仍然占着位置：
+看一眼名单要先分辨哪些灰的，点开还得读徽标。这一版给分组列加一个筛子。同一版还收了 Alpha4 留的尾巴——
+掩码只有全机一份，家里那台按 `*.log` 看、生产那台想看全部，就得每次进面板改回去；现在按站点各存一份。
+
+### Added
+
+- **命令库「只看本站」**：分组头一颗漏斗钮（`#lib-here-only`），开了只列「通用 + 当前这台」的分组，
+  别的机器那些整组不渲染。开着的钮用主色背景（`.icon-btn.on`），跟分组徽标「本站」是同一套视觉语言。
+- **收起数量写在分组头**（`#lib-hidden`）：`藏 N`，完整说法放 `title`（「已藏起 N 个非本站分组（通用分组仍在）」）。
+  176px 的分组列放不下一句话，所以只写数，不做长句。
+- **选中组被藏就换组**：`renderLib` 里选中的组不在可见集合时，回落到第一个可见组，右边标题跟着换，
+  不会停在一个看不见的分组上继续显示它的命令。
+- **开关状态记本机**：`portio.lib.here.v1`（`"1"` / `"0"`），默认关——不偷偷藏东西，用户按了才算。
+- **掩码按站点持久化**：`portio.mask.v1` 从平铺的 `{local, remote}` 改成按站点分桶
+  `{ "<site>": {local, remote}, "": {local, remote} }`，键取当前会话 `host` 优先、其次 `name`，小写归一
+  （与命令库站点同一套口径），没连会话时落在 `""` 通用桶。上限 60 个桶（通用桶不淘汰）。
+- **没设过的站点回落通用**：读时本站桶有就按本站，没有就回落通用桶——只回落显示，不替人往本站桶里写。
+- **老格式自动迁移**：读到平铺的 `{local, remote}` 时整份搬进通用桶并立刻写回，迁移只做一次。
+- **清空即退回**：本站桶被改成两侧都空时整份摘掉（不留空桶），生效值当场回落通用，面板与列表不会各说一套。
+- **面板写明按哪台记**（`#mask-scope`）：三种文案——没连会话在用通用那条 / 这台单独一份 / 这台还没单独设过、
+  现在显示的是通用那条（改一下就单存这台）。
+- **切会话重算**：`setActive`、`closeSession` 落回门厅、`reconnect` 三处都调 `mkReload`，掩码跟着站点走；
+  库面板开着时同时重画分组列，徽标与可见集合都跟着换台。
+- **Alpha8 真链路门禁**：`alpha3_e2e.py` 新增 `libhere` 5 条（默认不筛 / 开了只列通用+本站 / 收起数落库且按钮态正确 /
+  选中被藏自动换组 / 关掉全回来）、`masksite` 7 条（本站桶独立 / 切到没设过的站点回落通用且不按上一台筛 /
+  面板写明站点 / 两台互不覆盖 / 切回原站点重新筛 / 平铺格式迁进通用桶 / 清空回落通用），整份 **158 → 170** 条。
+- **Alpha8 证据图**：`portio-light-libhere.png`（筛选开着、分组头写「藏 1」）、
+  `portio-dark-masksite.png`（本站一份 + 通用一份、面板写明按 127.0.0.1 记）；
+  `scripts/merge_alpha8_shots.py` 按文件名 upsert（60 → 62 条），同轮重拍的老图按盘上字节重记。
+
+### Changed
+
+- `ui/main.js`：新增 `LIB_HERE_KEY`、`libHereOnlyRead/libSetHereOnly/libVisibleGroups`；`renderLib` 改成遍历可见集合；
+  掩码段重写为桶模型（`mkBySite`/`mkSiteKey`/`mkRead`/`mkPick`/`mkReload`/`mkSave`），`msk` 变成「当前生效值」而不是存储本体。
+- `ui/index.html`：分组头加漏斗钮与 `#lib-hidden`；掩码面板加 `#mask-scope` 一行说明。
+- `ui/skins/ant.css`：`.lib-sub-btns .icon-btn.on`（主色 + `--fill` 底）、`.lib-sub #lib-hidden`（11px / `--text-4`）。
+- `scripts/rc.py` A14 **两处**同步加组名：计划表描述与 `ui_group` 的 `["libhere", "masksite"]`（DP-91 的坑，只改一处会静默漏组）。
+- 掩码的语义边界没动：仍在后端 `sftp_list` / `local_list` 参筛、回报 `hidden`，前端不藏行。
+
+### Known limitations
+
+- 同一台机器两种写法（`10.0.0.5` 与 `web-01`）认不出来，各自记一份掩码；要不要别名表还没定。
+- 「只看本站」不提供跨站点搜索：筛掉之后要按名字找别站的命令，仍得关掉筛子按分组翻。
+- 掩码桶按会话站点归一，不跟配置文件走：同一台机器换端口或换用户，只要 `host` 一样还是同一桶。
+- 桶上限 60 个，超了淘汰最早建的那个（通用桶除外），界面上不播报。
+
+### 验证方式
+
+- `scripts/alpha3_e2e.py` 整份 **170/170** 通过（新增 `libhere` 5 条 + `masksite` 7 条）。
+- `python -m unittest discover -s scripts` 625 条通过（skipped=1）。
+- 证据图两张（`portio-light-libhere.png` 112,332 B / `portio-dark-masksite.png` 115,236 B），manifest **62** 条。
+
 ## [1.2.7-Alpha7] - 2026-12-08
 
 Alpha5 把命令库做出来了，但一条库在全机器共用：生产、测试、家宽三处的部署命令混在一列里，
@@ -54,10 +108,10 @@ Alpha5 把命令库做出来了，但一条库在全机器共用：生产、测�
 ### 验证方式
 
 - `scripts/alpha3_e2e.py` 整份 **158/158** 通过（其中 `cmdscope` 组 15 条），`python -m unittest discover -s scripts` 625 条通过。
-- 证据图两张（`portio-light-cmdscope.png` 122,732 B / `portio-dark-cmdscope-run.png` 77,456 B），manifest 60 条。
+- 证据图两张（`portio-light-cmdscope.png` 111,361 B / `portio-dark-cmdscope-run.png` 77,488 B），manifest 60 条。
 - 完整 RC 结果落在 `docs/rc-last-run.json`，逐项状态见 `docs/rc-checklist.md`；发版前 **27 项 / 26 通过 / 1 未验**（A48 等 Release）。
 - 发版后复核：Release 上四个资产（Windows setup 4,556,230 / dmg 13,253,673 / deb 8,473,804 / AppImage 86,239,736）全下来算 sha256，
-  与 Release 给的摘要逐条一致，记进 `docs/artifacts.json`（249 → **253** 条）；A48 由「未验」转通过，完整 RC 复跑 **28/28**（255.6 s，退出码 0）。
+  与 Release 给的摘要逐条一致，记进 `docs/artifacts.json`（249 → **253** 条）；A48 由「未验」转通过，完整 RC 复跑 **28/28**（263.1 s，退出码 0）。
 
 ## [1.2.7-Alpha6] - 2026-12-08
 

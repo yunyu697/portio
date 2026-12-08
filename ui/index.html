@@ -68,7 +68,7 @@
         </span>
       </div>
       <ul class="list" id="recent"></ul>
-      <p class="verline"><span class="ver">1.2.7-Alpha7</span></p>
+      <p class="verline"><span class="ver">1.2.7-Alpha8</span></p>
     </div>
   </section>
 
@@ -131,7 +131,9 @@
       <div class="lib-groups">
         <div class="lib-sub">
           <span>分组</span>
+          <span class="p-count" id="lib-hidden"></span>
           <span class="lib-sub-btns">
+            <button class="icon-btn" id="lib-here-only" type="button" aria-pressed="false" title="只看本站：藏起别的机器的分组（通用分组仍在）"><svg viewBox="0 0 16 16"><path d="M3 3.6h10l-4 4.2v5.2l-2-1.2V7.8z"/></svg></button>
             <button class="icon-btn" id="lib-group-site" type="button" title="给这组标一台机器（留空 = 通用）"><svg viewBox="0 0 16 16"><path d="M3.2 4.2h9.6v7.6H3.2zM3.2 6.6h9.6M6 4.2v2.4M8 4.2v2.4"/></svg></button>
             <button class="icon-btn" id="lib-group-add" type="button" title="新建分组"><svg viewBox="0 0 16 16"><path d="M8 3.4v9.2M3.4 8h9.2"/></svg></button>
           </span>
@@ -712,6 +714,7 @@
         <label class="field"><span class="label">远端</span><input id="mask-remote" class="mono" spellcheck="false" autocomplete="off" placeholder="例如 *.conf|*.bak"></label>
       </div>
       <p class="small muted" id="mask-sum">两侧都没设掩码</p>
+      <p class="small muted" id="mask-scope">按当前这台记；别的机器用通用那条，没设过就两边都不藏</p>
     </div>
     <div class="modal-foot">
       <span class="foot-hint">掩码只管看得见什么，不动任何文件</span>

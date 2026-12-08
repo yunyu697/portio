@@ -1514,6 +1514,8 @@ def main():
         # ---------- G12 掩码 ----------
         group = "mask"
         print("G12 掩码：两侧各存一份，后端参筛并回报隐藏数")
+        # 上一轮跑剩的掩码会留在本机：先清干净，不然「初始两侧为空」验的是别人留下的状态
+        app.js("localStorage.removeItem('portio.mask.v1'); __portioAlpha10.mask.reload(); 'ok'")
         for n in ("m1.log", "m2.md", "keep.txt"):
             with open(os.path.join(root, n), "w", encoding="utf-8") as f:
                 f.write(n + "\n")
@@ -1530,7 +1532,8 @@ def main():
         wait_for(lambda: app.js("$('mask').hidden && !$('mask-chip').hidden"), 8, "应用后关面板并出芯片")
         m1 = app.js("(()=>({names:(cur.rows||[]).map(r=>r.name),hidden:cur.hidden||0,"
                     "chip:$('mask-chip').textContent,chipHidden:$('mask-chip').hidden,"
-                    "saved:(()=>{try{return JSON.parse(localStorage.getItem('portio.mask.v1')).remote}catch(_){return null}})()}))()") or {}
+                    "saved:(()=>{try{const b=JSON.parse(localStorage.getItem('portio.mask.v1'));"
+                    "const k=__portioAlpha10.mask.key().toLowerCase();return (b[k]||{}).remote}catch(_){return null}})()}))()") or {}
         n1 = m1.get("names") or []
         check("alpha4 *.txt 远端只剩带点的 txt 行，芯片报隐藏数、掩码已落 localStorage",
               len(n1) >= 3 and all(x.endswith(".txt") for x in n1)
@@ -1562,10 +1565,12 @@ def main():
         m4 = app.js("(()=>({sum:$('mask-sum').textContent,l:$('mask-local').value,"
                     "r:$('mask-remote').value,saved:localStorage.getItem('portio.mask.v1')}))()") or {}
         saved4 = json.loads(m4.get("saved") or "{}")
+        mk_key4 = (json.loads(app.js("JSON.stringify(__portioAlpha10.mask.key())") or '""') or "").lower()
         check("alpha4 两侧各存一份：面板回显本机 *.log、远端为空",
               (m4.get("sum") or "").startswith("本机 *.log") and m4.get("l") == "*.log"
-              and (m4.get("r") or "") == "" and saved4.get("local") == "*.log"
-              and (saved4.get("remote") or "") == "", str(m4)[:200])
+              and (m4.get("r") or "") == ""
+              and (saved4.get(mk_key4) or {}).get("local") == "*.log"
+              and ((saved4.get(mk_key4) or {}).get("remote") or "") == "", str(m4)[:200])
         esc_ok = app.js("(()=>{document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));"
                         "return $('mask').hidden})()")
         check("alpha4 Esc 先关掩码面板", esc_ok is True, str(esc_ok))
@@ -1891,6 +1896,189 @@ def main():
                    "__portioAlpha10.cmdbar.closeRun(); return 'ok'})()"
                    % (scope_settings, json.dumps(scope_scheme)))
             time.sleep(0.4)
+
+        group = "libhere"
+        print("Alpha8 命令库「只看本站」：默认不藏、开了只留本站+通用、收起几个写着数、选中组被藏就换组")
+        here_keys = ["portio.cmds.v1", "portio.lib.here.v1"]
+        here_saved = {k: app.js("localStorage.getItem(%s)" % json.dumps(k)) for k in here_keys}
+        try:
+            app.js("(()=>{for(const k of %s)localStorage.removeItem(k);"
+                   "__portioAlpha10.cmdbar.close(); __portioAlpha10.cmdbar.closeRun(); return 'ok'})()"
+                   % json.dumps(here_keys))
+            site_now = (json.loads(app.js("JSON.stringify(__portioAlpha10.cmdbar.here())") or "[]") or [""])[0]
+            site_far = "web-02" if site_now.lower() != "web-02" else "db-02"
+            app.js("__portioAlpha10.cmdbar.groupAdd('通用组'); 'ok'")
+            app.js("__portioAlpha10.cmdbar.groupAdd('本站组'); 'ok'")
+            g_here = app.js("__portioAlpha10.cmdbar.group()")
+            app.js("__portioAlpha10.cmdbar.groupSite(%s); 'ok'" % json.dumps(site_now))
+            app.js("__portioAlpha10.cmdbar.groupAdd('别站组'); 'ok'")
+            g_far = app.js("__portioAlpha10.cmdbar.group()")
+            app.js("__portioAlpha10.cmdbar.groupSite(%s); 'ok'" % json.dumps(site_far))
+
+            # 1) 默认关：所有组都在（库里本来就有个「默认」组），不写「藏了几个」
+            total_g = app.js("__portioAlpha10.cmdbar.shownGroups().length") or 0
+            d0 = json.loads(app.js("JSON.stringify({on:__portioAlpha10.cmdbar.hereOnly(),"
+                                   "shown:__portioAlpha10.cmdbar.shownGroups().length,"
+                                   "hidden:__portioAlpha10.cmdbar.hiddenGroups(),"
+                                   "note:__portioAlpha10.cmdbar.hiddenNote(),"
+                                   "stored:localStorage.getItem('portio.lib.here.v1')})") or "{}")
+            check("libhere 默认不筛：所有组都在、不写藏了几个",
+                  d0.get("on") is False and d0.get("shown") == total_g and total_g == 4
+                  and d0.get("hidden") == 1 and d0.get("note") == "", str(d0))
+
+            # 2) 打开：只剩通用 + 本站，别站那组收起来，数量写在分组头
+            on1 = json.loads(app.js("JSON.stringify({on:__portioAlpha10.cmdbar.setHereOnly(true),"
+                                    "shown:__portioAlpha10.cmdbar.shownGroups(),"
+                                    "hidden:__portioAlpha10.cmdbar.hiddenGroups(),"
+                                    "note:__portioAlpha10.cmdbar.hiddenNote(),"
+                                    "btn:!!document.getElementById('lib-here-only'),"
+                                    "cls:$('lib-here-only').classList.contains('on'),"
+                                    "pressed:$('lib-here-only').getAttribute('aria-pressed'),"
+                                    "stored:localStorage.getItem('portio.lib.here.v1')})") or "{}")
+            shown_ids = [g.get("id") for g in (on1.get("shown") or [])]
+            check("libhere 开了只列通用 + 本站，别站那组收起来",
+                  on1.get("on") is True and len(shown_ids) == total_g - 1 and g_far not in shown_ids
+                  and g_here in shown_ids, str(on1.get("shown")))
+            check("libhere 收起的数量写在分组头、开关状态落本机",
+                  on1.get("note") == "藏 1" and on1.get("hidden") == 1 and on1.get("stored") == "1"
+                  and on1.get("cls") is True and on1.get("pressed") == "true", str(on1)[:160])
+            # 3) 选中别站那组时打开筛选：选中项被藏了，必须换到可见的组，不能停在一个看不见的组上
+            app.js("__portioAlpha10.cmdbar.setGroup(%s); 'ok'" % json.dumps(g_far))
+            pick = json.loads(app.js("JSON.stringify({grp:__portioAlpha10.cmdbar.setHereOnly(true) && "
+                                     "__portioAlpha10.cmdbar.group(),"
+                                     "shown:__portioAlpha10.cmdbar.shownGroups().map(g=>g.id),"
+                                     "title:$('lib-title').textContent})") or "{}")
+            check("libhere 选中的组被藏时自动换到可见组",
+                  pick.get("grp") in (pick.get("shown") or []) and g_far not in (pick.get("shown") or [])
+                  and site_far not in (pick.get("title") or ""), str(pick))
+
+            # 4) 再点一下：全回来，藏几就不写了
+            off1 = json.loads(app.js("JSON.stringify({on:__portioAlpha10.cmdbar.setHereOnly(false),"
+                                     "shown:__portioAlpha10.cmdbar.shownGroups().length,"
+                                     "note:__portioAlpha10.cmdbar.hiddenNote(),"
+                                     "stored:localStorage.getItem('portio.lib.here.v1'),"
+                                     "cls:$('lib-here-only').classList.contains('on')})") or "{}")
+            check("libhere 关掉筛选全回来、计数清空",
+                  off1.get("on") is False and off1.get("shown") == total_g and off1.get("note") == ""
+                  and off1.get("stored") == "0" and off1.get("cls") is False, str(off1))
+
+            # 证据图：浅色、筛选开着、分组头写着「藏 1」，右边是本站那组的命令
+            app.js("__portioAlpha10.cmdbar.setGroup(%s);"
+                   "__portioAlpha10.cmdbar.addCmd('发布到本站','rsync -a ./dist/ {{dest=web-01:/srv/www}}');"
+                   "__portioAlpha10.cmdbar.setHereOnly(true);"
+                   "saveSettings(Object.assign(readSettings(),{theme:'light',termTheme:'auto'}));"
+                   "localStorage.removeItem('portio.termScheme'); $('toast').hidden = true;"
+                   "__portioAlpha10.cmdbar.open(); 'ok'" % json.dumps(g_here))
+            time.sleep(0.6)
+            app.shot("portio-light-libhere.png")
+        finally:
+            app.js("(()=>{const o=%s;"
+                   "for(const [k,v] of Object.entries(o)){if(v===null)localStorage.removeItem(k);"
+                   "else localStorage.setItem(k,v);}return 'ok'})()" % json.dumps(here_saved))
+            app.js("__portioAlpha10.cmdbar.setHereOnly(false); __portioAlpha10.cmdbar.close(); 'ok'")
+
+        group = "masksite"
+        print("Alpha8 掩码按站点：各站各一份、没设过回落通用、老的平铺格式搬进通用桶、清空即退回")
+        mk_keys = ["portio.mask.v1"]
+        mk_saved = {k: app.js("localStorage.getItem(%s)" % json.dumps(k)) for k in mk_keys}
+        extra_sid = None
+        try:
+            app.js("localStorage.removeItem('portio.mask.v1'); __portioAlpha10.mask.reload();"
+                   "__portioAlpha10.cmdbar.closeRun(); 'ok'")
+            home_key = json.loads(app.js("JSON.stringify(__portioAlpha10.mask.key())") or '""') or ""
+            full_n = app.js("(()=>{ls(cur.cwd||cur.home||'/'); return (cur.rows||[]).length})()") or 0
+            # 本站设远端 *.txt：落进本站自己的桶
+            app.js("$('d-mask').click(); $('mask-remote').value='*.txt'; $('mask-apply').click(); 'ok'")
+            wait_for(lambda: app.js("!$('mask-chip').hidden || (cur.hidden||0) > 0"), 8, "本站掩码生效")
+            time.sleep(0.6)
+            b1 = json.loads(app.js("JSON.stringify(__portioAlpha10.mask.buckets())") or "{}")
+            r1 = app.js("(cur.rows||[]).map(r=>r.name).filter(n=>!String(n).endsWith('.txt')).length") or 0
+            check("masksite 本站设的掩码只落进本站那一桶",
+                  (b1.get(home_key.lower()) or {}).get("remote") == "*.txt" and r1 == 0,
+                  "key=%s buckets=%s 残留=%s" % (home_key, str(b1)[:120], r1))
+
+            # 换一台（同一个假服务端的另一个写法，站点 key 不同）：没设过 → 回落通用（空）→ 不筛
+            app.js("connect({host:'localhost',port:%d,user:'demo',name:'masksite-b'},'',%s,false)"
+                   % (PORT, json.dumps(ck)))
+            wait_for(lambda: app.js("(typeof S!=='undefined')?[...S.values()].filter(s=>s.id&&s.state!=='closed').length:1"), 30,
+                     "第三台会话打开")
+            extra_sid = app.js("(()=>{const s=[...S.values()].find(x=>x.t&&x.t.host==='localhost');return s?s.id:''})()")
+            # 新会话的 home 是后端回传后才有的，等它落到目录再取列表；不然 ls('') 只会是 0 行
+            wait_for(lambda: app.js("(cur&&(cur.home||cur.cwd))?1:0"), 20, "新会话带回 home")
+            n2 = app.js("(()=>{ls(cur.cwd||cur.home||'/'); return (cur.rows||[]).length})()") or 0
+            wait_for(lambda: (app.js("(cur.rows||[]).length") or 0) > 0, 10, "新会话列表非空")
+            n2 = app.js("(cur.rows||[]).length") or 0
+            new_key = json.loads(app.js("JSON.stringify(__portioAlpha10.mask.key())") or '""') or ""
+            b2 = json.loads(app.js("JSON.stringify(__portioAlpha10.mask.buckets())") or "{}")
+            eff2 = json.loads(app.js("JSON.stringify(__portioAlpha10.mask.eff())") or "{}")
+            scope2 = json.loads(app.js("JSON.stringify(__portioAlpha10.mask.scope())") or '""') or ""
+            check("masksite 切到没设过的站点：回落通用、列表不按上一台筛",
+                  bool(new_key) and new_key.lower() != home_key.lower() and eff2.get("remote") == ""
+                  and n2 >= full_n and (b2.get(home_key.lower()) or {}).get("remote") == "*.txt",
+                  "key=%s->%s eff=%s n=%s/%s" % (home_key, new_key, eff2, n2, full_n))
+            check("masksite 面板写明按哪台记", new_key.lower() in scope2.lower(), scope2[:100])
+
+            # 在这台设 *.md：两桶各存各的
+            app.js("$('d-mask').click(); $('mask-remote').value='*.md'; $('mask-apply').click(); 'ok'")
+            time.sleep(0.6)
+            b3 = json.loads(app.js("JSON.stringify(__portioAlpha10.mask.buckets())") or "{}")
+            check("masksite 两台各存一份、互不覆盖",
+                  (b3.get(home_key.lower()) or {}).get("remote") == "*.txt"
+                  and (b3.get(new_key.lower()) or {}).get("remote") == "*.md", str(b3)[:160])
+
+            # 切回原来那台：按自己那份重新筛
+            app.js("(()=>{const s=[...S.values()].find(x=>x.t&&x.t.host===%s);"
+                   "setActive(s); ls(s.cwd||s.home||'/'); return 'ok'})()" % json.dumps("127.0.0.1"))
+            wait_for(lambda: app.js("__portioAlpha10.mask.key().toLowerCase()==%s" % json.dumps(home_key.lower())), 8,
+                     "切回原站点")
+            time.sleep(0.6)
+            back = json.loads(app.js("JSON.stringify({eff:__portioAlpha10.mask.eff(),"
+                                     "all:(cur.rows||[]).every(r=>String(r.name).endsWith('.txt')),"
+                                     "n:(cur.rows||[]).length})") or "{}")
+            check("masksite 切回原站点按自己那份重新筛",
+                  back.get("eff", {}).get("remote") == "*.txt" and back.get("all") is True, str(back)[:160])
+
+            # 老的平铺格式：整份搬进通用桶，当前站点没有自己那份 → 直接用通用的
+            legacy = json.dumps(json.dumps({"local": "*.log", "remote": "*.md"}))
+            mig = json.loads(app.js("(()=>{localStorage.setItem('portio.mask.v1', %s);"
+                                    "const r=__portioAlpha10.mask.reload();"
+                                    "return JSON.stringify({b:__portioAlpha10.mask.buckets(),eff:r.eff})})()"
+                                    % legacy) or "{}")
+            check("masksite 老的平铺格式整份搬进通用桶",
+                  (mig.get("b") or {}).get("") == {"local": "*.log", "remote": "*.md"}
+                  and mig.get("eff", {}).get("remote") == "*.md", str(mig)[:160])
+
+            # 本站清空：本站那份整份摘掉 → 当场回落通用（不是留一个空桶）
+            app.js("$('d-mask').click(); $('mask-clear').click(); $('mask-apply').click(); 'ok'")
+            time.sleep(0.6)
+            clr = json.loads(app.js("JSON.stringify({b:__portioAlpha10.mask.buckets(),"
+                                    "eff:__portioAlpha10.mask.eff(),scope:__portioAlpha10.mask.scope()})") or "{}")
+            check("masksite 清空本站那份立刻回落通用",
+                  home_key.lower() not in (clr.get("b") or {})
+                  and clr.get("eff", {}).get("remote") == "*.md", str(clr)[:160])
+
+            # 证据图：暗色，面板写明「按 127.0.0.1 记」，本站一份 + 通用一份都在
+            app.js("(()=>{localStorage.setItem('portio.mask.v1', %s); __portioAlpha10.mask.reload();"
+                   "$('d-mask').click(); $('mask-local').value='*.log'; $('mask-remote').value='*.txt';"
+                   "mkSum(); $('toast').hidden = true;"
+                   "applySettings(Object.assign(readSettings(),{theme:'dark'})); return 'ok'})()"
+                   % json.dumps(json.dumps({home_key.lower(): {"local": "*.log", "remote": "*.txt"},
+                                            "": {"local": "*|*.tmp", "remote": ""}})))
+            time.sleep(0.6)
+            app.shot("portio-dark-masksite.png")
+            app.js("applySettings(Object.assign(readSettings(),{theme:'light'})); closeMask(); 'ok'")
+        finally:
+            if extra_sid:
+                app.js("(()=>{const s=[...S.values()].find(x=>x.id===%s); if(s) closeSession(s); return 'ok'})()"
+                       % json.dumps(extra_sid))
+                time.sleep(0.5)
+            app.js("(()=>{const o=%s;"
+                   "for(const [k,v] of Object.entries(o)){if(v===null)localStorage.removeItem(k);"
+                   "else localStorage.setItem(k,v);}__portioAlpha10.mask.reload();"
+                   "closeMask && closeMask(); return 'ok'})()" % json.dumps(mk_saved))
+            app.js("(()=>{const s=[...S.values()].find(x=>x.t&&x.t.host===%s); if(s){setActive(s);"
+                   "ls(s.cwd||s.home||'/');} return 'ok'})()" % json.dumps("127.0.0.1"))
+            time.sleep(0.6)
 
         group = "cmpact"
         print("Alpha6 比较行一键上传/下载：方向只按状态给、先确认、真传、时间对齐、传完重扫")
