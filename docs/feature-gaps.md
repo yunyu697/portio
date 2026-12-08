@@ -1,8 +1,8 @@
-# 功能缺口清单（基线 1.2.10-Alpha5）
+# 功能缺口清单（基线 1.2.10-Alpha6）
 
 这份表回答一个问题：**界面里现在真的能用什么、缺什么**。不看愿望，只看代码事实。
 
-- 基线：`v1.2.10-Alpha5` 功能提交，版本 `1.2.10-Alpha5`，`ui/main.js` 6,736 行 / `ui/index.html` 845 行。
+- 基线：`v1.2.10-Alpha6` 功能提交，版本 `1.2.10-Alpha6`，`ui/main.js` 6,772 行 / `ui/index.html` 845 行。
 - 判据：把 `crates/app/src/*.rs` 里注册的 76 个命令，与 `ui/main.js` 里实际 `invoke` 的名字逐个对。
   **后端有、前端 0 次调用 = 界面上没有入口**，不是"藏得深"。
 - `docs/ux-gap.md` 的 ✅ 判定是 1.2.4-RC9 界面重写之前的，重写后多数入口已不存在；现状以本文为准。
@@ -82,7 +82,14 @@
 
 理由：G1–G3 是动作闭环（缺了就只能回终端），G4/G5/G11 是后端白放着，G6/G7 是大块体验。G12 顺手就能做，建议塞进 Alpha2 一起发。
 
-## 现状（2026-12-09，1.2.10-Alpha5）
+## 现状（2026-12-09，1.2.10-Alpha6）
+
+- **全库搜索的 `site:` 与截断说明**：`libQueryParse` 从查询里摘 `site:站点`（中英文冒号、大小写不敏感，
+  多个只认第一个），`libSiteSame` 把两边的写法都过 `aliasResolve(aliasNorm(...))` 再比，所以别名写法也认；
+  `libSearchMatches` 先按站点过滤、再按剩下文字做子串，返回 `{rows,total,site,text}`——`rows` 只截前 40、
+  `total` 照数，`renderLib` 计数写 `40/50 条 · 已截断`、列表尾巴补 `.lib-more` 说明还剩多少与怎么缩范围。
+  `alpha3_e2e.py` 的 `libsearch` 组补 4 条：site 只留这台 / site 与文字同用 / site 认别名 / 超 40 条写明截断；
+  整份 230 → 234 条。
 
 - **站点别名一拖多**：`portio.sitalias.v1` 仍是 `{写法: 站点键}`，但只允许一层——`aliasAdd` 加完就把
   「指向旧站点的写法」整体改指新根（`aliasFlatten`），`aliasRead` 重读时把老版本的 `A→B→C` 拍平并写回盘；
@@ -189,7 +196,8 @@
   站点键走 `sessionSiteKey`（host 优先、其次 name，小写归一、截 60 字），`valPick` 返回
   `{value, scope: site|generic|none, key}`：本站有就用本站，没有回落通用（只回落显示、不回写），
   老平铺整份迁进通用桶；单桶 60 个名字、最多 60 个站点桶（通用桶不淘汰）。
-  `alpha3_e2e.py` 新增 `libsearch` 6 条 + `valssite` 6 条，整份 182 条全过。
+  `alpha3_e2e.py` 新增 `libsearch` 6 条 + `valssite` 6 条，整份 182 条全过（1.2.10-Alpha6 起再加
+  `site:` 与截断说明 4 条，搜索标题 / 计数 / 尾巴口径见上）。
 
 - **站点别名表（1.2.9-Alpha10，1.2.10-Alpha5 改一拖多）**：`portio.sitalias.v1` 存 `{写法: 站点键}`（最多 40 条），
   `aliasNorm` 做空白折叠 / trim / 小写 / 截 60；Alpha5 起表只留一层（`aliasFlatten` / `aliasRead` 拍平），

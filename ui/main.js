@@ -599,19 +599,42 @@ function libRowsOf(lib, gid) { return lib.cmds.filter((c) => c.group === gid); }
 
 /* 搜索：查的是**全库**，不看「只看本站」那层筛子。名字、命令、分组名、站点四个字段里含子串就算命中，
    命中行带分组名与站点徽标——不然一堆同名的「重启服务」分不清是哪台的。
-   上限 40 条：命令库本身最多 120 条，这里截断只是防止列表长到没法点。 */
+   1.2.10-Alpha6：认 `site:站点` 这个前缀词（中英文冒号都收，别名写法按别名解析），过滤完再按文字搜；
+   上限 40 条：命令库本身最多 120 条，超出时把总数一起报出来，别让人以为库里只有 40 条。 */
+function libQueryParse(raw) {
+  let site = "";
+  const words = [];
+  for (const tok of String(raw || "").trim().split(/\s+/)) {
+    if (!tok) continue;
+    const m = /^(?:site|站点)[:：](.+)$/i.exec(tok);
+    if (m) { if (!site) site = String(m[1]).trim(); continue; }
+    words.push(tok);
+  }
+  return { site, text: words.join(" ") };
+}
+
+function libSiteSame(a, b) {
+  const x = aliasResolve(aliasNorm(String(a || "")));
+  const y = aliasResolve(aliasNorm(String(b || "")));
+  return !!x && x === y;
+}
+
 function libSearchMatches(lib) {
-  const q = String(libQuery || "").trim().toLowerCase();
-  if (!q) return null;
+  const p = libQueryParse(libQuery);
+  const q = p.text.toLowerCase();
+  // 只打了一个 site: 也算搜——那是在问「这台配的都有哪些」
+  if (!q && !p.site) return null;
   const out = [];
+  let total = 0;
   for (const c of lib.cmds) {
     const g = lib.groups.find((x) => x.id === c.group) || null;
+    if (p.site && !(g && g.site && libSiteSame(g.site, p.site))) continue;
     const hay = `${c.name} ${c.cmd} ${g ? g.name : ""} ${g ? g.site : ""}`.toLowerCase();
-    if (!hay.includes(q)) continue;
-    out.push({ c, g });
-    if (out.length >= LIB_SEARCH_MAX) break;
+    if (q && !hay.includes(q)) continue;
+    total++;
+    if (out.length < LIB_SEARCH_MAX) out.push({ c, g });
   }
-  return out;
+  return { rows: out, total, site: p.site, text: p.text };
 }
 
 // 一行命令：正常运行只显示名字与命令；搜索结果多挂「分组 · 站点」小徽标
@@ -721,21 +744,28 @@ function renderLib() {
   // 搜索命中：查全库，不受「只看本站」影响；空查询就按分组浏览
   const hits = libSearchMatches(lib);
   if ($("lib-title")) {
+    const said = hits ? (hits.text ? `全库搜「${hits.text}」` : "全库浏览") : "";
     $("lib-title").textContent = hits
-      ? `全库搜「${String(libQuery).trim()}」`
+      ? (hits.site ? `站点 ${hits.site} · ${said}` : said)
       : (sel ? (sel.site ? `${sel.name} · ${sel.site}` : sel.name) : "—");
   }
   if ($("lib-search-clear")) $("lib-search-clear").hidden = !String(libQuery).trim();
   const list = $("lib-list");
   if (!list) return;
-  const rows = hits ? hits.map((x) => x.c) : (sel ? libRowsOf(lib, sel.id) : []);
+  const rows = hits ? hits.rows.map((x) => x.c) : (sel ? libRowsOf(lib, sel.id) : []);
+  const cut = hits && hits.total > rows.length;
   list.textContent = "";
-  $("lib-n").textContent = hits ? `${rows.length} 条 · 搜全库` : `${rows.length} 条`;
+  $("lib-n").textContent = hits
+    ? (cut ? `${rows.length}/${hits.total} 条 · 已截断` : `${rows.length} 条 · 搜全库`)
+    : `${rows.length} 条`;
+  $("lib-n").title = cut ? `命中 ${hits.total} 条，只列前 ${rows.length} 条：再加一个词，或加 site:站点 缩小范围` : "";
   if (!rows.length) {
     const empty = document.createElement("li");
     empty.className = "p-empty";
     empty.textContent = hits
-      ? "全库里没有匹配的命令：名字、命令、分组名、站点都能搜"
+      ? (hits.site
+        ? `这个站点没有匹配的命令：换成 site:别的站点，或去掉 site: 再搜`
+        : "全库里没有匹配的命令：名字、命令、分组名、站点都能搜")
       : "这个分组还没有命令；下面填一条，或把别的分组里的命令打上星标放上命令栏";
     list.append(empty);
     return;
@@ -743,6 +773,12 @@ function renderLib() {
   for (const c of rows) {
     const g = lib.groups.find((x) => x.id === c.group) || null;
     list.append(libCmdRow(c, hits ? g : null));
+  }
+  if (cut) {
+    const more = document.createElement("li");
+    more.className = "lib-more";
+    more.textContent = `还有 ${hits.total - rows.length} 条没列出来：再加一个词，或加 site:站点 缩小范围`;
+    list.append(more);
   }
 }
 

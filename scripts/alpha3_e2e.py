@@ -2135,6 +2135,48 @@ def main():
                   len(s2.get("hits") or []) == 1 and "通用组 · 通用" == (s2.get("hits") or [{}])[0].get("where"),
                   str(s2)[:160])
 
+            # 2b) site:站点：只留这个站点分组的命令，通用组一起筛掉；标题写明站点
+            s2b = json.loads(app.js("(()=>{__portioAlpha10.cmdbar.search('site:'+%s);"
+                                    "return JSON.stringify({hits:__portioAlpha10.cmdbar.hits(),"
+                                    "title:__portioAlpha10.cmdbar.title(),n:__portioAlpha10.cmdbar.n()})})()"
+                                    % json.dumps(site_now)) or "{}")
+            check("libsearch site:站点 只留这台站点的命令、标题写明站点",
+                  len(s2b.get("hits") or []) == 1
+                  and "本站" in str((s2b.get("hits") or [{}])[0].get("name"))
+                  and ("站点 " + site_now) in (s2b.get("title") or ""), str(s2b)[:180])
+
+            # 2c) site: + 文字：两个条件一起过，站点里的无关命令也筛掉
+            s2c = json.loads(app.js("(()=>{__portioAlpha10.cmdbar.search('nginx site:'+%s);"
+                                    "return JSON.stringify({hits:__portioAlpha10.cmdbar.hits(),"
+                                    "title:__portioAlpha10.cmdbar.title()})})()" % json.dumps(site_now)) or "{}")
+            check("libsearch site:站点 与文字同时用：只留这个站点里命中的",
+                  len(s2c.get("hits") or []) == 0 and "站点 " + site_now in (s2c.get("title") or ""),
+                  str(s2c)[:180])
+
+            # 2d) 站点写成别名：按别名解析成同一个站点，过滤结果一致
+            app.js("__portioAlpha10.alias.add('sitealias.test', %s); 'ok'" % json.dumps(site_now))
+            s2d = json.loads(app.js("(()=>{__portioAlpha10.cmdbar.search('site:sitealias.test');"
+                                    "return JSON.stringify({hits:__portioAlpha10.cmdbar.hits()})})()") or "{}")
+            app.js("__portioAlpha10.alias.del('sitealias.test'); 'ok'")
+            check("libsearch site: 认别名写法（解析到同一站点）",
+                  len(s2d.get("hits") or []) == 1
+                  and "本站" in str((s2d.get("hits") or [{}])[0].get("name")), str(s2d)[:160])
+
+            # 2e) 超过 40 条：计数写「40/50」、列表尾巴说清还剩几条，不是悄悄截断
+            app.js("(()=>{__portioAlpha10.cmdbar.groupAdd('批量组');"
+                   "for(let i=1;i<=50;i++)__portioAlpha10.cmdbar.addCmd('批量 '+i,'echo bulk-'+i);"
+                   "return 'ok'})()")
+            s2e = json.loads(app.js("(()=>{__portioAlpha10.cmdbar.search('批量');"
+                                    "const more=document.querySelector('#lib-list .lib-more');"
+                                    "return JSON.stringify({n:__portioAlpha10.cmdbar.n(),"
+                                    "hits:__portioAlpha10.cmdbar.hits().length,"
+                                    "more:more?more.textContent:'',"
+                                    "title:(document.getElementById('lib-n')||{}).title||''})})()") or "{}")
+            check("libsearch 命中超 40 条时写明已截断与总数",
+                  s2e.get("hits") == 40 and "40/50" in (s2e.get("n") or "")
+                  and "还有 10 条" in (s2e.get("more") or "") and "命中 50 条" in (s2e.get("title") or ""),
+                  str(s2e)[:200])
+
             # 3) 没有匹配：列表给一句话，不是空白
             s3 = json.loads(app.js("(()=>{__portioAlpha10.cmdbar.search('zzz-no-such');"
                                    "return JSON.stringify({hits:__portioAlpha10.cmdbar.hits(),"
@@ -2168,6 +2210,11 @@ def main():
                    "localStorage.removeItem('portio.termScheme'); $('toast').hidden = true; return 'ok'})()")
             time.sleep(0.6)
             app.shot("portio-light-libsearch.png")
+            # 证据图 2（1.2.10-Alpha6）：site: 语法，只列这台站点的一组命令
+            app.js("__portioAlpha10.cmdbar.search('site:'+%s); $('toast').hidden = true; 'ok'"
+                   % json.dumps(site_far))
+            time.sleep(0.5)
+            app.shot("portio-light-libsite.png")
         finally:
             app.js("(()=>{const o=%s;"
                    "for(const [k,v] of Object.entries(o)){if(v===null)localStorage.removeItem(k);"
