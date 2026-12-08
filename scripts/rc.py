@@ -990,13 +990,15 @@ def _run_ui_script(script: str) -> tuple[dict | None, str]:
     try:
         try:
             cmd = [sys.executable, str(ROOT / "scripts" / script), "--json", out]
+            # 加了 Alpha5 命令库那组后单轮变长，300s 兜底不够用；只放宽这一份脚本。
+            timeout = 420 if script == "alpha3_e2e.py" else 300
             if script == "alpha3_e2e.py":
                 # RC 只核功能，不重拍证据图：A31 要拿清单记的字节对盘上那份，
                 # e2e 每跑一次都会重拍，图一换 A31 必红。证据图由出包前单独跑一次并 upsert。
                 cmd.append("--no-shots")
-            proc = run(cmd, 300, env=env)
+            proc = run(cmd, timeout, env=env)
         except subprocess.TimeoutExpired:
-            _UI_RUN_CACHE[script] = (None, f"{script} 超过 300s 没跑完")
+            _UI_RUN_CACHE[script] = (None, f"{script} 超过 {timeout}s 没跑完")
             return _UI_RUN_CACHE[script]
         except OSError as e:
             _UI_RUN_CACHE[script] = (None, f"{script} 起不来：{e}")
@@ -3219,7 +3221,7 @@ def main(argv: list[str]) -> int:
         ("A11", "NSIS 安装包体积与文件名（只认当前版本的 Portio_<版本>_x64-setup.exe，旧包不算）", True),
         ("A12", "现行界面会话面板：入口命中、搜索框占满、空态、长名省略、Esc（ux_smoke.py 的 sessions 组）", True),
         ("A13", "传输队列与端口转发真链路：并发/限速/逐条进度、单任务与队列暂停、取消、LAN/local/dynamic/remote 说明（alpha3_e2e.py 的 queue + forward 组）", True),
-        ("A14", "终端交互、权限与布局真链路：查找命中/换栏跟随/分屏半宽、剪贴板键位映射、命令历史/书签/配色、命令栏/撰写窗格/触发规则、会话日志落盘/追加/模板/连接前询问、断点续传阈值/档位、目录比较八种状态/三档口径/只看差异、掩码参筛/隐藏计数/两侧各存一份、chmod rwx/八进制互算落盘、队列入口命中区/行高/面包屑（alpha3_e2e.py 的 term + alpha9 + alpha10 + alpha1 + alpha2 + alpha3 + mask + perm + layout 组）", True),
+        ("A14", "终端交互、权限与布局真链路：查找命中/换栏跟随/分屏半宽、剪贴板键位映射、命令历史/书签/配色、命令栏/撰写窗格/触发规则、自定义命令库/分组/星标上限/占位符必填/多会话下发/旧命令栏迁移、会话日志落盘/追加/模板/连接前询问、断点续传阈值/档位、目录比较八种状态/三档口径/只看差异、掩码参筛/隐藏计数/两侧各存一份、chmod rwx/八进制互算落盘、队列入口命中区/行高/面包屑（alpha3_e2e.py 的 term + alpha9 + alpha10 + cmds + alpha1 + alpha2 + alpha3 + mask + perm + layout 组）", True),
         ("A31", "发布截图是本版本那一套（docs/shots/manifest.json 的版本串与当前一致、清单内每张图逐张对得上字节数）", True),
         ("A32", "cargo fmt --check + cargo clippy -D warnings（本地的绿要等于 CI 的绿）", True),
         ("A33", "portio-app.exe 真的起得来（拉起这份 exe 等窗口、核标题带 Portio、再确认没当场退出，用完收干净）", True),
@@ -3331,8 +3333,8 @@ def main(argv: list[str]) -> int:
             # 真链路队列与转发：G4 并发 / 限速 / 暂停 / 取消，G5 LAN / local / dynamic / remote
             status, detail = ui_group("alpha3_e2e.py", ["queue", "forward"], "队列与转发真链路")
         elif code == "A14":
-            # 真链路终端交互与布局：Alpha9 命令历史/书签/配色、Alpha10 命令栏/撰写/触发规则、G11 chmod 落盘、队列入口 / 行高 / 面包屑
-            status, detail = ui_group("alpha3_e2e.py", ["term", "alpha9", "alpha10", "alpha1", "alpha2", "alpha3", "mask", "perm", "layout"], "终端交互、目录比较、掩码、权限与布局真链路")
+            # 真链路终端交互与布局：Alpha9 命令历史/书签/配色、Alpha10 命令栏/撰写/触发规则、Alpha5 自定义命令库、G11 chmod 落盘、队列入口 / 行高 / 面包屑
+            status, detail = ui_group("alpha3_e2e.py", ["term", "alpha9", "alpha10", "cmds", "alpha1", "alpha2", "alpha3", "mask", "perm", "layout"], "终端交互、自定义命令、目录比较、掩码、权限与布局真链路")
         elif code == "A28":
             # 纯 Python 对表，不开浏览器
             status, detail = a_script("check_site.py", "说明页与代码对表")

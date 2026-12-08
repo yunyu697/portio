@@ -331,15 +331,24 @@ function favGo(path) {
   cur.term.focus();
 }
 
-/* ---------- 命令栏 / 撰写窗格 / 触发规则（1.2.6-Alpha10） ----------
+/* ---------- 命令库 / 撰写窗格 / 触发规则（1.2.6-Alpha10，命令库 1.2.7-Alpha5） ----------
    三样都只存本机，谁也不上云：
-   · 命令栏 portio.quick = [{name, cmd}]，最多 20 条、空命令不收，点芯片发 cmd + \r；
+   · 命令库 portio.cmds.v1 = {groups:[{id,name}], cmds:[{id,group,name,cmd,star}]}，
+     分组 ≤ 12、命令 ≤ 120、星标 ≤ 20；命令栏芯片就是星标那几条，点芯片发 cmd + \r；
+     旧版 portio.quick 在首次读取时整批迁进来（都打星标），迁完不再写旧键；
+   · 命令里的 {{名字}} 是占位符，运行前就地填，填了才发；
    · 撰写窗格草稿按站点存 portio.draft，发送时换行统一成 \r 并补一个尾回车；
    · 触发规则 portio.rules 最多 40 条，只对已连接会话的新输出生效——标色用 xterm decoration
      盖住命中那一行，提示走条内提示，发送默认不补回车且 3 秒冷却；同一规则同一行只触发一次。 */
 
 const QUICK_KEY = "portio.quick";
+const LIB_KEY = "portio.cmds.v1";
 const QUICK_MAX = 20;
+const LIB_GROUP_MAX = 12;
+const LIB_CMD_MAX = 120;
+const LIB_PARAM_MAX = 6;
+const LIB_NAME_MAX = 16;
+const LIB_TEXT_MAX = 300;
 const DRAFT_KEY = "portio.draft";
 const RULES_KEY = "portio.rules";
 const RULES_MAX = 40;
@@ -377,54 +386,127 @@ function toggleCmdbar(force) {
   if (on) renderCmdbar(cur);
 }
 
-/* ---- 命令栏：芯片列表 ---- */
+/* ---- 命令库：分组 + 命令 + 星标 ---- */
 
-function readQuick() {
-  try {
-    const list = JSON.parse(localStorage.getItem(QUICK_KEY) || "[]");
-    if (!Array.isArray(list)) return [];
-    return list
-      .map((x) => ({
-        name: String((x && x.name) || "").trim().slice(0, 12),
-        cmd: String((x && x.cmd) || "").trim(),
-        auto: !!(x && x.auto),
-      }))
-      .filter((x) => x.cmd)
-      .slice(0, QUICK_MAX);
-  } catch (_) { return []; }
+function libDefaultGroup() { return { id: "g-default", name: "默认" }; }
+function libFresh() { return { groups: [libDefaultGroup()], cmds: [] }; }
+function libUid(prefix) {
+  return `${prefix}-${Date.now().toString(36).slice(-4)}${Math.random().toString(36).slice(2, 5)}`;
 }
-function writeQuick(list) {
-  try { localStorage.setItem(QUICK_KEY, JSON.stringify(list.slice(0, QUICK_MAX))); } catch (_) {}
+function libName(v) { return String(v || "").replace(/\s+/g, " ").trim().slice(0, LIB_NAME_MAX); }
+function libText(v) { return String(v || "").replace(/[\r\n]+/g, " ").trim().slice(0, LIB_TEXT_MAX); }
+
+// 读进来先过一遍：空分组名不留、悬空命令归第一组、星标超过 20 的按先来后到砍掉。
+// 坏 JSON 不整份丢弃：当成空库重来，原字节还在 localStorage 里，用户自己能拷走。
+function libSanitize(raw) {
+  const out = libFresh();
+  out.groups = [];
+  const gids = new Set();
+  for (const g of (raw && Array.isArray(raw.groups)) ? raw.groups : []) {
+    const name = libName(g && g.name);
+    if (!name || out.groups.length >= LIB_GROUP_MAX) continue;
+    let id = String((g && g.id) || "").trim() || libUid("g");
+    if (gids.has(id)) id = libUid("g");
+    gids.add(id);
+    out.groups.push({ id, name });
+  }
+  if (!out.groups.length) out.groups.push(libDefaultGroup());
+  const fallback = out.groups[0].id;
+  out.cmds = [];
+  const cids = new Set();
+  let stars = 0;
+  for (const c of (raw && Array.isArray(raw.cmds)) ? raw.cmds : []) {
+    const text = libText(c && c.cmd);
+    if (!text || out.cmds.length >= LIB_CMD_MAX) continue;
+    let id = String((c && c.id) || "").trim() || libUid("c");
+    if (cids.has(id)) id = libUid("c");
+    cids.add(id);
+    const group = gids.has(c && c.group) ? c.group : fallback;
+    const star = !!(c && c.star) && stars < QUICK_MAX;
+    if (star) stars++;
+    out.cmds.push({ id, group, name: libName(c && c.name), cmd: text, star });
+  }
+  return out;
+}
+
+function readLib() {
+  let raw = null;
+  try { raw = JSON.parse(localStorage.getItem(LIB_KEY) || "null"); } catch (_) { raw = null; }
+  if (raw && typeof raw === "object") return libSanitize(raw);
+  const legacy = libMigrateQuick();
+  if (legacy.cmds.length) { writeLib(legacy); return legacy; }
+  return libFresh();
+}
+function writeLib(lib) {
+  try { localStorage.setItem(LIB_KEY, JSON.stringify(lib)); } catch (_) {}
+}
+// 旧版只有「命令栏 20 条芯片」，没有分组：整批搬进默认组、全部保留星标，行为看起来不变
+function libMigrateQuick() {
+  const out = libFresh();
+  let arr = [];
+  try { arr = JSON.parse(localStorage.getItem(QUICK_KEY) || "[]"); } catch (_) { arr = []; }
+  if (!Array.isArray(arr)) return out;
+  for (const x of arr.slice(0, QUICK_MAX)) {
+    const text = libText(x && x.cmd);
+    if (!text) continue;
+    out.cmds.push({ id: libUid("c"), group: out.groups[0].id, name: libName(x && x.name), cmd: text, star: true });
+  }
+  return out;
+}
+
+// 命令栏芯片 = 星标那几条。返回结构保持旧的 {name, cmd, auto}，renderCmdbar / sendQuick 不用改。
+function readQuick() {
+  return readLib()
+    .cmds.filter((c) => c.star)
+    .slice(0, QUICK_MAX)
+    .map((c) => ({ name: c.name, cmd: c.cmd, auto: !c.name, id: c.id }));
 }
 function defaultChipName(cmd) {
   const head = String(cmd || "").trim().split(/\s+/)[0] || "命令";
-  return head.slice(0, 12);
+  return head.slice(0, LIB_NAME_MAX);
 }
 function quickAdd(name, cmd) {
-  const text = String(cmd || "").trim();
+  const text = libText(cmd);
   if (!text) return { ok: false, why: "命令不能为空，空命令不存" };
-  const list = readQuick();
-  if (list.length >= QUICK_MAX && !list.some((x) => x.cmd === text)) {
-    return { ok: false, why: `命令栏最多 ${QUICK_MAX} 条，先删一条` };
+  const lib = readLib();
+  const hit = lib.cmds.find((c) => c.cmd === text);
+  if (hit) {
+    // 同一条命令只留一份：重加只补星标与分组，不重复占位
+    hit.star = true;
+    if (name) hit.name = libName(name);
+    if (libGroupSel && lib.groups.some((g) => g.id === libGroupSel)) hit.group = libGroupSel;
+    writeLib(lib); paintQuick();
+    return { ok: true, row: hit, why: "这条已经在库里，补了星标" };
   }
-  const row = { name: String(name || "").trim().slice(0, 12) || defaultChipName(text), cmd: text };
-  row.auto = !String(name || "").trim();
-  const rest = list.filter((x) => x.cmd !== text);
-  writeQuick([row, ...rest].slice(0, QUICK_MAX));
-  paintQuick();
+  if (lib.cmds.filter((c) => c.star).length >= QUICK_MAX) {
+    return { ok: false, why: `命令栏最多 ${QUICK_MAX} 条，先取消一条星标` };
+  }
+  if (lib.cmds.length >= LIB_CMD_MAX) {
+    return { ok: false, why: `命令库最多 ${LIB_CMD_MAX} 条，先删一条` };
+  }
+  const group = libGroupSel && lib.groups.some((g) => g.id === libGroupSel) ? libGroupSel : lib.groups[0].id;
+  const row = { id: libUid("c"), group, name: libName(name), cmd: text, star: true };
+  lib.cmds.unshift(row);
+  writeLib(lib); paintQuick();
   return { ok: true, row };
 }
 function quickRemove(cmd) {
-  writeQuick(readQuick().filter((x) => x.cmd !== cmd));
-  paintQuick();
+  const lib = readLib();
+  const key = String(cmd || "");
+  lib.cmds = lib.cmds.filter((c) => c.cmd !== key && c.id !== key);
+  writeLib(lib); paintQuick();
 }
+// 「清空命令栏」只摘星标，不删库里的命令——库里一条一条写进去的东西，一下点没了没人受得了
 function quickClear() {
-  writeQuick([]);
-  paintQuick();
+  const lib = readLib();
+  let n = 0;
+  for (const c of lib.cmds) if (c.star) { c.star = false; n++; }
+  writeLib(lib); paintQuick();
+  return n;
 }
 function paintQuick() {
   for (const s of S.values()) renderCmdbar(s);
-  renderQuick();
+  renderLib();
 }
 function renderCmdbar(s) {
   const box = s && s.cmdbarScroll;
@@ -469,6 +551,8 @@ function renderCmdbar(s) {
 function sendQuick(item) {
   const s = cur;
   if (!s || !item || !item.cmd) return false;
+  // 带占位符的不许直接发：{{x}} 原样敲给远端就是一条错命令
+  if (cmdParams(item.cmd).length) return openRun(item.cmd, item.name || "命令栏");
   const data = item.cmd + "\r";
   if (s.demo) s.term.write(`${item.cmd}\r\n`);
   else if (s.id) call("ssh_input", { id: s.id, data }).catch(() => toast("这条命令没发出去"));
@@ -477,53 +561,309 @@ function sendQuick(item) {
   s.term.focus();
   return true;
 }
-function renderQuick() {
-  const list = $("quick-list");
+/* ---- 命令库面板：左边分组、右边这一组的命令 ---- */
+
+let libGroupSel = "";
+
+function libRowsOf(lib, gid) { return lib.cmds.filter((c) => c.group === gid); }
+
+function renderLib() {
+  const lib = readLib();
+  if (!lib.groups.some((g) => g.id === libGroupSel)) libGroupSel = lib.groups[0].id;
+  const stars = lib.cmds.filter((c) => c.star).length;
+  if ($("quick-count")) {
+    $("quick-count").textContent = `${stars}/${QUICK_MAX} 芯片 · ${lib.cmds.length}/${LIB_CMD_MAX} 条`;
+  }
+  const gl = $("lib-groups");
+  if (gl) {
+    gl.textContent = "";
+    for (const g of lib.groups) {
+      const li = document.createElement("li");
+      li.className = "p-item lib-group" + (g.id === libGroupSel ? " on" : "");
+      li.dataset.id = g.id;
+      li.tabIndex = 0;
+      const name = document.createElement("span");
+      name.className = "p-name";
+      name.textContent = g.name;
+      const n = document.createElement("span");
+      n.className = "lib-n";
+      n.textContent = String(libRowsOf(lib, g.id).length);
+      li.append(name, n);
+      li.addEventListener("click", () => { libGroupSel = g.id; renderLib(); });
+      gl.append(li);
+    }
+  }
+  const sel = lib.groups.find((g) => g.id === libGroupSel);
+  if ($("lib-title")) $("lib-title").textContent = sel ? sel.name : "—";
+  const list = $("lib-list");
   if (!list) return;
-  const rows = readQuick();
+  const rows = sel ? libRowsOf(lib, sel.id) : [];
   list.textContent = "";
-  $("quick-count").textContent = `${rows.length}/${QUICK_MAX} 条`;
+  $("lib-n").textContent = `${rows.length} 条`;
   if (!rows.length) {
     const empty = document.createElement("li");
     empty.className = "p-empty";
-    empty.textContent = "还没有快捷命令；下面填命令再加一条";
+    empty.textContent = "这个分组还没有命令；下面填一条，或把别的分组里的命令打上星标放上命令栏";
     list.append(empty);
     return;
   }
-  rows.forEach((item, i) => {
+  for (const c of rows) {
     const li = document.createElement("li");
-    li.className = "p-item";
-    li.dataset.idx = String(i);
+    li.className = "p-item lib-cmd";
+    li.dataset.id = c.id;
     li.tabIndex = 0;
+    li.title = `${c.cmd}（点击填参数并挑会话）`;
     const name = document.createElement("span");
     name.className = "p-name";
-    name.textContent = item.name;
-    const cmd = document.createElement("span");
-    cmd.className = "p-cmd";
-    cmd.textContent = item.cmd;
-    cmd.title = item.cmd;
+    name.textContent = c.name;
+    // 没起名字的行只印命令本身；名字再印一遍命令，读起来像两条
+    if (!c.name) name.hidden = true;
+    const text = document.createElement("span");
+    text.className = "lib-cmd-text";
+    text.textContent = c.cmd;
     const right = document.createElement("span");
     right.className = "p-right";
+    const star = document.createElement("button");
+    star.type = "button";
+    star.className = "lib-star" + (c.star ? " on" : "");
+    star.title = c.star ? "从命令栏摘掉" : "放进命令栏";
+    star.innerHTML = `<svg viewBox="0 0 16 16"><path d="M8 2.6l1.6 3.3 3.6.5-2.6 2.5.6 3.6L8 11.3l-3.2 1.7.6-3.6L2.8 6.4l3.6-.5z"/></svg>`;
+    star.addEventListener("click", (e) => { e.stopPropagation(); libStar(c.id); });
+    const run = document.createElement("button");
+    run.type = "button";
+    run.className = "icon-btn";
+    run.title = "运行";
+    run.innerHTML = `<svg viewBox="0 0 16 16"><path d="M5.4 3.4l7 4.6-7 4.6z"/></svg>`;
+    run.addEventListener("click", (e) => { e.stopPropagation(); openRun(c.cmd, c.name || c.cmd); });
     const del = document.createElement("button");
     del.type = "button";
     del.className = "icon-btn";
     del.title = "删掉这条";
-    del.innerHTML = `<svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg>`;
-    del.addEventListener("click", (e) => { e.stopPropagation(); quickRemove(item.cmd); });
-    right.append(del);
-    li.append(name, cmd, right);
-    li.addEventListener("click", () => { $("quick-cmd").value = item.cmd; $("quick-name").value = item.name; $("quick-cmd").focus(); });
+    del.innerHTML = `<svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>`;
+    del.addEventListener("click", (e) => { e.stopPropagation(); libDelete(c.id); });
+    right.append(star, run, del);
+    li.append(name, text, right);
+    li.addEventListener("click", () => openRun(c.cmd, c.name || c.cmd));
     list.append(li);
+  }
+}
+
+function libAdd(name, cmd) {
+  const text = libText(cmd);
+  if (!text) return { ok: false, why: "命令不能为空，空命令不存" };
+  const lib = readLib();
+  if (lib.cmds.some((c) => c.cmd === text)) return { ok: false, why: "这条命令已经在库里" };
+  if (lib.cmds.length >= LIB_CMD_MAX) return { ok: false, why: `命令库最多 ${LIB_CMD_MAX} 条，先删一条` };
+  const group = libGroupSel && lib.groups.some((g) => g.id === libGroupSel) ? libGroupSel : lib.groups[0].id;
+  const row = { id: libUid("c"), group, name: libName(name), cmd: text, star: false };
+  lib.cmds.unshift(row);
+  writeLib(lib); paintQuick();
+  return { ok: true, row };
+}
+function libDelete(id) {
+  const lib = readLib();
+  const row = lib.cmds.find((c) => c.id === id);
+  if (!row) return { ok: false, why: "这条不在了" };
+  lib.cmds = lib.cmds.filter((c) => c.id !== id);
+  writeLib(lib); paintQuick();
+  return { ok: true, cmd: row.cmd };
+}
+function libStar(id) {
+  const lib = readLib();
+  const row = lib.cmds.find((c) => c.id === id);
+  if (!row) return { ok: false, why: "这条不在了" };
+  if (!row.star && lib.cmds.filter((c) => c.star).length >= QUICK_MAX) {
+    toast(`命令栏最多 ${QUICK_MAX} 条，先摘一条星标`);
+    return { ok: false, why: `命令栏最多 ${QUICK_MAX} 条` };
+  }
+  row.star = !row.star;
+  writeLib(lib); paintQuick();
+  return { ok: true, star: row.star };
+}
+function libGroupAdd(name) {
+  const lib = readLib();
+  const text = libName(name);
+  if (!text) return { ok: false, why: "分组名不能为空" };
+  if (lib.groups.some((g) => g.name === text)) return { ok: false, why: "这个分组已经有了" };
+  if (lib.groups.length >= LIB_GROUP_MAX) return { ok: false, why: `最多 ${LIB_GROUP_MAX} 个分组` };
+  const g = { id: libUid("g"), name: text };
+  lib.groups.push(g);
+  writeLib(lib);
+  libGroupSel = g.id;
+  paintQuick();
+  return { ok: true, group: g };
+}
+// 删分组不删命令：这一组的命令整体挪到另一个分组，谁写的命令都不能被一次点没了
+function libGroupDel() {
+  const lib = readLib();
+  if (lib.groups.length <= 1) return { ok: false, why: "只剩一个分组，删不掉" };
+  const keep = lib.groups.find((g) => g.id !== libGroupSel) || lib.groups[0];
+  const n = lib.cmds.filter((c) => c.group === libGroupSel).length;
+  lib.cmds.forEach((c) => { if (c.group === libGroupSel) c.group = keep.id; });
+  lib.groups = lib.groups.filter((g) => g.id !== libGroupSel);
+  writeLib(lib);
+  libGroupSel = keep.id;
+  paintQuick();
+  return { ok: true, moved: n, to: keep.name };
+}
+
+/* ---- 占位符 {{名字}}：运行前就地填，填完才发 ---- */
+
+function cmdParams(cmd) {
+  const out = [];
+  const re = /\{\{([^{}]{1,40}?)\}\}/g;
+  const text = String(cmd || "");
+  let m;
+  while ((m = re.exec(text)) && out.length < LIB_PARAM_MAX) {
+    const name = m[1].trim();
+    if (name && !out.includes(name)) out.push(name);
+  }
+  return out;
+}
+function cmdFill(cmd, values) {
+  return String(cmd || "").replace(/\{\{([^{}]{1,40}?)\}\}/g, (all, raw) => {
+    const name = raw.trim();
+    return Object.prototype.hasOwnProperty.call(values, name) ? values[name] : all;
   });
 }
+
+let runCmd = "";
+let runLabel = "";
+const runMap = new Map();
+
+function openRun(cmd, label) {
+  const text = libText(cmd);
+  if (!text) return false;
+  runCmd = text;
+  runLabel = String(label || "");
+  $("cmdrun-where").textContent = runLabel;
+  $("cmdrun-text").textContent = text;
+  const params = cmdParams(text);
+  const box = $("cmdrun-params");
+  box.textContent = "";
+  box.hidden = !params.length;
+  for (const p of params) {
+    const labelEl = document.createElement("label");
+    labelEl.className = "field";
+    const cap = document.createElement("span");
+    cap.className = "label";
+    cap.textContent = p;
+    const input = document.createElement("input");
+    input.type = "text";
+    input.dataset.param = p;
+    input.placeholder = `{{${p}}}`;
+    input.spellcheck = false;
+    labelEl.append(cap, input);
+    box.append(labelEl);
+  }
+  renderRunTargets();
+  $("cmdrun").hidden = false;
+  setTimeout(() => {
+    const first = box.querySelector("input");
+    (first || $("cmdrun-send")).focus();
+  }, 0);
+  return true;
+}
+function closeRun() {
+  $("cmdrun").hidden = true;
+  runCmd = "";
+  runLabel = "";
+  runMap.clear();
+}
+// 可发的会话：连着的那些（demo 的假 shell 也算，它本来是给人试界面用的）
+function runTargets() {
+  const out = [];
+  for (const s of S.values()) {
+    if (!s || s.state === "closed") continue;
+    if (!s.id && !s.demo) continue;
+    out.push({
+      key: `t${out.length}`,
+      s,
+      label: (s.t && (s.t.name || `${s.t.user}@${s.t.host}`)) || "未命名会话",
+      cur: s === cur,
+    });
+  }
+  return out;
+}
+function renderRunTargets() {
+  const rows = runTargets();
+  const list = $("cmdrun-targets");
+  runMap.clear();
+  list.textContent = "";
+  $("cmdrun-count").textContent = `${rows.length} 台`;
+  if (!rows.length) {
+    const empty = document.createElement("li");
+    empty.className = "p-empty";
+    empty.textContent = "还没有连上的会话，先连一台再来";
+    list.append(empty);
+    return;
+  }
+  for (const t of rows) {
+    runMap.set(t.key, t.s);
+    const li = document.createElement("li");
+    li.className = "p-item run-target";
+    li.dataset.id = t.key;
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = t.cur || rows.length === 1;
+    const name = document.createElement("span");
+    name.className = "p-name";
+    name.textContent = t.label;
+    const tag = document.createElement("span");
+    tag.className = "run-tag";
+    tag.textContent = t.cur ? "当前" : "";
+    li.append(cb, name, tag);
+    li.addEventListener("click", (e) => { if (e.target !== cb) cb.checked = !cb.checked; });
+    list.append(li);
+  }
+}
+function sendRun() {
+  if (!runCmd) return false;
+  const params = cmdParams(runCmd);
+  const values = {};
+  for (const p of params) {
+    const input = $("cmdrun-params").querySelector(`input[data-param="${p}"]`);
+    const v = input ? String(input.value) : "";
+    if (!v.trim()) {
+      toast(`占位符「${p}」还没填`);
+      if (input) input.focus();
+      return false;
+    }
+    values[p] = v.trim();
+  }
+  const picked = [...$("cmdrun-targets").querySelectorAll(".run-target")]
+    .filter((li) => li.querySelector("input").checked)
+    .map((li) => li.dataset.id);
+  if (!picked.length) { toast("至少勾一台会话再发"); return false; }
+  const data = cmdFill(runCmd, values) + "\r";
+  let n = 0;
+  for (const key of picked) {
+    const s = runMap.get(key);
+    if (!s) continue;
+    if (s.demo) s.term.write(data.replace(/\r/g, "\r\n"));
+    else if (s.id) call("ssh_input", { id: s.id, data }).catch(() => toast("有一台没发出去"));
+    else continue;
+    n++;
+  }
+  if (!n) { toast("没有可发的会话"); return false; }
+  pushHistory(cmdFill(runCmd, values));
+  toast(`已发到 ${n} 台会话`);
+  closeRun();
+  if (cur) cur.term.focus();
+  return true;
+}
+
 function openQuick() {
   closeHistory();
   closeFavs();
-  renderQuick();
+  renderLib();
   $("quick").hidden = false;
-  setTimeout(() => $("quick-cmd").focus(), 0);
+  setTimeout(() => { try { $("lib-cmd").focus(); } catch (_) {} }, 0);
 }
-function closeQuick() { $("quick").hidden = true; }
+function closeQuick() {
+  $("quick").hidden = true;
+  if ($("lib-group-form")) $("lib-group-form").hidden = true;
+}
 
 /* ---- 撰写窗格：按站点存草稿，发送时统一成回车 ---- */
 
@@ -4654,6 +4994,7 @@ $("menu").addEventListener("click", (e) => {
   else if (act === "bookmarks") openFavs();
   else if (act === "sessionlog") openSessionLog();
   else if (act === "cmdbar") toggleCmdbar();
+  else if (act === "cmdlib") openQuick();
   else if (act === "compose") toggleCompose();
   else if (act === "rules") openRules();
   else if (act === "new") openConn(null);
@@ -4934,24 +5275,47 @@ $("favs").addEventListener("click", (e) => { if (e.target === $("favs")) closeFa
 $("fav-add").addEventListener("click", toggleFavCurrent);
 $("fav-clear").addEventListener("click", clearRecent);
 
-// 命令栏：编辑区在浮层里，芯片在 pane 顶上
+// 自定义命令：库在浮层里，芯片在 pane 顶上
 $("quick-close").addEventListener("click", closeQuick);
 $("quick").addEventListener("click", (e) => { if (e.target === $("quick")) closeQuick(); });
-$("quick-form").addEventListener("submit", (e) => {
+$("lib-form").addEventListener("submit", (e) => {
   e.preventDefault();
-  const res = quickAdd($("quick-name").value, $("quick-cmd").value);
+  const res = libAdd($("lib-name").value, $("lib-cmd").value);
   if (!res.ok) {
     toast(res.why);
-    $("quick-cmd").focus();
+    $("lib-cmd").focus();
     return;
   }
-  $("quick-name").value = "";
-  $("quick-cmd").value = "";
-  $("quick-cmd").focus();
+  $("lib-name").value = "";
+  $("lib-cmd").value = "";
+  $("lib-cmd").focus();
+});
+$("lib-group-add").addEventListener("click", () => {
+  const form = $("lib-group-form");
+  form.hidden = !form.hidden;
+  if (!form.hidden) { $("lib-group-name").value = ""; $("lib-group-name").focus(); }
+});
+$("lib-group-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const res = libGroupAdd($("lib-group-name").value);
+  if (!res.ok) { toast(res.why); $("lib-group-name").focus(); return; }
+  $("lib-group-form").hidden = true;
+  $("lib-cmd").focus();
+});
+$("lib-group-del").addEventListener("click", () => {
+  const res = libGroupDel();
+  toast(res.ok ? `分组已删，${res.moved} 条挪到「${res.to}」` : res.why);
 });
 $("quick-clear").addEventListener("click", () => {
-  quickClear();
-  toast("命令栏已清空（只动本机）");
+  const n = quickClear();
+  toast(n ? `已摘掉 ${n} 条星标（库里的命令还在）` : "命令栏本来就是空的");
+});
+// 运行命令：回车即发，Esc 关这一层（外层 Esc 链在下面统一处理）
+$("cmdrun-close").addEventListener("click", closeRun);
+$("cmdrun").addEventListener("click", (e) => { if (e.target === $("cmdrun")) closeRun(); });
+$("cmdrun-send").addEventListener("click", () => { sendRun(); });
+$("cmdrun").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && e.target && e.target.tagName === "INPUT") { e.preventDefault(); sendRun(); }
 });
 
 // 触发规则：类型 / 动作 / 颜色三组分段控件，只有「发送」才露出回发内容
@@ -5002,6 +5366,34 @@ window.__portioAlpha10 = {
   cmdbar: {
     read: readQuick, add: quickAdd, remove: quickRemove, clear: quickClear, send: sendQuick,
     toggle: toggleCmdbar, chips: () => (cur?.cmdbarEl ? cur.cmdbarEl.querySelectorAll(".chip").length : 0),
+    // 1.2.7-Alpha5 命令库：分组 / 命令 / 星标 / 运行（e2e 直接指挥，不点坐标）
+    lib: readLib,
+    addCmd: libAdd, del: libDelete, star: libStar,
+    groupAdd: libGroupAdd, groupDel: libGroupDel,
+    group: () => libGroupSel,
+    setGroup: (id) => { libGroupSel = String(id || ""); renderLib(); return libGroupSel; },
+    params: (cmd) => cmdParams(cmd), fill: (cmd, v) => cmdFill(cmd, v),
+    open: openQuick, close: closeQuick,
+    run: (cmd, label) => openRun(cmd, label),
+    runParams: () => [...$("cmdrun-params").querySelectorAll("input")].map((i) => i.dataset.param),
+    runTargets: () => [...$("cmdrun-targets").querySelectorAll(".run-target")].map((li) => ({
+      id: li.dataset.id, label: li.querySelector(".p-name").textContent, on: li.querySelector("input").checked,
+    })),
+    pick: (ids) => {
+      const want = new Set(ids);
+      for (const li of $("cmdrun-targets").querySelectorAll(".run-target")) {
+        li.querySelector("input").checked = want.has(li.dataset.id);
+      }
+      return want.size;
+    },
+    setParam: (name, value) => {
+      const i = $("cmdrun-params").querySelector(`input[data-param="${name}"]`);
+      if (!i) return false;
+      i.value = String(value);
+      return true;
+    },
+    sendRun, closeRun,
+    runState: () => ({ open: !$("cmdrun").hidden, text: $("cmdrun-text").textContent }),
   },
   compose: {
     open: () => toggleCompose(true), close: () => toggleCompose(false),
@@ -5126,7 +5518,8 @@ window.addEventListener("keydown", (e) => {
     }
   }
   if (e.key === "Escape") {
-    if (!$("rules").hidden) closeRules();
+    if (!$("cmdrun").hidden) closeRun();
+    else if (!$("rules").hidden) closeRules();
     else if (!$("quick").hidden) closeQuick();
     else if (!$("perm").hidden) closePerm();
     else if (!$("syncbox").hidden) closeSync();

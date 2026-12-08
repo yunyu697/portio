@@ -1585,7 +1585,146 @@ def main():
         check("alpha4 两侧清空后列表回到全量、芯片收起", after_n == base_n, f"{after_n}/{base_n}")
 
         # ---------- 布局量测：新增控件不越预算 ----------
+        # ---------- Alpha5：自定义命令（命令库 / 占位符 / 多会话下发） ----------
+        group = "cmds"
+        print("Alpha5 自定义命令：分组、星标上限、占位符必填、多会话下发、旧命令栏迁移")
+        cmds_keys = ["portio.quick", "portio.cmds.v1"]
+        cmds_saved = {k: app.js(f"localStorage.getItem({json.dumps(k)})") for k in cmds_keys}
+        try:
+            app.js("(()=>{for(const k of %s)localStorage.removeItem(k);"
+                   "__portioAlpha10.cmdbar.clear(); closeQuick(); closeRun(); return 'ok'})()"
+                   % json.dumps(cmds_keys))
+
+            # 1) 空命令与重复命令都不入库
+            empty = app.js("JSON.stringify(__portioAlpha10.cmdbar.addCmd('', '   '))") or ""
+            app.js("__portioAlpha10.cmdbar.addCmd('重启服务','systemctl restart {{svc}}'); 'ok'")
+            dup = app.js("JSON.stringify(__portioAlpha10.cmdbar.addCmd('再写一遍','systemctl restart {{svc}}'))") or ""
+            check("cmds 空命令不进库", '"ok":false' in empty.replace(" ", ""), empty)
+            check("cmds 同一条命令不重复入库", '"ok":false' in dup.replace(" ", "") and "已经" in dup, dup)
+
+            # 2) 分组：新建后新命令落进该组；删分组时命令整体挪回默认，不跟着一起消失
+            g1 = app.js("JSON.stringify(__portioAlpha10.cmdbar.groupAdd('部署'))") or ""
+            gid = app.js("__portioAlpha10.cmdbar.group()")
+            app.js("__portioAlpha10.cmdbar.addCmd('重启 nginx','docker restart {{name}}'); 'ok'")
+            in_g = app.js("__portioAlpha10.cmdbar.lib().cmds.filter(c=>c.group===%s).length" % json.dumps(gid))
+            gone = app.js("JSON.stringify(__portioAlpha10.cmdbar.groupDel())") or ""
+            lib_after = json.loads(app.js("JSON.stringify(__portioAlpha10.cmdbar.lib())") or "{}")
+            check("cmds 新建分组后命令落进该分组", '"ok":true' in g1.replace(" ", "") and in_g == 1,
+                  f"{g1} in_group={in_g}")
+            check("cmds 删分组把命令挪回默认分组",
+                  '"moved":1' in gone.replace(" ", "") and len(lib_after.get("groups", [])) == 1
+                  and len(lib_after.get("cmds", [])) == 2, f"{gone} lib={lib_after}")
+
+            # 3) 星标：库里的新命令默认不上命令栏；摘/放都听星标；满了拒第 21 个
+            cmds = json.loads(app.js("JSON.stringify(__portioAlpha10.cmdbar.lib())") or "{}").get("cmds", [])
+            cid = next((c["id"] for c in cmds if c["cmd"] == "docker restart {{name}}"), "")
+            app.js("__portioAlpha10.cmdbar.toggle(true); 'ok'")
+            app.js("__portioAlpha10.cmdbar.star(%s); 'ok'" % json.dumps(cid))
+            chips1 = app.js("__portioAlpha10.cmdbar.chips()")
+            cap = app.js("(()=>{let last=null;for(let i=0;i<21;i++)last=__portioAlpha10.cmdbar.add('','echo CAP-CMDS-'+i);"
+                         "return {n:__portioAlpha10.cmdbar.read().length, last:last&&last.ok, why:last&&last.why}})()") or {}
+            check("cmds 星标才上命令栏", chips1 == 1, f"chips={chips1}")
+            check("cmds 命令栏最多 20 条星标", cap.get("n") == 20 and cap.get("last") is False
+                  and "20" in (cap.get("why") or ""), str(cap))
+            # 「清空命令栏」只摘星标：库里的命令一条都不该少
+            before_n = app.js("__portioAlpha10.cmdbar.lib().cmds.length")
+            app.js("__portioAlpha10.cmdbar.clear(); 'ok'")
+            after_n = app.js("__portioAlpha10.cmdbar.lib().cmds.length")
+            check("cmds 清空命令栏只摘星标、不删库",
+                  app.js("__portioAlpha10.cmdbar.chips()") == 0 and before_n == after_n, f"{before_n}->{after_n}")
+
+            # 4) 占位符：按出现顺序去重、只替换填了的、最多 6 个
+            pp = app.js("JSON.stringify(__portioAlpha10.cmdbar.params('restart {{svc}} on {{host}} then {{svc}}'))") or ""
+            ff = app.js("__portioAlpha10.cmdbar.fill('restart {{svc}} on {{host}}', {svc:'nginx'})")
+            many = app.js("JSON.stringify(__portioAlpha10.cmdbar.params('{{a}}{{b}}{{c}}{{d}}{{e}}{{f}}{{g}}'))") or ""
+            check("cmds 占位符按出现顺序去重", (pp or "").replace(" ", "") == '["svc","host"]', pp)
+            check("cmds 只替换填了的那一个", ff == "restart nginx on {{host}}", str(ff))
+            check("cmds 占位符最多 6 个", len(json.loads(many)) == 6, many)
+
+            # 5) 多会话下发：再开一台，运行面板里勾两台，两台的通道都要收到同一串字节
+            prev_label = app.js("(cur&&cur.t)?(cur.t.name||(cur.t.user+'@'+cur.t.host)):''") or ""
+            app.js("connect({host:'127.0.0.1',port:%d,user:'demo',name:'cmds-b'},'',%s,false)"
+                   % (PORT, json.dumps(ck)))
+            wait_for(lambda: app.js("(typeof S!=='undefined')?[...S.values()].filter(s=>s.id&&s.state!=='closed').length:0"), 30,
+                     "第二台会话打开")
+            app.js("__portioAlpha10.cmdbar.run('echo {{tag}}','多会话下发'); 'ok'")
+            targets = json.loads(app.js("JSON.stringify(__portioAlpha10.cmdbar.runTargets())") or "[]")
+            st = json.loads(app.js("JSON.stringify(__portioAlpha10.cmdbar.runState())") or "{}")
+            check("cmds 带占位符的命令先弹运行面板",
+                  st.get("open") is True and len(json.loads(app.js("JSON.stringify(__portioAlpha10.cmdbar.runParams())") or "[]")) == 1,
+                  str(st))
+            ev1 = len(events)
+            app.js("__portioAlpha10.cmdbar.sendRun(); 'ok'")
+            time.sleep(0.4)
+            still = json.loads(app.js("JSON.stringify(__portioAlpha10.cmdbar.runState())") or "{}")
+            check("cmds 占位符没填就不发（面板不关、通道零字节）",
+                  still.get("open") is True and not [e for e in events[ev1:] if e[1] == "input"],
+                  f"open={still.get('open')} ev={[e[2][:24] for e in events[ev1:] if e[1] == 'input']}")
+            by_label = {t["label"]: t["id"] for t in targets}
+            picked = [by_label[x] for x in (prev_label, "cmds-b") if x in by_label]
+            app.js("__portioAlpha10.cmdbar.pick(%s);"
+                   "__portioAlpha10.cmdbar.setParam('tag','CMDS-MULTI'); 'ok'" % json.dumps(picked))
+            ev2 = len(events)
+            app.js("__portioAlpha10.cmdbar.sendRun(); 'ok'")
+            time.sleep(0.8)
+            hits = [e for e in events[ev2:] if e[1] == "input" and b"echo CMDS-MULTI" in e[2]]
+            closed = json.loads(app.js("JSON.stringify(__portioAlpha10.cmdbar.runState())") or "{}")
+            check("cmds 一次发到勾上的两台会话",
+                  len(picked) == 2 and len(hits) == 2 and all(e[2].endswith(b"\r") for e in hits)
+                  and closed.get("open") is False,
+                  f"picked={picked} hits={[e[2] for e in hits]}")
+
+            # 6) 旧命令栏整批迁进库：两条都保留，且都带星标
+            app.js("localStorage.removeItem('portio.cmds.v1');"
+                   "localStorage.setItem('portio.quick', JSON.stringify([{name:'旧芯片',cmd:'uptime'},{name:'',cmd:'echo LEGACY'}])); 'ok'")
+            mig = json.loads(app.js("JSON.stringify(__portioAlpha10.cmdbar.lib())") or "{}")
+            check("cmds 旧命令栏整批迁进库且都带星标",
+                  len(mig.get("cmds", [])) == 2 and all(c["star"] for c in mig["cmds"])
+                  and bool(app.js("localStorage.getItem('portio.cmds.v1')")), str(mig)[:160])
+
+            # 证据图：一张运行面板（参数 + 两台会话），一张命令库（左分组右命令）
+            app.js("__portioAlpha10.cmdbar.close(); __portioAlpha10.cmdbar.run('docker restart {{name}}','部署命令');"
+                   "__portioAlpha10.cmdbar.setParam('name','nginx'); 'ok'")
+            t2 = json.loads(app.js("JSON.stringify(__portioAlpha10.cmdbar.runTargets())") or "[]")
+            by2 = {t["label"]: t["id"] for t in t2}
+            app.js("__portioAlpha10.cmdbar.pick(%s); 'ok'"
+                   % json.dumps([by2[x] for x in (prev_label, "cmds-b") if x in by2]))
+            # 证据图前把终端配色回到跟随界面：Alpha9 那组留下的是自定义 .xcs，浅色面板配黑终端会看成两张皮
+            shot_set = app.js("JSON.stringify(readSettings())")
+            shot_scheme = app.js("localStorage.getItem('portio.termScheme')")
+            app.js("localStorage.removeItem('portio.termScheme');"
+                   "saveSettings(Object.assign(readSettings(),{theme:'light',termTheme:'auto'}));"
+                   "renderCmdbar(cur); $('toast').hidden = true; 'ok'")
+            time.sleep(0.6)
+            app.shot("portio-light-cmdrun.png")
+            app.js("__portioAlpha10.cmdbar.closeRun(); __portioAlpha10.cmdbar.open();"
+                   "__portioAlpha10.cmdbar.setGroup('g-default'); renderCmdbar(cur); 'ok'")
+            time.sleep(0.5)
+            app.shot("portio-light-cmds.png")
+            app.js("applySettings(Object.assign(readSettings(),{theme:'dark'})); 'ok'")
+            time.sleep(0.6)
+            app.shot("portio-dark-cmds.png")
+            app.js("__portioAlpha10.cmdbar.close(); 'ok'")
+            app.js("(()=>{localStorage.setItem('portio.settings.v1', %s);"
+                   "const sch=%s; if(sch===null)localStorage.removeItem('portio.termScheme');"
+                   "else localStorage.setItem('portio.termScheme', sch);"
+                   "applySettings(readSettings()); return 'ok'})()"
+                   % (json.dumps(shot_set), json.dumps(shot_scheme)))
+        finally:
+            app.js("(()=>{const b=[...S.values()].find(x=>x.t&&x.t.name==='cmds-b');"
+                   "const p=[...S.values()].find(x=>x!==b&&x.state!=='closed');"
+                   "if(b){if(p)setActive(p);closeSession(b)}return 'ok'})()")
+            cmds_restore = "(()=>{const o=%s;" % json.dumps(cmds_saved)
+            cmds_restore += "for(const [k,v] of Object.entries(o)){if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}"
+            cmds_restore += "closeQuick(); closeRun(); return 'ok'})()"
+            app.js(cmds_restore)
+            time.sleep(0.4)
+
         group = "layout"
+        # 前面几组会换活动会话、把文件抽屉收起来；这里量的是抽屉里的入口，先自己把抽屉打开再量
+        if app.js("$('drawer').hidden"):
+            app.js("(async()=>{await openFiles(); return 'ok'})()")
+            wait_for(lambda: app.js("$('drawer').hidden?0:1"), 15, "文件抽屉打开")
         # 密度的用户设置会影响控件高，量之前先回到标准档，量完按原设置还原
         saved_set = app.js("JSON.stringify(readSettings())")
         app.js("applySettings(Object.assign(readSettings(), {density:'normal'})); 'ok'")
