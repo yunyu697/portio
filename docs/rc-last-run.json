@@ -1,26 +1,26 @@
 {
   "note": "这一轮整跑的成绩单。逐项状态 / 耗时 / 理由都在 items 里，summary 是从 items 数出来的；docs/rc-checklist.md 首部那串数字要对得上它（门禁 A49）。",
   "version": "1.2.7-Alpha4",
-  "when": "2026-12-08T08:40:12+08:00",
-  "exit": 3,
+  "when": "2026-12-08T08:59:22+08:00",
+  "exit": 0,
   "summary": {
     "total": 28,
-    "pass": 27,
+    "pass": 28,
     "fail": 0,
-    "pending": 1,
-    "seconds": 312.6
+    "pending": 0,
+    "seconds": 270.2
   },
   "items": [
     {
       "code": "A47",
       "status": "PASS",
-      "seconds": 3.4,
-      "detail": "OK C:\\Users\\Tyler Zhang\\Doubao\\chats\\2026-11-17\\new-chat\\portio\\target\\debug：1142 个 rmeta / 638 个 rlib / 0 个 .o，指纹 1512 份，没有假新鲜的可用产物，0 字节产物 100 份；没有还挂着的 rustc"
+      "seconds": 3.6,
+      "detail": "OK C:\\Users\\Tyler Zhang\\Doubao\\chats\\2026-11-17\\new-chat\\portio\\target\\debug：1146 个 rmeta / 638 个 rlib / 0 个 .o，指纹 1524 份，没有假新鲜的可用产物，0 字节产物 104 份；没有还挂着的 rustc"
     },
     {
       "code": "A1",
       "status": "PASS",
-      "seconds": 68.8,
+      "seconds": 14.6,
       "detail": "162 passed, 0 failed"
     },
     {
@@ -38,13 +38,13 @@
     {
       "code": "A6",
       "status": "PASS",
-      "seconds": 1.6,
+      "seconds": 2.2,
       "detail": "title = Portio"
     },
     {
       "code": "A7",
       "status": "PASS",
-      "seconds": 8.3,
+      "seconds": 12.7,
       "detail": "现行界面外壳 8/8 条（release 构建，同轮共 28 条）"
     },
     {
@@ -80,7 +80,7 @@
     {
       "code": "A13",
       "status": "PASS",
-      "seconds": 55.8,
+      "seconds": 72.7,
       "detail": "队列与转发真链路 28/28 条（release 构建，同轮共 113 条）"
     },
     {
@@ -98,25 +98,25 @@
     {
       "code": "A32",
       "status": "PASS",
-      "seconds": 15.8,
+      "seconds": 6.1,
       "detail": "fmt 干净、clippy 零警告（与 CI 那关同口径）"
     },
     {
       "code": "A33",
       "status": "PASS",
-      "seconds": 17.9,
+      "seconds": 17.4,
       "detail": "窗口标题 'Portio'，撑过 14s 没退（release 构建）"
     },
     {
       "code": "A34",
       "status": "PASS",
-      "seconds": 0.4,
+      "seconds": 0.3,
       "detail": "包里那份 18414592 字节，跟构建产物逐字节一致（只差打包器写的标记：UNK → NSS） ← Portio_1.2.7-Alpha4_x64-setup.exe（release 构建）"
     },
     {
       "code": "A50",
       "status": "PASS",
-      "seconds": 17.4,
+      "seconds": 17.3,
       "detail": "窗口标题 'Portio'，撑过 14s 没退（安装版 1.2.7-Alpha4）"
     },
     {
@@ -133,14 +133,14 @@
     },
     {
       "code": "A48",
-      "status": "SKIP",
-      "seconds": 40.0,
-      "detail": "未验 这一版（1.2.7-Alpha4）还没有可核的那一份——没有记录，或者记录里那份不在盘上，或者 tag / Release 那一组没得核"
+      "status": "PASS",
+      "seconds": 41.5,
+      "detail": "OK 1.2.7-Alpha4 那 4 条记录里，盘上核过 4 份（Portio_1.2.7-Alpha4_x64-setup.exe，4535770 字节，sha256 b7aa5b6019cd…），包体内版本串也是 1.2.7-Alpha4；Release 大小对得上 241 条；记录里那 241 个 tag 也都真指在写着这一版的那次提交上；另有 237 条历史记录（历史那几份不在盘上时只核记录本身）"
     },
     {
       "code": "A35",
       "status": "PASS",
-      "seconds": 60.1,
+      "seconds": 58.9,
       "detail": "625 条通过（按平台跳 1 条，清单里算未验的那几条）"
     },
     {
@@ -152,8 +152,8 @@
     {
       "code": "A43",
       "status": "PASS",
-      "seconds": 13.6,
-      "detail": "坏档：真后端另存出 sessions.json.broken-1796690397231，跟种下去那份逐字节一致；原文件一个字没动；提示条原话「会话清单读不懂，已另存为 sessions.json.broken-1796690397231，这次从空清单开始」；同一份坏档再拉一次没再冒新副本（报的还是 sessions.json.broken-1796690397231）；好档对照那趟一个副本都没冒；跑完按跑前状态收回、独立复量一致（release 构建）"
+      "seconds": 13.5,
+      "detail": "坏档：真后端另存出 sessions.json.broken-1796691546959，跟种下去那份逐字节一致；原文件一个字没动；提示条原话「会话清单读不懂，已另存为 sessions.json.broken-1796691546959，这次从空清单开始」；同一份坏档再拉一次没再冒新副本（报的还是 sessions.json.broken-1796691546959）；好档对照那趟一个副本都没冒；跑完按跑前状态收回、独立复量一致（release 构建）"
     },
     {
       "code": "A44",
@@ -170,14 +170,14 @@
     {
       "code": "A46",
       "status": "PASS",
-      "seconds": 1.2,
-      "detail": "OK 「1.2.7-Alpha4」对得上这一版的改动（对照 v1.2.7-Alpha3：46 个文件有改动、新增 5 个；门禁 28 项都对得上分发处）"
+      "seconds": 1.0,
+      "detail": "OK 「1.2.7-Alpha4」对得上这一版的改动（对照 v1.2.7-Alpha3：45 个文件有改动、新增 4 个；门禁 28 项都对得上分发处）"
     },
     {
       "code": "A49",
       "status": "PASS",
       "seconds": 0.1,
-      "detail": "OK 成绩单 1.2.7-Alpha4：27 项 → 26 通过 / 0 失败 / 1 未验，312.4s，退出码 3；清单首部那串数字与它一字不差"
+      "detail": "OK 成绩单 1.2.7-Alpha4：27 项 → 27 通过 / 0 失败 / 0 未验，270.0s，退出码 0；清单首部那串数字与它一字不差"
     }
   ]
 }
