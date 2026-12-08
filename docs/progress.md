@@ -26,12 +26,14 @@
 | 新增 `twinone` 5 条 | 空态也给上限口径 / 记两对各带 × 且计数 2 / 40 / 点一对的 × 只撤这一对且计数回 1 / 40 / 满 40 对明说已满并换色 / 满后撤一对不再满、全部恢复回 0 / 40 |
 | 门禁 | fmt / clippy / 单测 / 版本 7 处 / 说明页 / CHANGELOG 事实对账 / 清单 |
 | 设计口径 | 样式只动同机芯片：flex 布局 + `--warning` 满格色，尺寸沿用 22 / 4 圆角与 18×18 的 × |
-| 发版前完整 RC | 见下方 |
-| 发版后完整 RC | 见下方 |
-| 安装包 | 本地 NSIS 包，静默安装后注册表版本 `1.2.10-Alpha9` |
-| 交付记录 | 证据图 manifest 78 → **79** |
+| 发版前完整 RC | **27 项 / 26 通过 / 0 失败 / 1 未验（A48 资产清单）/ 363.9 s / exit 3**——未验的原因是本地还没跑 A48 的顺序，属预期缺口 |
+| 发版后完整 RC | **28 项 / 28 通过 / 0 失败 / 308.8 s / exit 0** |
+| 安装包 | 本地 NSIS 包 **4,588,178 B**；静默安装 exit 0，注册表 `Portio 1.2.10-Alpha9`、`InstallLocation=C:\Users\Tyler Zhang\AppData\Local\Portio`，装出 `portio-app.exe` 18,523,136 B |
+| 交付记录 | 证据图 manifest 78 → **79**；`docs/artifacts.json` 297 → **301**，四资产下载回核，字节与 sha256 逐份对上 Release digest |
 
-**发版**：见下方（发版后补写）。
+**发版**：提交 `81b8458`、tag `v1.2.10-Alpha9` 已推 `main`。CI `48165160154` 四作业全 success（macOS 这版没被取消）；
+Release `48165170594` 全 success，四资产：setup 4,587,567 B、deb 8,506,694 B、dmg 13,313,028 B、AppImage 86,268,408 B，
+sha256 与盘上逐份一致。
 
 **证据图**：`docs/shots/portio-light-twinone.png`（浅色设置 · 站点：两对芯片各带 ×，下面「已记 2 / 40 对」）；
 `portio-light-twinoff.png` 按新芯片重拍（一对 + × + 「已记 1 / 40 对」）。
