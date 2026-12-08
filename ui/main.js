@@ -1307,6 +1307,15 @@ function twinOffAdd(a, b) {
   return true;
 }
 function twinOffClear() { twinOffWrite([]); }
+/* 单对撤销（1.2.10-Alpha9）：只去掉这一对，别的忽略项不动；撤销后这两个写法之间回到「同机就提示」。 */
+function twinOffRemove(a, b) {
+  const k = twinOffKey(a, b);
+  if (!k) return false;
+  const list = twinOffRead();
+  if (!list.includes(k)) return false;
+  twinOffWrite(list.filter((x) => x !== k));
+  return true;
+}
 function twinOffList() {
   return twinOffRead().map((k) => { const p = k.split("\u0000"); return { a: p[0], b: p[1] }; });
 }
@@ -1324,10 +1333,34 @@ function renderTwinOff() {
     for (const r of rows) {
       const chip = document.createElement("span");
       chip.className = "twin-off-chip";
-      chip.textContent = `${r.a} ↔ ${r.b}`;
       chip.title = "这两个写法之间不再提示「同机」";
+      const k = document.createElement("span");
+      k.className = "twin-off-k";
+      k.textContent = `${r.a} ↔ ${r.b}`;
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "alias-del twin-off-del";
+      del.textContent = "×";
+      del.title = `恢复「${r.a}」与「${r.b}」之间的同机提示`;
+      del.setAttribute("aria-label", `恢复「${r.a}」与「${r.b}」之间的同机提示`);
+      del.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (!twinOffRemove(r.a, r.b)) return;
+        twinRescan().catch(() => {});
+        toast(`「${r.a}」与「${r.b}」恢复提示了`);
+      });
+      chip.append(k, del);
       box.append(chip);
     }
+  }
+  // 上限显式化：一直是「已记 n / 40 对」，满了明说会挤掉最早的一条（Alpha7 时这是隐性行为）
+  const cnt = $("twin-off-count");
+  if (cnt) {
+    const full = rows.length >= TWIN_OFF_MAX;
+    cnt.textContent = full
+      ? `已记 ${rows.length} / ${TWIN_OFF_MAX} 对：已满，再记一对会挤掉最早的一条`
+      : `已记 ${rows.length} / ${TWIN_OFF_MAX} 对`;
+    cnt.classList.toggle("full", full);
   }
   const clr = $("twin-off-clear");
   if (clr) clr.disabled = !rows.length;
@@ -6553,11 +6586,19 @@ window.__portioAlpha10 = {
     offHas: (a, b) => twinOffHas(a, b),
     offAdd: (a, b) => twinOffAdd(a, b),
     offClear: () => { twinOffClear(); return twinOffList(); },
+    // 1.2.10-Alpha9：单对撤销 / 上限与当前条数（e2e 直接读设置页那行字）
+    offRemove: (a, b) => twinOffRemove(a, b),
+    offMax: () => TWIN_OFF_MAX,
+    offCount: () => ($("twin-off-count") ? $("twin-off-count").textContent : ""),
+    offFull: () => !!($("twin-off-count") && $("twin-off-count").classList.contains("full")),
     ignore: (sid) => { const s = [...S.values()].find((x) => x.id === sid); return twinIgnore(s); },
     offShown: () => ({
-      chips: [...$("twin-off-list").querySelectorAll(".twin-off-chip")].map((e) => e.textContent),
+      chips: [...$("twin-off-list").querySelectorAll(".twin-off-k")].map((e) => e.textContent),
+      dels: document.querySelectorAll("#twin-off-list .twin-off-del").length,
       empty: !!$("twin-off-list").querySelector(".twin-off-empty"),
       clear: $("twin-off-clear").disabled,
+      count: $("twin-off-count") ? $("twin-off-count").textContent : "",
+      full: !!($("twin-off-count") && $("twin-off-count").classList.contains("full")),
       saved: localStorage.getItem(TWIN_OFF_KEY) || "",
     }),
     offBtns: () => document.querySelectorAll("#cmdrun-targets .run-tag-off").length,

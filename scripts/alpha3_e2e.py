@@ -2865,6 +2865,77 @@ def main():
             app.js("applySettings(Object.assign(readSettings(),{theme:'light'})); 'ok'")
             time.sleep(0.4)
 
+        group = "twinone"
+        print("Alpha15 同机提示：每一对都能单独撤掉，40 对上限摆明面上（不再靠猜）")
+        tn_saved = {k: app.js("localStorage.getItem(%s)" % json.dumps(k)) for k in ["portio.twin.off.v1"]}
+        tn_theme = app.js("readSettings().theme") or "light"
+        try:
+            app.js("__portioAlpha10.twin.offClear(); __portioAlpha10.cmdbar.closeRun(); __portioAlpha10.cmdbar.close();"
+                   "__portioAlpha10.setnav.pick('site'); openSettings();"
+                   "applySettings(Object.assign(readSettings(),{theme:'light'})); $('toast').hidden=true; 'ok'")
+            time.sleep(0.5)
+            tn0 = json.loads(app.js("JSON.stringify(__portioAlpha10.twin.offShown())") or "{}")
+            check("twinone 一对都没记时也把上限说出来：已记 0 / 40 对，没有撤销按钮",
+                  len(tn0.get("chips") or []) == 0 and int(tn0.get("dels") if tn0.get("dels") is not None else -1) == 0
+                  and (tn0.get("count") or "") == "已记 0 / 40 对" and tn0.get("full") is False
+                  and tn0.get("clear") is True and tn0.get("empty") is True, str(tn0)[:200])
+
+            app.js("__portioAlpha10.twin.offAdd('a1.test','b1.test');"
+                   "__portioAlpha10.twin.offAdd('a2.test','b2.test'); 'ok'")
+            time.sleep(0.4)
+            tn1 = json.loads(app.js("JSON.stringify(__portioAlpha10.twin.offShown())") or "{}")
+            check("twinone 记两对：两枚芯片各自带一个 ×，计数写 2 / 40",
+                  len(tn1.get("chips") or []) == 2 and int(tn1.get("dels") or 0) == 2
+                  and (tn1.get("count") or "") == "已记 2 / 40 对" and tn1.get("full") is False,
+                  str(tn1)[:200])
+            app.js("$('toast').hidden=true; 'ok'")
+            time.sleep(0.4)
+            app.shot("portio-light-twinone.png")
+
+            app.js("(()=>{const c=[...document.querySelectorAll('#twin-off-list .twin-off-chip')]"
+                   ".find(x=>{const k=x.querySelector('.twin-off-k');return k&&k.textContent==='a1.test ↔ b1.test';});"
+                   "if(c) c.querySelector('.twin-off-del').click(); return 'ok'})()")
+            time.sleep(0.5)
+            tn2 = json.loads(app.js("JSON.stringify({shown:__portioAlpha10.twin.offShown(),"
+                                    "has:__portioAlpha10.twin.offHas('a1.test','b1.test'),"
+                                    "kept:__portioAlpha10.twin.offHas('a2.test','b2.test')})") or "{}")
+            check("twinone 点一对后面的 ×：只撤这一对（另一个还在、计数回 1 / 40）",
+                  (tn2.get("shown") or {}).get("count") == "已记 1 / 40 对"
+                  and int((tn2.get("shown") or {}).get("dels") or 0) == 1
+                  and tn2.get("has") is False and tn2.get("kept") is True, str(tn2)[:240])
+
+            app.js("(()=>{for(let i=0;i<40;i++){"
+                   "__portioAlpha10.twin.offAdd('10.5.'+i+'.1','10.6.'+i+'.1');} return 'ok'})()")
+            time.sleep(0.5)
+            tn3 = json.loads(app.js("JSON.stringify({shown:__portioAlpha10.twin.offShown(),"
+                                    "n:__portioAlpha10.twin.offList().length,max:__portioAlpha10.twin.offMax()})") or "{}")
+            check("twinone 记满 40 对：计数明说已满、会挤掉最早的一条，整行换成提醒色",
+                  int(tn3.get("n") or 0) == 40 and int(tn3.get("max") or 0) == 40
+                  and "已满" in ((tn3.get("shown") or {}).get("count") or "")
+                  and (tn3.get("shown") or {}).get("full") is True
+                  and int((tn3.get("shown") or {}).get("dels") or 0) == 40, str(tn3)[:220])
+
+            app.js("(()=>{const c=[...document.querySelectorAll('#twin-off-list .twin-off-chip')]"
+                   ".find(x=>{const k=x.querySelector('.twin-off-k');return k&&k.textContent==='10.5.0.1 ↔ 10.6.0.1';});"
+                   "if(c) c.querySelector('.twin-off-del').click(); return 'ok'})()")
+            time.sleep(0.5)
+            app.js("(()=>{const b=$('twin-off-clear'); if(!b.disabled) b.click(); return 'ok'})()")
+            time.sleep(0.5)
+            tn4 = json.loads(app.js("JSON.stringify(__portioAlpha10.twin.offShown())") or "{}")
+            check("twinone 满后撤一对就不再是满；全部恢复回 0 / 40",
+                  (tn4.get("count") or "") == "已记 0 / 40 对" and tn4.get("full") is False
+                  and len(tn4.get("chips") or []) == 0 and tn4.get("empty") is True
+                  and tn4.get("clear") is True, str(tn4)[:200])
+        finally:
+            app.js("(()=>{const o=%s;"
+                   "for(const [k,v] of Object.entries(o)){if(v===null)localStorage.removeItem(k);"
+                   "else localStorage.setItem(k,v);}__portioAlpha10.twin.offClear();"
+                   "applySettings(Object.assign(readSettings(),{theme:%s}));"
+                   "document.querySelector('#settings').hidden=true; return 'ok'})()"
+                   % (json.dumps(tn_saved), json.dumps(tn_theme)))
+            time.sleep(0.4)
+
+
         group = "setnav"
         print("Alpha13 设置面板左栏分组：不再一张长条铺到底、一组只露一组、上次停在哪还停在哪")
         sn_saved = {k: app.js("localStorage.getItem(%s)" % json.dumps(k)) for k in ["portio.setsec.v1"]}
