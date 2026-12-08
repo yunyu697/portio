@@ -942,6 +942,64 @@ pub async fn dir_compare(
     })
 }
 
+/// 比较行一键传完之后的「时间对齐」。
+///
+/// 传输本身会把目标文件的 mtime 刷成当前时刻，于是下一次「大小 + 时间」比较会把刚传完的那一行
+/// 判成反方向（上传完远端更新 → 界面建议下载把内容又拉回去，或者反过来）。这里把目标时间
+/// 对齐到源文件，比较结论才是「内容与时间都一致」。服务端拒改时间（配额、只读、SCP 通道）时
+/// 如实报错，不吞成「传完了」——界面会提示「时间没对齐」，用户知道该换「只比大小」看。
+#[tauri::command]
+pub async fn cmp_align_mtime(
+    reg: State<'_, Registry>,
+    id: u32,
+    dir: String,
+    local: String,
+    remote: String,
+) -> Result<(), String> {
+    match dir.as_str() {
+        "up" => {
+            let meta = std::fs::metadata(&local).map_err(|e| format!("读本机文件失败：{e}"))?;
+            let secs = meta
+                .modified()
+                .map_err(|e| format!("读本机文件时间失败：{e}"))?
+                .duration_since(UNIX_EPOCH)
+                .map_err(|e| format!("本机文件时间早于 1970：{e}"))?
+                .as_secs();
+            // 远端 mtime 是 u32：2038 以后的时间塞不进去，宁可报错也别悄悄写个截断值
+            let secs = u32::try_from(secs)
+                .map_err(|_| "本机文件时间超出 2038 年，远端存不下".to_string())?;
+            let handle = files_of(&reg, id)?;
+            let guard = handle.lock().await;
+            match &*guard {
+                Files::Sftp(s) => s.set_mtime(&remote, secs).await.map_err(|e| e.to_string()),
+                Files::Scp { .. } => Err("SCP 通道没有改时间的能力（要 SFTP 才能对齐）".into()),
+            }
+        }
+        "down" => {
+            let secs = {
+                let handle = files_of(&reg, id)?;
+                let guard = handle.lock().await;
+                match &*guard {
+                    Files::Sftp(s) => s.mtime_of(&remote).await.map_err(|e| e.to_string())?,
+                    Files::Scp { .. } => return Err("SCP 通道读不到远端时间".into()),
+                }
+            };
+            set_local_mtime(&local, secs)
+        }
+        other => Err(format!("方向只能是 up / down：{other}")),
+    }
+}
+
+fn set_local_mtime(path: &str, secs: u32) -> Result<(), String> {
+    let at = UNIX_EPOCH + Duration::from_secs(u64::from(secs));
+    let f = std::fs::OpenOptions::new()
+        .write(true)
+        .open(path)
+        .map_err(|e| format!("打开本机文件失败：{e}"))?;
+    f.set_times(std::fs::FileTimes::new().set_accessed(at).set_modified(at))
+        .map_err(|e| format!("改本机文件时间失败：{e}"))
+}
+
 /// 本地目录只读一层；软链接不跟（和同步同一套理由：跟进去可能绕圈）。
 fn read_local_sides(dir: &std::path::Path) -> Result<Vec<portio_ssh::Side>, String> {
     let rd = std::fs::read_dir(dir).map_err(|e| format!("读本地目录失败：{e}"))?;

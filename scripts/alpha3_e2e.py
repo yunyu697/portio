@@ -1485,6 +1485,11 @@ def main():
         app.js("document.getElementById('perm-mode').value='600';"
                "document.getElementById('perm-mode').dispatchEvent(new Event('input')); 'ok'")
         app.js("applyPerm()")
+        time.sleep(1.0)
+        if not app.js("document.getElementById('perm').hidden"):
+            # 弹窗没关就是后端拒了：把界面上那行原因打出来，别只报「等不到」
+            print("  perm-hint:", app.js("document.getElementById('perm-hint').textContent"))
+            print("  toast:", app.js("document.getElementById('toast').textContent"))
         wait_for(lambda: app.js("document.getElementById('perm').hidden"), 10, "权限弹窗关闭")
         wait_for(lambda: MODES.get("/a.txt") == 0o600, 6, "服务端收到 600")
         check("G11 600 传到服务端 chattr（八进制换算正确）", MODES.get("/a.txt") == 0o600, oct(MODES.get("/a.txt", 0)))
@@ -1720,6 +1725,198 @@ def main():
             app.js(cmds_restore)
             time.sleep(0.4)
 
+        group = "cmpact"
+        print("Alpha6 比较行一键上传/下载：方向只按状态给、先确认、真传、时间对齐、传完重扫")
+        act_remote = os.path.join(root, "a6act")
+        act_local = os.path.join(tmp, "a6act-local")
+        for d in (act_remote, act_local):
+            shutil.rmtree(d, ignore_errors=True)
+            os.makedirs(d)
+        A0 = 1_700_000_300
+
+        def putc(path, data, mtime, is_dir=False):
+            """内容自己定，时间压回指定值——只比字节分不清「传了」和「没传」，时间才是硬证据。"""
+            if is_dir:
+                os.makedirs(path, exist_ok=True)
+            else:
+                with open(path, "wb") as f:
+                    f.write(data)
+            os.utime(path, (mtime, mtime))
+
+        putc(os.path.join(act_local, "same.txt"), b"x" * 10, A0)
+        putc(os.path.join(act_remote, "same.txt"), b"x" * 10, A0)
+        putc(os.path.join(act_local, "up.txt"), b"UPLOADED01", A0 + 10)   # 本机较新 → 上传
+        putc(os.path.join(act_remote, "up.txt"), b"x" * 10, A0)
+        putc(os.path.join(act_local, "lonly.txt"), b"ONLYLOCAL1", A0)     # 仅本机 → 上传
+        putc(os.path.join(act_remote, "down.txt"), b"REMOTEDATA", A0 + 10)  # 远端较新 → 下载
+        putc(os.path.join(act_local, "down.txt"), b"zzzzzzzzzz", A0)
+        putc(os.path.join(act_remote, "ronly.txt"), b"ONLYREMOTE", A0)    # 仅远端 → 下载
+        putc(os.path.join(act_local, "size.txt"), b"x" * 10, A0)          # 大小不同 → 不给按钮
+        putc(os.path.join(act_remote, "size.txt"), b"x" * 20, A0)
+        putc(os.path.join(act_local, "clash"), b"", A0, is_dir=True)      # 类型冲突 → 不给按钮
+        putc(os.path.join(act_remote, "clash"), b"x" * 10, A0)
+        putc(os.path.join(act_local, "sub"), b"", A0, is_dir=True)
+        putc(os.path.join(act_remote, "sub"), b"", A0, is_dir=True)
+        putc(os.path.join(act_local, "lonlydir"), b"", A0, is_dir=True)   # 仅本机目录 → 上传整棵
+        putc(os.path.join(act_local, "lonlydir", "inner.txt"), b"inner-14-bytes", A0)
+
+        def act_rows():
+            return {r["name"]: (r["status"], r["act"], r["off"])
+                    for r in json.loads(app.js("JSON.stringify(__portioAlpha10.cmp.rows())") or "[]")}
+
+        app.js("openCompare()")
+        wait_for(lambda: app.js("!cmp.busy"), 15, "比较面板首扫")
+        app.js("$('cmp-local').value=%s; $('cmp-remote').value='/a6act';"
+               "cmp.by='size-time'; cmpPaintBy(); cmp.onlyDiff=false; $('cmp-diff').checked=false;"
+               "$('cmp-rescan').click(); 'ok'" % json.dumps(act_local))
+        wait_for(lambda: "9 项" in (app.js("$('cmp-sum').textContent") or ""), 15, "a6act 汇总")
+        m0 = act_rows()
+        want_act = {
+            "same.txt": ("same", "", None),
+            "up.txt": ("local-newer", "上传", False),
+            "lonly.txt": ("local-only", "上传", False),
+            "down.txt": ("remote-newer", "下载", False),
+            "ronly.txt": ("remote-only", "下载", False),
+            "size.txt": ("size-differ", "", None),
+            "clash": ("type-mismatch", "", None),
+            "sub": ("dir", "", None),
+            "lonlydir": ("local-only", "上传", False),
+        }
+        check("cmpact 方向只按状态给：本机较新/仅本机=上传，远端较新/仅远端=下载，"
+              "大小不同/类型冲突/相同/目录一律不给按钮",
+              m0 == want_act, json.dumps(m0, ensure_ascii=False))
+        foot = app.js("$('cmp-act-hint').textContent") or ""
+        check("cmpact 脚注写明哪两类不给一键、要整棵树比就去同步",
+              "大小不同" in foot and "类型冲突" in foot and "同步" in foot, foot[:80])
+
+        # 证据图先拍：此时按钮分布还是初始盘面，且确认框叠加那一下还没被后续传输消耗掉
+        app.js("applySettings(Object.assign(readSettings(),{theme:'light'})); 'ok'")
+        time.sleep(0.5)
+        app.shot("portio-light-cmpact.png")
+        app.js("applySettings(Object.assign(readSettings(),{theme:'dark'})); 'ok'")
+        time.sleep(0.4)
+        app.js("[...$('cmp-list').children].find(li=>li.title==='ronly.txt')"
+               ".querySelector('.cmp-act').click(); 'ok'")
+        time.sleep(0.4)
+        app.shot("portio-dark-cmpact-confirm.png")
+        cf = app.js("(()=>({open:!$('confirm').hidden,title:$('cf-title').textContent,"
+                    "msg:$('cf-msg').textContent,note:$('cf-note').textContent,"
+                    "ok:$('cf-ok').textContent}))()") or {}
+        norm = lambda s: (s or "").replace("/", "\\").lower()
+        check("cmpact 传之前先确认：标题给文件名、正文给两边全路径与大小、按钮字写明覆盖",
+              cf.get("open") is True and "ronly.txt" in (cf.get("title") or "")
+              and norm(act_local) in norm(cf.get("msg"))
+              and "/a6act/ronly.txt" in (cf.get("msg") or "")
+              and cf.get("ok") == "下载", str(cf)[:240])
+        check("cmpact 确认框里写明「目标没有这个名字」与「传完自动重新比较」",
+              "还没有这个名字" in (cf.get("note") or "")
+              and "自动重新比较" in (cf.get("note") or ""), (cf.get("note") or "")[:120])
+        # 按取消：两边都不动 —— 远端字节与时间都得原样
+        app.js("$('cf-cancel').click(); 'ok'")
+        time.sleep(0.4)
+        check("cmpact 取消后远端一个字节都没动",
+              not os.path.exists(os.path.join(act_remote, "ronly.txt.portio"))
+              and os.stat(os.path.join(act_remote, "ronly.txt")).st_size == 10,
+              str(os.listdir(act_remote)))
+
+        # 置灰是「同一行不能连点两遍」的唯一保障：直接调 cmpTransfer（跳过确认框）并在同一个 JS 里读回，
+        # 不靠抢时间——十几毫秒的小文件根本抓不到中间态
+        gl = app.js("(()=>{const H=__portioAlpha10.cmp;"
+                    "const r=cmp.last.rows.find(x=>x.name==='lonly.txt');"
+                    "H.act(r,'up');"
+                    "const row=H.rows().find(x=>x.name==='lonly.txt');"
+                    "return {tx:H.tx(),off:row?row.off:null,act:row?row.act:''}})()") or {}
+        check("cmpact 传输一开始这一行就置灰、并记进正在传的集合（同一行点不了第二遍）",
+              "lonly.txt" in (gl.get("tx") or []) and gl.get("off") is True, str(gl))
+        try:
+            wait_for(lambda: os.path.exists(os.path.join(act_remote, "lonly.txt"))
+                     and abs(os.stat(os.path.join(act_remote, "lonly.txt")).st_mtime - A0) < 2, 25,
+                     "直接调起的那一笔也真落地（仅本机的行传完后远端有了同名文件）")
+        except RuntimeError:
+            pth = os.path.join(act_remote, "lonly.txt")
+            print("  exists:", os.path.exists(pth),
+                  "mtime:", os.stat(pth).st_mtime if os.path.exists(pth) else None,
+                  "want:", A0, "local:", os.stat(os.path.join(act_local, "lonly.txt")).st_mtime)
+            print("  toast:", app.js("document.getElementById('toast').textContent"))
+            raise
+        wait_for(lambda: not json.loads(app.js("JSON.stringify(__portioAlpha10.cmp.tx())") or "[]"), 25,
+                 "lonly.txt 置灰解除")
+        wait_for(lambda: app.js("!cmp.busy"), 20, "lonly.txt 传完重扫收尾")
+
+        # 覆盖路径上的确认文案：up.txt 两边都有 → 标题与按钮字都要写「覆盖」
+        app.js("[...$('cmp-list').children].find(li=>li.title==='up.txt')"
+               ".querySelector('.cmp-act').click(); 'ok'")
+        time.sleep(0.3)
+        cf2 = app.js("(()=>({title:$('cf-title').textContent,msg:$('cf-msg').textContent,"
+                     "note:$('cf-note').textContent,ok:$('cf-ok').textContent}))()") or {}
+        check("cmpact 覆盖已有同名文件时确认框写「覆盖并上传」、提示整份会被覆盖",
+              (cf2.get("ok") or "") == "覆盖并上传"
+              and "已被" not in (cf2.get("note") or "")
+              and "覆盖" in (cf2.get("note") or ""), str(cf2)[:200])
+        app.js("$('cf-ok').click(); 'ok'")
+        wait_for(lambda: abs(os.stat(os.path.join(act_remote, "up.txt")).st_mtime - (A0 + 10)) < 2, 25,
+                 "一键上传落地并把远端时间对齐到源文件")
+        with open(os.path.join(act_remote, "up.txt"), "rb") as f:
+            got = f.read()
+        check("cmpact 一键上传真的换了字节（服务端磁盘上是本机那份）", got == b"UPLOADED01", repr(got))
+        wait_for(lambda: not json.loads(app.js("JSON.stringify(__portioAlpha10.cmp.tx())") or "[]"), 25,
+                 "置灰解除")
+        wait_for(lambda: app.js("!cmp.busy"), 20, "传完自动重扫")
+        time.sleep(0.3)
+        m1 = act_rows()
+        check("cmpact 传完自动重扫：up.txt 翻成相同、按钮消失（时间对齐了才不会翻成「下载」）",
+              m1.get("up.txt") == ("same", "", None), json.dumps(m1.get("up.txt"), ensure_ascii=False))
+
+        # 下载：落点必须是面板自己那一侧（不是会话默认下载目录）
+        app.js("[...$('cmp-list').children].find(li=>li.title==='down.txt')"
+               ".querySelector('.cmp-act').click(); 'ok'")
+        time.sleep(0.3)
+        cf3 = app.js("(()=>({ok:$('cf-ok').textContent,msg:$('cf-msg').textContent}))()") or {}
+        check("cmpact 下载方向的确认框按钮字是「覆盖并下载」、目标是面板本机目录",
+              (cf3.get("ok") or "") == "覆盖并下载" and norm(act_local) in norm(cf3.get("msg")),
+              str(cf3)[:160])
+        app.js("$('cf-ok').click(); 'ok'")
+        wait_for(lambda: os.stat(os.path.join(act_local, "down.txt")).st_size == 10
+                 and abs(os.stat(os.path.join(act_local, "down.txt")).st_mtime - (A0 + 10)) < 2, 25,
+                 "一键下载落到面板本机目录并把本机时间对齐到远端")
+        with open(os.path.join(act_local, "down.txt"), "rb") as f:
+            gotl = f.read()
+        check("cmpact 一键下载落到比较面板填的本机目录（不是会话默认下载目录），字节与远端一致、"
+              "本机时间对齐到远端", gotl == b"REMOTEDATA", repr(gotl))
+        wait_for(lambda: not json.loads(app.js("JSON.stringify(__portioAlpha10.cmp.tx())") or "[]"), 25,
+                 "下载置灰解除")
+        wait_for(lambda: app.js("!cmp.busy"), 20, "下载后重扫")
+        time.sleep(0.3)
+        m2 = act_rows()
+        check("cmpact 下载完也翻成相同（两边时间一致）", m2.get("down.txt") == ("same", "", None),
+              json.dumps(m2.get("down.txt"), ensure_ascii=False))
+
+        # 整目录上传：只本机的目录 → 点上传，远端要长出同名目录与里面那份文件
+        app.js("[...$('cmp-list').children].find(li=>li.title==='lonlydir')"
+               ".querySelector('.cmp-act').click(); 'ok'")
+        time.sleep(0.3)
+        cf4 = app.js("(()=>({ok:$('cf-ok').textContent,msg:$('cf-msg').textContent}))()") or {}
+        check("cmpact 目录行的确认框写明整目录含子目录、远端会出现同名目录",
+              "整目录" in (cf4.get("msg") or "") and "/a6act/lonlydir" in (cf4.get("msg") or ""),
+              str(cf4)[:160])
+        app.js("$('cf-ok').click(); 'ok'")
+        inner = os.path.join(act_remote, "lonlydir", "inner.txt")
+        wait_for(lambda: os.path.exists(inner) and os.stat(inner).st_size == 14, 30,
+                 "整目录上传落到服务端")
+        check("cmpact 整目录上传后服务端有 lonlydir/inner.txt 且字节一致",
+              open(inner, "rb").read() == b"inner-14-bytes", "")
+        wait_for(lambda: not json.loads(app.js("JSON.stringify(__portioAlpha10.cmp.tx())") or "[]"), 25,
+                 "目录行置灰解除")
+        wait_for(lambda: app.js("!cmp.busy"), 20, "目录上传后重扫")
+        time.sleep(0.3)
+        m3 = act_rows()
+        check("cmpact 整目录上传后这一行不再是「仅本机」，也不该冒出反向按钮",
+              m3.get("lonlydir") == ("dir", "", None), json.dumps(m3.get("lonlydir"), ensure_ascii=False))
+
+        app.js("applySettings(Object.assign(readSettings(),{theme:'light'})); 'ok'")
+        app.js("closeCompare(); 'ok'")
+        time.sleep(0.3)
+
         group = "layout"
         # 前面几组会换活动会话、把文件抽屉收起来；这里量的是抽屉里的入口，先自己把抽屉打开再量
         if app.js("$('drawer').hidden"):
@@ -1730,11 +1927,21 @@ def main():
         app.js("applySettings(Object.assign(readSettings(), {density:'normal'})); 'ok'")
         app.js("openQueue()")
         time.sleep(0.4)
+        # 行高要量真元素：这里原来写的是 `row.height`（元素上没有这个属性），
+        # 以前每次跑到这里队列都是空的，`row?…:0` 取到 0 才没炸；比较行一键那组会留下已完成的行，
+        # 一旦有行就 TypeError。改成 getBoundingClientRect，这条断言才真的在量行高。
         dims = app.js("(()=>{const r=document.getElementById('d-queue').getBoundingClientRect();"
                       "const row=document.querySelector('.q-row');"
+                      "const rh=row?+row.getBoundingClientRect().height.toFixed(1):0;"
                       "const crumb=document.getElementById('crumb-row').getBoundingClientRect();"
-                      "return {q:[+r.width.toFixed(1),+r.height.toFixed(1)], row: row?+row.height.toFixed(1):0,"
+                      "return {q:[+r.width.toFixed(1),+r.height.toFixed(1)], row: rh,"
                       "crumb:+crumb.height.toFixed(1)}})()")
+        if not isinstance(dims, dict) or "q" not in dims:
+            print("  layout dims:", dims)
+            print("  drawer.hidden:", app.js("document.getElementById('drawer').hidden"),
+                  "d-queue:", app.js("!!document.getElementById('d-queue')"),
+                  "crumb-row:", app.js("!!document.getElementById('crumb-row')"),
+                  "queue.hidden:", app.js("document.getElementById('queue').hidden"))
         check("§7.4 SP5 队列入口命中区 >= 32", dims["q"][0] >= 32 and dims["q"][1] >= 32, str(dims))
         check("队列行高 40（P1 列表，不压 P0）", dims["row"] == 40 or dims["row"] == 0, str(dims["row"]))
         check("抽屉 crumb 行仍是 32", dims["crumb"] <= 32.5, str(dims["crumb"]))

@@ -183,6 +183,14 @@ class FsIface(paramiko.SFTPServerInterface):
         try:
             if attr._flags & attr.FLAG_PERMISSIONS:
                 os.chmod(full, attr.st_mode)
+            # 真 openSSH 的 sftp-server 认 setstat 里的 atime/mtime；比较行一键传完靠它把时间对齐，
+            # 假服务端不写这一笔，磁盘 mtime 就还是「刚刚」，重扫会把行判成反方向（DT-460）
+            # paramiko 只有一个 FLAG_AMTIME（没有单独的 FLAG_MTIME），只给 mtime 时 st_atime 是 None，别覆盖它
+            if attr._flags & attr.FLAG_AMTIME:
+                st = os.stat(full)
+                at = st.st_atime if attr.st_atime is None else attr.st_atime
+                mt = st.st_mtime if attr.st_mtime is None else attr.st_mtime
+                os.utime(full, (at, mt))
         except OSError as e:
             return paramiko.SFTPServer.convert_errno(e.errno)
         return paramiko.SFTP_OK

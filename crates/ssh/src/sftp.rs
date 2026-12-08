@@ -554,6 +554,30 @@ impl Sftp {
             .await
             .map_err(|e| err("改远端权限", e))
     }
+
+    /// 读远端文件的修改时间（epoch 秒）。服务端没回时间就当错误——比较行拿它对齐时间，
+    /// 读不到还硬写 0 会把文件时间改成 1970。
+    pub async fn mtime_of(&self, path: &str) -> Result<u32, SshError> {
+        let meta = self
+            .inner
+            .metadata(path.to_string())
+            .await
+            .map_err(|e| err("读远端文件时间", e))?;
+        meta.mtime
+            .ok_or_else(|| SshError::Protocol("服务端没有回文件修改时间".into()))
+    }
+
+    /// 只写 mtime，别的字段不动（同 chmod 的道理：整份 attrs 覆盖可能被服务端整条拒绝）。
+    pub async fn set_mtime(&self, path: &str, secs: u32) -> Result<(), SshError> {
+        let attrs = FileAttributes {
+            mtime: Some(secs),
+            ..Default::default()
+        };
+        self.inner
+            .set_metadata(path.to_string(), attrs)
+            .await
+            .map_err(|e| err("对齐远端文件时间", e))
+    }
 }
 
 /// POSIX 拼路径。远端不认 Windows 反斜杠，这里统一用 `/`。

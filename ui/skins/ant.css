@@ -1219,7 +1219,7 @@ button.q-act:focus-visible { outline: 2px solid var(--primary); outline-offset: 
 .cmp-bar .check { font-size: 12px; white-space: nowrap; }
 .cmp-bar .check input { width: 13px; height: 13px; }
 .cmp-head, .cmp-row {
-  display: grid; grid-template-columns: minmax(0, 1fr) 132px 132px 92px;
+  display: grid; grid-template-columns: minmax(0, 1fr) 132px 132px 92px 52px;
   align-items: center; gap: 10px;
 }
 .cmp-head {
@@ -1241,6 +1241,21 @@ button.q-act:focus-visible { outline: 2px solid var(--primary); outline-offset: 
 }
 .cmp-side { font-family: var(--mono); font-size: 11.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cmp-tag { justify-self: end; font-size: 11.5px; white-space: nowrap; }
+/* 1.2.7-Alpha6：比较行的一键上下传。
+   列宽 52 = 文字按钮（「上传」两字 11.5px ≈ 23 + 左右内边距 8×2）；行高 30 里放 22 高的按钮
+   （antd 的 small 控件是 24，30 的行上下只余 3，顶到边缘，所以按钮按行内余量取 22）。
+   按钮走 btn-text 的克制外观：默认只有 1px 边框与次级文字色，悬停才借主色——一张表里几十行，
+   常亮主色会把「状态」那一列的方向提示盖掉。 */
+.cmp-act-h { text-align: right; }
+.cmp-act-cell { justify-self: end; display: flex; }
+.cmp-act {
+  height: 22px; padding: 0 8px; font-size: 11.5px; line-height: 1;
+  border: 1px solid var(--border-2); border-radius: var(--r-sm);
+  background: transparent; color: var(--text-2);
+}
+.cmp-act:hover:not(:disabled) { border-color: var(--primary); color: var(--primary-ink); }
+.cmp-act:disabled { color: var(--text-4); cursor: default; }
+.cmp-foot { margin: 6px 2px 0; font-size: 11.5px; line-height: 1.5; }
 .cmp-empty { padding: 28px 12px; text-align: center; font-size: 12px; color: var(--text-4); }
 .cmp-row.st-same { border-left-color: transparent; }
 .cmp-row.st-same .cmp-name { color: var(--text-2); }

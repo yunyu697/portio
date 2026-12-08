@@ -2090,6 +2090,9 @@ function qAdd(spec) {
     uid: q.seq++, sid: spec.sid, sname: s.t.name || `${s.t.user}@${s.t.host}`,
     dir: spec.dir, isDir: !!spec.isDir, name: spec.name,
     from: spec.from, base: spec.base || "",
+    // to = 调用方指定的下载落点父目录（比较面板用自己填的那一侧）；不传就走会话默认下载目录。
+    // then = 收尾钩子（比较面板用它对齐时间、重扫、摘置灰）——这两颗字段不放进来，调用方传了也等于没传。
+    to: spec.to || "", then: spec.then || null,
     size: Number(spec.size) || 0, done: 0, total: Number(spec.size) || 0,
     state: "queue", err: "", group: spec.group || 0, started: 0, pausedRun: false,
   };
@@ -2118,16 +2121,20 @@ function qPump() {
 
 async function qRun(j) {
   const s = S.get(j.sid);
+  // 早退分支也要走收尾钩子：比较行靠它摘掉「正在传」的置灰，否则一行失败后按钮永远点不动
+  const doneHook = async () => { if (j.then) { try { await j.then(j); } catch (_) {} } };
   if (!s || (s.state === "closed" && !s.demo)) {
     j.state = "fail"; j.err = "会话已断开";
     qPaint(); qSyncProg(); qAfter(j); qPump();
+    await doneHook();
     return;
   }
-  if (j.dir === "down" && !s.demo && !s.localDir) {
+  if (j.dir === "down" && !j.to && !s.demo && !s.localDir) {
     s.localDir = await localRoot(s.t);
     if (!s.localDir) {
       j.state = "fail"; j.err = "没有下载落点";
       qPaint(); qSyncProg(); qAfter(j); qPump();
+      await doneHook();
       return;
     }
   }
@@ -2144,7 +2151,9 @@ async function qRun(j) {
       }
       j.state = "done";
     } else if (j.dir === "down") {
-      const local = j.isDir ? s.localDir : joinLocal(s.localDir, j.name);
+      // to = 调用方指定的落点父目录（比较面板用自己填的那一侧）；没给才用会话默认下载目录
+      const base = j.to || s.localDir;
+      const local = j.isDir ? base : joinLocal(base, j.name);
       await call(j.isDir ? "sftp_download_dir" : "sftp_download", { id: s.id, job: qJobKey(j), remote: j.from, local });
       j.state = "done";
     } else {
@@ -2159,6 +2168,8 @@ async function qRun(j) {
     else { j.state = "fail"; j.err = msg; }
   }
   qPaint(); qSyncProg(); qAfter(j); qPump();
+  // 调用方的收尾钩子（比较面板用它重扫、摘掉「正在传」的置灰）
+  await doneHook();
 }
 
 // 一组跑完才说话：中途每份都弹一句会把脚注刷成流水账
@@ -2512,7 +2523,9 @@ const CMP_TAG = {
   "local-newer": "本机较新", "remote-newer": "远端较新",
   "size-differ": "大小不同", "type-mismatch": "类型冲突",
 };
-const cmp = { by: "size-time", onlyDiff: false, busy: false, lastLocal: "" };
+// tx：正在传的行名（按钮置灰用；传完在 qAdd 的回调里摘掉）
+// last：面板上最后一次比较结果，传给一半时据此重画（不重新比较，避免刚点完就改列表）
+const cmp = { by: "size-time", onlyDiff: false, busy: false, lastLocal: "", tx: new Set(), last: null };
 
 function cmpSize(n) {
   if (n == null) return "—";
@@ -2532,6 +2545,75 @@ function cmpTime(t) {
 
 function cmpPaintBy() {
   for (const b of $("cmp-by").children) b.classList.toggle("on", b.dataset.v === cmp.by);
+}
+
+/* ---------- 比较行的「一键」：只按方向，不猜 —— 大小不同 / 类型冲突不给按钮 ---------- */
+// 方向来自状态本身：本机较新 / 仅本机 = 往上；远端较新 / 仅远端 = 往下。
+// 「大小不同」是两边都有、大小对不上但时间一致——这种没法从数据里判谁对，猜错就是拿旧盖新，
+// 所以不给一键；「类型冲突」更必须人决定。这两类在脚注里写明去同步面板挑方向。
+function cmpActDir(r) {
+  if (!r) return "";
+  if (r.status === "local-only" || r.status === "local-newer") return "up";
+  if (r.status === "remote-only" || r.status === "remote-newer") return "down";
+  return "";
+}
+
+function cmpAsk(r, dir) {
+  if (!cur) { toast("先连一台机器"); return; }
+  if (cmp.tx.has(r.name)) { toast("这一行正在传"); return; }
+  const localRoot = $("cmp-local").value.trim();
+  const remoteRoot = $("cmp-remote").value.trim();
+  if (!localRoot || !remoteRoot) { toast("两边路径都要填"); return; }
+  const up = dir === "up";
+  const both = r.localSize != null && r.remoteSize != null;
+  const src = up ? joinLocal(localRoot, r.name) : joinRemote(remoteRoot, r.name);
+  const dst = up ? joinRemote(remoteRoot, r.name) : joinLocal(localRoot, r.name);
+  const size = up ? r.localSize : r.remoteSize;
+  const what = r.isDir ? "（整目录，含子目录）" : (size == null ? "" : `（${cmpSize(size)}）`);
+  askConfirm({
+    title: `${up ? "上传" : "下载"} ${r.name}`,
+    message: `${src}${what} → ${dst}`,
+    note: both
+      ? `目标那一侧已有同名${r.isDir ? "目录" : "文件"}，${r.isDir ? "同名文件会被覆盖（目录里多出来的条目不动）" : "整份会被覆盖"}；`
+        + "传完自动重新比较。按取消，两边都不动。"
+      : "目标那一侧还没有这个名字；传完自动重新比较。按取消，两边都不动。",
+    okText: both ? (up ? "覆盖并上传" : "覆盖并下载") : (up ? "上传" : "下载"),
+  }, () => cmpTransfer(r, dir));
+}
+
+// 传输走既有的队列（并发 / 限速 / 暂停 / 取消 / 续传策略全部复用），
+// 只是下载落点由面板的本机目录决定（qAdd 的 to），不用会话默认下载目录。
+function cmpTransfer(r, dir) {
+  if (!cur) return;
+  const localRoot = $("cmp-local").value.trim();
+  const remoteRoot = $("cmp-remote").value.trim();
+  const up = dir === "up";
+  cmp.tx.add(r.name);
+  if (cmp.last) renderCompare(cmp.last);
+  qAdd({
+    sid: cur.id, dir, isDir: r.isDir, name: r.name,
+    from: up ? joinLocal(localRoot, r.name) : joinRemote(remoteRoot, r.name),
+    base: remoteRoot, to: localRoot, size: up ? (r.localSize || 0) : (r.remoteSize || 0),
+    then: async (j) => {
+      // 传完先把目标时间对齐到源文件，再重扫：不对齐的话远端 mtime 是「刚刚」，
+      // 「大小 + 时间」口径会把这一行判成反方向，按钮就从「上传」变成「下载」，点下去等于把内容拉回去。
+      // 只有单文件要对齐：目录在比较里恒为 dir，本来就不发按钮，也没有「某一处 mtime」可比。
+      if (j && j.state === "done" && !r.isDir) {
+        const local = j.dir === "down" ? joinLocal(j.to || "", j.name) : j.from;
+        const remote = j.dir === "up" ? joinRemote(j.base || "", j.name) : j.from;
+        try {
+          await call("cmp_align_mtime", { id: j.sid, dir: j.dir, local, remote });
+        } catch (e) {
+          // 服务端拒改时间（只读挂载 / 配额 / SCP 通道）不算传输失败，但结论会翻，得让用户看见
+          toast(`时间没对齐：${e}。这一行可能仍显示对方较新，改看「只比大小」确认内容。`);
+        }
+      }
+      cmp.tx.delete(r.name);
+      // 传完必须重扫：行状态、汇总计数都是「当时的盘面」，不重扫就停在旧结论上
+      if (!$("cmp").hidden) runCompare();
+      else if (cmp.last) renderCompare(cmp.last);
+    },
+  });
 }
 
 async function openCompare() {
@@ -2581,6 +2663,7 @@ async function runCompare() {
 }
 
 function renderCompare(d) {
+  cmp.last = d;
   const sameTag = d.by === "size-time" ? "大小与时间都一样" : d.by === "size" ? "只比大小，一样" : "只比时间，在 2 秒内";
   $("cmp-sum").textContent = `${d.total} 项：${sameTag} ${d.same}，两边都有目录 ${d.dirs}，`
     + `仅本机 ${d.localOnly}，仅远端 ${d.remoteOnly}，本机较新 ${d.localNewer}，`
@@ -2613,7 +2696,23 @@ function renderCompare(d) {
     const tag = document.createElement("span");
     tag.className = "cmp-tag";
     tag.textContent = CMP_TAG[r.status] || r.status;
-    li.append(name, left, right, tag);
+    // 一键那一格：有方向的才有按钮；没方向的留空格，五列才对得齐
+    const act = document.createElement("span");
+    act.className = "cmp-act-cell";
+    const dir = cmpActDir(r);
+    if (dir) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "btn btn-sm btn-text cmp-act";
+      b.textContent = dir === "up" ? "上传" : "下载";
+      b.disabled = cmp.tx.has(r.name);
+      b.title = b.disabled ? `正在${b.textContent} ${r.name}`
+        : dir === "up" ? `本机这一份更新：上传 ${r.name}，覆盖远端前会再确认`
+          : `远端这一份更新：下载 ${r.name}，覆盖本机前会再确认`;
+      b.addEventListener("click", (e) => { e.stopPropagation(); cmpAsk(r, dir); });
+      act.append(b);
+    }
+    li.append(name, left, right, tag, act);
     list.append(li);
   }
 }
@@ -5412,6 +5511,18 @@ window.__portioAlpha10 = {
     hit: (line) => readRules().filter((r) => r.on !== false && ruleHit(r, line)).map((r) => r.id),
   },
   decos: () => document.querySelectorAll(".xterm-decoration").length,
+  // 1.2.7-Alpha6 比较行一键：方向判定 / 确认框 / 开传 / 行上按钮现状（e2e 直接指挥，不点坐标）
+  cmp: {
+    open: openCompare, close: closeCompare, run: runCompare,
+    dir: cmpActDir, ask: cmpAsk, act: cmpTransfer,
+    tx: () => [...cmp.tx],
+    rows: () => [...$("cmp-list").children].map((li) => ({
+      name: li.title,
+      status: li.className.replace("cmp-row st-", ""),
+      act: li.querySelector(".cmp-act") ? li.querySelector(".cmp-act").textContent : "",
+      off: li.querySelector(".cmp-act") ? li.querySelector(".cmp-act").disabled : null,
+    })),
+  },
 };
 paintRuleForm();
 

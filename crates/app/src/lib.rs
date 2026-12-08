@@ -194,6 +194,7 @@ pub fn run() {
             sessions::sftp_home,
             sessions::files_status,
             sessions::dir_compare,
+            sessions::cmp_align_mtime,
             sessions::log_pick_path,
             sessions::resume_settings,
             sessions::resume_settings_set,
