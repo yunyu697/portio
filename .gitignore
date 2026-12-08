@@ -38,3 +38,6 @@ alpha*-assets/
 _a*-e2e.json
 _a*-rc*.err
 
+
+# 交付图回核用的下载对照副本
+_upchk*/
