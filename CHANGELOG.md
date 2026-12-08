@@ -5,6 +5,42 @@
 
 ## [Unreleased]
 
+## [1.2.10-Alpha7] - 2026-12-09
+
+「同机 · 另一个键」从 Alpha2 起就是一条只能接受的路：指纹一样就提示，点一下并桶，永远没有「不，这是两台」
+的说法。同镜像的机器、从同一块盘克隆出来的两台、同一个容器镜像起的两个环境，指纹天然一样——每连一次就多一句
+提示，忽略不掉，要么忍着要么把本不该合并的两个桶并掉。这一版给一句话：不是同一台，别再提示。
+
+### Added
+
+- **运行面板的「×」**：同机提示旁边多一枚 16 宽的小按钮，标题写清后果（「以后 X 与 Y 之间不再提示」）；
+  点一下只记一对忽略，不动别名表、不搬值桶。
+- **成对记录**：忽略按「两个站点键」成对存进 `portio.twin.off.v1`（两份写法都先过别名表归一，存的空格分隔
+  一对），最多 40 对；同一对是对称的，另一台会话身上的提示会一起退场。
+- **设置 · 站点里的可见入口**：新增「同机提示」一行，列出被忽略的每一对（`a ↔ b` 芯片，22 高），
+  下面一个「全部恢复提示」；恢复后按新表重扫，提示重新出现。
+- **随设置导出导入走**：`portio.twin.off.v1` 进白名单，换机搬偏好时忽略项也一起搬。
+- **真链路 e2e**：新增 `twinoff` 6 条（先确认这场景真会提示 / 行尾有「×」且说清后果 / 点一下只记一对
+  且别名与值桶都没动 / 重扫不再冒出来且别的对照不受影响 / 设置里看得见 / 全部恢复后提示回来），
+  整份 **234 → 240**；`setnav` 的站点组行数 1 → 2 跟着改。
+
+### Changed
+
+- `ui/main.js`：新增 `TWIN_OFF_KEY` / `twinOffKey` / `twinOffRead` / `twinOffWrite` / `twinOffHas` /
+  `twinOffAdd` / `twinOffClear` / `twinOffList` / `renderTwinOff` / `twinIgnore`；`siteTwin` 过滤已忽略的
+  那一对；运行面板行尾加 `.run-tag-off`；测试口补 `twin.offList/offHas/offAdd/offClear/ignore/offShown/offBtns`。
+- `ui/index.html`：站点组新增「同机提示」行（`#twin-off-list` / `#twin-off-clear`）。
+- `ui/skins/ant.css`：新增 `.run-tag-off`（16×16、悬停 `--fill-2`）与 `.twin-off-list` / `.twin-off-chip`（22 高芯片）。
+- `scripts/merge_twinoff_shots.py`（新）：把 `portio-light-twinoff.png` 按文件名 upsert 进
+  `docs/shots/manifest.json`，顺带按盘上字节重记全表，manifest 76 → 77。
+
+### Known limitations
+
+- 忽略按站点键成对记忆，不跟指纹绑定：换了主机指纹、或把两个键用别名并成一个，这条记录就自然失效（并成一个后
+  也不再需要提示）。
+- 40 对封顶，最早的先被挤掉；没有「按指纹清空」之外的批量管理。
+- 只影响「同机」提示，不影响命令行「发到哪几台」里正常的多选。
+
 ## [1.2.10-Alpha6] - 2026-12-09
 
 全库搜索从 Alpha9 起就能搜名字 / 命令 / 分组 / 站点，但只有一条含子串的路：想「只看 web-01 那台配的命令」得记住

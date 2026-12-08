@@ -649,6 +649,17 @@ h1, h2 { margin: 0; font-weight: 600; }
   background: var(--bg-container);
 }
 .alias-pair { flex: 1 1 auto; min-width: 0; font-size: 12px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 同机提示的忽略项（1.2.10-Alpha7）：一行芯片一个对照对，跟别名同一套 22 高/4 圆角 */
+.setting-row.twin-off-row { align-items: flex-start; }
+.twin-off-row > .label { padding-top: 7px; }
+.twin-off-list { display: flex; flex-wrap: wrap; gap: 4px 6px; min-width: 0; }
+.twin-off-chip {
+  max-width: 100%; height: 22px; line-height: 20px; padding: 0 8px;
+  border: 1px solid var(--border-2); border-radius: var(--r-sm);
+  background: var(--bg-container); font-size: 12px; color: var(--text-2);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.twin-off-btns { display: flex; gap: 6px; }
 .alias-del { flex: none; width: 18px; height: 18px; margin: 0; font-size: 12px; color: var(--text-3); }
 .alias-del:hover { color: var(--error); }
 .alias-empty { margin: 0; }
@@ -1465,3 +1476,11 @@ button.q-act:focus-visible { outline: 2px solid var(--primary); outline-offset: 
 /* 1.2.10-Alpha2：指纹认出「同一台机器的另一种写法」，行尾给一句可点的提示（不是自动改键） */
 .run-target .run-tag.twin { color: var(--text-3); cursor: pointer; margin-left: 6px; text-decoration: underline dotted; text-underline-offset: 2px; }
 .run-target .run-tag.twin:hover { color: var(--text-2); }
+/* 「不是同一台」：跟在同机提示后面，比标签还轻，点一下只记忽略、不并桶（1.2.10-Alpha7） */
+.run-target .run-tag-off {
+  flex: none; width: 16px; height: 16px; margin-left: 2px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 0; border-radius: var(--r-sm); background: none; cursor: pointer;
+  font-size: 12px; line-height: 1; color: var(--text-4);
+}
+.run-target .run-tag-off:hover { color: var(--text-2); background: var(--fill-2); }

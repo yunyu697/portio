@@ -1220,6 +1220,7 @@ async function siteTwin(s) {
     if (r.host === me.host && (r.port || 22) === (me.port || 22)) continue;
     const k = aliasResolve(String(r.host).trim().toLowerCase()).slice(0, 60);
     if (!k || seen.has(k)) continue;
+    if (twinOffHas(key, k)) continue;
     seen.add(k);
     out.push({ key: k, host: r.host });
   }
@@ -1246,6 +1247,76 @@ function twinAdopt(s) {
   if (!r || !r.ok) { toast((r && r.why) || "并不过去"); return false; }
   twinDrop(s);
   toast(`已把「${from}」并到「${key}」，掩码与上次值都按这台认`);
+  return true;
+}
+/* 同机提示的忽略项（1.2.10-Alpha7）：指纹一样但确实是两台（同镜像、克隆盘、容器里同一个镜像），
+   提示每次连都会冒出来，只剩「并桶」一条路可选。这里记一对「两个站点键」，之后这两个键之间的对照
+   不再提示；别的键照旧。存 portio.twin.off.v1，最多 40 对，设置 · 站点 里可一键全部恢复。 */
+const TWIN_OFF_KEY = "portio.twin.off.v1";
+const TWIN_OFF_MAX = 40;
+function twinOffKey(a, b) {
+  const x = aliasResolve(String(a || "").trim().toLowerCase());
+  const y = aliasResolve(String(b || "").trim().toLowerCase());
+  if (!x || !y || x === y) return "";
+  return x < y ? `${x}\u0000${y}` : `${y}\u0000${x}`;
+}
+function twinOffRead() {
+  try {
+    const v = JSON.parse(localStorage.getItem(TWIN_OFF_KEY) || "[]");
+    return Array.isArray(v) ? v.filter((x) => typeof x === "string" && x.includes("\u0000")) : [];
+  } catch (_) { return []; }
+}
+function twinOffWrite(list) {
+  try { localStorage.setItem(TWIN_OFF_KEY, JSON.stringify(list.slice(-TWIN_OFF_MAX))); } catch (_) {}
+  renderTwinOff();
+}
+function twinOffHas(a, b) {
+  const k = twinOffKey(a, b);
+  return !!k && twinOffRead().includes(k);
+}
+function twinOffAdd(a, b) {
+  const k = twinOffKey(a, b);
+  if (!k) return false;
+  const list = twinOffRead().filter((x) => x !== k);
+  list.push(k);
+  twinOffWrite(list);
+  return true;
+}
+function twinOffClear() { twinOffWrite([]); }
+function twinOffList() {
+  return twinOffRead().map((k) => { const p = k.split("\u0000"); return { a: p[0], b: p[1] }; });
+}
+function renderTwinOff() {
+  const box = $("twin-off-list");
+  if (!box) return;
+  const rows = twinOffList();
+  box.innerHTML = "";
+  if (!rows.length) {
+    const p = document.createElement("p");
+    p.className = "small muted twin-off-empty";
+    p.textContent = "没有忽略的同机提示。";
+    box.append(p);
+  } else {
+    for (const r of rows) {
+      const chip = document.createElement("span");
+      chip.className = "twin-off-chip";
+      chip.textContent = `${r.a} ↔ ${r.b}`;
+      chip.title = "这两个写法之间不再提示「同机」";
+      box.append(chip);
+    }
+  }
+  const clr = $("twin-off-clear");
+  if (clr) clr.disabled = !rows.length;
+}
+function twinIgnore(s) {
+  if (!s || !s.twin) return false;
+  const me = sessionSiteKey(s);
+  const key = s.twin.key;
+  if (!twinOffAdd(me, key)) { toast("这两个写法已经是同一个站点，不用再忽略"); return false; }
+  twinDrop(s);
+  // 同一对是对称的：别的那台会话身上也挂着这条提示，按新表重算一遍它才会一起退场
+  twinRescan().catch(() => {});
+  toast(`「${me}」与「${key}」不再提示同机；要恢复去 设置 · 站点`);
   return true;
 }
 /* 重扫（1.2.10-Alpha3）：Alpha2 只在连上的那一刻扫一次，之后别名加了/删了、新主机信任了都不会回头，
@@ -1385,6 +1456,15 @@ function renderRunTargets() {
       pin.title = `这台机器的另一种写法是「${tw.host}」，值也记在那儿。点一下并成一个站点。`;
       pin.addEventListener("click", (e) => { e.stopPropagation(); twinAdopt(t.s); });
       li.append(pin);
+      // 「不对，这是两台」：同镜像/克隆盘指纹一样但真是两台，记一对之后不再提示（设置·站点 可恢复）
+      const off = document.createElement("button");
+      off.type = "button";
+      off.className = "run-tag-off";
+      off.dataset.key = tw.key;
+      off.textContent = "×";
+      off.title = `不是同一台：以后「${sessionSiteKey(t.s)}」与「${tw.key}」之间不再提示`;
+      off.addEventListener("click", (e) => { e.stopPropagation(); twinIgnore(t.s); });
+      li.append(off);
     }
     li.addEventListener("click", (e) => { if (e.target !== cb) cb.checked = !cb.checked; });
     list.append(li);
@@ -5725,7 +5805,7 @@ try { const saved = localStorage.getItem(SET_SEC_PREF); if (SET_SECS.includes(sa
    明确不带密码（在后端凭据库）、已知主机、命令库正文、历史/书签/草稿、上次填过的占位值——
    那些要么是别人的机器也能用的凭据，要么是体积很大的内容，混进来就不再是「设置」了。 */
 const PREF_KEYS = [
-  SETTINGS_KEY, SET_SEC_PREF, ALIAS_PREF, SCHEME_KEY, MK_PREF, Q_PREF, LIB_HERE_KEY,
+  SETTINGS_KEY, SET_SEC_PREF, ALIAS_PREF, TWIN_OFF_KEY, SCHEME_KEY, MK_PREF, Q_PREF, LIB_HERE_KEY,
   UPD_K.channel, UPD_K.freq, UPD_K.skip, UPD_K.muted,
 ];
 let aboutInfo = null;
@@ -5791,6 +5871,8 @@ function prefApply(obj) {
     aliasPaint();
     syncSchemeName();
     aliasTouch();
+    renderTwinOff();
+    twinRescan().catch(() => {});
   }
   return { ok: n > 0, why: n > 0 ? "" : "文件里没有能认的项", n, skipped };
 }
@@ -5951,6 +6033,12 @@ function aliasAddFromForm() {
   return true;
 }
 $("alias-add").addEventListener("click", aliasAddFromForm);
+$("twin-off-clear").addEventListener("click", () => {
+  twinOffClear();
+  twinRescan().catch(() => {});
+  toast("同机提示已全部恢复");
+});
+renderTwinOff();
 for (const id of ["alias-from", "alias-to"]) {
   $(id).addEventListener("keydown", (e) => {
     if (e.key !== "Enter") return;
@@ -6434,6 +6522,19 @@ window.__portioAlpha10 = {
     },
     adopt: (sid) => { const s = [...S.values()].find((x) => x.id === sid); return twinAdopt(s); },
     rescan: () => twinRescan(),
+    // 1.2.10-Alpha7 忽略项：成对记录 / 查 / 全部恢复 / 设置页那排字
+    offList: () => twinOffList(),
+    offHas: (a, b) => twinOffHas(a, b),
+    offAdd: (a, b) => twinOffAdd(a, b),
+    offClear: () => { twinOffClear(); return twinOffList(); },
+    ignore: (sid) => { const s = [...S.values()].find((x) => x.id === sid); return twinIgnore(s); },
+    offShown: () => ({
+      chips: [...$("twin-off-list").querySelectorAll(".twin-off-chip")].map((e) => e.textContent),
+      empty: !!$("twin-off-list").querySelector(".twin-off-empty"),
+      clear: $("twin-off-clear").disabled,
+      saved: localStorage.getItem(TWIN_OFF_KEY) || "",
+    }),
+    offBtns: () => document.querySelectorAll("#cmdrun-targets .run-tag-off").length,
   },
   // 1.2.10-Alpha3 设置左栏：分组名 / 当前组 / 切组 / 现在露出来的组（e2e 不点坐标）
   setnav: {

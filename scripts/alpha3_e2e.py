@@ -2716,6 +2716,100 @@ def main():
             app.js("applySettings(Object.assign(readSettings(),{theme:'light'})); 'ok'")
             time.sleep(0.4)
 
+        group = "twinoff"
+        print("Alpha14 同机提示的忽略项：同镜像真是两台时点一下就不再提示，设置里看得到、能全部恢复")
+        to_keys = ["portio.cmds.vals.v1", "portio.sitalias.v1", "portio.twin.off.v1"]
+        to_saved = {k: app.js("localStorage.getItem(%s)" % json.dumps(k)) for k in to_keys}
+        to_sid = None
+        try:
+            app.js("(()=>{for(const k of %s)localStorage.removeItem(k);"
+                   "__portioAlpha10.vals.reload(); __portioAlpha10.alias.reload();"
+                   "__portioAlpha10.twin.offClear();"
+                   "__portioAlpha10.cmdbar.closeRun(); __portioAlpha10.cmdbar.close(); return 'ok'})()"
+                   % json.dumps(to_keys))
+            home2 = (app.js("__portioAlpha10.vals.key()") or "").strip('"').lower()
+            app.js("__portioAlpha10.vals.write('svc','api'); 'ok'")
+            app.js("connect({host:'localhost',port:%d,user:'demo',name:'twin-off'},'',%s,false)"
+                   % (PORT, json.dumps(ck)))
+            wait_for(lambda: app.js("(typeof S!=='undefined')?[...S.values()].filter(s=>s.id&&s.state!=='closed').length:2"), 30,
+                     "忽略项用的会话打开")
+            to_sid = app.js("(()=>{const s=[...S.values()].find(x=>x.t&&x.t.name==='twin-off');return s?s.id:''})()")
+            to1 = json.loads(app.js("(async()=>{const r=await __portioAlpha10.twin.scan(%s);"
+                                    "return JSON.stringify({r:r,off:__portioAlpha10.twin.offList()})})()"
+                                    % json.dumps(to_sid)) or "{}")
+            check("twinoff 先确认这场景确实会提示同机（不然忽略无从谈起）",
+                  (to1.get("r") or {}).get("key") == home2 and not (to1.get("off") or []), str(to1)[:200])
+
+            # 1) 运行面板：同机标签旁边就是「不是同一台」的 ×
+            app.js("__portioAlpha10.cmdbar.run('echo {{svc}}','同机忽略'); 'ok'")
+            time.sleep(0.4)
+            to2 = json.loads(app.js("JSON.stringify({tags:document.querySelectorAll('#cmdrun-targets .run-tag.twin').length,"
+                                    "off:__portioAlpha10.twin.offBtns(),"
+                                    "tip:(document.querySelector('#cmdrun-targets .run-tag-off')||{}).title||''})") or "{}")
+            check("twinoff 行尾除了「同机」还给一个「×」：说清点了之后不再提示",
+                  int(to2.get("tags") or 0) >= 1 and int(to2.get("off") or 0) >= 1
+                  and "不再提示" in (to2.get("tip") or ""), str(to2)[:200])
+
+            # 2) 点 ×：只记忽略、不并桶（值还在自己桶里、别名表还是空的）
+            app.js("(()=>{const e=[...document.querySelectorAll('#cmdrun-targets .run-tag-off')][0]; if(e) e.click(); return 'ok'})()")
+            time.sleep(0.5)
+            to3 = json.loads(app.js("JSON.stringify({tags:document.querySelectorAll('#cmdrun-targets .run-tag.twin').length,"
+                                    "off:__portioAlpha10.twin.offList(),a:__portioAlpha10.alias.list(),"
+                                    "b:__portioAlpha10.vals.buckets(),k:__portioAlpha10.vals.key(),"
+                                    "same:(__portioAlpha10.twin.of(%s)||null)})" % json.dumps(to_sid)) or "{}")
+            pair = (to3.get("off") or [{}])[0]
+            check("twinoff 点一下只记一对忽略：提示当场消失、别名表不动、值也没被搬走",
+                  int(to3.get("tags") or 0) == 0 and len(to3.get("off") or []) == 1
+                  and pair.get("a") == home2 and pair.get("b") == "localhost"
+                  and not (to3.get("a") or []) and ((to3.get("b") or {}).get("localhost") or {}).get("svc") is None
+                  and to3.get("same") is None, str(to3)[:260])
+
+            # 3) 重扫/再扫也不回来；别的对照不受影响
+            to4 = json.loads(app.js("(async()=>{await __portioAlpha10.twin.rescan();"
+                                    "const r=await __portioAlpha10.twin.scan(%s);"
+                                    "return JSON.stringify({r:r,has:__portioAlpha10.twin.offHas(%s,'localhost'),"
+                                    "other:__portioAlpha10.twin.offHas('10.1.1.1','10.2.2.2')})})()"
+                                    % (json.dumps(to_sid), json.dumps(home2))) or "{}")
+            check("twinoff 忽略的这一对，重扫也不再冒出来；别的对照照旧要提示",
+                  to4.get("r") in (None, "null") and to4.get("has") is True and to4.get("other") is False, str(to4)[:180])
+
+            # 4) 设置 · 站点：这一对看得见、清得掉
+            app.js("(()=>{__portioAlpha10.cmdbar.closeRun(); __portioAlpha10.cmdbar.close();"
+                   "__portioAlpha10.setnav.pick('site'); openSettings(); return 'ok'})()")
+            time.sleep(0.5)
+            to5 = json.loads(app.js("JSON.stringify(__portioAlpha10.twin.offShown())") or "{}")
+            check("twinoff 设置·站点里看得到这一对（a ↔ b），按钮可点",
+                  len(to5.get("chips") or []) == 1 and ("%s ↔ %s" % (home2, "localhost")) == (to5.get("chips") or [""])[0]
+                  and to5.get("clear") is False and to5.get("empty") is False, str(to5)[:200])
+            app.js("saveSettings(Object.assign(readSettings(),{theme:'light'})); $('toast').hidden=true; 'ok'")
+            time.sleep(0.6)
+            app.shot("portio-light-twinoff.png")
+
+            # 5) 全部恢复：芯片清空、按钮灰、提示重新回来
+            app.js("(()=>{const b=$('twin-off-clear'); if(!b.disabled) b.click(); return 'ok'})()")
+            time.sleep(0.6)
+            app.js("document.querySelector('#settings').hidden=true; 'ok'")
+            to6 = json.loads(app.js("(async()=>{const r=await __portioAlpha10.twin.scan(%s);"
+                                    "return JSON.stringify({shown:__portioAlpha10.twin.offShown(),r:r})})()"
+                                    % json.dumps(to_sid)) or "{}")
+            check("twinoff 全部恢复：列表清空、按钮变成不可点、同机提示重新出现",
+                  (to6.get("shown") or {}).get("empty") is True and (to6.get("shown") or {}).get("clear") is True
+                  and (to6.get("r") or {}).get("key") == home2, str(to6)[:200])
+        finally:
+            if to_sid:
+                app.js("(()=>{const s=[...S.values()].find(x=>x.id===%s); if(s) closeSession(s); return 'ok'})()"
+                       % json.dumps(to_sid))
+                time.sleep(0.5)
+            app.js("(()=>{const o=%s;"
+                   "for(const [k,v] of Object.entries(o)){if(v===null)localStorage.removeItem(k);"
+                   "else localStorage.setItem(k,v);}__portioAlpha10.vals.reload(); __portioAlpha10.alias.reload();"
+                   "__portioAlpha10.twin.offClear(); __portioAlpha10.cmdbar.closeRun();"
+                   "document.querySelector('#settings').hidden=true; return 'ok'})()" % json.dumps(to_saved))
+            app.js("(()=>{const s=[...S.values()].find(x=>x.t&&x.t.host===%s); if(s){setActive(s);} return 'ok'})()"
+                   % json.dumps("127.0.0.1"))
+            app.js("applySettings(Object.assign(readSettings(),{theme:'light'})); 'ok'")
+            time.sleep(0.4)
+
         group = "setnav"
         print("Alpha13 设置面板左栏分组：不再一张长条铺到底、一组只露一组、上次停在哪还停在哪")
         sn_saved = {k: app.js("localStorage.getItem(%s)" % json.dumps(k)) for k in ["portio.setsec.v1"]}
@@ -2743,8 +2837,8 @@ def main():
             sn_rows = json.loads(app.js(
                 "JSON.stringify(__portioAlpha10.setnav.secs().map(k=>[k,"
                 "document.querySelectorAll('#setpane-'+k+' .setting-row').length]))") or "[]")
-            check("setnav 原来的行没拆没丢：外观 4 / 终端 2 / 传输 1 / 站点 1 / 更新 1 / 关于 4",
-                  dict(sn_rows) == {"look": 4, "term": 2, "move": 1, "site": 1, "upd": 1, "about": 4}, str(sn_rows))
+            check("setnav 原来的行没拆没丢：外观 4 / 终端 2 / 传输 1 / 站点 2 / 更新 1 / 关于 4",
+                  dict(sn_rows) == {"look": 4, "term": 2, "move": 1, "site": 2, "upd": 1, "about": 4}, str(sn_rows))
 
             # 切组：露出的组有高度、其余组真的不占地方
             sn_vis = {}
