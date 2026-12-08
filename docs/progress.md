@@ -29,9 +29,11 @@
 | 新增别名计数 2 条 | 空表也报「0 个站点、0 条写法 / 上限 40 条」 / 加两条写法后计数与站点头「· N 条」跟着走 |
 | 门禁 | fmt / clippy / 单测 / 版本 7 处 / 说明页 / CHANGELOG 事实对账（63 个文件有改动、新增 4 个）/ 清单 |
 | 设计口径 | 候选行 26 高整行可点、芯片沿用 22 / 4 圆角，「最早」11px 只借 `--warning`，未新造数值；候选面板 `z-index: 70` 压过设置面板的 60 |
-| 发版前完整 RC | 见下方（发版后补写） |
-| 安装包 | 本地 NSIS 包，静默安装后注册表版本 `1.2.10-Alpha10` |
-| 交付记录 | 证据图 manifest 79 → **82**（`twinfull` / `twinfullcount` / `twinpick`），`aliaslist` 按新计数行重拍 |
+| 发版前完整 RC | **27 项 / 26 通过 / 0 失败 / 1 未验（A48）/ 367.4 s / exit 3**（A48 要 Release 资产，发版前必然未验） |
+| 发版后完整 RC | **28 项 / 28 通过 / 0 失败 / 0 未验 / 342.3 s / exit 0**（首轮整跑 25 通过 3 红：静默安装后紧接着跑，e2e 拿不到 WebView profile，A7/A13/A14 连锁红；单跑这三项全绿，再整跑全绿） |
+| 安装包 | 本地 NSIS `Portio_1.2.10-Alpha10_x64-setup.exe` **4,585,582 B**；静默安装 exit 0、注册表 `1.2.10-Alpha10`、装出 exe 18,527,744 B |
+| 交付记录 | 证据图 manifest 79 → **82**（`twinfull` / `twinfullcount` / `twinpick`），`aliaslist` 按新计数行重拍；`docs/artifacts.json` 301 → **305**（盘上四份回核，`check_artifact_manifest.py` 通过） |
+| 发版 | CI（push）`48176308584` success；Release `48176320414` 首跑 `macos-universal` cancelled，`gh run rerun --failed` 后四作业 success；setup 4,589,304 / deb 8,509,944 / dmg 13,316,071 / AppImage 86,268,408，本地下载四份字节与 sha256 与 Release digest 逐份一致 |
 
 **证据图**：`docs/shots/portio-light-twinfull.png`（满 40 对，首条标「最早」）、
 `portio-light-twinfullcount.png`（滚到列表下方：计数换成提醒色）、`portio-light-twinpick.png`（候选面板，
@@ -43,6 +45,8 @@
 2. 关于组补「日志目录一键打开」与「上次检查更新时间」。
 3. 传输队列的单条限速（现在只有队列级限速档）。
 4. 候选面板记住同一个站点对上次选了哪条，重复记时默认选中它。
+
+**待你拍板（附我的建议）**：设置要不要第七组——建议不加，六组已覆盖全部设置项，再拆只会多点一次；进度文档形态——建议继续仓库单页（细证据在 CHANGELOG），不另开每轮飞书文档。
 
 ## 版本流水（近五版）
 
