@@ -1870,12 +1870,13 @@ def main():
                    "'tail -n 200 {{path=/var/log/syslog}}'); 'ok'" % json.dumps(other_site))
             app.js("__portioAlpha10.cmdbar.setGroup(%s); saveSettings(Object.assign(readSettings(),"
                    "{theme:'light',termTheme:'auto'})); localStorage.removeItem('portio.termScheme');"
-                   "__portioAlpha10.cmdbar.open(); $('toast').hidden = true; 'ok'" % json.dumps(shot_gid))
+                   "__portioAlpha10.cmdbar.closeRun(); __portioAlpha10.cmdbar.open(); $('toast').hidden = true; 'ok'"
+                   % json.dumps(shot_gid))
             time.sleep(0.6)
             app.shot("portio-light-cmdscope.png")
-            app.js("__portioAlpha10.cmdbar.close(); __portioAlpha10.cmdbar.run('docker restart {{svc=api}}',"
-                   "'部署命令'); __portioAlpha10.cmdbar.saveVals({svc:'nginx'});"
-                   "__portioAlpha10.cmdbar.setParam('svc','nginx'); 'ok'")
+            # 先记上一个真发过的值再开面板：预填与标签才是同一份事实（值来自哪就标哪）
+            app.js("__portioAlpha10.cmdbar.close(); __portioAlpha10.cmdbar.saveVals({svc:'nginx'});"
+                   "__portioAlpha10.cmdbar.run('docker restart {{svc=api}}','部署命令'); 'ok'")
             app.js("applySettings(Object.assign(readSettings(),{theme:'dark'})); 'ok'")
             time.sleep(0.6)
             app.shot("portio-dark-cmdscope-run.png")
