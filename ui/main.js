@@ -844,6 +844,131 @@ function cmdFill(cmd, values) {
   });
 }
 
+/* ---- 站点别名（1.2.9-Alpha10）
+   同一台机器常有两种写法：IP（10.0.0.5）和主机名（web-01）。分桶按站点记，两种写法就各一桶，
+   掩码、「上次填过的值」、「只看本站」全认不出来。这里加一张「写法 → 站点」的表，
+   所有比较前先顺着表走到同一个键（只归一比较用的键，不回头改写已经存下来的桶）。
+   表存 portio.sitalias.v1，最多 40 条，自己指自己、绕成环的都拒掉。 ---- */
+const ALIAS_PREF = "portio.sitalias.v1";
+const ALIAS_MAX = 40;
+let aliasMap = {};
+
+function aliasNorm(v) {
+  return String(v || "").replace(/\s+/g, " ").trim().toLowerCase().slice(0, 60);
+}
+function aliasRead() {
+  let p = {};
+  try { p = JSON.parse(localStorage.getItem(ALIAS_PREF) || "{}") || {}; } catch (_) { p = {}; }
+  aliasMap = {};
+  if (!p || typeof p !== "object" || Array.isArray(p)) return aliasMap;
+  let n = 0;
+  for (const [a, b] of Object.entries(p)) {
+    const ka = aliasNorm(a);
+    const kb = aliasNorm(b);
+    if (!ka || !kb || ka === kb) continue;
+    aliasMap[ka] = kb;
+    if (++n >= ALIAS_MAX) break;
+  }
+  return aliasMap;
+}
+function aliasWrite() {
+  try { localStorage.setItem(ALIAS_PREF, JSON.stringify(aliasMap)); } catch (_) {}
+}
+// 顺着别名链走到头（A→B→C），最多 4 跳；成环或断链就停在能走到的那一步
+function aliasResolve(v) {
+  const start = aliasNorm(v);
+  let at = start;
+  for (let i = 0; i < 4; i++) {
+    const next = aliasMap[at];
+    if (!next || next === at) break;
+    at = next;
+  }
+  return at;
+}
+function aliasRows() { return Object.keys(aliasMap).map((from) => ({ from, to: aliasMap[from] })); }
+// 加别名时把旧桶并到新键：不然以前按「web-01」存的掩码与上次值，加了别名反而看不见了。
+// 掩码两侧各取有的那份、上次值按名字补齐（新键已有的优先，不覆盖人后来改过的）。
+function aliasMigrate(from, to) {
+  const mb = mkBySite[from];
+  if (mb) {
+    const tb = mkBySite[to] || { local: "", remote: "" };
+    mkBySite[to] = { local: tb.local || mb.local, remote: tb.remote || mb.remote };
+    delete mkBySite[from];
+    try { localStorage.setItem(MK_PREF, JSON.stringify(mkBySite)); } catch (_) {}
+  }
+  const vb = valBySite[from];
+  if (vb) {
+    const tv = Object.assign({}, valBySite[to] || {});
+    for (const [n, v] of Object.entries(vb)) if (!tv[n]) tv[n] = v;
+    valBySite[to] = tv;
+    delete valBySite[from];
+    valStoreWrite();
+  }
+}
+function aliasAdd(from, to) {
+  const a = aliasNorm(from);
+  const b = aliasNorm(to);
+  if (!a || !b) return { ok: false, why: "两种写法都要填" };
+  if (a === b) return { ok: false, why: "两种写法一样，不用加" };
+  // b 顺链走回来正好是 a，说明加完就成环；宁可不加，也不让 resolve 停在半路
+  if (aliasResolve(b) === a) return { ok: false, why: `「${b}」已经指回「${a}」，加成环了` };
+  const existed = Object.prototype.hasOwnProperty.call(aliasMap, a);
+  delete aliasMap[a];
+  aliasMap[a] = b;
+  const keys = Object.keys(aliasMap);
+  for (const old of keys.slice(0, Math.max(0, keys.length - ALIAS_MAX))) delete aliasMap[old];
+  aliasMigrate(a, aliasResolve(b));
+  aliasWrite();
+  aliasPaint();
+  aliasTouch();
+  return { ok: true, existed, count: Object.keys(aliasMap).length };
+}
+function aliasDel(from) {
+  const a = aliasNorm(from);
+  if (!Object.prototype.hasOwnProperty.call(aliasMap, a)) return false;
+  delete aliasMap[a];
+  aliasWrite();
+  aliasPaint();
+  aliasTouch();
+  return true;
+}
+// 别名改了，按站点算的那些「当前生效值」要立刻重算：掩码面板与列表别继续用旧键
+function aliasTouch() {
+  if (typeof mkReload === "function") mkReload();
+  if ($("mask-sum") && typeof mkSum === "function") mkSum();
+}
+function aliasPaint() {
+  const box = $("alias-list");
+  if (!box) return;
+  box.textContent = "";
+  const rows = aliasRows();
+  if (!rows.length) {
+    const p = document.createElement("p");
+    p.className = "small muted alias-empty";
+    p.textContent = "还没加别名：同一台机器的两种写法会各自记一份。";
+    box.append(p);
+    return;
+  }
+  for (const r of rows) {
+    const chip = document.createElement("span");
+    chip.className = "alias-chip";
+    chip.dataset.from = r.from;
+    const pair = document.createElement("span");
+    pair.className = "alias-pair";
+    pair.textContent = `${r.from} → ${r.to}`;
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "icon-btn alias-del";
+    del.title = `删掉别名 ${r.from}`;
+    del.setAttribute("aria-label", `删掉别名 ${r.from}`);
+    del.textContent = "×";
+    del.addEventListener("click", () => { aliasDel(r.from); });
+    chip.append(pair, del);
+    box.append(chip);
+  }
+}
+aliasRead();
+
 /* ---- 填过的值：按站点分桶（1.2.8-Alpha9）
    老版本按占位符名字平铺记一份，于是生产的 {{svc}} 与家里的 {{svc}} 互相覆盖。
    现在存 {"<站点>": {名字: 值}, "": {名字: 值}}：站点键与掩码同一套（主机名优先、其次会话名、小写归一），
@@ -932,14 +1057,22 @@ function siteIsHere(site) {
   if (!s) return false;
   return curSiteNames().includes(s);
 }
+function siteIsHere(site) {
+  const s = aliasNorm(site);
+  if (!s) return false;
+  // 两侧都先过别名表：存的时候写的是「web-01」、现在是「10.0.0.5」，也能认成本站
+  const here = aliasResolve(s);
+  return curSiteNames().map(aliasResolve).includes(here);
+}
 // 站点桶的键：主机名优先、其次会话名，小写归一后截 60 字；没会话返回空串（= 通用桶）。
 // 掩码与「填过的值」共用这一份口径，免得两处各算一遍又慢慢分叉。
+// 1.2.9-Alpha10：过一遍站点别名，IP 与主机名归一成同一个键。
 function sessionSiteKey(s) {
   const t = s && s.t;
   const host = String((t && t.host) || "").trim().toLowerCase();
-  if (host) return host.slice(0, 60);
+  if (host) return aliasResolve(host).slice(0, 60);
   const name = String((t && t.name) || "").trim().toLowerCase();
-  return name.slice(0, 60);
+  return aliasResolve(name).slice(0, 60);
 }
 
 let runCmd = "";
@@ -5352,6 +5485,7 @@ function updWire() {
 // 而不是只活在启动的那一秒里。
 function openSettings() {
   if (updBannerOn) { hideAlert(); updBannerOn = false; }
+  aliasPaint();
   $("settings").hidden = false;
   const f = updFreq();
   if ((f !== "manual" && upd.state === "idle") || (upd.state === "error" && !upd.checkedAt)) updCheck({ manual: false });
@@ -5438,6 +5572,26 @@ $("s-resume-min").addEventListener("change", (e) => {
 });
 $("s-close").addEventListener("click", () => { $("settings").hidden = true; });
 $("settings").addEventListener("click", (e) => { if (e.target === $("settings")) $("settings").hidden = true; });
+// 站点别名：两个框 + 添加；回车等于点添加。加完清空两个框，列表当场重画
+function aliasAddFromForm() {
+  const from = $("alias-from").value;
+  const to = $("alias-to").value;
+  const res = aliasAdd(from, to);
+  if (!res.ok) { toast(res.why); return false; }
+  $("alias-from").value = "";
+  $("alias-to").value = "";
+  $("alias-from").focus();
+  toast(res.existed ? `「${aliasNorm(from)}」改指「${aliasNorm(to)}」了` : "别名加上了");
+  return true;
+}
+$("alias-add").addEventListener("click", aliasAddFromForm);
+for (const id of ["alias-from", "alias-to"]) {
+  $(id).addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    aliasAddFromForm();
+  });
+}
 $("h-close").addEventListener("click", () => { $("hosts").hidden = true; });
 $("hosts-q").addEventListener("input", (e) => renderHosts(e.target.value));
 $("hosts").addEventListener("click", (e) => { if (e.target === $("hosts")) $("hosts").hidden = true; });
@@ -5898,6 +6052,15 @@ window.__portioAlpha10 = {
     reload: () => { valRead(); return { key: valSiteKey(), buckets: JSON.parse(JSON.stringify(valBySite)) }; },
     saved: () => localStorage.getItem(LIB_VALS_KEY),
     write: (name, value) => { const v = {}; v[name] = value; return saveVals(v); },
+  },
+  // 1.2.9-Alpha10 站点别名：表 / 增删 / 归一键 / 存储原样（e2e 不点坐标）
+  alias: {
+    list: () => aliasRows(),
+    add: aliasAdd,
+    del: aliasDel,
+    resolve: aliasResolve,
+    saved: () => localStorage.getItem(ALIAS_PREF),
+    reload: () => { aliasRead(); aliasPaint(); aliasTouch(); return aliasRows(); },
   },
   compose: {
     open: () => toggleCompose(true), close: () => toggleCompose(false),

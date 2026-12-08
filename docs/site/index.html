@@ -205,7 +205,7 @@ html{scroll-behavior:smooth}
       <rect x="11.2" y="16.1" width="4.2" height="1.5" rx=".75" fill="var(--mark-accent)"/>
     </svg>
     <span class="name">Portio</span>
-    <span class="ver">1.2.8-Alpha9</span>
+    <span class="ver">1.2.9-Alpha10</span>
   </div>
   <nav id="toc">
     <a href="#install">安装</a>
@@ -232,7 +232,7 @@ html{scroll-behavior:smooth}
   <h1>一个窗口，两件事</h1>
   <p class="lead">连机器、搬文件本来是一件事：提示符里敲命令，要拿文件时把抽屉拉出来。
   不用在 <code>ssh</code> 和另一个客户端之间来回切。</p>
-  <p class="sub">Windows 版，当前 <span class="verchip">1.2.8-Alpha9</span>。装完双击图标就能用。</p>
+  <p class="sub">Windows 版，当前 <span class="verchip">1.2.9-Alpha10</span>。装完双击图标就能用。</p>
 
   <div class="mock" aria-hidden="true">
     <div class="bar">
@@ -255,7 +255,7 @@ html{scroll-behavior:smooth}
 <!-- ===== 安装 ===== -->
 <section id="install">
   <h2><span class="n">01</span>安装</h2>
-  <p>拿到的文件形如 <code>Portio_1.2.8-Alpha9_x64-setup.exe</code>，双击、下一步、装完。</p>
+  <p>拿到的文件形如 <code>Portio_1.2.9-Alpha10_x64-setup.exe</code>，双击、下一步、装完。</p>
   <ol class="steps">
     <li>双击安装包。装的是<strong>当前用户</strong>，不弹管理员授权，位置在 <code>%LOCALAPPDATA%\Portio</code>。</li>
     <li>桌面和开始菜单都会出现 Portio 快捷方式。</li>
@@ -377,6 +377,9 @@ html{scroll-behavior:smooth}
     被收起的别站命令照样搜得到；命中行尾部标「分组 · 站点」，同名的几条也能分清是哪台的。
     掩码也从「全机一份」改成<strong>按站点各存一份</strong>，没单独设过的机器用通用那条；
     清空本站那条就当场退回通用，面板上写明现在按哪台记。
+    同一台机器的两种写法（主机名 <code>web-01</code> 与它那串 IP）以前会认成两个站点，现在设置里有张<strong>站点别名表</strong>：
+    左边写一种写法、右边写站点键，加一条就归一，掩码、「上次填过的值」、命令库「只看本站」一起认；
+    加的时候两边以前存过的桶会并到同一个键，不用重连一遍。
     比较面板那一版已经让行能<strong>直接动手</strong>：
     能判方向的给「上传 / 下载」按钮，传前二次确认、传完自动重扫；大小不同与类型冲突两类不给按钮（判不出谁对）。
   </div>
@@ -471,12 +474,13 @@ html{scroll-behavior:smooth}
       <tr><td class="w">1.2.7-Alpha7</td><td>命令库作用域与参数默认值：分组可标站点（主机名或会话名，≤24 字），当前会话命中的那组徽标实心、别站的分组灰着显示但仍可点开；<code>{{名字=默认}}</code> 在名字后第一个 <code>=</code> 处切，默认值里再带等号不被切；发过一次之后本机记住最后真正发出去的值，下次预填并标「上次用过」；「空值不发」不变</td></tr>
       <tr><td class="w">1.2.7-Alpha8</td><td>命令库「只看本站」筛选：分组头漏斗钮，开了只列「通用 + 当前这台」，收起几个写在分组头，默认关；选中组被收起时自动换到可见组。掩码改成按站点各存一份（主机名归一、没设过回落通用、清空即退回），老的平铺格式读到时整份搬进通用桶，面板写明按哪台记</td></tr>
       <tr><td class="w">1.2.8-Alpha9</td><td>命令库全库搜索：顶上搜索框按名字 / 命令 / 分组名 / 站点做子串匹配，查整库、不受「只看本站」影响；命中行尾部标「分组 · 站点」，无命中给一句说明，Esc 清空、关面板复位。占位符「上次填过的值」改成按站点分桶：本站没填过回落通用那条（只回落显示、不回写），运行面板标签写「上次用过」或「上次·通用」，老的平铺格式整份迁进通用桶</td></tr>
+      <tr><td class="w">1.2.9-Alpha10</td><td>站点别名表：同一台机器的两种写法（主机名 <code>web-01</code> 与它那串 IP）归成一个站点，掩码、「上次填过的值」、命令库「只看本站」一起认；加别名时两边以前存过的桶并到同一个键（掩码两侧各取有的、值新键优先），不用重连；自指与成环当场拒，删别名不删已并过来的值</td></tr>
       <tr><td class="w">下一版</td><td>按功能缺口清单继续收敛（G13–G18），排定的功能已全部收口</td></tr>
     </tbody>
   </table>
   <p>逐版做了什么写在仓库根的 <code>CHANGELOG.md</code>；已知限制与没做的部分，写在 <code>docs/release-notes.md</code> 对应版本段——升级前请先看一眼。</p>
   <footer>
-    Portio 1.2.8-Alpha9 · 这一页随仓库走（<code>docs/site/index.html</code>） · 没有任何外部资源请求，断网也能打开
+    Portio 1.2.9-Alpha10 · 这一页随仓库走（<code>docs/site/index.html</code>） · 没有任何外部资源请求，断网也能打开
   </footer>
 </section>
 

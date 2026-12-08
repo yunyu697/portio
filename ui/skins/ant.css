@@ -558,7 +558,7 @@ h1, h2 { margin: 0; font-weight: 600; }
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   min-height: var(--h); margin-bottom: 12px;
 }
-.setting-row > .label { margin: 0; }
+.setting-row > .label { margin: 0; flex: 0 0 auto; white-space: nowrap; }
 /* 终端配色一行：四档分段 + 导入/导出 + 当前方案名；沿用 8 间距与 4 圆角，不另造数值 */
 .term-theme-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
 .term-theme-row #scheme-name { flex-basis: 100%; }
@@ -588,6 +588,30 @@ h1, h2 { margin: 0; font-weight: 600; }
 .upd-page:hover { color: var(--primary-ink); background: transparent; }
 /* 这一块比一行高：标签贴着第一行（当前版本）对齐，不跟着整块垂直居中 */
 .setting-row.upd-row { align-items: flex-start; }
+/* 站点别名：标签贴第一行，右边一条列表 + 一条「写法 → 站点」输入。
+   芯片高 22、圆角 4、12.5 号字，跟库里的分组头同一套尺寸；删钮沿用 20 的图标钮。 */
+.setting-row.alias-row { align-items: flex-start; }
+.alias-row > .label { padding-top: 7px; }
+.alias-box { display: flex; flex-direction: column; align-items: stretch; gap: 6px; width: 360px; max-width: 100%; min-width: 0; }
+.alias-list { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.alias-chip {
+  display: flex; align-items: center; gap: 6px; min-width: 0;
+  height: 22px; padding: 0 2px 0 6px;
+  border: 1px solid var(--border-2); border-radius: var(--r-sm);
+  background: var(--bg-container);
+}
+.alias-pair { flex: 1 1 auto; min-width: 0; font-size: 12px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alias-del { flex: none; width: 18px; height: 18px; margin: 0; font-size: 12px; color: var(--text-3); }
+.alias-del:hover { color: var(--error); }
+.alias-empty { margin: 0; }
+.alias-add { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.alias-add input {
+  flex: 1 1 0; min-width: 0; height: 26px; padding: 0 6px;
+  border: 1px solid var(--border); border-radius: var(--r-sm);
+  background: var(--bg-container); font-size: 12.5px; color: var(--text);
+}
+.alias-add input:focus { border-color: var(--primary); outline: none; }
+.alias-arrow { flex: none; font-size: 12px; color: var(--text-4); }
 .upd-row > .label { padding-top: 7px; }
 /* 检查周期：跟同排按钮同高同字号，不另起一行 */
 .upd-freq {

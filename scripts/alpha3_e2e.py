@@ -2271,6 +2271,118 @@ def main():
                    % json.dumps("127.0.0.1"))
             time.sleep(0.4)
 
+        group = "sitalias"
+        print("Alpha10 站点别名：IP 与主机名归一，掩码/上次值/只看本站都按它认，旧桶并到同一键，成环被拒")
+        al_keys = ["portio.sitalias.v1", "portio.cmds.vals.v1", "portio.mask.v1",
+                   "portio.cmds.v1", "portio.lib.here.v1"]
+        al_saved = {k: app.js("localStorage.getItem(%s)" % json.dumps(k)) for k in al_keys}
+        al_gid = None
+        try:
+            app.js("(()=>{for(const k of %s)localStorage.removeItem(k);"
+                   "__portioAlpha10.alias.reload(); __portioAlpha10.vals.reload();"
+                   "__portioAlpha10.mask.reload(); __portioAlpha10.cmdbar.close();"
+                   "__portioAlpha10.cmdbar.setHereOnly(false); return 'ok'})()" % json.dumps(al_keys))
+            home = (app.js("__portioAlpha10.vals.key()") or "").strip('"').lower()
+            alias_name = "web-01"
+            # 0) 先按「另一种写法」造一份旧桶：模拟以前按主机名存下来的值与掩码
+            app.js("localStorage.setItem('portio.cmds.vals.v1', %s);"
+                   "localStorage.setItem('portio.mask.v1', %s);"
+                   "__portioAlpha10.vals.reload(); __portioAlpha10.mask.reload(); 'ok'"
+                   % (json.dumps(json.dumps({alias_name: {"svc": "api"}})),
+                      json.dumps(json.dumps({alias_name: {"local": "*.log", "remote": "*.tmp"}}))))
+            a0 = json.loads(app.js("JSON.stringify({pick:__portioAlpha10.vals.pick('svc'),"
+                                   "mask:__portioAlpha10.mask.eff(),mb:__portioAlpha10.mask.buckets()})") or "{}")
+            check("sitalias 没加别名时两种写法各一桶：按另一种写法存的值与掩码都读不到",
+                  (a0.get("pick") or {}).get("scope") == "none"
+                  and (a0.get("mask") or {}).get("local") == ""
+                  and (a0.get("mb") or {}).get(alias_name, {}).get("local") == "*.log", str(a0)[:180])
+
+            # 1) 加别名：旧桶并到同一个站点键，值与掩码立刻按本站取到
+            r1 = json.loads(app.js("JSON.stringify(__portioAlpha10.alias.add('Web-01  ', %s))"
+                                   % json.dumps(home)) or "{}")
+            a1 = json.loads(app.js("JSON.stringify({key:__portioAlpha10.vals.key(),"
+                                   "pick:__portioAlpha10.vals.pick('svc'),vb:__portioAlpha10.vals.buckets(),"
+                                   "mask:__portioAlpha10.mask.eff(),mb:__portioAlpha10.mask.buckets()})") or "{}")
+            check("sitalias 加别名（大小写空格归一）后旧桶并到同一站点，值按本站取到",
+                  (r1 or {}).get("ok") is True and (a1.get("key") or "").lower() == home
+                  and (a1.get("pick") or {}).get("scope") == "site"
+                  and (a1.get("pick") or {}).get("value") == "api"
+                  and alias_name not in (a1.get("vb") or {})
+                  and (a1.get("vb") or {}).get(home, {}).get("svc") == "api", str(a1)[:200])
+            check("sitalias 掩码也按别名归一：旧桶搬过来、面板取到同一份",
+                  (a1.get("mask") or {}).get("local") == "*.log"
+                  and (a1.get("mask") or {}).get("remote") == "*.tmp"
+                  and alias_name not in (a1.get("mb") or {}), str(a1.get("mask"))[:120])
+
+            # 2) 别名表落盘：重读后还在，查询不区分大小写
+            app.js("__portioAlpha10.alias.reload(); 'ok'")
+            a2 = json.loads(app.js("JSON.stringify({saved:__portioAlpha10.alias.saved(),"
+                                   "list:__portioAlpha10.alias.list(),"
+                                   "up:__portioAlpha10.alias.resolve('WEB-01')})") or "{}")
+            check("sitalias 别名表落盘、重读后还在，查询不区分大小写",
+                  alias_name in str(a2.get("saved") or "")
+                  and any(r.get("from") == alias_name for r in (a2.get("list") or []))
+                  and (a2.get("up") or "") == home, str(a2)[:180])
+
+            # 3) 命令库「只看本站」按别名认：分组标的是 web-01，也算本站
+            app.js("__portioAlpha10.cmdbar.groupAdd('别名组'); 'ok'")
+            al_gid = app.js("__portioAlpha10.cmdbar.group()")
+            app.js("__portioAlpha10.cmdbar.groupSite('web-01'); 'ok'")
+            app.js("__portioAlpha10.cmdbar.addCmd('看负载','uptime'); 'ok'")
+            a3 = json.loads(app.js("JSON.stringify(__portioAlpha10.cmdbar.sites())") or "[]")
+            g3 = [g for g in (a3 or []) if g.get("id") == al_gid]
+            check("sitalias 命令库把标成别名写法的分组认成本站",
+                  bool(g3) and g3[0].get("here") is True, str(g3)[:160])
+
+            # 4) 自己指自己、成环都拒掉（成环会让 resolve 停在半路，等于没归一）
+            a4 = json.loads(app.js("JSON.stringify({self:__portioAlpha10.alias.add('x','X'),"
+                                   "ring:__portioAlpha10.alias.add(%s,'web-01')})"
+                                   % json.dumps(home)) or "{}")
+            check("sitalias 自己指自己、成环的别名都拒掉",
+                  (a4.get("self") or {}).get("ok") is False
+                  and (a4.get("ring") or {}).get("ok") is False
+                  and "环" in str((a4.get("ring") or {}).get("why")), str(a4)[:180])
+
+            # 5) 删掉别名：不再认那种写法，已经并过去的值与掩码留在原站点不裂开
+            app.js("__portioAlpha10.alias.del('web-01'); 'ok'")
+            a5 = json.loads(app.js("JSON.stringify({list:__portioAlpha10.alias.list(),"
+                                   "sites:__portioAlpha10.cmdbar.sites(),"
+                                   "vb:__portioAlpha10.vals.buckets(),mask:__portioAlpha10.mask.eff()})") or "{}")
+            g5 = [g for g in (a5.get("sites") or []) if g.get("id") == al_gid]
+            check("sitalias 删掉别名后不再认那种写法，已并过去的值与掩码留在原站点",
+                  not (a5.get("list") or []) and bool(g5) and g5[0].get("here") is False
+                  and (a5.get("vb") or {}).get(home, {}).get("svc") == "api"
+                  and (a5.get("mask") or {}).get("local") == "*.log", str(a5)[:200])
+
+            # 证据图 1：亮色设置面板里的别名列表（两条）
+            app.js("(()=>{__portioAlpha10.alias.add('web-01',%s);"
+                   "__portioAlpha10.alias.add('web-02','10.0.0.9');"
+                   "saveSettings(Object.assign(readSettings(),{theme:'light'}));"
+                   "openSettings(); $('toast').hidden=true; return 'ok'})()" % json.dumps(home))
+            time.sleep(0.7)
+            app.shot("portio-light-aliaslist.png")
+            app.js("$('settings').hidden = true; 'ok'")
+
+            # 证据图 2：暗色命令库分组——别名写法的分组亮着（本站），别站分组灰着
+            app.js("__portioAlpha10.cmdbar.groupAdd('别站组'); 'ok'")
+            app.js("__portioAlpha10.cmdbar.groupSite('db-02'); 'ok'")
+            app.js("__portioAlpha10.cmdbar.addCmd('看磁盘','df -h'); 'ok'")
+            app.js("(()=>{__portioAlpha10.cmdbar.setGroup(%s);"
+                   "__portioAlpha10.cmdbar.setHereOnly(false); __portioAlpha10.cmdbar.open();"
+                   "saveSettings(Object.assign(readSettings(),{theme:'dark'}));"
+                   "$('toast').hidden=true; return 'ok'})()" % json.dumps(al_gid))
+            time.sleep(0.8)
+            app.shot("portio-dark-aliasgroup.png")
+            app.js("(()=>{__portioAlpha10.cmdbar.close();"
+                   "applySettings(Object.assign(readSettings(),{theme:'light'})); return 'ok'})()")
+        finally:
+            app.js("(()=>{const o=%s;"
+                   "for(const [k,v] of Object.entries(o)){if(v===null)localStorage.removeItem(k);"
+                   "else localStorage.setItem(k,v);}"
+                   "__portioAlpha10.alias.reload(); __portioAlpha10.vals.reload();"
+                   "__portioAlpha10.mask.reload(); __portioAlpha10.cmdbar.close();"
+                   "$('settings').hidden=true; return 'ok'})()" % json.dumps(al_saved))
+
         group = "cmpact"
         print("Alpha6 比较行一键上传/下载：方向只按状态给、先确认、真传、时间对齐、传完重扫")
         act_remote = os.path.join(root, "a6act")

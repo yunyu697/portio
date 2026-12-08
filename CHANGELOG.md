@@ -5,6 +5,56 @@
 
 ## [Unreleased]
 
+## [1.2.9-Alpha10] - 2026-12-08
+
+Alpha9 把掩码、上次值、命令库「只看本站」全按站点分了桶，但「站点」抽的是会话里那个字符串：
+同一台机器写成 `web-01` 与 `10.0.0.5`，就认成两台，桶各存一份——家里那台按 IP 连、按主机名连，
+掩码得设两遍，填过的值互相看不见。这一版加一张**站点别名表**：告诉它这两个写法是同一台，三处判定一起改口径。
+
+### Added
+
+- **站点别名表**（设置面板「站点别名」一行）：左边写一种写法（`web-01`），右边写站点键（`10.0.0.5`），
+  按「添加」即生效；已在表里的同一对，再按就是「改指」。别名存 `portio.sitalias.v1`，本机、上限 40 条。
+- **归一规则**：写法两侧统一做空白折叠、去首尾、转小写、截 60 字（`aliasNorm`），`web-01`、
+  `WEB-01 ` 与 `Web-01` 是同一条；解析时顺链最多走 4 跳（`aliasResolve`），断链就停在能走到的那一步。
+- **自指与成环当场拒**：写同一对（`a → a`）拒；把 `b` 改指 `a` 而 `a` 本来就指到 `b`（`aliasResolve(b) === a`）也拒，
+  提示写「这样两台会绕成环」，不会留下一条自己咬自己的链。
+- **加别名时旧桶并到新键**（`aliasMigrate`）：两种写法以前各存过的掩码并进站点键那一份（两侧各取有的那份），
+  「填过的值」按名字补齐（新键已有的优先、不覆盖）。并完立刻写回 `localStorage`，**不用重新连一次**——
+  加之前按 `web-01` 设的 `*.log`、加之后按 `10.0.0.5` 连照样看得到。
+- **三处判定自动认别名**：`sessionSiteKey` 与 `siteIsHere` 都过一遍 `aliasResolve`，于是掩码、占位符
+  「上次填过的值」、命令库分组「本站 / 别站」全都跟着认；存储里原有的桶**不改写**，只是读的时候归到同一个键。
+- **表就是设置面板里那几枚芯片**：`a → b` 一行一条，右端 × 删掉这一条（删别名不删已并过来的值，
+  桶仍留在站点键上），空表给一句「还没有别名：同一台机器的两种写法，加一条就归一了」。
+- **Alpha10 真链路门禁**：`alpha3_e2e.py` 新增 `sitalias` 组 7 条（没别名时两种写法各一桶 / 加别名后旧桶并到同一键 /
+  掩码跟着搬 / 别名表落盘且 `resolve` 不区分大小写 / 命令库分组按别名标「本站」 / 自指与成环都拒 /
+  删别名后站点判定回到原样而值不裂开），整份 **182 → 189** 条。
+
+### Changed
+
+- `ui/main.js`：新增 `ALIAS_PREF`/`ALIAS_MAX`/`aliasMap` 与 `aliasNorm`/`aliasRead`/`aliasWrite`/`aliasResolve`/
+  `aliasRows`/`aliasMigrate`/`aliasAdd`/`aliasDel`/`aliasTouch`/`aliasPaint`；`sessionSiteKey`、`siteIsHere`
+  接别名；`openSettings` 先画表；测试口加 `__portioAlpha10.alias = { list, add, del, resolve, saved, reload }`。
+- `ui/index.html`：设置面板「断点续传」与「软件更新」之间新增 `.setting-row.alias-row`（列表 + 两个输入框 + 添加钮 + 一句说明）。
+- `ui/skins/ant.css`：新增 `.alias-box`/`.alias-chip`/`.alias-pair`/`.alias-del`/`.alias-add input`/`.alias-arrow`
+  （22 px 芯片、26 px 输入框、`--r-sm`、`--border-2` 描边，全部取 antd 5 token）；同时修 `.setting-row > .label`
+  为 `flex: 0 0 auto; white-space: nowrap`——上一版那张设置面板截图里「终端配色」被挤成两行，就是这里。
+- `scripts/rc.py` A14 **两处**同步加组名（计划表描述 + `ui_group` 名单里的 `sitalias`）。
+- `scripts/merge_sitalias_shots.py`（新增）：按文件名把两张别名图 upsert 进 `docs/shots/manifest.json`（64 → 66 条），
+  同轮重拍的老图按盘上字节重记，版本串写 `1.2.9-Alpha10`。
+
+### Known limitations
+
+- 别名只做「一个写法指向一个站点键」，不做「一拖多」的组：一台机器有三个写法，就要加三条。
+- 顺链 4 跳封顶：链更长时停在能走到的那一步，界面不提示折了几跳。
+- 上限 40 条按写入顺序截断，满了不会提示「再加会掉最旧的」；删掉一条不会把被挤掉的补回来。
+- 别名只并**已有的桶**；没连接过的站点，得等它第一次连上、值落进站点键，才谈得上共用。
+
+### 验证方式
+
+- `scripts/alpha3_e2e.py` 整份 **189/189** 通过（新增 `sitalias` 7 条）。
+- 证据图两张（`portio-light-aliaslist.png` / `portio-dark-aliasgroup.png`），manifest **66** 条。
+
 ## [1.2.8-Alpha9] - 2026-12-08
 
 Alpha8 给了命令库一颗漏斗，但它是「藏」不是「找」：筛掉别站以后，想跑一条只在那台用过的命令，

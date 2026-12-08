@@ -68,7 +68,7 @@
         </span>
       </div>
       <ul class="list" id="recent"></ul>
-      <p class="verline"><span class="ver">1.2.8-Alpha9</span></p>
+      <p class="verline"><span class="ver">1.2.9-Alpha10</span></p>
     </div>
   </section>
 
@@ -435,6 +435,19 @@
             <input id="s-resume-min" type="number" min="0" max="1048576" step="10" value="100" inputmode="numeric">
             <span class="small muted">KB 以下不续</span>
           </label>
+        </div>
+      </div>
+      <div class="setting-row alias-row">
+        <span class="label">站点别名</span>
+        <div class="alias-box">
+          <div class="alias-list" id="alias-list"></div>
+          <div class="alias-add">
+            <input id="alias-from" type="text" placeholder="写法，如 web-01" spellcheck="false">
+            <span class="alias-arrow" aria-hidden="true">→</span>
+            <input id="alias-to" type="text" placeholder="站点键，如 10.0.0.5" spellcheck="false">
+            <button class="btn btn-sm" id="alias-add" type="button">添加</button>
+          </div>
+          <p class="small muted">同一台机器的两种写法归成一个站点：掩码、「上次填过的值」、命令库「只看本站」都按它认。</p>
         </div>
       </div>
       <div class="setting-row upd-row">
