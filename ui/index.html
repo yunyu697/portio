@@ -68,7 +68,7 @@
         </span>
       </div>
       <ul class="list" id="recent"></ul>
-      <p class="verline"><span class="ver">1.2.10-Alpha3</span></p>
+      <p class="verline"><span class="ver">1.2.10-Alpha4</span></p>
     </div>
   </section>
 
@@ -387,6 +387,7 @@
         <button type="button" class="set-nav-item" role="tab" data-sec="move" id="setnav-move" aria-controls="setpane-move" aria-selected="false">传输</button>
         <button type="button" class="set-nav-item" role="tab" data-sec="site" id="setnav-site" aria-controls="setpane-site" aria-selected="false">站点</button>
         <button type="button" class="set-nav-item" role="tab" data-sec="upd" id="setnav-upd" aria-controls="setpane-upd" aria-selected="false">更新</button>
+        <button type="button" class="set-nav-item" role="tab" data-sec="about" id="setnav-about" aria-controls="setpane-about" aria-selected="false">关于</button>
       </nav>
       <div class="set-panes" id="set-panes">
         <section class="set-pane" id="setpane-look" data-sec="look" role="tabpanel" aria-labelledby="setnav-look">
@@ -500,7 +501,40 @@
             </div>
           </div>
         </section>
-        <p class="small muted set-note">设置只存本机，换机器不会带走。</p>
+        </section>
+        <section class="set-pane" id="setpane-about" data-sec="about" role="tabpanel" aria-labelledby="setnav-about" hidden>
+          <div class="setting-row about-row">
+            <span class="label">版本</span>
+            <div class="about-box">
+              <p class="about-line"><span class="mono" id="ab-ver">读取中…</span><span class="small muted" id="ab-build"></span></p>
+            </div>
+          </div>
+          <div class="setting-row about-row">
+            <span class="label">安装位置</span>
+            <div class="about-box">
+              <div class="about-path" id="ab-exe" title="">读取中…</div>
+              <button class="btn btn-sm btn-text about-btn" id="ab-exe-open" type="button">打开所在文件夹</button>
+            </div>
+          </div>
+          <div class="setting-row about-row">
+            <span class="label">数据目录</span>
+            <div class="about-box">
+              <div class="about-path" id="ab-data" title="">读取中…</div>
+              <button class="btn btn-sm btn-text about-btn" id="ab-data-open" type="button">打开数据目录</button>
+            </div>
+          </div>
+          <div class="setting-row about-row">
+            <span class="label">设置迁移</span>
+            <div class="about-box">
+              <div class="about-btns">
+                <button class="btn btn-sm" id="pref-export" type="button">导出设置</button>
+                <button class="btn btn-sm" id="pref-import" type="button">导入设置</button>
+              </div>
+              <p class="small muted" id="pref-note">只带本机偏好：主题、字号、密度、强调色、终端、续传、更新通道、站点别名。不含密码、已知主机、命令库与历史。</p>
+            </div>
+          </div>
+        </section>
+        <p class="small muted set-note">设置只存本机；换机器用「关于 · 导出设置」带走。</p>
       </div>
     </div>
     <div class="modal-foot"><button class="btn btn-primary" id="s-close">完成</button></div>

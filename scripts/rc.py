@@ -3333,8 +3333,8 @@ def main(argv: list[str]) -> int:
             # 真链路队列与转发：G4 并发 / 限速 / 暂停 / 取消，G5 LAN / local / dynamic / remote
             status, detail = ui_group("alpha3_e2e.py", ["queue", "forward"], "队列与转发真链路")
         elif code == "A14":
-            # 真链路终端交互与布局：Alpha9 命令历史/书签/配色、Alpha10 命令栏/撰写/触发规则、Alpha5 自定义命令库、G11 chmod 落盘、队列入口 / 行高 / 面包屑、设置左栏分组与同机提示重扫
-            status, detail = ui_group("alpha3_e2e.py", ["term", "alpha9", "alpha10", "cmds", "cmpact", "cmdscope", "libhere", "masksite", "libsearch", "valssite", "sitalias", "valsfan", "sitetwin", "setnav", "twinrescan", "alpha1", "alpha2", "alpha3", "mask", "perm", "layout"], "终端交互、自定义命令、比较行一键、命令库站点与筛选、命令库全库搜索、掩码与上次值按站点、站点别名、多台下发按各自站点记值、同机指纹提示、设置左栏分组、同机提示重扫、目录比较、掩码、权限与布局真链路")
+            # 真链路终端交互与布局：Alpha9 命令历史/书签/配色、Alpha10 命令栏/撰写/触发规则、Alpha5 自定义命令库、G11 chmod 落盘、队列入口 / 行高 / 面包屑、设置左栏分组与同机提示重扫、关于组与设置迁移
+            status, detail = ui_group("alpha3_e2e.py", ["term", "alpha9", "alpha10", "cmds", "cmpact", "cmdscope", "libhere", "masksite", "libsearch", "valssite", "sitalias", "valsfan", "sitetwin", "setnav", "twinrescan", "about", "alpha1", "alpha2", "alpha3", "mask", "perm", "layout"], "终端交互、自定义命令、比较行一键、命令库站点与筛选、命令库全库搜索、掩码与上次值按站点、站点别名、多台下发按各自站点记值、同机指纹提示、设置左栏分组、同机提示重扫、关于组与设置迁移、目录比较、掩码、权限与布局真链路")
         elif code == "A28":
             # 纯 Python 对表，不开浏览器
             status, detail = a_script("check_site.py", "说明页与代码对表")

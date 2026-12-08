@@ -573,6 +573,23 @@ h1, h2 { margin: 0; font-weight: 600; }
 .set-panes { padding: 14px 20px 0; max-height: calc(100vh - 200px); overflow: auto; min-width: 0; }
 .set-pane[hidden] { display: none; }
 .set-note { margin: 4px 0 14px; }
+/* 关于（1.2.10-Alpha4）：版本一行、两个路径、一排导入导出。
+   右列宽 360 跟别名表同口径；路径只占一行、末尾省略、悬停看全，读长路径不把弹窗撑宽。 */
+.setting-row.about-row { align-items: flex-start; }
+.about-row > .label { padding-top: 7px; }
+.about-box { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; width: 360px; max-width: 100%; min-width: 0; }
+.about-box p { margin: 0; }
+.about-line { display: flex; align-items: baseline; gap: 6px; font-size: 13px; color: var(--text); }
+.about-path {
+  width: 100%; height: 22px; padding: 0 6px; line-height: 22px;
+  border: 1px solid var(--border-2); border-radius: var(--r-sm); background: var(--bg-spot);
+  font-family: var(--mono); font-size: 12px; color: var(--text-2);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.about-btn { height: var(--h-sm); padding: 0; font-size: 12px; color: var(--text-3); }
+.about-btn:hover { color: var(--primary-ink); background: transparent; }
+.about-btns { display: inline-flex; align-items: center; gap: 8px; }
+.about-box p.err { color: var(--error); }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
 .field-port { max-width: 96px; }
 .setting-row {

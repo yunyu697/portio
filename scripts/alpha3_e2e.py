@@ -2613,9 +2613,9 @@ def main():
                 "h:(document.querySelector('#set-nav .set-nav-item')||{offsetHeight:0}).offsetHeight,"
                 "role:(document.querySelector('#set-nav .set-nav-item')||{getAttribute:()=>''}).getAttribute('role'),"
                 "w:(document.querySelector('#settings .modal')||{offsetWidth:0}).offsetWidth})") or "{}")
-            check("setnav 左栏五组命名齐全，打开时只露一组（外观）",
-                  sn1.get("secs") == ["look", "term", "move", "site", "upd"]
-                  and sn1.get("shown") == ["look"] and sn1.get("items") == 5
+            check("setnav 左栏六组命名齐全，打开时只露一组（外观）",
+                  sn1.get("secs") == ["look", "term", "move", "site", "upd", "about"]
+                  and sn1.get("shown") == ["look"] and sn1.get("items") == 6
                   and sn1.get("cur") == "look", str(sn1)[:220])
             check("setnav 导航项是可点的 tab、行高够 32（DPP 可点行硬要求）",
                   sn1.get("role") == "tab" and int(sn1.get("h") or 0) >= 32, str(sn1)[:120])
@@ -2624,12 +2624,12 @@ def main():
             sn_rows = json.loads(app.js(
                 "JSON.stringify(__portioAlpha10.setnav.secs().map(k=>[k,"
                 "document.querySelectorAll('#setpane-'+k+' .setting-row').length]))") or "[]")
-            check("setnav 原来的行没拆没丢：外观 4 / 终端 2 / 传输 1 / 站点 1 / 更新 1",
-                  dict(sn_rows) == {"look": 4, "term": 2, "move": 1, "site": 1, "upd": 1}, str(sn_rows))
+            check("setnav 原来的行没拆没丢：外观 4 / 终端 2 / 传输 1 / 站点 1 / 更新 1 / 关于 4",
+                  dict(sn_rows) == {"look": 4, "term": 2, "move": 1, "site": 1, "upd": 1, "about": 4}, str(sn_rows))
 
             # 切组：露出的组有高度、其余组真的不占地方
             sn_vis = {}
-            for sec in ("term", "move", "site", "upd"):
+            for sec in ("term", "move", "site", "upd", "about"):
                 app.js("__portioAlpha10.setnav.pick(%s); 'ok'" % json.dumps(sec))
                 time.sleep(0.25)
                 sn_vis[sec] = json.loads(app.js(
@@ -2764,6 +2764,112 @@ def main():
                    "__portioAlpha10.cmdbar.closeRun(); return 'ok'})()" % json.dumps(tr_saved))
             app.js("(()=>{const s=[...S.values()].find(x=>x.t&&x.t.host===%s); if(s){setActive(s);} return 'ok'})()"
                    % json.dumps("127.0.0.1"))
+            app.js("applySettings(Object.assign(readSettings(),{theme:'light'})); 'ok'")
+            time.sleep(0.4)
+
+        group = "about"
+        print("Alpha14 关于：版本与两个路径现取，设置能导出去也能按白名单灌回来")
+        ab_keys = [
+            "portio.settings.v1", "portio.setsec.v1", "portio.sitalias.v1", "portio.termScheme",
+            "portio.mask.v1", "portio.queue.pref.v1", "portio.lib.here.v1",
+            "portio.update.channel", "portio.update.frequency",
+            "portio.update.skipVersion", "portio.update.muted",
+        ]
+        ab_saved = {k: app.js("localStorage.getItem(%s)" % json.dumps(k)) for k in ab_keys}
+        try:
+            app.js("(()=>{__portioAlpha10.setnav.pick('about'); openSettings(); return 'ok'})()")
+            time.sleep(0.8)
+            ab0 = json.loads(app.js(
+                "(async()=>{await __portioAlpha10.about.paint(); const s=__portioAlpha10.about.shown();"
+                "const p=document.querySelector('#setpane-about'); const m=document.querySelector('#settings .modal');"
+                "return JSON.stringify({ver:s.ver,kind:s.kind,exe:s.exe,data:s.data,"
+                "dot:(document.querySelector('.ver')||{textContent:''}).textContent,"
+                "rows:p.querySelectorAll('.setting-row').length,"
+                "paths:[...p.querySelectorAll('.about-path')].map(e=>e.offsetHeight),"
+                "btns:[...p.querySelectorAll('.about-btn')].map(e=>e.offsetHeight),"
+                "w:m.offsetWidth,sw:m.scrollWidth})})()") or "{}")
+            check("about 版本与门厅那串是同一个（都来自打包时写进包信息的那份）",
+                  ab0.get("ver") == "v" + (ab0.get("dot") or ""), str(ab0)[:180])
+            check("about 安装位与数据目录都是现取的真路径，不是前端拼的占位",
+                  str(ab0.get("exe") or "").lower().endswith("portio-app.exe")
+                  and "portio" in str(ab0.get("data") or "").lower(), str(ab0)[:220])
+            check("about 四行齐（版本 / 安装位置 / 数据目录 / 设置迁移），路径一行高 22、打开钮 24 起",
+                  int(ab0.get("rows") or 0) == 4
+                  and all(int(h or 0) == 22 for h in (ab0.get("paths") or []))
+                  and all(int(h or 0) >= 24 for h in (ab0.get("btns") or [])), str(ab0)[:200])
+            check("about 拉长路径也不把弹窗撑宽（600 宽、不横向溢出）",
+                  int(ab0.get("w") or 0) == 600
+                  and int(ab0.get("sw") or 0) <= int(ab0.get("w") or 0) + 2, str(ab0)[:160])
+
+            # 快照只带「偏好」这一层：白名单内、且明确不含历史/命令库/凭据
+            ab1 = json.loads(app.js(
+                "(()=>{const s=__portioAlpha10.about.snap(); const ks=Object.keys(s.pref);"
+                "return JSON.stringify({app:s.app,kind:s.kind,v:s.v,keys:ks,"
+                "white:__portioAlpha10.about.keys(),"
+                "hasHist:ks.includes('portio.hist'),hasCmds:ks.includes('portio.cmds.v1'),"
+                "hasCreds:ks.some(k=>k.toLowerCase().includes('cred'))})})()") or "{}")
+            check("about 快照是 settings 类型，键全部落在白名单里、一项都不外扩",
+                  ab1.get("app") == "Portio" and ab1.get("kind") == "settings" and ab1.get("v") == 1
+                  and bool(ab1.get("keys"))
+                  and all(k in (ab1.get("white") or []) for k in (ab1.get("keys") or [])), str(ab1)[:240])
+            check("about 快照不带历史、命令库正文与凭据",
+                  ab1.get("hasHist") is False and ab1.get("hasCmds") is False
+                  and ab1.get("hasCreds") is False, str(ab1)[:160])
+
+            # 往返：导出前是暗色 + 绿，改成亮色 + 蓝，再灌回快照 → 回到暗色 + 绿
+            app.js("(()=>{localStorage.setItem('portio.settings.v1',"
+                   "JSON.stringify(Object.assign(readSettings(),{theme:'dark',accent:'green'})));"
+                   "applySettings(readSettings()); return 'ok'})()")
+            time.sleep(0.4)
+            ab_snap = app.js("JSON.stringify(__portioAlpha10.about.snap())") or "{}"
+            app.js("(()=>{localStorage.setItem('portio.settings.v1',"
+                   "JSON.stringify(Object.assign(readSettings(),{theme:'light',accent:'blue'})));"
+                   "applySettings(readSettings()); return 'ok'})()")
+            time.sleep(0.4)
+            ab2 = json.loads(app.js(
+                "(()=>{const r=__portioAlpha10.about.apply(%s);"
+                "return JSON.stringify({ok:r.ok,n:r.n,skipped:r.skipped,"
+                "theme:document.documentElement.dataset.theme,accent:document.documentElement.dataset.accent})})()"
+                % ab_snap) or "{}")
+            check("about 把导出的快照灌回来，外观当场回到导出时那份（暗色 + 绿）",
+                  ab2.get("ok") is True and int(ab2.get("n") or 0) >= 1
+                  and ab2.get("theme") == "dark" and ab2.get("accent") == "green", str(ab2)[:180])
+
+            # 别人的/手改的文件：只认白名单里的键，历史与陌生键一律跳过，不落盘
+            ab_bad = json.dumps({"kind": "settings", "v": 1, "pref": {
+                "portio.hist": "[]", "portio.cmds.v1": "{}", "portio.evil": "1",
+                "portio.settings.v1": json.dumps({"theme": "light", "accent": "blue"}),
+            }})
+            ab3 = json.loads(app.js(
+                "(()=>{const r=__portioAlpha10.about.apply(%s);"
+                "return JSON.stringify({ok:r.ok,n:r.n,skipped:r.skipped,"
+                "hist:localStorage.getItem('portio.hist'),evil:localStorage.getItem('portio.evil'),"
+                "theme:document.documentElement.dataset.theme})})()" % ab_bad) or "{}")
+            check("about 白名单外的键一个字都不写（历史没被清、陌生键没被建）",
+                  int(ab3.get("skipped") or 0) >= 3 and ab3.get("evil") is None
+                  and ab3.get("theme") == "light", str(ab3)[:200])
+
+            # 不是 Portio 设置文件：拒绝，并把话说清楚
+            ab4 = json.loads(app.js(
+                "(()=>{const r=__portioAlpha10.about.apply({kind:'other',pref:{}});"
+                "return JSON.stringify({ok:r.ok,why:r.why,n:r.n})})()") or "{}")
+            check("about 不是设置文件就整份拒绝（不半懂不懂地灌一半）",
+                  ab4.get("ok") is False and bool(ab4.get("why")), str(ab4)[:140])
+
+            # 证据图：暗色停在「关于」，版本与两个路径都看得见
+            app.js("(()=>{__portioAlpha10.about.apply(%s);"
+                   "__portioAlpha10.setnav.pick('about'); $('toast').hidden=true; return 'ok'})()"
+                   % ab_snap)
+            time.sleep(0.8)
+            app.shot("portio-dark-about.png")
+            app.js("applySettings(Object.assign(readSettings(),{theme:'light'})); 'ok'")
+            time.sleep(0.5)
+            app.js("$('toast').hidden=true; 'ok'")
+            app.shot("portio-light-about.png")
+        finally:
+            app.js("document.querySelector('#settings').hidden=true; 'ok'")
+            app.js("(()=>{const o=%s;for(const [k,v] of Object.entries(o)){if(v===null)localStorage.removeItem(k);"
+                   "else localStorage.setItem(k,v);} return 'ok'})()" % json.dumps(ab_saved))
             app.js("applySettings(Object.assign(readSettings(),{theme:'light'})); 'ok'")
             time.sleep(0.4)
 

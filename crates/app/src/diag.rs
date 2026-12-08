@@ -323,6 +323,106 @@ pub fn diag_reveal(app: tauri::AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+/// 「关于」面板要的那几个路径与版本：全部现取，不在前端拼。
+/// 版本取打包时写进包信息的那一份——跟 exe 属性、安装包文件名同源，界面显示不会跟包对不上。
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppInfo {
+    pub version: String,
+    pub exe: String,
+    pub data_dir: String,
+    pub config_dir: String,
+    pub log_path: String,
+}
+
+#[tauri::command]
+pub fn app_info(app: tauri::AppHandle) -> Result<AppInfo, String> {
+    let exe = std::env::current_exe()
+        .map(|p| p.display().to_string())
+        .unwrap_or_default();
+    let data_dir = app
+        .path()
+        .app_data_dir()
+        .map(|p| p.display().to_string())
+        .unwrap_or_default();
+    let config_dir = app
+        .path()
+        .app_config_dir()
+        .map(|p| p.display().to_string())
+        .unwrap_or_default();
+    let log_path = log_file(&app)
+        .map(|p| p.display().to_string())
+        .unwrap_or_default();
+    Ok(AppInfo {
+        version: app.package_info().version.to_string(),
+        exe,
+        data_dir,
+        config_dir,
+        log_path,
+    })
+}
+
+/// 导入/导出用的文本文件：路径 + 原文。
+#[derive(Serialize)]
+pub struct TextFile {
+    pub path: String,
+    pub text: String,
+}
+
+/// 一份设置 JSON 的上限：正常几十 KB，给到 1 MiB 足够，再大多半不是本工具导出的。
+const PREF_MAX_BYTES: u64 = 1 << 20;
+
+/// 选一份设置文件读回来（用户点「导入设置」才触发）。
+#[tauri::command]
+pub async fn pref_pick() -> Result<Option<TextFile>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let path = rfd::FileDialog::new()
+            .add_filter("Portio 设置", &["json"])
+            .pick_file();
+        let Some(path) = path else { return Ok(None) };
+        let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
+        if bytes.len() as u64 > PREF_MAX_BYTES {
+            return Err("这份文件超过 1 MiB，不像是 Portio 导出的设置".into());
+        }
+        Ok(Some(TextFile {
+            path: path.display().to_string(),
+            text: String::from_utf8_lossy(&bytes).into_owned(),
+        }))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// 把设置写成一份 JSON（用户点「导出设置」才触发，默认名带版本，两份不会互相覆盖）。
+#[tauri::command]
+pub async fn pref_save(default_name: String, text: String) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut safe = default_name
+            .trim()
+            .replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], "-");
+        if safe.is_empty() {
+            safe = "Portio 设置".into();
+        }
+        if !safe.to_ascii_lowercase().ends_with(".json") {
+            safe.push_str(".json");
+        }
+        let path = rfd::FileDialog::new()
+            .add_filter("Portio 设置", &["json"])
+            .set_file_name(safe)
+            .save_file();
+        let Some(mut path) = path else {
+            return Ok(None);
+        };
+        if path.extension().is_none() {
+            path.set_extension("json");
+        }
+        std::fs::write(&path, text).map_err(|e| e.to_string())?;
+        Ok(Some(path.display().to_string()))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

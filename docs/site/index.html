@@ -205,7 +205,7 @@ html{scroll-behavior:smooth}
       <rect x="11.2" y="16.1" width="4.2" height="1.5" rx=".75" fill="var(--mark-accent)"/>
     </svg>
     <span class="name">Portio</span>
-    <span class="ver">1.2.10-Alpha3</span>
+    <span class="ver">1.2.10-Alpha4</span>
   </div>
   <nav id="toc">
     <a href="#install">安装</a>
@@ -232,7 +232,7 @@ html{scroll-behavior:smooth}
   <h1>一个窗口，两件事</h1>
   <p class="lead">连机器、搬文件本来是一件事：提示符里敲命令，要拿文件时把抽屉拉出来。
   不用在 <code>ssh</code> 和另一个客户端之间来回切。</p>
-  <p class="sub">Windows 版，当前 <span class="verchip">1.2.10-Alpha3</span>。装完双击图标就能用。</p>
+  <p class="sub">Windows 版，当前 <span class="verchip">1.2.10-Alpha4</span>。装完双击图标就能用。</p>
 
   <div class="mock" aria-hidden="true">
     <div class="bar">
@@ -255,7 +255,7 @@ html{scroll-behavior:smooth}
 <!-- ===== 安装 ===== -->
 <section id="install">
   <h2><span class="n">01</span>安装</h2>
-  <p>拿到的文件形如 <code>Portio_1.2.10-Alpha3_x64-setup.exe</code>，双击、下一步、装完。</p>
+  <p>拿到的文件形如 <code>Portio_1.2.10-Alpha4_x64-setup.exe</code>，双击、下一步、装完。</p>
   <ol class="steps">
     <li>双击安装包。装的是<strong>当前用户</strong>，不弹管理员授权，位置在 <code>%LOCALAPPDATA%\Portio</code>。</li>
     <li>桌面和开始菜单都会出现 Portio 快捷方式。</li>
@@ -478,12 +478,15 @@ html{scroll-behavior:smooth}
       <tr><td class="w">1.2.8-Alpha9</td><td>命令库全库搜索：顶上搜索框按名字 / 命令 / 分组名 / 站点做子串匹配，查整库、不受「只看本站」影响；命中行尾部标「分组 · 站点」，无命中给一句说明，Esc 清空、关面板复位。占位符「上次填过的值」改成按站点分桶：本站没填过回落通用那条（只回落显示、不回写），运行面板标签写「上次用过」或「上次·通用」，老的平铺格式整份迁进通用桶</td></tr>
       <tr><td class="w">1.2.9-Alpha10</td><td>站点别名表：同一台机器的两种写法（主机名 <code>web-01</code> 与它那串 IP）归成一个站点，掩码、「上次填过的值」、命令库「只看本站」一起认；加别名时两边以前存过的桶并到同一个键（掩码两侧各取有的、值新键优先），不用重连；自指与成环当场拒，删别名不删已并过来的值</td></tr>
       <tr><td class="w">1.2.10-Alpha1</td><td>多台下发按各自站点记值：运行面板勾多台一次下发，「上次填过的值」写进这次真发到的每一台各自的桶（站点键走同一套归一，别名刚加的也算），同一键在一次下发里只写一遍；只勾一台仍是只记当前站点；发到两台以上时提示写明「值按各自站点记」</td></tr>
+      <tr><td class="w">1.2.10-Alpha2</td><td>指纹认同机：两种写法的指纹一样，运行面板那行标「同机」，点一下走别名把值桶与掩码并过去（不替你改键）</td></tr>
+      <tr><td class="w">1.2.10-Alpha3</td><td>设置改左栏分组（外观 / 终端 / 传输 / 站点 / 更新），一次只露一组、记着上次那组；同机提示改成证据一变（开关面板、增删别名、信任 / 忘记主机）就重扫</td></tr>
+      <tr><td class="w">1.2.10-Alpha4</td><td>设置第六组「关于」：版本、安装位置、数据目录现取并可打开；设置可导出成 JSON 再导回来（只带偏好白名单，不含密码 / 已知主机 / 命令库 / 历史）</td></tr>
       <tr><td class="w">下一版</td><td>按功能缺口清单继续收敛（G13–G18），排定的功能已全部收口</td></tr>
     </tbody>
   </table>
   <p>逐版做了什么写在仓库根的 <code>CHANGELOG.md</code>；已知限制与没做的部分，写在 <code>docs/release-notes.md</code> 对应版本段——升级前请先看一眼。</p>
   <footer>
-    Portio 1.2.10-Alpha1 · 这一页随仓库走（<code>docs/site/index.html</code>） · 没有任何外部资源请求，断网也能打开
+    Portio 1.2.10-Alpha4 · 这一页随仓库走（<code>docs/site/index.html</code>） · 没有任何外部资源请求，断网也能打开
   </footer>
 </section>
 

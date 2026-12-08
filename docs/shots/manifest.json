@@ -1,6 +1,6 @@
 {
-  "version": "1.2.10-Alpha3",
-  "generated": "2026-12-08T20:28:59+08:00",
+  "version": "1.2.10-Alpha4",
+  "generated": "2026-12-08T23:42:10+08:00",
   "window": [
     1180,
     690
@@ -122,7 +122,7 @@
       "label": "传输队列：一条运行中暂停在 28%，另一条排队已暂停，行尾「继续」",
       "width": 2360,
       "height": 1380,
-      "bytes": 134769
+      "bytes": 135001
     },
     {
       "file": "portio-dark-queue.png",
@@ -131,7 +131,7 @@
       "label": "传输队列（深色）：单任务暂停态与逐条进度",
       "width": 2360,
       "height": 1380,
-      "bytes": 131089
+      "bytes": 131349
     },
     {
       "file": "portio-light-forward.png",
@@ -140,7 +140,7 @@
       "label": "端口转发：本地与动态两条规则，高级绑定默认关闭",
       "width": 2360,
       "height": 1380,
-      "bytes": 132931
+      "bytes": 132568
     },
     {
       "file": "portio-dark-forward.png",
@@ -149,7 +149,7 @@
       "label": "端口转发（深色）",
       "width": 2360,
       "height": 1380,
-      "bytes": 124082
+      "bytes": 123777
     },
     {
       "file": "portio-light-forward-lan.png",
@@ -158,7 +158,7 @@
       "label": "端口转发：高级 · 局域网已勾选，目标与端口可填",
       "width": 2360,
       "height": 1380,
-      "bytes": 146118
+      "bytes": 146186
     },
     {
       "file": "portio-dark-forward-lan.png",
@@ -167,7 +167,7 @@
       "label": "端口转发：高级 · 局域网已勾选（深色）",
       "width": 2360,
       "height": 1380,
-      "bytes": 135890
+      "bytes": 135947
     },
     {
       "file": "portio-light-perm.png",
@@ -176,7 +176,7 @@
       "label": "远端权限：3×3 rwx 勾选 + 三位八进制",
       "width": 2360,
       "height": 1380,
-      "bytes": 133163
+      "bytes": 133141
     },
     {
       "file": "portio-dark-perm.png",
@@ -185,7 +185,7 @@
       "label": "远端权限（深色）",
       "width": 2360,
       "height": 1380,
-      "bytes": 130231
+      "bytes": 130202
     },
     {
       "file": "portio-light-find.png",
@@ -266,7 +266,7 @@
       "label": "终端配色：Monokai .xcs 已导入，自定义档点亮",
       "width": 2360,
       "height": 1380,
-      "bytes": 116350
+      "bytes": 154755
     },
     {
       "file": "portio-dark-scheme.png",
@@ -275,7 +275,7 @@
       "label": "终端配色（深色界面，终端配色不跟界面）",
       "width": 2360,
       "height": 1380,
-      "bytes": 117583
+      "bytes": 155143
     },
     {
       "file": "portio-light-files.png",
@@ -437,7 +437,7 @@
       "label": "断点续传：设置里三档 + 最小续传大小",
       "width": 2360,
       "height": 1380,
-      "bytes": 88696
+      "bytes": 127230
     },
     {
       "file": "portio-dark-resume.png",
@@ -446,7 +446,7 @@
       "label": "断点续传：设置里三档 + 最小续传大小",
       "width": 2360,
       "height": 1380,
-      "bytes": 88027
+      "bytes": 125092
     },
     {
       "file": "portio-light-compare.png",
@@ -455,7 +455,7 @@
       "label": "目录比较：本机 ⇄ 远端，八种状态、三档口径、只看差异",
       "width": 2360,
       "height": 1380,
-      "bytes": 152529
+      "bytes": 152580
     },
     {
       "file": "portio-dark-compare.png",
@@ -464,7 +464,7 @@
       "label": "目录比较：本机 ⇄ 远端，八种状态、三档口径、只看差异",
       "width": 2360,
       "height": 1380,
-      "bytes": 151549
+      "bytes": 151614
     },
     {
       "file": "portio-light-mask.png",
@@ -473,7 +473,7 @@
       "label": "掩码：本机 / 远端各一条，照 WinSCP 的 file mask；抽屉脚「已按掩码隐藏 4 项」",
       "width": 2360,
       "height": 1380,
-      "bytes": 126066
+      "bytes": 126163
     },
     {
       "file": "portio-dark-mask.png",
@@ -482,7 +482,7 @@
       "label": "掩码（深色）：两侧掩码与隐藏计数同框",
       "width": 2360,
       "height": 1380,
-      "bytes": 121122
+      "bytes": 121207
     },
     {
       "file": "portio-light-cmds.png",
@@ -518,7 +518,7 @@
       "label": "比较面板第五列「操作」：本机较新 / 仅本机的行给「上传」，远端较新 / 仅远端的给「下载」，大小不同 / 类型冲突 / 目录不给按钮",
       "width": 2360,
       "height": 1380,
-      "bytes": 164272
+      "bytes": 164336
     },
     {
       "file": "portio-dark-cmpact-confirm.png",
@@ -527,7 +527,7 @@
       "label": "差异行一键的二次确认（深色）：标题带文件名，正文给两边全路径与大小，按钮字写明「下载」",
       "width": 2360,
       "height": 1380,
-      "bytes": 179820
+      "bytes": 180068
     },
     {
       "file": "portio-light-cmdscope.png",
@@ -590,7 +590,7 @@
       "label": "设置面板（浅色）：站点别名一栏里两条「写法 → 站点」，空格与大小写都归一；下面一行说明掩码、上次值、只看本站都按它认",
       "width": 2360,
       "height": 1380,
-      "bytes": 92963
+      "bytes": 130956
     },
     {
       "file": "portio-dark-aliasgroup.png",
@@ -644,7 +644,7 @@
       "label": "设置（深色）：左栏五组，停在「站点」，右侧只显示站点别名——不再十行铺一页",
       "width": 2360,
       "height": 1380,
-      "bytes": 94993
+      "bytes": 97964
     },
     {
       "file": "portio-light-setnav.png",
@@ -653,7 +653,25 @@
       "label": "设置（浅色）：停在「外观」，四行与五个色块都在原位，左栏选中态用主色底",
       "width": 2360,
       "height": 1380,
-      "bytes": 89564
+      "bytes": 92612
+    },
+    {
+      "file": "portio-dark-about.png",
+      "scene": "settings-about",
+      "theme": "dark",
+      "label": "设置（深色）：第六组「关于」，版本 / 安装位置 / 数据目录 / 设置迁移四行",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 126406
+    },
+    {
+      "file": "portio-light-about.png",
+      "scene": "settings-about",
+      "theme": "light",
+      "label": "设置（浅色）：同一组「关于」，两条路径单行省略，打开按钮在旁",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 129135
     }
   ]
 }

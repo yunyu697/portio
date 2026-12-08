@@ -5600,7 +5600,7 @@ function updWire() {
 // 而不是只活在启动的那一秒里。
 /* 设置分组：左栏只决定「现在看见哪几行」，每行控件的 id、取值与存盘一个字没动。
    上次停在哪个分组记在本机，下次打开还停在那儿（1.2.10-Alpha3）。 */
-const SET_SECS = ["look", "term", "move", "site", "upd"];
+const SET_SECS = ["look", "term", "move", "site", "upd", "about"];
 const SET_SEC_PREF = "portio.setsec.v1";
 let setSec = "look";
 function setSecGo(name, remember) {
@@ -5615,14 +5615,125 @@ function setSecGo(name, remember) {
   const panes = $("set-panes");
   if (panes) for (const p of panes.querySelectorAll(".set-pane")) p.hidden = p.dataset.sec !== n;
   if (remember !== false) { try { localStorage.setItem(SET_SEC_PREF, n); } catch (_) {} }
+  if (n === "about") aboutPaint().catch(() => {});
   return n;
 }
 try { const saved = localStorage.getItem(SET_SEC_PREF); if (SET_SECS.includes(saved)) setSec = saved; } catch (_) {}
+
+/* 关于（1.2.10-Alpha4）：版本 / 安装位 / 数据目录 / 设置迁移。
+   导出只带「本机偏好」这一层：外观、终端、续传、更新通道、站点别名、掩码与队列偏好。
+   明确不带密码（在后端凭据库）、已知主机、命令库正文、历史/书签/草稿、上次填过的占位值——
+   那些要么是别人的机器也能用的凭据，要么是体积很大的内容，混进来就不再是「设置」了。 */
+const PREF_KEYS = [
+  SETTINGS_KEY, SET_SEC_PREF, ALIAS_PREF, SCHEME_KEY, MK_PREF, Q_PREF, LIB_HERE_KEY,
+  UPD_K.channel, UPD_K.freq, UPD_K.skip, UPD_K.muted,
+];
+let aboutInfo = null;
+
+function aboutKind(exe) {
+  const p = String(exe || "").replace(/\//g, "\\").toLowerCase();
+  if (p.endsWith("\\appdata\\local\\portio\\portio-app.exe")) return "安装版";
+  if (p.endsWith("\\portio.app\\contents\\macos\\portio-app")) return "安装版";
+  return "开发构建";
+}
+
+function aboutPath(id, value) {
+  const el = $(id);
+  if (!el) return;
+  el.textContent = value || "—";
+  el.title = value || "";
+}
+
+async function aboutPaint() {
+  const ver = $("ab-ver");
+  if (!core) {
+    if (ver) ver.textContent = "v" + (updCurrent() || "—");
+    $("ab-build").textContent = "浏览器预览";
+    return null;
+  }
+  try { aboutInfo = await call("app_info", {}); } catch (_) { aboutInfo = null; }
+  const i = aboutInfo || {};
+  ver.textContent = "v" + (i.version || updCurrent() || "—");
+  $("ab-build").textContent = i.exe ? aboutKind(i.exe) : "";
+  aboutPath("ab-exe", i.exe);
+  aboutPath("ab-data", i.dataDir);
+  return aboutInfo;
+}
+
+function prefSnapshot() {
+  const pref = {};
+  for (const k of PREF_KEYS) {
+    try { const v = localStorage.getItem(k); if (v != null) pref[k] = v; } catch (_) {}
+  }
+  return {
+    app: "Portio",
+    kind: "settings",
+    v: 1,
+    version: (aboutInfo && aboutInfo.version) || updCurrent() || "",
+    exportedAt: new Date().toISOString(),
+    pref,
+  };
+}
+
+/** 只认白名单里的键、值只认字符串：别人的 JSON、手改坏的字段都不许灌进本机。 */
+function prefApply(obj) {
+  if (!obj || obj.kind !== "settings" || !obj.pref || typeof obj.pref !== "object" || Array.isArray(obj.pref)) {
+    return { ok: false, why: "不是 Portio 设置文件", n: 0, skipped: 0 };
+  }
+  let n = 0;
+  let skipped = 0;
+  for (const [k, v] of Object.entries(obj.pref)) {
+    if (!PREF_KEYS.includes(k) || typeof v !== "string") { skipped++; continue; }
+    try { localStorage.setItem(k, v); n++; } catch (_) { skipped++; }
+  }
+  if (n > 0) {
+    applySettings(readSettings());
+    aliasPaint();
+    syncSchemeName();
+    aliasTouch();
+  }
+  return { ok: n > 0, why: n > 0 ? "" : "文件里没有能认的项", n, skipped };
+}
+
+function prefNote(text, bad) {
+  const el = $("pref-note");
+  if (!el) return;
+  el.textContent = text;
+  el.classList.toggle("err", !!bad);
+}
+
+async function prefExport() {
+  if (!core) { prefNote("导出要在桌面版里做", true); return; }
+  await aboutPaint();
+  const snap = prefSnapshot();
+  const name = `Portio 设置 ${snap.version}`.trim();
+  try {
+    const p = await call("pref_save", { defaultName: name, text: JSON.stringify(snap, null, 2) });
+    if (!p) return;
+    prefNote(`已导出 ${Object.keys(snap.pref).length} 项 → ${String(p).split(/[\\/]/).pop()}`, false);
+  } catch (err) {
+    prefNote(`导出失败：${err}`, true);
+  }
+}
+
+async function prefImport() {
+  if (!core) { prefNote("导入要在桌面版里做", true); return; }
+  let f = null;
+  try { f = await call("pref_pick", {}); } catch (err) { prefNote(`导入失败：${err}`, true); return; }
+  if (!f) return;
+  let obj = null;
+  try { obj = JSON.parse(f.text); } catch (_) { prefNote("这份文件不是 JSON，设置没动", true); return; }
+  const r = prefApply(obj);
+  const file = String(f.path || "").split(/[\\/]/).pop();
+  if (!r.ok) { prefNote(`${r.why}（${file}）`, true); return; }
+  prefNote(`已导入 ${r.n} 项${r.skipped ? ` · 跳过 ${r.skipped} 项` : ""}（${file}）`, false);
+}
 
 function openSettings() {
   if (updBannerOn) { hideAlert(); updBannerOn = false; }
   aliasPaint();
   setSecGo(setSec, false);
+  if (setSec === "about") aboutPaint().catch(() => {});
   $("settings").hidden = false;
   const f = updFreq();
   if ((f !== "manual" && upd.state === "idle") || (upd.state === "error" && !upd.checkedAt)) updCheck({ manual: false });
@@ -5710,6 +5821,19 @@ $("s-resume-min").addEventListener("change", (e) => {
 });
 $("s-close").addEventListener("click", () => { $("settings").hidden = true; });
 $("settings").addEventListener("click", (e) => { if (e.target === $("settings")) $("settings").hidden = true; });
+// 关于：导出/导入设置、打开安装位与数据目录（都用后端现取的路径，不在前端拼）
+$("pref-export").addEventListener("click", prefExport);
+$("pref-import").addEventListener("click", prefImport);
+$("ab-exe-open").addEventListener("click", () => {
+  const p = aboutInfo && aboutInfo.exe;
+  if (!p || !core) return;
+  call("reveal_path", { path: p }).catch((e) => prefNote(`打不开：${e}`, true));
+});
+$("ab-data-open").addEventListener("click", () => {
+  const p = aboutInfo && aboutInfo.dataDir;
+  if (!p || !core) return;
+  call("reveal_path", { path: p }).catch((e) => prefNote(`打不开：${e}`, true));
+});
 // 站点别名：两个框 + 添加；回车等于点添加。加完清空两个框，列表当场重画
 function aliasAddFromForm() {
   const from = $("alias-from").value;
@@ -6214,6 +6338,21 @@ window.__portioAlpha10 = {
     pick: (n) => setSecGo(n),
     shown: () => [...document.querySelectorAll("#set-panes .set-pane")].filter((p) => !p.hidden).map((p) => p.dataset.sec),
     saved: () => localStorage.getItem(SET_SEC_PREF),
+  },
+  // 1.2.10-Alpha4 关于：现取的后端信息 / 偏好快照 / 按快照灌回去（e2e 不点文件对话框）
+  about: {
+    info: () => aboutInfo,
+    paint: () => aboutPaint(),
+    snap: () => prefSnapshot(),
+    apply: (obj) => prefApply(obj),
+    keys: () => PREF_KEYS.slice(),
+    note: () => $("pref-note").textContent,
+    shown: () => ({
+      ver: $("ab-ver").textContent,
+      kind: $("ab-build").textContent,
+      exe: $("ab-exe").title,
+      data: $("ab-data").title,
+    }),
   },
   // 1.2.9-Alpha10 站点别名：表 / 增删 / 归一键 / 存储原样（e2e 不点坐标）
   alias: {
