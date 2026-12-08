@@ -1,0 +1,858 @@
+{
+  "passed": 142,
+  "total": 142,
+  "checks": [
+    {
+      "name": "G4 同时两份在传（后端真并发）",
+      "ok": true,
+      "detail": "max_running=2",
+      "group": "queue"
+    },
+    {
+      "name": "G4 逐条进度有中间值",
+      "ok": true,
+      "detail": "",
+      "group": "queue"
+    },
+    {
+      "name": "G4 总限速 1 MB/s 真的把 4 MB 拖到 ~4s",
+      "ok": true,
+      "detail": "elapsed=8.6s",
+      "group": "queue"
+    },
+    {
+      "name": "G4 4 份都落盘且字节数对",
+      "ok": true,
+      "detail": "['u1.bin', 'u2.bin', 'u3.bin', 'u4.bin'] errs=[]",
+      "group": "queue"
+    },
+    {
+      "name": "G4 关掉限速后同样的量更快",
+      "ok": true,
+      "detail": "limited=8.6s unlimited=0.3s（2 次取最快）",
+      "group": "queue"
+    },
+    {
+      "name": "G4 运行中暂停后字节不再增长",
+      "ok": true,
+      "detail": "done 589824→589824",
+      "group": "queue"
+    },
+    {
+      "name": "G4 暂停只冻住选中的一条",
+      "ok": true,
+      "detail": "['paused', 'paused', 'queue'] running=0",
+      "group": "queue"
+    },
+    {
+      "name": "G4 暂停的排队任务没有抢先开跑",
+      "ok": true,
+      "detail": "",
+      "group": "queue"
+    },
+    {
+      "name": "G4 恢复一条后，仍暂停的排队任务不启动",
+      "ok": true,
+      "detail": "['done', 'paused', 'queue']",
+      "group": "queue"
+    },
+    {
+      "name": "G4 恢复后三份都传完",
+      "ok": true,
+      "detail": "",
+      "group": "queue"
+    },
+    {
+      "name": "G4 队列暂停后不再开新任务",
+      "ok": true,
+      "detail": "queued 2→2",
+      "group": "queue"
+    },
+    {
+      "name": "G4 取消后四条都标取消",
+      "ok": true,
+      "detail": "['cancel', 'cancel', 'cancel', 'cancel']",
+      "group": "queue"
+    },
+    {
+      "name": "G4 排队的三份真的没落地",
+      "ok": true,
+      "detail": "absent=['v2.bin', 'v3.bin', 'u1.bin']",
+      "group": "queue"
+    },
+    {
+      "name": "G4 正在传的那份被打断在半路",
+      "ok": true,
+      "detail": "size=absent",
+      "group": "queue"
+    },
+    {
+      "name": "G4 取消有可见说明",
+      "ok": true,
+      "detail": "上传已取消：完成 0/4，取消 4",
+      "group": "queue"
+    },
+    {
+      "name": "G5 绑定地址默认不对外",
+      "ok": true,
+      "detail": "checked=False",
+      "group": "forward"
+    },
+    {
+      "name": "G5 远程转发改说服务器对外",
+      "ok": true,
+      "detail": "高级 · 服务器对外",
+      "group": "forward"
+    },
+    {
+      "name": "G5 勾选后按 0.0.0.0 建转发",
+      "ok": true,
+      "detail": "{'id': 1, 'session_id': 1, 'kind': 'local', 'bind_host': '0.0.0.0', 'bind_port': 54557, 'target_host': '127.0.0.1', 'target_port': 2226}",
+      "group": "forward"
+    },
+    {
+      "name": "G5 系统里真有 0.0.0.0 监听",
+      "ok": true,
+      "detail": "port=54557",
+      "group": "forward"
+    },
+    {
+      "name": "G5 对外绑定后回环字节仍通",
+      "ok": true,
+      "detail": "b'echo:pin'",
+      "group": "forward"
+    },
+    {
+      "name": "G5 开始后开关复位，不带到下一条",
+      "ok": true,
+      "detail": "checked=False",
+      "group": "forward"
+    },
+    {
+      "name": "G5 本地转发拿到系统分配端口",
+      "ok": true,
+      "detail": "{'id': 2, 'session_id': 1, 'kind': 'local', 'bind_host': '127.0.0.1', 'bind_port': 54560, 'target_host': '127.0.0.1', 'target_port': 2226}",
+      "group": "forward"
+    },
+    {
+      "name": "G5 默认本地转发只绑 127.0.0.1",
+      "ok": true,
+      "detail": "{'id': 2, 'session_id': 1, 'kind': 'local', 'bind_host': '127.0.0.1', 'bind_port': 54560, 'target_host': '127.0.0.1', 'target_port': 2226}",
+      "group": "forward"
+    },
+    {
+      "name": "G5 本地转发字节真到目标端口",
+      "ok": true,
+      "detail": "b'echo:p'",
+      "group": "forward"
+    },
+    {
+      "name": "G5 动态转发返回真实端口",
+      "ok": true,
+      "detail": "[{'id': 3, 'session_id': 1, 'kind': 'dynamic', 'bind_host': '127.0.0.1', 'bind_port': 54563, 'target_host': '', 'target_port': 0}]",
+      "group": "forward"
+    },
+    {
+      "name": "G5 动态转发 SOCKS5 真走通",
+      "ok": true,
+      "detail": "b'echo:p'",
+      "group": "forward"
+    },
+    {
+      "name": "G5 远程转发被拒时页内说明原因",
+      "ok": true,
+      "detail": "没开起来：协议错误：让远端监听 127.0.0.1:0 失败：The request was rejected by the other party",
+      "group": "forward"
+    },
+    {
+      "name": "G5 停止后监听真的关掉",
+      "ok": true,
+      "detail": "port=54560",
+      "group": "forward"
+    },
+    {
+      "name": "终端查找能命中并选中",
+      "ok": true,
+      "detail": "hits=1 sel='ALPHA8-FIND-ONLY'",
+      "group": "term"
+    },
+    {
+      "name": "终端剪贴板键位映射 10/10",
+      "ok": true,
+      "detail": "",
+      "group": "term"
+    },
+    {
+      "name": "换会话后查找跟随活动栏",
+      "ok": true,
+      "detail": "sid=2 hits=0",
+      "group": "term"
+    },
+    {
+      "name": "第二栏按自己的缓冲命中",
+      "ok": true,
+      "detail": "hits=1",
+      "group": "term"
+    },
+    {
+      "name": "分屏两栏各占一半且列数回传",
+      "ok": true,
+      "detail": "{'on': True, 'a': 321.5, 'b': 322.5, 'cols': [43, 43]}",
+      "group": "term"
+    },
+    {
+      "name": "Alpha9 命令历史能记住真输入",
+      "ok": true,
+      "detail": "['echo ALPHA9-HISTORY']",
+      "group": "alpha9"
+    },
+    {
+      "name": "Alpha9 不回显的输入不入历史",
+      "ok": true,
+      "detail": "",
+      "group": "alpha9"
+    },
+    {
+      "name": "Alpha9 命令历史过滤只留命中项",
+      "ok": true,
+      "detail": "count=1 text='docker compose ps'",
+      "group": "alpha9"
+    },
+    {
+      "name": "Alpha9 书签与最近目录按站点列出",
+      "ok": true,
+      "detail": "count=4 groups=书签|最近目录",
+      "group": "alpha9"
+    },
+    {
+      "name": "Alpha9 收藏目录时星标点亮",
+      "ok": true,
+      "detail": "已收藏当前目录 · 点开管理",
+      "group": "alpha9"
+    },
+    {
+      "name": "Alpha9 书签能跳到远端目录",
+      "ok": true,
+      "detail": "/etc/nginx",
+      "group": "alpha9"
+    },
+    {
+      "name": "Alpha9 .xcs 导入后终端主题生效",
+      "ok": true,
+      "detail": "{\"bg\":\"#272822\",\"red\":\"#de8e30\"}",
+      "group": "alpha9"
+    },
+    {
+      "name": "Alpha9 自定义配色与界面深浅解耦",
+      "ok": true,
+      "detail": "{'background': '#272822', 'foreground': '#cacaca', 'cursor': '#52c41a', 'selectionBackground': 'rgba(22,119,255,.35)', 'black': '#000000', 'red': '#cd0000', 'green': '#00cd00', 'yellow': '#cdcd00', 'blue': '#0000ee', 'magenta': '#cd00cd', 'cyan': '#00cdcd', 'white': '#e5e5e5', 'brightBlack': '#7f7f7f', 'brightRed': '#de8e30', 'brightGreen': '#00ff00', 'brightYellow': '#ffff00', 'brightBlue': '#5c5cff', 'brightMagenta': '#ff00ff', 'brightCyan': '#00ffff', 'brightWhite': '#ffffff'}",
+      "group": "alpha9"
+    },
+    {
+      "name": "alpha10 空命令不进命令栏",
+      "ok": true,
+      "detail": "{\"ok\":false,\"why\":\"命令不能为空，空命令不存\"}",
+      "group": "alpha10"
+    },
+    {
+      "name": "alpha10 命令栏是 pane 顶上 40 高的一条",
+      "ok": true,
+      "detail": "{'hidden': False, 'h': 40, 'chips': 1, 'text': 'echo ALPHA10-QUICK'}",
+      "group": "alpha10"
+    },
+    {
+      "name": "alpha10 芯片印出命令本身",
+      "ok": true,
+      "detail": "echo ALPHA10-QUICK",
+      "group": "alpha10"
+    },
+    {
+      "name": "alpha10 点芯片发命令并补回车",
+      "ok": true,
+      "detail": "['echo ALPHA10-QUICK']",
+      "group": "alpha10"
+    },
+    {
+      "name": "alpha10 命令栏最多 20 条",
+      "ok": true,
+      "detail": "{'n': 20, 'last': False, 'why': '命令栏最多 20 条，先取消一条星标'}",
+      "group": "alpha10"
+    },
+    {
+      "name": "alpha10 撰写发送把换行换成回车并补尾回车",
+      "ok": true,
+      "detail": "{\"lines\":[\"echo A\",\"echo B\"],\"data\":\"echo A\\recho B\\r\"}",
+      "group": "alpha10"
+    },
+    {
+      "name": "alpha10 草稿按站点落本机",
+      "ok": true,
+      "detail": "{\"demo@127.0.0.1:2225\":\"echo ALPHA10-COMPOSE-A\\necho ALPHA10-COMPOSE-B\"}",
+      "group": "alpha10"
+    },
+    {
+      "name": "alpha10 撰写两行一次性送下去",
+      "ok": true,
+      "detail": "b'echo ALPHA10-COMPOSE-A\\recho ALPHA10-COMPOSE-B\\r'",
+      "group": "alpha10"
+    },
+    {
+      "name": "alpha10 发完清空草稿",
+      "ok": true,
+      "detail": "text='' draft={}",
+      "group": "alpha10"
+    },
+    {
+      "name": "alpha10 录制把输入按 Enter 断行写进草稿",
+      "ok": true,
+      "detail": "'echo REC-1\\n'",
+      "group": "alpha10"
+    },
+    {
+      "name": "alpha10 非法正则不许存",
+      "ok": true,
+      "detail": "{\"ok\":false,\"why\":\"这段正则编译不过，换一种写法\"}",
+      "group": "alpha10"
+    },
+    {
+      "name": "alpha10 正则规则按整行匹配",
+      "ok": true,
+      "detail": "{\"head\":1,\"tail\":0}",
+      "group": "alpha10"
+    },
+    {
+      "name": "alpha10 标色只盖命中那一行且有底色",
+      "ok": true,
+      "detail": "{'bg': 'rgba(250, 140, 22, 0.22)', 'shadow': 'rgb(250, 140, 22) 2px 0px 0px 0px inset', 'h': 18}",
+      "group": "alpha10"
+    },
+    {
+      "name": "alpha10 提示动作落在条内提示",
+      "ok": true,
+      "detail": "规则「ALPHA10-NOTE」命中：$ ALPHA10-NOTE first",
+      "group": "alpha10"
+    },
+    {
+      "name": "alpha10 发送动作 3 秒冷却只发一次",
+      "ok": true,
+      "detail": "before=0 after=1",
+      "group": "alpha10"
+    },
+    {
+      "name": "alpha10 半行到齐才触发一次",
+      "ok": true,
+      "detail": "hits=1",
+      "group": "alpha10"
+    },
+    {
+      "name": "alpha10 触发规则最多 40 条",
+      "ok": true,
+      "detail": "{'n': 40, 'ok': False, 'why': '最多 40 条规则，先删一条'}",
+      "group": "alpha10"
+    },
+    {
+      "name": "alpha1 日志按模板命名并落在指定目录",
+      "ok": true,
+      "detail": "C:\\Users\\TYLERZ~1\\AppData\\Local\\Temp\\portio-a3-7uma7da2\\logs\\alpha1-20261208.log",
+      "group": "alpha1"
+    },
+    {
+      "name": "alpha1 中文输出逐字落盘（UTF-8）",
+      "ok": true,
+      "detail": "\r\nE2E-SHELL-OK\r\n$ echo 中文日志-测试\r",
+      "group": "alpha1"
+    },
+    {
+      "name": "alpha1 仅文本模式不写转义序列",
+      "ok": true,
+      "detail": "esc=0",
+      "group": "alpha1"
+    },
+    {
+      "name": "alpha1 登录横幅也进日志",
+      "ok": true,
+      "detail": "",
+      "group": "alpha1"
+    },
+    {
+      "name": "alpha1 重连追加同一文件、不覆盖旧内容",
+      "ok": true,
+      "detail": "43->61 banner=2",
+      "group": "alpha1"
+    },
+    {
+      "name": "alpha1 模板展开 user/host/port/date",
+      "ok": true,
+      "detail": "C:\\Users\\TYLERZ~1\\AppData\\Local\\Temp\\portio-a3-7uma7da2\\logs\\demo-127.0.0.1-2225-20261208.log",
+      "group": "alpha1"
+    },
+    {
+      "name": "alpha1 同名新建另起序号不串写",
+      "ok": true,
+      "detail": "C:\\Users\\TYLERZ~1\\AppData\\Local\\Temp\\portio-a3-7uma7da2\\logs\\alpha1-20261208-2.log",
+      "group": "alpha1"
+    },
+    {
+      "name": "alpha1 不勾日志就没有日志文件",
+      "ok": true,
+      "detail": "path=None",
+      "group": "alpha1"
+    },
+    {
+      "name": "alpha1 更多菜单里有「会话日志…」入口",
+      "ok": true,
+      "detail": "True",
+      "group": "alpha1"
+    },
+    {
+      "name": "alpha1 日志设置随连接存进清单",
+      "ok": true,
+      "detail": "{\"on\": true, \"dir\": \"D:\\\\logs\", \"tpl\": \"{host}.log\", \"scope\": \"all\", \"mode\": \"new\", \"ask\": false}",
+      "group": "alpha1"
+    },
+    {
+      "name": "alpha1 再打开连接时回填日志设置",
+      "ok": true,
+      "detail": "{'on': True, 'dir': 'D:\\\\logs', 'tpl': '{host}.log', 'scope': 'all', 'mode': 'new'}",
+      "group": "alpha1"
+    },
+    {
+      "name": "alpha2 半截 60 KB 不到阈值：不续，整份重下",
+      "ok": true,
+      "detail": "len=409600 res=ok",
+      "group": "alpha2"
+    },
+    {
+      "name": "alpha2 半截正好 100 KB：够阈值就续，垃圾留在开头",
+      "ok": true,
+      "detail": "len=409600 res=ok",
+      "group": "alpha2"
+    },
+    {
+      "name": "alpha2 半截差 1 字节不到阈值：不续，成品与远端一致",
+      "ok": true,
+      "detail": "len=409600 res=ok",
+      "group": "alpha2"
+    },
+    {
+      "name": "alpha2 关档：150 KB 半截也不续，成品与远端一致",
+      "ok": true,
+      "detail": "len=409600 res=ok",
+      "group": "alpha2"
+    },
+    {
+      "name": "alpha2 总是档：20 KB 半截也接着传",
+      "ok": true,
+      "detail": "len=409600 res=ok",
+      "group": "alpha2"
+    },
+    {
+      "name": "alpha2 上传方向：远端 150 KB 半截接着续，不从头覆盖",
+      "ok": true,
+      "detail": "len=409600 res=ok",
+      "group": "alpha2"
+    },
+    {
+      "name": "alpha2 上传方向：20 KB 半截不到阈值，远端与本地一致",
+      "ok": true,
+      "detail": "len=409600 res=ok",
+      "group": "alpha2"
+    },
+    {
+      "name": "alpha2 设置里有三档续传且默认自动 / 100 KB",
+      "ok": true,
+      "detail": "{'n': 3, 'on': 'auto', 'min': '100', 'dis': False}",
+      "group": "alpha2"
+    },
+    {
+      "name": "alpha2 面板改档位立刻下发到传输策略并锁阈值输入",
+      "ok": true,
+      "detail": "off|100|dis",
+      "group": "alpha2"
+    },
+    {
+      "name": "alpha2 阈值超过 1 GiB 被夹到上限",
+      "ok": true,
+      "detail": "1048576",
+      "group": "alpha2"
+    },
+    {
+      "name": "alpha2 阈值改回 100 KB 生效",
+      "ok": true,
+      "detail": "auto|100",
+      "group": "alpha2"
+    },
+    {
+      "name": "alpha3 八种状态一字不差（含 2 秒容差内算相同）",
+      "ok": true,
+      "detail": "{\"clash\": \"type-mismatch\", \"sub\": \"dir\", \"lag.txt\": \"same\", \"lonly.txt\": \"local-only\", \"newer.txt\": \"local-newer\", \"ronly.txt\": \"remote-only\", \"same.txt\": \"same\", \"size.txt\": \"size-differ\"}",
+      "group": "alpha3"
+    },
+    {
+      "name": "alpha3 汇总数对得上（8 项 / 同 2 / 目录 1 / 各差异 1）",
+      "ok": true,
+      "detail": "{\"total\": 8, \"same\": 2, \"localOnly\": 1, \"remoteOnly\": 1, \"localNewer\": 1, \"remoteNewer\": 0, \"sizeDiffer\": 1, \"typeMismatch\": 1, \"dirs\": 1}",
+      "group": "alpha3"
+    },
+    {
+      "name": "alpha3 目录排在前、同级按名字排序",
+      "ok": true,
+      "detail": "['clash', 'sub', 'lag.txt', 'lonly.txt', 'newer.txt', 'ronly.txt', 'same.txt', 'size.txt']",
+      "group": "alpha3"
+    },
+    {
+      "name": "alpha3 子目录只标一行，不递归进去比内容",
+      "ok": true,
+      "detail": "['clash', 'sub', 'lag.txt', 'lonly.txt', 'newer.txt', 'ronly.txt', 'same.txt', 'size.txt']",
+      "group": "alpha3"
+    },
+    {
+      "name": "alpha3 只比大小档：同大小的时间差不再算差异、大小不同照报",
+      "ok": true,
+      "detail": "{'clash': 'type-mismatch', 'sub': 'dir', 'lag.txt': 'same', 'lonly.txt': 'local-only', 'newer.txt': 'same', 'ronly.txt': 'remote-only', 'same.txt': 'same', 'size.txt': 'size-differ'}",
+      "group": "alpha3"
+    },
+    {
+      "name": "alpha3 只比时间档：时间一样的即使大小差很多也算相同",
+      "ok": true,
+      "detail": "{'clash': 'type-mismatch', 'sub': 'dir', 'lag.txt': 'same', 'lonly.txt': 'local-only', 'newer.txt': 'local-newer', 'ronly.txt': 'remote-only', 'same.txt': 'same', 'size.txt': 'same'}",
+      "group": "alpha3"
+    },
+    {
+      "name": "alpha3 口径写错时回落到「大小 + 时间」",
+      "ok": true,
+      "detail": "",
+      "group": "alpha3"
+    },
+    {
+      "name": "alpha3 只看差异：列表只剩 5 行，但汇总仍是全量 8 项",
+      "ok": true,
+      "detail": "rows=5 total=8 same=2",
+      "group": "alpha3"
+    },
+    {
+      "name": "alpha3 抽屉里有比较钮，点开就是面板并带出远端路径",
+      "ok": true,
+      "detail": "{'btn': True, 'open': True, 'local': '', 'remote': '/', 'sum': '本机栏先选个目录，再比较'}",
+      "group": "alpha3"
+    },
+    {
+      "name": "alpha3 面板汇总含 8 项与各类计数、列表 8 行",
+      "ok": true,
+      "detail": "8 项：大小与时间都一样 2，两边都有目录 1，仅本机 1，仅远端 1，本机较新 1，远端较新 0，大小不同 1，类型冲突 1 rows=8",
+      "group": "alpha3"
+    },
+    {
+      "name": "alpha3 面板切到只比时间后重算（汇总口径跟着改）",
+      "ok": true,
+      "detail": "8 项：只比时间，在 2 秒内 3，两边都有目录 1，仅本机 1，仅远端 1，本机较新 1，远端较新 0，大小不同 0，类型冲突 1",
+      "group": "alpha3"
+    },
+    {
+      "name": "alpha3 勾上只看差异列表只剩差异行、汇总仍报全量",
+      "ok": true,
+      "detail": "{'sum': '8 项：只比时间，在 2 秒内 3，两边都有目录 1，仅本机 1，仅远端 1，本机较新 1，远端较新 0，大小不同 0，类型冲突 1（只显示差异，列表 4 行）', 'rows': 4}",
+      "group": "alpha3"
+    },
+    {
+      "name": "alpha3 行上带状态 class，颜色不靠猜",
+      "ok": true,
+      "detail": "['type-mismatch', 'local-only', 'local-newer', 'remote-only']",
+      "group": "alpha3"
+    },
+    {
+      "name": "alpha3 再次打开时本机路径沿用上次比较的那一侧",
+      "ok": true,
+      "detail": "C:\\Users\\TYLERZ~1\\AppData\\Local\\Temp\\portio-a3-7uma7da2\\a3cmp-local",
+      "group": "alpha3"
+    },
+    {
+      "name": "alpha3 「连接前询问」随连接存进清单",
+      "ok": true,
+      "detail": "{\"host\": \"10.9.9.8\", \"port\": 22, \"user\": \"u\", \"auth\": \"password\", \"keyfile\": null, \"name\": \"a3-ask\", \"last_used\": 1796698714608, \"remember\":",
+      "group": "alpha3"
+    },
+    {
+      "name": "alpha3 再打开连接时回填询问勾选",
+      "ok": true,
+      "detail": "True",
+      "group": "alpha3"
+    },
+    {
+      "name": "alpha3 挑到的整条路径压过目录 + 模板",
+      "ok": true,
+      "detail": "C:\\Users\\TYLERZ~1\\AppData\\Local\\Temp\\portio-a3-7uma7da2\\a3-picked.log",
+      "group": "alpha3"
+    },
+    {
+      "name": "alpha3 挑的路径照样逐字写进去",
+      "ok": true,
+      "detail": "",
+      "group": "alpha3"
+    },
+    {
+      "name": "G11 打开时按真实权限回显",
+      "ok": true,
+      "detail": "666 / rw-rw-rw-",
+      "group": "perm"
+    },
+    {
+      "name": "G11 八进制输入驱动 rwx 勾选",
+      "ok": true,
+      "detail": "checked=7",
+      "group": "perm"
+    },
+    {
+      "name": "G11 600 传到服务端 chattr（八进制换算正确）",
+      "ok": true,
+      "detail": "0o600",
+      "group": "perm"
+    },
+    {
+      "name": "G11 批量 755 两项都到服务端",
+      "ok": true,
+      "detail": "/a=0o755 /b=0o755",
+      "group": "perm"
+    },
+    {
+      "name": "alpha4 抽屉里有掩码钮，点开就是面板、初始两侧为空",
+      "ok": true,
+      "detail": "{'btn': True, 'open': True, 'l': '', 'r': '', 'chip': True}",
+      "group": "mask"
+    },
+    {
+      "name": "alpha4 *.txt 远端只剩带点的 txt 行，芯片报隐藏数、掩码已落 localStorage",
+      "ok": true,
+      "detail": "{'names': ['a.txt', 'b.txt', 'keep.txt'], 'hidden': 10, 'chip': '已按掩码隐藏 10 项', 'chipHidden': False, 'saved': '*.txt'}",
+      "group": "mask"
+    },
+    {
+      "name": "alpha4 *|*.txt：txt 全不见、其余照旧，隐藏数对得上",
+      "ok": true,
+      "detail": "{'names': ['a2', 'a3cmp', 'etc', 'pdir', 'srv', 'm1.log', 'm2.md', 'u3.bin', 'u4.bin', 'v1.bin.portio-part'], 'hidden': 3}",
+      "group": "mask"
+    },
+    {
+      "name": "alpha4 非法写法当字面量，不弹错也不炸",
+      "ok": true,
+      "detail": "{'rows': 0, 'alert': False, 'chip': '已按掩码隐藏 13 项'}",
+      "group": "mask"
+    },
+    {
+      "name": "alpha4 两侧各存一份：面板回显本机 *.log、远端为空",
+      "ok": true,
+      "detail": "{'sum': '本机 *.log', 'l': '*.log', 'r': '', 'saved': '{\"local\":\"*.log\",\"remote\":\"\"}'}",
+      "group": "mask"
+    },
+    {
+      "name": "alpha4 Esc 先关掩码面板",
+      "ok": true,
+      "detail": "True",
+      "group": "mask"
+    },
+    {
+      "name": "alpha4 两侧清空后列表回到全量、芯片收起",
+      "ok": true,
+      "detail": "13/13",
+      "group": "mask"
+    },
+    {
+      "name": "cmds 空命令不进库",
+      "ok": true,
+      "detail": "{\"ok\":false,\"why\":\"命令不能为空，空命令不存\"}",
+      "group": "cmds"
+    },
+    {
+      "name": "cmds 同一条命令不重复入库",
+      "ok": true,
+      "detail": "{\"ok\":false,\"why\":\"这条命令已经在库里\"}",
+      "group": "cmds"
+    },
+    {
+      "name": "cmds 新建分组后命令落进该分组",
+      "ok": true,
+      "detail": "{\"ok\":true,\"group\":{\"id\":\"g-11ezs6m\",\"name\":\"部署\"}} in_group=1",
+      "group": "cmds"
+    },
+    {
+      "name": "cmds 删分组把命令挪回默认分组",
+      "ok": true,
+      "detail": "{\"ok\":true,\"moved\":1,\"to\":\"默认\"} lib={'groups': [{'id': 'g-default', 'name': '默认'}], 'cmds': [{'id': 'c-11f0pog', 'group': 'g-default', 'name': '重启 nginx', 'cmd': 'docker restart {{name}}', 'star': False}, {'id': 'c-11exks1', 'group': 'g-default', 'name': '重启服务', 'cmd': 'systemctl restart {{svc}}', 'star': False}]}",
+      "group": "cmds"
+    },
+    {
+      "name": "cmds 星标才上命令栏",
+      "ok": true,
+      "detail": "chips=1",
+      "group": "cmds"
+    },
+    {
+      "name": "cmds 命令栏最多 20 条星标",
+      "ok": true,
+      "detail": "{'n': 20, 'last': False, 'why': '命令栏最多 20 条，先取消一条星标'}",
+      "group": "cmds"
+    },
+    {
+      "name": "cmds 清空命令栏只摘星标、不删库",
+      "ok": true,
+      "detail": "21->21",
+      "group": "cmds"
+    },
+    {
+      "name": "cmds 占位符按出现顺序去重",
+      "ok": true,
+      "detail": "[\"svc\",\"host\"]",
+      "group": "cmds"
+    },
+    {
+      "name": "cmds 只替换填了的那一个",
+      "ok": true,
+      "detail": "restart nginx on {{host}}",
+      "group": "cmds"
+    },
+    {
+      "name": "cmds 占位符最多 6 个",
+      "ok": true,
+      "detail": "[\"a\",\"b\",\"c\",\"d\",\"e\",\"f\"]",
+      "group": "cmds"
+    },
+    {
+      "name": "cmds 带占位符的命令先弹运行面板",
+      "ok": true,
+      "detail": "{'open': True, 'text': 'echo {{tag}}'}",
+      "group": "cmds"
+    },
+    {
+      "name": "cmds 占位符没填就不发（面板不关、通道零字节）",
+      "ok": true,
+      "detail": "open=True ev=[]",
+      "group": "cmds"
+    },
+    {
+      "name": "cmds 一次发到勾上的两台会话",
+      "ok": true,
+      "detail": "picked=['t0', 't1'] hits=[b'echo CMDS-MULTI\\r', b'echo CMDS-MULTI\\r']",
+      "group": "cmds"
+    },
+    {
+      "name": "cmds 旧命令栏整批迁进库且都带星标",
+      "ok": true,
+      "detail": "{'groups': [{'id': 'g-default', 'name': '默认'}], 'cmds': [{'id': 'c-12emmfv', 'group': 'g-default', 'name': '旧芯片', 'cmd': 'uptime', 'star': True}, {'id': 'c-12em",
+      "group": "cmds"
+    },
+    {
+      "name": "cmpact 方向只按状态给：本机较新/仅本机=上传，远端较新/仅远端=下载，大小不同/类型冲突/相同/目录一律不给按钮",
+      "ok": true,
+      "detail": "{\"clash\": [\"type-mismatch\", \"\", null], \"lonlydir\": [\"local-only\", \"上传\", false], \"sub\": [\"dir\", \"\", null], \"down.txt\": [\"remote-newer\", \"下载\", false], \"lonly.txt\": [\"local-only\", \"上传\", false], \"ronly.txt\": [\"remote-only\", \"下载\", false], \"same.txt\": [\"same\", \"\", null], \"size.txt\": [\"size-differ\", \"\", null], \"up.txt\": [\"local-newer\", \"上传\", false]}",
+      "group": "cmpact"
+    },
+    {
+      "name": "cmpact 脚注写明哪两类不给一键、要整棵树比就去同步",
+      "ok": true,
+      "detail": "大小不同 / 类型冲突不给一键：这两类方向判不出来，按哪边覆盖都可能拿旧盖新；整棵树要比就用「同步」。",
+      "group": "cmpact"
+    },
+    {
+      "name": "cmpact 传之前先确认：标题给文件名、正文给两边全路径与大小、按钮字写明覆盖",
+      "ok": true,
+      "detail": "{'open': True, 'title': '下载 ronly.txt', 'msg': '/a6act/ronly.txt（10 B） → C:\\\\Users\\\\TYLERZ~1\\\\AppData\\\\Local\\\\Temp\\\\portio-a3-7uma7da2\\\\a6act-local\\\\ronly.txt', 'note': '目标那一侧还没有这个名字；传完自动重新比较。按取消，两边都不动。', 'ok': '下载'}",
+      "group": "cmpact"
+    },
+    {
+      "name": "cmpact 确认框里写明「目标没有这个名字」与「传完自动重新比较」",
+      "ok": true,
+      "detail": "目标那一侧还没有这个名字；传完自动重新比较。按取消，两边都不动。",
+      "group": "cmpact"
+    },
+    {
+      "name": "cmpact 取消后远端一个字节都没动",
+      "ok": true,
+      "detail": "['clash', 'down.txt', 'ronly.txt', 'same.txt', 'size.txt', 'sub', 'up.txt']",
+      "group": "cmpact"
+    },
+    {
+      "name": "cmpact 传输一开始这一行就置灰、并记进正在传的集合（同一行点不了第二遍）",
+      "ok": true,
+      "detail": "{'tx': ['lonly.txt'], 'off': True, 'act': '上传'}",
+      "group": "cmpact"
+    },
+    {
+      "name": "cmpact 覆盖已有同名文件时确认框写「覆盖并上传」、提示整份会被覆盖",
+      "ok": true,
+      "detail": "{'title': '上传 up.txt', 'msg': 'C:\\\\Users\\\\TYLERZ~1\\\\AppData\\\\Local\\\\Temp\\\\portio-a3-7uma7da2\\\\a6act-local\\\\up.txt（10 B） → /a6act/up.txt', 'note': '目标那一侧已有同名文件，整份会被覆盖；传完自动重新比较。按取消，两边都不动。', 'ok': '覆盖并上传",
+      "group": "cmpact"
+    },
+    {
+      "name": "cmpact 一键上传真的换了字节（服务端磁盘上是本机那份）",
+      "ok": true,
+      "detail": "b'UPLOADED01'",
+      "group": "cmpact"
+    },
+    {
+      "name": "cmpact 传完自动重扫：up.txt 翻成相同、按钮消失（时间对齐了才不会翻成「下载」）",
+      "ok": true,
+      "detail": "[\"same\", \"\", null]",
+      "group": "cmpact"
+    },
+    {
+      "name": "cmpact 下载方向的确认框按钮字是「覆盖并下载」、目标是面板本机目录",
+      "ok": true,
+      "detail": "{'ok': '覆盖并下载', 'msg': '/a6act/down.txt（10 B） → C:\\\\Users\\\\TYLERZ~1\\\\AppData\\\\Local\\\\Temp\\\\portio-a3-7uma7da2\\\\a6act-local\\\\down.txt'}",
+      "group": "cmpact"
+    },
+    {
+      "name": "cmpact 一键下载落到比较面板填的本机目录（不是会话默认下载目录），字节与远端一致、本机时间对齐到远端",
+      "ok": true,
+      "detail": "b'REMOTEDATA'",
+      "group": "cmpact"
+    },
+    {
+      "name": "cmpact 下载完也翻成相同（两边时间一致）",
+      "ok": true,
+      "detail": "[\"same\", \"\", null]",
+      "group": "cmpact"
+    },
+    {
+      "name": "cmpact 目录行的确认框写明整目录含子目录、远端会出现同名目录",
+      "ok": true,
+      "detail": "{'ok': '上传', 'msg': 'C:\\\\Users\\\\TYLERZ~1\\\\AppData\\\\Local\\\\Temp\\\\portio-a3-7uma7da2\\\\a6act-local\\\\lonlydir（整目录，含子目录） → /a6act/lonlydir'}",
+      "group": "cmpact"
+    },
+    {
+      "name": "cmpact 整目录上传后服务端有 lonlydir/inner.txt 且字节一致",
+      "ok": true,
+      "detail": "",
+      "group": "cmpact"
+    },
+    {
+      "name": "cmpact 整目录上传后这一行不再是「仅本机」，也不该冒出反向按钮",
+      "ok": true,
+      "detail": "[\"dir\", \"\", null]",
+      "group": "cmpact"
+    },
+    {
+      "name": "§7.4 SP5 队列入口命中区 >= 32",
+      "ok": true,
+      "detail": "{'q': [32, 32], 'row': 40, 'crumb': 32}",
+      "group": "layout"
+    },
+    {
+      "name": "队列行高 40（P1 列表，不压 P0）",
+      "ok": true,
+      "detail": "40",
+      "group": "layout"
+    },
+    {
+      "name": "抽屉 crumb 行仍是 32",
+      "ok": true,
+      "detail": "32",
+      "group": "layout"
+    },
+    {
+      "name": "后端确实走过 direct-tcpip",
+      "ok": true,
+      "detail": "[(1796698720.6611006, 'auth_publickey', 'demo', True), (1796698720.661797, 'shell'), (1796698721.098835, 'input', b'echo CMDS-MULTI\\r'), (1796698721.099906, 'input', b'echo CMDS-MULTI\\r')]",
+      "group": "layout"
+    }
+  ]
+}

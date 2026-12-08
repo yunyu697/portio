@@ -55,8 +55,9 @@ Alpha5 把命令库做出来了，但一条库在全机器共用：生产、测�
 
 - `scripts/alpha3_e2e.py` 整份 **158/158** 通过（其中 `cmdscope` 组 15 条），`python -m unittest discover -s scripts` 625 条通过。
 - 证据图两张（`portio-light-cmdscope.png` 122,732 B / `portio-dark-cmdscope-run.png` 77,456 B），manifest 60 条。
-- 完整 RC 结果落在 `docs/rc-last-run.json`，逐项状态见 `docs/rc-checklist.md`；发版前 A48 未验是预期形态，
-  发版后复核四资产 sha256 与 Release 摘要逐条一致，再把 A48 转通过复跑 28/28。
+- 完整 RC 结果落在 `docs/rc-last-run.json`，逐项状态见 `docs/rc-checklist.md`；发版前 **27 项 / 26 通过 / 1 未验**（A48 等 Release）。
+- 发版后复核：Release 上四个资产（Windows setup 4,556,230 / dmg 13,253,673 / deb 8,473,804 / AppImage 86,239,736）全下来算 sha256，
+  与 Release 给的摘要逐条一致，记进 `docs/artifacts.json`（249 → **253** 条）；A48 由「未验」转通过，完整 RC 复跑 **28/28**（255.6 s，退出码 0）。
 
 ## [1.2.7-Alpha6] - 2026-12-08
 
