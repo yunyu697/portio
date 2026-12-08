@@ -349,6 +349,12 @@ const LIB_CMD_MAX = 120;
 const LIB_PARAM_MAX = 6;
 const LIB_NAME_MAX = 16;
 const LIB_TEXT_MAX = 300;
+// 1.2.7-Alpha7：分组可标站点标签（≤24 字，空 = 通用）、占位符可带默认值、填过的值记在本机
+const LIB_SITE_MAX = 24;
+const LIB_PARAM_NAME_MAX = 24;
+const LIB_PARAM_DEF_MAX = 40;
+const LIB_VALS_KEY = "portio.cmds.vals.v1";
+const LIB_VALS_MAX = 60;
 const DRAFT_KEY = "portio.draft";
 const RULES_KEY = "portio.rules";
 const RULES_MAX = 40;
@@ -388,13 +394,15 @@ function toggleCmdbar(force) {
 
 /* ---- 命令库：分组 + 命令 + 星标 ---- */
 
-function libDefaultGroup() { return { id: "g-default", name: "默认" }; }
+function libDefaultGroup() { return { id: "g-default", name: "默认", site: "" }; }
 function libFresh() { return { groups: [libDefaultGroup()], cmds: [] }; }
 function libUid(prefix) {
   return `${prefix}-${Date.now().toString(36).slice(-4)}${Math.random().toString(36).slice(2, 5)}`;
 }
 function libName(v) { return String(v || "").replace(/\s+/g, " ").trim().slice(0, LIB_NAME_MAX); }
 function libText(v) { return String(v || "").replace(/[\r\n]+/g, " ").trim().slice(0, LIB_TEXT_MAX); }
+// 站点标签是自由文本（主机名 / 别名都行），只做空白归一与长度截断；空串就是「通用」
+function libSite(v) { return String(v || "").replace(/\s+/g, " ").trim().slice(0, LIB_SITE_MAX); }
 
 // 读进来先过一遍：空分组名不留、悬空命令归第一组、星标超过 20 的按先来后到砍掉。
 // 坏 JSON 不整份丢弃：当成空库重来，原字节还在 localStorage 里，用户自己能拷走。
@@ -408,7 +416,7 @@ function libSanitize(raw) {
     let id = String((g && g.id) || "").trim() || libUid("g");
     if (gids.has(id)) id = libUid("g");
     gids.add(id);
-    out.groups.push({ id, name });
+    out.groups.push({ id, name, site: libSite(g && g.site) });
   }
   if (!out.groups.length) out.groups.push(libDefaultGroup());
   const fallback = out.groups[0].id;
@@ -579,22 +587,35 @@ function renderLib() {
     gl.textContent = "";
     for (const g of lib.groups) {
       const li = document.createElement("li");
-      li.className = "p-item lib-group" + (g.id === libGroupSel ? " on" : "");
+      // 标了站点、又不是当前这台的分组灰着显示：不是藏起来，是让人一眼看出「这是别人那台的」
+      const here = g.site ? siteIsHere(g.site) : false;
+      li.className = "p-item lib-group" + (g.id === libGroupSel ? " on" : "") + (g.site && !here ? " offsite" : "");
       li.dataset.id = g.id;
+      li.dataset.site = g.site || "";
       li.tabIndex = 0;
+      li.title = g.site
+        ? (here ? `为 ${g.site} 备的分组（当前会话就是这台）` : `为 ${g.site} 备的分组（当前会话不是这台，灰着显示）`)
+        : "通用分组：哪台机器都能用";
       const name = document.createElement("span");
       name.className = "p-name";
       name.textContent = g.name;
       const n = document.createElement("span");
       n.className = "lib-n";
       n.textContent = String(libRowsOf(lib, g.id).length);
-      li.append(name, n);
+      li.append(name);
+      if (g.site) {
+        const badge = document.createElement("span");
+        badge.className = "lib-site" + (here ? " here" : "");
+        badge.textContent = g.site;
+        li.append(badge);
+      }
+      li.append(n);
       li.addEventListener("click", () => { libGroupSel = g.id; renderLib(); });
       gl.append(li);
     }
   }
   const sel = lib.groups.find((g) => g.id === libGroupSel);
-  if ($("lib-title")) $("lib-title").textContent = sel ? sel.name : "—";
+  if ($("lib-title")) $("lib-title").textContent = sel ? (sel.site ? `${sel.name} · ${sel.site}` : sel.name) : "—";
   const list = $("lib-list");
   if (!list) return;
   const rows = sel ? libRowsOf(lib, sel.id) : [];
@@ -706,25 +727,85 @@ function libGroupDel() {
   paintQuick();
   return { ok: true, moved: n, to: keep.name };
 }
+// 分组标站点：标的是一台机器的名字（主机名或会话名都行），换到别的机器时这组灰着显示。
+// 留空就退回「通用」——通用分组哪台都能用，不该逼人先标一台。
+function libGroupSite(site) {
+  const lib = readLib();
+  const g = lib.groups.find((x) => x.id === libGroupSel) || lib.groups[0];
+  if (!g) return { ok: false, why: "还没有分组" };
+  g.site = libSite(site);
+  writeLib(lib);
+  paintQuick();
+  return { ok: true, group: g.name, site: g.site };
+}
 
-/* ---- 占位符 {{名字}}：运行前就地填，填完才发 ---- */
+/* ---- 占位符 {{名字}} / {{名字=默认}}：运行前就地填，填完才发 ---- */
 
-function cmdParams(cmd) {
+// 一条命令里的占位符：{{名字}} 或 {{名字=默认}}，按出现顺序去重；名字与默认值各截一段。
+// 「=」只在名字后第一次出现处切，默认值里再带等号就留在值里，不把名字切错。
+function cmdParamSpecs(cmd) {
   const out = [];
-  const re = /\{\{([^{}]{1,40}?)\}\}/g;
+  const re = /\{\{([^{}]{1,64}?)\}\}/g;
   const text = String(cmd || "");
   let m;
   while ((m = re.exec(text)) && out.length < LIB_PARAM_MAX) {
-    const name = m[1].trim();
-    if (name && !out.includes(name)) out.push(name);
+    const raw = m[1].trim();
+    const eq = raw.indexOf("=");
+    const name = (eq >= 0 ? raw.slice(0, eq) : raw).trim().slice(0, LIB_PARAM_NAME_MAX);
+    const def = (eq >= 0 ? raw.slice(eq + 1) : "").trim().slice(0, LIB_PARAM_DEF_MAX);
+    if (!name || out.some((p) => p.name === name)) continue;
+    out.push({ name, def });
   }
   return out;
 }
+function cmdParams(cmd) { return cmdParamSpecs(cmd).map((p) => p.name); }
 function cmdFill(cmd, values) {
-  return String(cmd || "").replace(/\{\{([^{}]{1,40}?)\}\}/g, (all, raw) => {
-    const name = raw.trim();
+  return String(cmd || "").replace(/\{\{([^{}]{1,64}?)\}\}/g, (all, raw) => {
+    const eq = raw.indexOf("=");
+    const name = (eq >= 0 ? raw.slice(0, eq) : raw).trim();
     return Object.prototype.hasOwnProperty.call(values, name) ? values[name] : all;
   });
+}
+
+/* ---- 填过的值：只存本机，按占位符名字记最后一次真正发出去的值（≤60 键，最久没用的先掉） ---- */
+function readVals() {
+  const out = {};
+  try {
+    const o = JSON.parse(localStorage.getItem(LIB_VALS_KEY) || "{}");
+    if (!o || typeof o !== "object" || Array.isArray(o)) return out;
+    for (const k of Object.keys(o)) {
+      const v = o[k];
+      if (typeof v === "string" && v) out[k] = v.slice(0, 200);
+    }
+  } catch (_) { /* 坏档当空，不整份删：原字节还在，用户自己能拷走 */ }
+  return out;
+}
+function lastVal(name) { return readVals()[String(name || "")] || ""; }
+function saveVals(values) {
+  const store = readVals();
+  for (const k of Object.keys(values || {})) {
+    const v = values[k];
+    if (!k || !v) continue;
+    // 先删再插到末尾：同一个名字再发一次就算「最近用过」，淘汰时先掉最久没用的
+    delete store[k];
+    store[k] = String(v).slice(0, 200);
+  }
+  const keys = Object.keys(store);
+  for (const k of keys.slice(0, Math.max(0, keys.length - LIB_VALS_MAX))) delete store[k];
+  try { localStorage.setItem(LIB_VALS_KEY, JSON.stringify(store)); } catch (_) {}
+  return store;
+}
+
+/* ---- 当前会话的「本站」：主机名或会话名，命中任一个就算本站 ---- */
+function curSiteNames() {
+  const t = cur && cur.t;
+  if (!t) return [];
+  return [t.host, t.name].filter(Boolean).map((x) => String(x).trim().toLowerCase());
+}
+function siteIsHere(site) {
+  const s = String(site || "").trim().toLowerCase();
+  if (!s) return false;
+  return curSiteNames().includes(s);
 }
 
 let runCmd = "";
@@ -738,7 +819,7 @@ function openRun(cmd, label) {
   runLabel = String(label || "");
   $("cmdrun-where").textContent = runLabel;
   $("cmdrun-text").textContent = text;
-  const params = cmdParams(text);
+  const params = cmdParamSpecs(text);
   const box = $("cmdrun-params");
   box.textContent = "";
   box.hidden = !params.length;
@@ -747,11 +828,27 @@ function openRun(cmd, label) {
     labelEl.className = "field";
     const cap = document.createElement("span");
     cap.className = "label";
-    cap.textContent = p;
+    const last = lastVal(p.name);
+    cap.textContent = p.name;
+    if (last) {
+      // 「上次用的值」就写在标签后面：预填的是它，用户一眼看得出值从哪来
+      const hint = document.createElement("span");
+      hint.className = "run-last";
+      hint.textContent = "上次用过";
+      cap.append(hint);
+      labelEl.title = `上次填的是「${last}」，改掉就覆盖`;
+    } else if (p.def) {
+      const hint = document.createElement("span");
+      hint.className = "run-last";
+      hint.textContent = "默认";
+      cap.append(hint);
+    }
     const input = document.createElement("input");
     input.type = "text";
-    input.dataset.param = p;
-    input.placeholder = `{{${p}}}`;
+    input.dataset.param = p.name;
+    // 预填次序：上次真的发出去的值 > 命令里写的默认值 > 空
+    input.value = last || p.def || "";
+    input.placeholder = p.def ? `默认：${p.def}` : `{{${p.name}}}`;
     input.spellcheck = false;
     labelEl.append(cap, input);
     box.append(labelEl);
@@ -846,6 +943,8 @@ function sendRun() {
     n++;
   }
   if (!n) { toast("没有可发的会话"); return false; }
+  // 只记真正发出去的值：名字 → 最后一次用的值，下次打开这条命令就地预填
+  saveVals(values);
   pushHistory(cmdFill(runCmd, values));
   toast(`已发到 ${n} 台会话`);
   closeRun();
@@ -863,6 +962,7 @@ function openQuick() {
 function closeQuick() {
   $("quick").hidden = true;
   if ($("lib-group-form")) $("lib-group-form").hidden = true;
+  if ($("lib-site-form")) $("lib-site-form").hidden = true;
 }
 
 /* ---- 撰写窗格：按站点存草稿，发送时统一成回车 ---- */
@@ -5405,6 +5505,24 @@ $("lib-group-del").addEventListener("click", () => {
   const res = libGroupDel();
   toast(res.ok ? `分组已删，${res.moved} 条挪到「${res.to}」` : res.why);
 });
+// 标站点：给当前分组挂一个主机标签，换台机器时这组会灰着显示；留空就是退回「通用」
+$("lib-group-site").addEventListener("click", () => {
+  const form = $("lib-site-form");
+  form.hidden = !form.hidden;
+  if (!form.hidden) {
+    const lib = readLib();
+    const g = lib.groups.find((x) => x.id === libGroupSel);
+    $("lib-site-name").value = (g && g.site) || "";
+    $("lib-site-name").focus();
+  }
+});
+$("lib-site-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const res = libGroupSite($("lib-site-name").value);
+  if (!res.ok) { toast(res.why); return; }
+  $("lib-site-form").hidden = true;
+  toast(res.site ? `「${res.group}」标成 ${res.site}` : `「${res.group}」改回通用分组`);
+});
 $("quick-clear").addEventListener("click", () => {
   const n = quickClear();
   toast(n ? `已摘掉 ${n} 条星标（库里的命令还在）` : "命令栏本来就是空的");
@@ -5471,6 +5589,18 @@ window.__portioAlpha10 = {
     groupAdd: libGroupAdd, groupDel: libGroupDel,
     group: () => libGroupSel,
     setGroup: (id) => { libGroupSel = String(id || ""); renderLib(); return libGroupSel; },
+    // 1.2.7-Alpha7 站点标签 + 占位符默认值 / 上次值（e2e 直接指挥，不点坐标）
+    groupSite: libGroupSite,
+    sites: () => readLib().groups.map((g) => ({
+      id: g.id, name: g.name, site: g.site,
+      here: g.site ? siteIsHere(g.site) : null,
+    })),
+    here: () => curSiteNames(),
+    specs: (cmd) => cmdParamSpecs(cmd),
+    vals: readVals, lastVal, saveVals,
+    prefill: () => [...$("cmdrun-params").querySelectorAll("input")].map((i) => ({
+      name: i.dataset.param, value: i.value, ph: i.placeholder,
+    })),
     params: (cmd) => cmdParams(cmd), fill: (cmd, v) => cmdFill(cmd, v),
     open: openQuick, close: closeQuick,
     run: (cmd, label) => openRun(cmd, label),

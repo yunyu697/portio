@@ -1593,7 +1593,7 @@ def main():
         # ---------- Alpha5：自定义命令（命令库 / 占位符 / 多会话下发） ----------
         group = "cmds"
         print("Alpha5 自定义命令：分组、星标上限、占位符必填、多会话下发、旧命令栏迁移")
-        cmds_keys = ["portio.quick", "portio.cmds.v1"]
+        cmds_keys = ["portio.quick", "portio.cmds.v1", "portio.cmds.vals.v1"]
         cmds_saved = {k: app.js(f"localStorage.getItem({json.dumps(k)})") for k in cmds_keys}
         try:
             app.js("(()=>{for(const k of %s)localStorage.removeItem(k);"
@@ -1659,6 +1659,8 @@ def main():
                   st.get("open") is True and len(json.loads(app.js("JSON.stringify(__portioAlpha10.cmdbar.runParams())") or "[]")) == 1,
                   str(st))
             ev1 = len(events)
+            # 这一组要验的是「填空才发」：先把上一轮记下的值清空，别让「上次用过」的预填替它填上
+            app.js("__portioAlpha10.cmdbar.setParam('tag',''); 'ok'")
             app.js("__portioAlpha10.cmdbar.sendRun(); 'ok'")
             time.sleep(0.4)
             still = json.loads(app.js("JSON.stringify(__portioAlpha10.cmdbar.runState())") or "{}")
@@ -1723,6 +1725,170 @@ def main():
             cmds_restore += "for(const [k,v] of Object.entries(o)){if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}"
             cmds_restore += "closeQuick(); closeRun(); return 'ok'})()"
             app.js(cmds_restore)
+            time.sleep(0.4)
+
+        group = "cmdscope"
+        print("Alpha7 命令库作用域与占位符默认值：站点标签、别站灰显、{{名字=默认}}、上次填过的值")
+        scope_keys = ["portio.cmds.v1", "portio.cmds.vals.v1", "portio.quick"]
+        scope_saved = {k: app.js("localStorage.getItem(%s)" % json.dumps(k)) for k in scope_keys}
+        scope_settings = app.js("JSON.stringify(readSettings())")
+        scope_scheme = app.js("localStorage.getItem('portio.termScheme')")
+        try:
+            app.js("(()=>{for(const k of %s)localStorage.removeItem(k);"
+                   "__portioAlpha10.cmdbar.close();__portioAlpha10.cmdbar.closeRun();return 'ok'})()"
+                   % json.dumps(scope_keys))
+            here = json.loads(app.js("JSON.stringify(__portioAlpha10.cmdbar.here())") or "[]")
+            here_site = here[0] if here else "127.0.0.1"
+            other_site = "web-02" if here_site.lower() != "web-02" else "db-02"
+
+            # 1) 分组标站点：写进库里；标的是当前这台，算「本站」，不灰
+            app.js("__portioAlpha10.cmdbar.groupAdd('部署'); 'ok'")
+            gid = app.js("__portioAlpha10.cmdbar.group()")
+            tagged = json.loads(app.js("JSON.stringify(__portioAlpha10.cmdbar.groupSite(%s))"
+                                       % json.dumps(here_site)) or "{}")
+            sites1 = json.loads(app.js("JSON.stringify(__portioAlpha10.cmdbar.sites())") or "[]")
+            row1 = next((g for g in sites1 if g["id"] == gid), {})
+            cls1 = app.js("(()=>{const li=[...$('lib-groups').children].find(x=>x.dataset.id===%s);return li?li.className:''})()"
+                          % json.dumps(gid))
+            check("cmdscope 分组可以标站点", tagged.get("ok") is True and row1.get("site") == here_site,
+                  "%s group=%s" % (tagged, row1))
+            check("cmdscope 标了当前这台算本站、不灰",
+                  row1.get("here") is True and "offsite" not in cls1, "%s cls=%s" % (row1, cls1))
+
+            # 2) 标成别的机器：灰着显示，但还能点开
+            app.js("__portioAlpha10.cmdbar.groupSite(%s); 'ok'" % json.dumps(other_site))
+            sites2 = json.loads(app.js("JSON.stringify(__portioAlpha10.cmdbar.sites())") or "[]")
+            row2 = next((g for g in sites2 if g["id"] == gid), {})
+            cls2 = app.js("(()=>{const li=[...$('lib-groups').children].find(x=>x.dataset.id===%s);return li?li.className:''})()"
+                          % json.dumps(gid))
+            badge = app.js("(()=>{const li=[...$('lib-groups').children].find(x=>x.dataset.id===%s);"
+                           "const b=li&&li.querySelector('.lib-site');return b?b.textContent:''})()" % json.dumps(gid))
+            check("cmdscope 标了别台的分组灰着显示",
+                  row2.get("here") is False and "offsite" in cls2 and badge == other_site,
+                  "%s cls=%s badge=%s" % (row2, cls2, badge))
+            app.js("__portioAlpha10.cmdbar.setGroup(%s); 'ok'" % json.dumps(gid))
+            title = app.js("$('lib-title').textContent")
+            check("cmdscope 灰显的分组还能点开",
+                  (other_site in (title or "")) and app.js("$('lib-list') !== null"), "title=%s" % title)
+
+            # 3) 标签归一与上限：多空格压成一个、超 24 字截断
+            norm = json.loads(app.js("JSON.stringify(__portioAlpha10.cmdbar.groupSite('  web   01  '))") or "{}")
+            long_site = json.loads(app.js("JSON.stringify(__portioAlpha10.cmdbar.groupSite(%s))"
+                                          % json.dumps("x" * 30)) or "{}")
+            check("cmdscope 站点标签空白归一、最长 24 字",
+                  norm.get("site") == "web 01" and long_site.get("site") == "x" * 24,
+                  "%s %s" % (norm.get("site"), len(long_site.get("site") or "")))
+
+            # 4) 留空退回通用：不灰、也不当本站
+            app.js("__portioAlpha10.cmdbar.groupSite(''); 'ok'")
+            sites3 = json.loads(app.js("JSON.stringify(__portioAlpha10.cmdbar.sites())") or "[]")
+            row3 = next((g for g in sites3 if g["id"] == gid), {})
+            cls3 = app.js("(()=>{const li=[...$('lib-groups').children].find(x=>x.dataset.id===%s);return li?li.className:''})()"
+                          % json.dumps(gid))
+            check("cmdscope 留空退回通用分组",
+                  row3.get("site") == "" and row3.get("here") is None and "offsite" not in cls3,
+                  "%s cls=%s" % (row3, cls3))
+
+            # 5) 老库（分组没有 site 字段）读进来就是通用
+            app.js("localStorage.setItem('portio.cmds.v1', JSON.stringify({groups:[{id:'g-old',name:'老分组'}],"
+                   "cmds:[{id:'c-old',group:'g-old',name:'',cmd:'uptime',star:false}]})); 'ok'")
+            old = json.loads(app.js("JSON.stringify(__portioAlpha10.cmdbar.lib())") or "{}")
+            check("cmdscope 老库没有 site 字段读出来就是通用",
+                  len(old.get("groups", [])) == 1 and old["groups"][0].get("site") == "",
+                  str(old.get("groups"))[:120])
+
+            # 6) 占位符默认值：{{名字=默认}} 拆得开，默认值里再带等号也不切错
+            specs = json.loads(app.js("JSON.stringify(__portioAlpha10.cmdbar.specs('deploy {{svc=api}} to {{env=prod}}'))") or "[]")
+            eq = json.loads(app.js("JSON.stringify(__portioAlpha10.cmdbar.specs('run {{a=b=c}}'))") or "[]")
+            check("cmdscope 占位符能带默认值",
+                  [(s.get("name"), s.get("def")) for s in specs] == [("svc", "api"), ("env", "prod")], str(specs))
+            check("cmdscope 默认值里再带等号不被切",
+                  bool(eq) and eq[0].get("name") == "a" and eq[0].get("def") == "b=c", str(eq))
+            filled = app.js("__portioAlpha10.cmdbar.fill('deploy {{svc=api}}',{svc:'nginx'})")
+            check("cmdscope 带默认值的占位符也能替换", filled == "deploy nginx", str(filled))
+
+            # 7) 运行面板：默认值预填；发送过的值优先于默认值，并标「上次用过」
+            app.js("localStorage.removeItem('portio.cmds.vals.v1'); __portioAlpha10.cmdbar.closeRun();"
+                   "__portioAlpha10.cmdbar.run('deploy {{svc=api}} to {{env=prod}}','部署命令'); 'ok'")
+            pf = json.loads(app.js("JSON.stringify(__portioAlpha10.cmdbar.prefill())") or "[]")
+            raw = app.js("$('cmdrun-text').textContent")
+            check("cmdscope 带默认值的命令仍弹运行面板并预填默认值",
+                  [(p.get("name"), p.get("value")) for p in pf] == [("svc", "api"), ("env", "prod")], str(pf))
+            check("cmdscope 命令正文里的默认值原样显示",
+                  raw == "deploy {{svc=api}} to {{env=prod}}", str(raw))
+
+            app.js("__portioAlpha10.cmdbar.saveVals({svc:'worker'}); __portioAlpha10.cmdbar.closeRun();"
+                   "__portioAlpha10.cmdbar.run('deploy {{svc=api}} to {{env=prod}}','部署命令'); 'ok'")
+            pf2 = json.loads(app.js("JSON.stringify(__portioAlpha10.cmdbar.prefill())") or "[]")
+            tags = json.loads(app.js("JSON.stringify([...$('cmdrun-params').querySelectorAll('input')]"
+                                     ".map(i=>[i.dataset.param, i.closest('.field').querySelector('.run-last')"
+                                     "?.textContent||'', i.value]))") or "[]")
+            check("cmdscope 上次发过的值优先于默认值、标签写明来路",
+                  [(p.get("name"), p.get("value")) for p in pf2] == [("svc", "worker"), ("env", "prod")]
+                  and tags == [["svc", "上次用过", "worker"], ["env", "默认", "prod"]],
+                  "%s tags=%s" % (pf2, tags))
+
+            # 8) 真发一次：通道里是替换后的命令，发完把这次的值记下来
+            app.js("__portioAlpha10.cmdbar.setParam('env','staging'); 'ok'")
+            ev0 = len(events)
+            app.js("__portioAlpha10.cmdbar.sendRun(); 'ok'")
+            time.sleep(0.6)
+            hits = [e for e in events[ev0:] if e[1] == "input" and b"deploy worker to staging" in e[2]]
+            vals = json.loads(app.js("JSON.stringify(__portioAlpha10.cmdbar.vals())") or "{}")
+            check("cmdscope 发出去之后记下这次的值",
+                  len(hits) == 1 and vals.get("svc") == "worker" and vals.get("env") == "staging",
+                  "vals=%s hits=%d" % (vals, len(hits)))
+
+            # 9) 清空必填值仍然拦下：一个字节都不许进通道
+            app.js("__portioAlpha10.cmdbar.run('deploy {{svc=api}}','空值');"
+                   "__portioAlpha10.cmdbar.setParam('svc',''); 'ok'")
+            ev1 = len(events)
+            ret = app.js("__portioAlpha10.cmdbar.sendRun()")
+            st = json.loads(app.js("JSON.stringify(__portioAlpha10.cmdbar.runState())") or "{}")
+            check("cmdscope 清空必填值仍然拦下（零字节）",
+                  ret in (False, "false") and st.get("open") is True and not [e for e in events[ev1:] if e[1] == "input"],
+                  "ret=%s open=%s" % (ret, st.get("open")))
+
+            # 10) 填过的值有上限：60 个键，最久没用的先掉
+            cap = json.loads(app.js("JSON.stringify((()=>{const o={};for(let i=0;i<70;i++)o['k'+i]='v'+i;"
+                                    "const s=__portioAlpha10.cmdbar.saveVals(o);"
+                                    "return {n:Object.keys(s).length,drop0:!('k0' in s),last:Object.keys(s).slice(-1)[0]}})())") or "{}")
+            check("cmdscope 填过的值最多 60 个、最久没用的先掉",
+                  cap.get("n") == 60 and cap.get("drop0") is True and cap.get("last") == "k69", str(cap))
+
+            # 证据图：库面板（通用 + 本站 + 别站三组）、运行面板（默认值 + 上次用过）
+            app.js("(()=>{localStorage.removeItem('portio.cmds.v1');localStorage.removeItem('portio.cmds.vals.v1');"
+                   "return 'ok'})()")
+            app.js("__portioAlpha10.cmdbar.addCmd('重启服务','docker restart {{svc=api}}');"
+                   "__portioAlpha10.cmdbar.addCmd('发布','cd /srv/{{app=web}} && git pull && systemctl restart {{app=web}}'); 'ok'")
+            app.js("__portioAlpha10.cmdbar.groupAdd('部署'); 'ok'")
+            shot_gid = app.js("__portioAlpha10.cmdbar.group()")
+            app.js("__portioAlpha10.cmdbar.groupSite(%s); __portioAlpha10.cmdbar.addCmd('发布到本站',"
+                   "'rsync -a ./dist/ {{dest=web-01:/srv/www}}'); 'ok'" % json.dumps(here_site))
+            app.js("__portioAlpha10.cmdbar.groupAdd('运维'); 'ok'")
+            app.js("__portioAlpha10.cmdbar.groupSite(%s); __portioAlpha10.cmdbar.addCmd('看日志',"
+                   "'tail -n 200 {{path=/var/log/syslog}}'); 'ok'" % json.dumps(other_site))
+            app.js("__portioAlpha10.cmdbar.setGroup(%s); saveSettings(Object.assign(readSettings(),"
+                   "{theme:'light',termTheme:'auto'})); localStorage.removeItem('portio.termScheme');"
+                   "__portioAlpha10.cmdbar.open(); $('toast').hidden = true; 'ok'" % json.dumps(shot_gid))
+            time.sleep(0.6)
+            app.shot("portio-light-cmdscope.png")
+            app.js("__portioAlpha10.cmdbar.close(); __portioAlpha10.cmdbar.run('docker restart {{svc=api}}',"
+                   "'部署命令'); __portioAlpha10.cmdbar.saveVals({svc:'nginx'});"
+                   "__portioAlpha10.cmdbar.setParam('svc','nginx'); 'ok'")
+            app.js("applySettings(Object.assign(readSettings(),{theme:'dark'})); 'ok'")
+            time.sleep(0.6)
+            app.shot("portio-dark-cmdscope-run.png")
+        finally:
+            app.js("(()=>{const o=%s;"
+                   "for(const [k,v] of Object.entries(o)){if(v===null)localStorage.removeItem(k);"
+                   "else localStorage.setItem(k,v);}return 'ok'})()" % json.dumps(scope_saved))
+            app.js("(()=>{localStorage.setItem('portio.settings.v1', %s);"
+                   "const sch=%s; if(sch===null)localStorage.removeItem('portio.termScheme');"
+                   "else localStorage.setItem('portio.termScheme', sch);"
+                   "applySettings(readSettings()); __portioAlpha10.cmdbar.close();"
+                   "__portioAlpha10.cmdbar.closeRun(); return 'ok'})()"
+                   % (scope_settings, json.dumps(scope_scheme)))
             time.sleep(0.4)
 
         group = "cmpact"

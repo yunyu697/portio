@@ -205,7 +205,7 @@ html{scroll-behavior:smooth}
       <rect x="11.2" y="16.1" width="4.2" height="1.5" rx=".75" fill="var(--mark-accent)"/>
     </svg>
     <span class="name">Portio</span>
-    <span class="ver">1.2.7-Alpha6</span>
+    <span class="ver">1.2.7-Alpha7</span>
   </div>
   <nav id="toc">
     <a href="#install">安装</a>
@@ -232,7 +232,7 @@ html{scroll-behavior:smooth}
   <h1>一个窗口，两件事</h1>
   <p class="lead">连机器、搬文件本来是一件事：提示符里敲命令，要拿文件时把抽屉拉出来。
   不用在 <code>ssh</code> 和另一个客户端之间来回切。</p>
-  <p class="sub">Windows 版，当前 <span class="verchip">1.2.7-Alpha6</span>。装完双击图标就能用。</p>
+  <p class="sub">Windows 版，当前 <span class="verchip">1.2.7-Alpha7</span>。装完双击图标就能用。</p>
 
   <div class="mock" aria-hidden="true">
     <div class="bar">
@@ -255,7 +255,7 @@ html{scroll-behavior:smooth}
 <!-- ===== 安装 ===== -->
 <section id="install">
   <h2><span class="n">01</span>安装</h2>
-  <p>拿到的文件形如 <code>Portio_1.2.7-Alpha6_x64-setup.exe</code>，双击、下一步、装完。</p>
+  <p>拿到的文件形如 <code>Portio_1.2.7-Alpha7_x64-setup.exe</code>，双击、下一步、装完。</p>
   <ol class="steps">
     <li>双击安装包。装的是<strong>当前用户</strong>，不弹管理员授权，位置在 <code>%LOCALAPPDATA%\Portio</code>。</li>
     <li>桌面和开始菜单都会出现 Portio 快捷方式。</li>
@@ -364,11 +364,13 @@ html{scroll-behavior:smooth}
   <p>文件抽屉 crumb 行的星标是书签与最近目录：按站点记最近打开的远端目录，深目录不用每次从头点。
   设置 →「终端配色」可以导入 Xshell 的 <code>.xcs</code>，也能把当前配色导出；自定义配色不跟界面深浅走。</p>
   <div class="note warn">
-    命令历史、命令栏、撰写窗格、触发规则都已回来；上一版把命令栏扩成
+    命令历史、命令栏、撰写窗格、触发规则都已回来；命令栏底层是
     <strong>自定义命令库</strong>：分组存命令、星标上命令栏、<code>{{占位符}}</code> 运行前就地填、
-    勾多台会话一次下发。<strong>还没有</strong>的是把库按站点 / 会话分开存——现在全机一份。
-    1.2.7-Alpha6 让比较面板的行能<strong>直接动手</strong>：能判方向的给「上传 / 下载」按钮，
-    传前二次确认、传完自动重扫；大小不同与类型冲突两类不给按钮（判不出谁对）。
+    勾多台会话一次下发。这一版给参数补了两件事：命令里可以写默认值 <code>{{名字=默认}}</code>，
+    发过一次之后本机记住最后真正发出去的值，下次打开运行面板直接预填，标签后面标「上次用过」还是「默认」。
+    库还是全机一份，但<strong>分组能标站点</strong>：当前会话不是那台时，那一组灰着显示（透明度降到 55%），
+    点开、跑都照旧，只是先提醒你「这不是这台」。比较面板那一版已经让行能<strong>直接动手</strong>：
+    能判方向的给「上传 / 下载」按钮，传前二次确认、传完自动重扫；大小不同与类型冲突两类不给按钮（判不出谁对）。
   </div>
 </section>
 
@@ -458,12 +460,13 @@ html{scroll-behavior:smooth}
       <tr><td class="w">1.2.7-Alpha4</td><td>掩码过滤：抽屉掩码钮 + 面板，本机 / 远端各存一条（照 WinSCP 的 file mask：<code>*</code> 任意个、<code>?</code> 恰好一个、<code>[abc]</code> / <code>[a-z]</code> 字符集，<code>;</code> 或 <code>,</code> 分隔，<code>|</code> 前包含后排除），由后端参筛、面板直接报「隐藏了几项」；顺带修好面板标题行（Alpha3 起标题、计数、关闭钮挤成一列）</td></tr>
       <tr><td class="w">1.2.7-Alpha5</td><td>自定义命令：命令库分库存命令（≤12 组 / ≤120 条），星标那几条才上命令栏（≤20）；旧版 20 条芯片整批迁进「默认」组并保留星标；<code>{{占位符}}</code> 运行前就地填、空值不发；运行面板可勾多台会话一次下发；清空命令栏只摘星标、删分组只挪命令</td></tr>
       <tr><td class="w">1.2.7-Alpha6</td><td>比较行一键上传 / 下载：面板第五列「操作」，本机较新 / 仅本机给「上传」，远端较新 / 仅远端给「下载」，大小不同 / 类型冲突 / 相同 / 目录不给按钮；覆盖前二次确认（按钮字写明「覆盖并上传 / 覆盖并下载」）；传完先把目标 mtime 对齐源文件再自动重扫，避免刚传完的行被翻成反方向</td></tr>
+      <tr><td class="w">1.2.7-Alpha7</td><td>命令库作用域与参数默认值：分组可标站点（主机名或会话名，≤24 字），当前会话命中的那组徽标实心、别站的分组灰着显示但仍可点开；<code>{{名字=默认}}</code> 在名字后第一个 <code>=</code> 处切，默认值里再带等号不被切；发过一次之后本机记住最后真正发出去的值，下次预填并标「上次用过」；「空值不发」不变</td></tr>
       <tr><td class="w">下一版</td><td>按功能缺口清单继续收敛（G13–G18），排定的功能已全部收口</td></tr>
     </tbody>
   </table>
   <p>逐版做了什么写在仓库根的 <code>CHANGELOG.md</code>；已知限制与没做的部分，写在 <code>docs/release-notes.md</code> 对应版本段——升级前请先看一眼。</p>
   <footer>
-    Portio 1.2.7-Alpha6 · 这一页随仓库走（<code>docs/site/index.html</code>） · 没有任何外部资源请求，断网也能打开
+    Portio 1.2.7-Alpha7 · 这一页随仓库走（<code>docs/site/index.html</code>） · 没有任何外部资源请求，断网也能打开
   </footer>
 </section>
 

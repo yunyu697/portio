@@ -68,7 +68,7 @@
         </span>
       </div>
       <ul class="list" id="recent"></ul>
-      <p class="verline"><span class="ver">1.2.7-Alpha6</span></p>
+      <p class="verline"><span class="ver">1.2.7-Alpha7</span></p>
     </div>
   </section>
 
@@ -131,12 +131,19 @@
       <div class="lib-groups">
         <div class="lib-sub">
           <span>分组</span>
-          <button class="icon-btn" id="lib-group-add" type="button" title="新建分组"><svg viewBox="0 0 16 16"><path d="M8 3.4v9.2M3.4 8h9.2"/></svg></button>
+          <span class="lib-sub-btns">
+            <button class="icon-btn" id="lib-group-site" type="button" title="给这组标一台机器（留空 = 通用）"><svg viewBox="0 0 16 16"><path d="M3.2 4.2h9.6v7.6H3.2zM3.2 6.6h9.6M6 4.2v2.4M8 4.2v2.4"/></svg></button>
+            <button class="icon-btn" id="lib-group-add" type="button" title="新建分组"><svg viewBox="0 0 16 16"><path d="M8 3.4v9.2M3.4 8h9.2"/></svg></button>
+          </span>
         </div>
         <ul class="p-list lib-group-list" id="lib-groups"></ul>
         <form class="lib-group-form" id="lib-group-form" autocomplete="off" hidden>
           <input id="lib-group-name" maxlength="16" placeholder="分组名" spellcheck="false">
           <button class="btn btn-primary btn-sm" type="submit">建</button>
+        </form>
+        <form class="lib-group-form lib-site-form" id="lib-site-form" autocomplete="off" hidden>
+          <input id="lib-site-name" maxlength="24" placeholder="站点（主机名，留空 = 通用）" spellcheck="false">
+          <button class="btn btn-primary btn-sm" type="submit">定</button>
         </form>
       </div>
       <div class="lib-cmds">
@@ -150,7 +157,7 @@
       <button class="btn btn-primary btn-sm" type="submit" id="lib-add">加一条</button>
     </form>
     <div class="p-foot">
-      <span class="p-note" id="lib-note">点名字填占位符、挑会话 · 星标进命令栏 · 只存本机</span>
+      <span class="p-note" id="lib-note">点名字填占位符、挑会话 · 星标进命令栏 · 分组可标站点（别站的分组灰着显示） · 只存本机</span>
       <button class="btn btn-sm btn-text" id="lib-group-del" type="button">删分组</button>
       <button class="btn btn-sm btn-text" id="quick-clear" type="button">清空命令栏</button>
     </div>
