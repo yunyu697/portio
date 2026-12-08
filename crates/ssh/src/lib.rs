@@ -6,6 +6,7 @@
 pub mod client;
 pub mod compare;
 pub mod known_hosts;
+pub mod mask;
 pub mod resume;
 pub mod scp;
 pub mod sftp;
@@ -16,6 +17,7 @@ use portio_core::HostId;
 pub use client::{options, PtySize, RemoteRoute, ShellCommand, ShellEvent, SshSession};
 pub use compare::{compare, By, Plan as ComparePlan, Side, Totals, MTIME_SLACK};
 pub use known_hosts::{HostKeyVerdict, KnownHostRecord, KnownHosts};
+pub use mask::Mask;
 pub use resume::{
     part_path, remote_part_path, resume_offset, Resume, ResumeMode, ResumePlan, DEFAULT_MIN_BYTES,
 };

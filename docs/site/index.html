@@ -205,7 +205,7 @@ html{scroll-behavior:smooth}
       <rect x="11.2" y="16.1" width="4.2" height="1.5" rx=".75" fill="var(--mark-accent)"/>
     </svg>
     <span class="name">Portio</span>
-    <span class="ver">1.2.7-Alpha3</span>
+    <span class="ver">1.2.7-Alpha4</span>
   </div>
   <nav id="toc">
     <a href="#install">安装</a>
@@ -232,7 +232,7 @@ html{scroll-behavior:smooth}
   <h1>一个窗口，两件事</h1>
   <p class="lead">连机器、搬文件本来是一件事：提示符里敲命令，要拿文件时把抽屉拉出来。
   不用在 <code>ssh</code> 和另一个客户端之间来回切。</p>
-  <p class="sub">Windows 版，当前 <span class="verchip">1.2.7-Alpha3</span>。装完双击图标就能用。</p>
+  <p class="sub">Windows 版，当前 <span class="verchip">1.2.7-Alpha4</span>。装完双击图标就能用。</p>
 
   <div class="mock" aria-hidden="true">
     <div class="bar">
@@ -255,7 +255,7 @@ html{scroll-behavior:smooth}
 <!-- ===== 安装 ===== -->
 <section id="install">
   <h2><span class="n">01</span>安装</h2>
-  <p>拿到的文件形如 <code>Portio_1.2.7-Alpha3_x64-setup.exe</code>，双击、下一步、装完。</p>
+  <p>拿到的文件形如 <code>Portio_1.2.7-Alpha4_x64-setup.exe</code>，双击、下一步、装完。</p>
   <ol class="steps">
     <li>双击安装包。装的是<strong>当前用户</strong>，不弹管理员授权，位置在 <code>%LOCALAPPDATA%\Portio</code>。</li>
     <li>桌面和开始菜单都会出现 Portio 快捷方式。</li>
@@ -432,7 +432,7 @@ html{scroll-behavior:smooth}
 <!-- ===== 版本 ===== -->
 <section id="ver">
   <h2><span class="n">09</span>版本与进度</h2>
-  <p>版本号形如 <code>v1.2.7-Alpha3</code>：<strong>每完成一个交付单元进一位，满 10 进 patch 再回到 1</strong>。
+  <p>版本号形如 <code>v1.2.7-Alpha4</code>：<strong>每完成一个交付单元进一位，满 10 进 patch 再回到 1</strong>。
   进 RC 后只修 Bug 与补齐缺口，进位规则不变。门厅页脚显示的就是当前版本。</p>
   <table>
     <thead><tr><th class="w">版本</th><th>范围</th></tr></thead>
@@ -448,12 +448,13 @@ html{scroll-behavior:smooth}
       <tr><td class="w">1.2.7-Alpha1</td><td>会话日志：连接弹窗里开，后端落盘（最小化不漏字），文件名模板 {name} {host} {user} {port} {date} {time}，仅文本 / 含控制码，同名追加或新建另起序号；更多菜单「会话日志…」直接定位文件</td></tr>
 <tr><td class="w">1.2.7-Alpha3</td><td>目录比较：抽屉比较钮 + 面板，本机 ⇄ 远端八种状态（相同 / 目录 / 仅本机 / 仅远端 / 本机较新 / 远端较新 / 大小不同 / 类型冲突），三档口径（大小+时间 / 只比大小 / 只比时间，2 秒容差），只看差异只过滤列表；连带补上「连接前询问日志保存位置」（挑中的路径压过目录 + 模板，取消则本次不记录）</td></tr>
       <tr><td class="w">1.2.7-Alpha2</td><td>断点续传阈值：设置里三档（关 / 自动 / 总是）+ 最小续传大小（默认 100 KB，与 WinSCP 同口径），只给「自动」档设阈值；上传下载、整目录、同步、拖出全走同一策略，重复上传剩几 KB 不再从头再来，小半截也不会为省几 KB 去续</td></tr>
-      <tr><td class="w">下一版</td><td>1.2.6 的界面功能组到此收齐；再往后按功能缺口清单继续收敛</td></tr>
+      <tr><td class="w">1.2.7-Alpha4</td><td>掩码过滤：抽屉掩码钮 + 面板，本机 / 远端各存一条（照 WinSCP 的 file mask：<code>*</code> 任意个、<code>?</code> 恰好一个、<code>[abc]</code> / <code>[a-z]</code> 字符集，<code>;</code> 或 <code>,</code> 分隔，<code>|</code> 前包含后排除），由后端参筛、面板直接报「隐藏了几项」；顺带修好面板标题行（Alpha3 起标题、计数、关闭钮挤成一列）</td></tr>
+      <tr><td class="w">下一版</td><td>按功能缺口清单继续收敛，下一个是自定义命令</td></tr>
     </tbody>
   </table>
   <p>逐版做了什么写在仓库根的 <code>CHANGELOG.md</code>；已知限制与没做的部分，写在 <code>docs/release-notes.md</code> 对应版本段——升级前请先看一眼。</p>
   <footer>
-    Portio 1.2.7-Alpha3 · 这一页随仓库走（<code>docs/site/index.html</code>） · 没有任何外部资源请求，断网也能打开
+    Portio 1.2.7-Alpha4 · 这一页随仓库走（<code>docs/site/index.html</code>） · 没有任何外部资源请求，断网也能打开
   </footer>
 </section>
 

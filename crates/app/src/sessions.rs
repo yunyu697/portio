@@ -11,8 +11,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use portio_ssh::{
     options, perm_string, start_forward, AuthMethod, ForwardInfo, ForwardKind, ForwardRuntime,
-    ForwardSpec, HostKeyVerdict, KnownHosts, PauseGate, PtySize, RateGate, RemoteEntry, Resume,
-    ResumeMode, Sftp, ShellCommand, ShellEvent, SshError, SshSession,
+    ForwardSpec, HostKeyVerdict, KnownHosts, Mask, PauseGate, PtySize, RateGate, RemoteEntry,
+    Resume, ResumeMode, Sftp, ShellCommand, ShellEvent, SshError, SshSession,
 };
 use serde::{Deserialize, Serialize};
 use tauri::ipc::Channel;
@@ -983,12 +983,32 @@ pub fn local_stat(path: String) -> Result<LocalStat, String> {
     })
 }
 
+/// 一侧目录的列举结果：看得见的行 + 被掩码挡掉多少。
+///
+/// 掩码在后端生效，因为面板、同步、整目录上传都从这一份结果出发；
+/// 前端自己藏行会让"看得见的"和"能操作的"变成两个集合。
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MaskedFiles {
+    pub items: Vec<FileItem>,
+    pub hidden: usize,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LocalFiles {
+    pub path: String,
+    pub items: Vec<FileItem>,
+    pub hidden: usize,
+}
+
 #[tauri::command]
 pub async fn sftp_list(
     reg: State<'_, Registry>,
     id: u32,
     path: String,
-) -> Result<Vec<FileItem>, String> {
+    mask: Option<String>,
+) -> Result<MaskedFiles, String> {
     let handle = files_of(&reg, id)?;
     let guard = handle.lock().await;
     let items = match &*guard {
@@ -998,18 +1018,40 @@ pub async fn sftp_list(
             .await
             .map_err(|e| format!("{}（{}）", e, guard.unavailable()))?,
     };
-    Ok(items.into_iter().map(FileItem::from_remote).collect())
+    let items: Vec<FileItem> = items.into_iter().map(FileItem::from_remote).collect();
+    Ok(apply_mask(items, mask.as_deref()))
+}
+
+/// 掩码为空或非法时原样放行；返回 (看得见的行, 挡掉的条数)。
+fn apply_mask(items: Vec<FileItem>, mask: Option<&str>) -> MaskedFiles {
+    let mask = mask.map(Mask::parse).unwrap_or_default();
+    let total = items.len();
+    let items: Vec<FileItem> = if mask.is_empty() {
+        items
+    } else {
+        items
+            .into_iter()
+            .filter(|f| mask.matches(&f.name))
+            .collect()
+    };
+    let hidden = total - items.len();
+    MaskedFiles { items, hidden }
 }
 
 /// 本地目录列举。路径为空时给用户主目录，避免一进来是空白。
 #[tauri::command]
-pub fn local_list(path: Option<String>) -> Result<(String, Vec<FileItem>), String> {
+pub fn local_list(path: Option<String>, mask: Option<String>) -> Result<LocalFiles, String> {
     let dir = match path {
         Some(p) if !p.trim().is_empty() => PathBuf::from(p),
         _ => dirs_home(),
     };
     let items = list_local_dir(&dir)?;
-    Ok((dir.to_string_lossy().to_string(), items))
+    let masked = apply_mask(items, mask.as_deref());
+    Ok(LocalFiles {
+        path: dir.to_string_lossy().to_string(),
+        items: masked.items,
+        hidden: masked.hidden,
+    })
 }
 
 /// 把一个本地目录读成文件行。抽出来是为了能单测中文名 / 空格 / 特殊字符不被改写。
@@ -3051,6 +3093,38 @@ mod tests {
 
         let timeout = connect_error_text(SshError::ConnectTimeout("h:22".into()));
         assert!(timeout.starts_with("连接超时"), "{timeout}");
+    }
+
+    /// 掩码在后端就把行挡掉：面板上看得见的必须等于能操作的那一批。
+    #[test]
+    fn mask_hides_rows_and_reports_how_many() {
+        let mk = |name: &str, is_dir: bool| FileItem {
+            path: format!("/x/{name}"),
+            name: name.to_string(),
+            size: 0,
+            modified: 0,
+            is_dir,
+            perm: "—".to_string(),
+        };
+        let items = vec![
+            mk("a.log", false),
+            mk("debug.log", false),
+            mk("node_modules", true),
+            mk("readme.md", false),
+        ];
+
+        let out = apply_mask(items.clone(), Some("*.log|debug*"));
+        assert_eq!(out.items.len(), 1, "只该剩 a.log");
+        assert_eq!(out.items[0].name, "a.log");
+        assert_eq!(out.hidden, 3);
+
+        let only_exclude = apply_mask(items.clone(), Some("|node_modules"));
+        assert_eq!(only_exclude.items.len(), 3);
+        assert_eq!(only_exclude.hidden, 1);
+
+        let none = apply_mask(items, None);
+        assert_eq!(none.items.len(), 4);
+        assert_eq!(none.hidden, 0);
     }
 
     /// 拖出临时名：远端同目录两个 `a.txt` 不该变成 `0-a.txt` 和 `1-a.txt`。

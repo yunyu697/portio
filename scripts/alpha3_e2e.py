@@ -1506,6 +1506,84 @@ def main():
         check("G11 批量 755 两项都到服务端", MODES.get("/a.txt") == 0o755 and MODES.get("/b.txt") == 0o755,
               f"/a={oct(MODES.get('/a.txt', 0))} /b={oct(MODES.get('/b.txt', 0))}")
 
+        # ---------- G12 掩码 ----------
+        group = "mask"
+        print("G12 掩码：两侧各存一份，后端参筛并回报隐藏数")
+        for n in ("m1.log", "m2.md", "keep.txt"):
+            with open(os.path.join(root, n), "w", encoding="utf-8") as f:
+                f.write(n + "\n")
+        app.js("(async()=>{await ls('/'); return 'ok'})()")
+        wait_for(lambda: app.js("(cur.rows||[]).some(r=>r.name==='keep.txt')"), 8, "掩码用的文件就位")
+        base_n = app.js("(cur.rows||[]).length") or 0
+        ui_mk = app.js("(()=>{const b=$('d-mask'); b.click(); return {btn:!!b, open:!$('mask').hidden,"
+                       "l:$('mask-local').value, r:$('mask-remote').value,"
+                       "chip:$('mask-chip').hidden}})()") or {}
+        check("alpha4 抽屉里有掩码钮，点开就是面板、初始两侧为空",
+              ui_mk.get("btn") is True and ui_mk.get("open") is True
+              and not ui_mk.get("l") and not ui_mk.get("r"), str(ui_mk))
+        app.js("$('mask-remote').value='*.txt'; $('mask-apply').click(); 'ok'")
+        wait_for(lambda: app.js("$('mask').hidden && !$('mask-chip').hidden"), 8, "应用后关面板并出芯片")
+        m1 = app.js("(()=>({names:(cur.rows||[]).map(r=>r.name),hidden:cur.hidden||0,"
+                    "chip:$('mask-chip').textContent,chipHidden:$('mask-chip').hidden,"
+                    "saved:(()=>{try{return JSON.parse(localStorage.getItem('portio.mask.v1')).remote}catch(_){return null}})()}))()") or {}
+        n1 = m1.get("names") or []
+        check("alpha4 *.txt 远端只剩带点的 txt 行，芯片报隐藏数、掩码已落 localStorage",
+              len(n1) >= 3 and all(x.endswith(".txt") for x in n1)
+              and m1.get("hidden") == base_n - len(n1) and m1.get("hidden", 0) >= 3
+              and "隐藏" in (m1.get("chip") or "") and m1.get("chipHidden") is False
+              and m1.get("saved") == "*.txt", str(m1)[:200])
+        app.js("$('d-mask').click(); $('mask-remote').value='*|*.txt'; $('mask-apply').click(); 'ok'")
+        # 别看芯片（上一轮掩码还在，芯片本来就亮着），要看列表真的换了
+        wait_for(lambda: not app.js("(cur.rows||[]).some(r=>String(r.name).endsWith('.txt'))"),
+                 10, "排除式应用真的重列")
+        m2 = app.js("(()=>({names:(cur.rows||[]).map(r=>r.name),hidden:cur.hidden||0}))()") or {}
+        n2 = m2.get("names") or []
+        check("alpha4 *|*.txt：txt 全不见、其余照旧，隐藏数对得上",
+              bool(n2) and not any(x.endswith(".txt") for x in n2)
+              and len(n2) == base_n - (m2.get("hidden") or 0), str(m2)[:160])
+        # 非法写法：不弹错、不炸，只按字面收（唯一含 [ 的名字才可能命中）
+        app.js("$('d-mask').click(); $('mask-remote').value='weird[1*'; $('mask-apply').click(); 'ok'")
+        time.sleep(0.8)
+        m3 = app.js("(()=>({rows:(cur.rows||[]).length,alert:!$('alert').hidden,"
+                    "chip:$('mask-chip').textContent}))()") or {}
+        check("alpha4 非法写法当字面量，不弹错也不炸",
+              m3.get("rows") == 0 and m3.get("alert") is False
+              and "隐藏" in (m3.get("chip") or ""), str(m3))
+        # 两侧各存一份：本机留 *.log、远端清空
+        app.js("$('d-mask').click(); $('mask-local').value='*.log';"
+               " $('mask-remote').value=''; $('mask-apply').click(); 'ok'")
+        wait_for(lambda: app.js("$('mask')" + ".hidden && $('mask-chip').hidden"), 8, "清空远端后芯片收起")
+        app.js("$('d-mask').click(); 'ok'")
+        m4 = app.js("(()=>({sum:$('mask-sum').textContent,l:$('mask-local').value,"
+                    "r:$('mask-remote').value,saved:localStorage.getItem('portio.mask.v1')}))()") or {}
+        saved4 = json.loads(m4.get("saved") or "{}")
+        check("alpha4 两侧各存一份：面板回显本机 *.log、远端为空",
+              (m4.get("sum") or "").startswith("本机 *.log") and m4.get("l") == "*.log"
+              and (m4.get("r") or "") == "" and saved4.get("local") == "*.log"
+              and (saved4.get("remote") or "") == "", str(m4)[:200])
+        esc_ok = app.js("(()=>{document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));"
+                        "return $('mask').hidden})()")
+        check("alpha4 Esc 先关掩码面板", esc_ok is True, str(esc_ok))
+        # 两套主题各拍一张：先真应用一份（芯片才亮），再折回来拍面板本身
+        app.js("try{closeConn()}catch(_){}; 'ok'")
+        app.js("$('d-mask').click(); $('mask-local').value='*.log;*.txt|debug*';"
+               "$('mask-remote').value='*|*.txt;*.md'; mkSum(); 'ok'")
+        app.js("$('mask-apply').click(); 'ok'")
+        wait_for(lambda: app.js("!$('mask-chip').hidden && !$('mask').hidden === false"), 8, "芯片与重列就位")
+        app.js("$('d-mask').click(); $('toast').hidden = true; 'ok'")
+        app.js("applySettings(Object.assign(readSettings(),{theme:'light'})); 'ok'")
+        time.sleep(0.5)
+        app.shot("portio-light-mask.png")
+        app.js("applySettings(Object.assign(readSettings(),{theme:'dark'})); 'ok'")
+        time.sleep(0.5)
+        app.shot("portio-dark-mask.png")
+        app.js("applySettings(Object.assign(readSettings(),{theme:'light'})); 'ok'")
+        # 收尾：清空两侧并重列，别把掩码留给后面的布局量测
+        app.js("$('mask-clear').click(); $('mask-apply').click(); 'ok'")
+        wait_for(lambda: app.js("$('mask-chip').hidden && (cur.rows||[]).length>0"), 8, "清空后恢复全量")
+        after_n = app.js("(cur.rows||[]).length") or 0
+        check("alpha4 两侧清空后列表回到全量、芯片收起", after_n == base_n, f"{after_n}/{base_n}")
+
         # ---------- 布局量测：新增控件不越预算 ----------
         group = "layout"
         # 密度的用户设置会影响控件高，量之前先回到标准档，量完按原设置还原

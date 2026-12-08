@@ -5,6 +5,65 @@
 
 ## [Unreleased]
 
+## [1.2.7-Alpha4] - 2026-12-08
+
+Xshell 没有这一项，WinSCP 有：**掩码**——在一堆日志、临时文件、`node_modules` 里只看想看的名字。
+掩码在本机、远端各存一条，同一套语法，落在**后端**筛，不靠前端藏行。
+
+### Added
+
+- **掩码内核**：`crates/ssh/src/mask.rs`（纯匹配，不碰 IO）。语法照 WinSCP 的 file mask：
+  `*` 任意个字符（含零个）、`?` 恰好一个、`[abc]` 字符集、`[a-z]` 区间；多条用 `;` 或 `,` 分隔
+  （分隔符连写表示字面字符）；`|` 之前为「包含」、之后为「排除」，两侧都可留空（包含空＝全部、排除空＝不排除）。
+  非法写法一律当字面量处理，不弹错：`[` 没闭合就按字面 `[` 收，头尾 `-` 也是字面，反着写的区间按字面收。
+- **后端参筛**：`sftp_list` / `local_list` 都收 `mask`，返回 `{items, hidden}`。面板、同步、整目录上传
+  都从同一份结果出发——前端自己藏行会让「看得见的」和「能操作的」变成两个集合。
+- **掩码面板**：文件抽屉工具栏新增掩码钮，弹窗两栏（本机 / 远端）、WinSCP 语法说明一行、「两侧都清空」、
+  「应用」；回车即应用，Esc 先关这一层。应用后只重列当前那一侧，另一侧切栏时自然按新掩码重列。
+  掩码存 `localStorage` 的 `portio.mask.v1`，重启还在。
+- **隐藏数就地报**：抽屉脚多一枚状态芯片「已按掩码隐藏 N 项」，点它直接开掩码面板；没隐藏时芯片不占位。
+- **Alpha4 真链路门禁**：`scripts/alpha3_e2e.py` 新增 `mask` 组 8 条——开面板、`*.txt` 只留 txt 且隐藏数对得上、
+  `*|*.txt` 反向排除、非法写法不弹错、两侧各存一份、Esc 分层、清空后回到全量、掩码落 localStorage。
+- **Alpha4 证据图**：掩码面板浅 / 暗各一张（抽屉脚芯片与两侧输入同框），由 `scripts/merge_alpha4_mask_shots.py`
+  按文件名 upsert 进 `docs/shots/manifest.json`，并把 e2e 重拍过的老条目按盘上实际字节刷新——
+  只 upsert 新图会把旧条目的字节数留成假绿（A31 逐张对字节）。
+
+### Changed
+
+- `sftp_list` 返回值从 `Vec<FileItem>` 改成 `MaskedFiles { items, hidden }`、`local_list` 从 `(dir, items)`
+  改成 `LocalFiles { path, items, hidden }`；`ui/main.js` 里两处「只取主目录」的调用改读 `.path`。
+- `ui/index.html` 加 `#d-mask` / `#mask` / `#mask-chip`；`ui/skins/ant.css` 加 `.modal-mask` / `.mask-grid` /
+  `.mask-chip`（控件 24、圆角 4、间距 8/10，全部取 antd 5 token）。
+- `scripts/rc.py` 的 A14 分组加上 `mask`。
+
+### Fixed
+
+- **面板标题行**：`.modal-head` 一直没有 `display: flex`，标题、计数、关闭钮是**竖着叠**的三行（Alpha3 的
+  比较面板起就这样，截图里关闭钮只剩半截）。改成 flex 一行，关闭钮固定 24×24 靠右。
+- **关闭图标 path 出框**：`M4.2 4.2l7.6 7.6M11.8 4.2l7.6 7.6` 第二笔画到 19.4，16×16 里被裁成一道斜杠；
+  改成 `M4.5 4.5l7 7M11.5 4.5l-7 7`。
+- **`set_version.py` 改说明页会改坏别的数字**：`VER_TOKEN` 的边界原来只挡数字，`127.0.0.1` 里的 `127.0.0`
+  被当成版本号换成 `1.2.7-Alpha4.1`；而且整页替换会把「版本与进度」历史表里每一行都抹成当前版。
+  现在前后都不许贴数字或点号，且「版本与进度」那一节原样保留（节前署名/首屏/安装包名、节后页脚照换）。
+  补两条单测锁住这两件事。
+
+### Known limitations
+
+- 掩码**不区分大小写**（本机与远端一致），`*.TXT` 与 `*.txt` 等价；要区分大小写得另开一档。
+- 目录也按名字参筛（`|node_modules` 直接把它藏掉）。WinSCP 只筛文件、目录要写 `node_modules/`，
+  这里是有意从简——藏掉整棵 `node_modules` 比「藏文件不藏目录」更常用。
+- `*.*` 按字面规则要求名字里有个点，不做 DOS 的「全部」特例；要全部就是 `*`，面板里已经写明。
+- 掩码是全局两份（本机 / 远端），**不跟站点或会话走**：换台机器还是同一条掩码。
+- 掩码只改「看见什么」，不改任何文件，也不影响同步 / 比较（那两处有自己的口径）。
+
+### 验证方式
+
+- `python scripts\alpha3_e2e.py`：113/113，含 `alpha4`/`mask` 组 8 条。
+- `cargo test -p portio-ssh --offline --lib` 55 条通过（新增 `mask` 模块 9 条，含空掩码、`*.*` 字面规则、
+  `?` 单字符、字符集与区间、包含+排除、只有排除、连写分隔符、两侧大小写、未闭合方括号）。
+- `cargo test -p portio-app --offline --lib` 53 条通过（新增 `mask_hides_rows_and_reports_how_many`）。
+- 完整 RC 结果落在 `docs/rc-last-run.json`，逐项状态见 `docs/rc-checklist.md`。
+
 ## [1.2.7-Alpha3] - 2026-12-08
 
 Alpha2 把「续不续」做成了可配。这一版补**目录比较**：Xshell 有会话日志、WinSCP 有「比较目录」，

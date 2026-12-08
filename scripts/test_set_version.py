@@ -34,6 +34,25 @@ class RewriteSiteTest(unittest.TestCase):
         """`RC10` 这种两位序号也是版本号，一起换。"""
         self.assertEqual(sv.rewrite_site("v1.0.7-RC10", "1.0.8-RC3"), "v1.0.8-RC3")
 
+    def test_ipv4_is_not_a_version(self):
+        """`127.0.0.1` 不是版本号：前一轮进位把 `127.0.0` 换掉，成了「1.2.7-Alpha4.1」。"""
+        page = '<tr><td>显式开关，默认仍只绑 127.0.0.1</td></tr>'
+        self.assertEqual(sv.rewrite_site(page, "1.2.7-Alpha4"), page)
+
+    def test_version_history_section_untouched(self):
+        """「版本与进度」是历史表：旧版本号是事实，整页替换会把它抹平成当前版。"""
+        page = ('<span class="ver">1.2.7-Alpha3</span>'
+                '<section id="ver"><table><tbody>'
+                '<tr><td class="w">1.2.6-Alpha9</td><td>命令历史</td></tr>'
+                '<tr><td class="w">1.2.7-Alpha1</td><td>会话日志</td></tr>'
+                '</tbody></table></section><footer>Portio 1.2.7-Alpha3</footer>')
+        out = sv.rewrite_site(page, "1.2.7-Alpha4")
+        self.assertIn('<span class="ver">1.2.7-Alpha4</span>', out)
+        self.assertIn('Portio 1.2.7-Alpha4', out)
+        self.assertIn('1.2.6-Alpha9', out)
+        self.assertIn('1.2.7-Alpha1', out)
+        self.assertNotIn('<span class="ver">1.2.7-Alpha3</span>', out)
+
     def test_number_not_part_of_version_untouched(self):
         """`1024` 这种数字里没有三段点号，不会被当成版本号。"""
         page = "字号 9–24，字号上限 1024，比例 2.5"

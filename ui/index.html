@@ -68,7 +68,7 @@
         </span>
       </div>
       <ul class="list" id="recent"></ul>
-      <p class="verline"><span class="ver">1.2.7-Alpha3</span></p>
+      <p class="verline"><span class="ver">1.2.7-Alpha4</span></p>
     </div>
   </section>
 
@@ -192,6 +192,9 @@
     <button class="icon-btn" id="d-compare" title="比较两侧目录（本机 vs 远端）" aria-haspopup="dialog">
       <svg viewBox="0 0 16 16"><path d="M3 2.6h4.4v10.8H3zM8.6 2.6H13v10.8H8.6z"/><path d="M4.4 6.2h1.6M4.4 8.4h1.6M10 6.2h1.6M10 8.4h1.6"/></svg>
     </button>
+    <button class="icon-btn" id="d-mask" title="掩码：只看想看的名字" aria-haspopup="dialog">
+      <svg viewBox="0 0 16 16"><path d="M2.4 3.3h11.2l-4.4 5v3.9l-2.4 1.2V8.3z"/></svg>
+    </button>
     <button class="icon-btn" id="d-mkdir" title="新建文件夹（Ctrl+Shift+N）"><svg viewBox="0 0 16 16"><path d="M2 4.2h4.4l1.3 1.6H14v6.4H2z"/><path d="M8 8.4v3.2M6.4 10h3.2"/></svg></button>
     <button class="icon-btn q-entry" id="d-queue" title="传输队列（Ctrl+J）" aria-haspopup="dialog">
       <svg viewBox="0 0 16 16"><path d="M5.6 4.4h7M5.6 8h7M5.6 11.6h7"/><path d="M3 4.4h.01M3 8h.01M3 11.6h.01" stroke-width="2"/></svg>
@@ -201,6 +204,7 @@
   </div>
   <ul class="list files" id="files"></ul>
   <div class="drawer-foot">
+    <button type="button" class="mask-chip" id="mask-chip" hidden title="改掩码"></button>
     <span class="foot-note" id="foot-note" hidden></span>
     <button class="btn btn-sm btn-text" id="d-save" disabled>另存…</button>
     <button class="btn btn-sm btn-primary" id="d-down" disabled>下载</button>
@@ -622,7 +626,7 @@
     <div class="modal-head">
       <h2 id="cmp-title">比较目录</h2>
       <span class="p-count" id="cmp-who"></span>
-      <button class="icon-btn" id="cmp-close" title="关闭（Esc）"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l7.6 7.6"/></svg></button>
+      <button class="icon-btn" id="cmp-close" title="关闭（Esc）"><svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></button>
     </div>
     <div class="modal-body">
       <div class="cmp-paths">
@@ -643,6 +647,32 @@
       <p class="small muted" id="cmp-sum">还没比较</p>
       <div class="cmp-head"><span>名称</span><span>本机</span><span>远端</span><span>状态</span></div>
       <ul class="p-list cmp-list" id="cmp-list"></ul>
+    </div>
+  </div>
+</div>
+
+<!-- 掩码：只看想看的名字，语法照 WinSCP 的 file mask（* ? [abc] [a-z]，; , 分隔，| 前包含后排除） -->
+<div class="modal-wrap" id="mask" hidden>
+  <div class="modal modal-mask" role="dialog" aria-modal="true" aria-labelledby="mask-title">
+    <div class="modal-head">
+      <h2 id="mask-title">掩码</h2>
+      <span class="p-count" id="mask-who"></span>
+      <button class="icon-btn" id="mask-close" title="关闭（Esc）"><svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <p class="small muted mask-hint"><b>*</b> 任意个字符　<b>?</b> 恰好一个　<b>[abc]</b> / <b>[a-z]</b> 字符集；
+        <b>;</b> 或 <b>,</b> 分隔多条；<b>|</b> 前为包含、后为排除。留空即全部显示。<b>*</b> 显示全部（<b>*.*</b> 按字面规则只匹配带点的名字）。</p>
+      <div class="mask-grid">
+        <label class="field"><span class="label">本机</span><input id="mask-local" class="mono" spellcheck="false" autocomplete="off" placeholder="例如 *.log;*.txt|debug*"></label>
+        <label class="field"><span class="label">远端</span><input id="mask-remote" class="mono" spellcheck="false" autocomplete="off" placeholder="例如 *.conf|*.bak"></label>
+      </div>
+      <p class="small muted" id="mask-sum">两侧都没设掩码</p>
+    </div>
+    <div class="modal-foot">
+      <span class="foot-hint">掩码只管看得见什么，不动任何文件</span>
+      <button type="button" class="btn btn-text" id="mask-clear">两侧都清空</button>
+      <button type="button" class="btn btn-text" id="mask-close2">关闭</button>
+      <button type="button" class="btn btn-primary" id="mask-apply">应用</button>
     </div>
   </div>
 </div>

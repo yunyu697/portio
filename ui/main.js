@@ -1550,9 +1550,13 @@ function crumb(path, isLocal) {
 async function ls(path) {
   const s = cur;
   if (!s) return;
-  if (s.demo) s.rows = demoRows(path);
+  if (s.demo) { s.rows = demoRows(path); s.hidden = 0; }
   else {
-    try { s.rows = await call("sftp_list", { id: s.id, path }); }
+    try {
+      const r = await call("sftp_list", { id: s.id, path, mask: msk.remote || null });
+      s.rows = r.items;
+      s.hidden = r.hidden;
+    }
     // 以前这里静默吞掉错误：会话断了就剩一个空列表，用户以为目录本来就是空的。
     // 现在把原因打出来，并保留上一次的列表，别让面板变成"看起来正常"的空壳。
     catch (err) {
@@ -1574,8 +1578,8 @@ async function lsLocal(path) {
     items = demoLocal(dir);
   } else {
     try {
-      const r = await call("local_list", { path });
-      dir = r[0]; items = r[1];
+      const r = await call("local_list", { path, mask: msk.local || null });
+      dir = r.path; items = r.items; localHidden = r.hidden;
     } catch (err) { showAlert(String(err)); }
   }
   localCwd = dir; localSel.clear(); localAnchor = -1;
@@ -1674,6 +1678,7 @@ function fill(rows) {
     armDragOut(li, f);
     ul.append(li);
   });
+  mkChip();
   paintSel();
 }
 
@@ -2068,7 +2073,7 @@ let homeDir = "";
 
 async function localRoot(t) {
   try {
-    if (!homeDir) homeDir = (await call("local_list", { path: null }))[0] || "";
+    if (!homeDir) homeDir = (await call("local_list", { path: null })).path || "";
     if (!homeDir) return "";
     const dir = joinLocal(joinLocal(joinLocal(homeDir, "Downloads"), "Portio"), safeHost(t.host));
     try { await call("local_mkdir", { path: dir }); } catch (_) {}
@@ -2100,6 +2105,61 @@ function note(text, revealTo) {
   el.onclick = revealTo ? () => call("reveal_path", { path: revealTo }).catch(() => {}) : null;
   clearTimeout(noteTimer);
   noteTimer = setTimeout(() => { el.hidden = true; el.classList.remove("done"); }, 8000);
+}
+
+/* ---------- 掩码：只看想看的名字，语法照 WinSCP 的 file mask ---------- */
+// 掩码在**后端**生效（sftp_list / local_list 收 mask 参数并回报 hidden），不在前端藏行：
+// 藏行会让"看得见的"和"能上传下载的"变成两个集合，选中项与行号也会错位。
+// 这里只负责：存两侧的掩码串、把当前那一侧的串递给列举命令、把"隐藏了几项"说出来。
+
+const MK_PREF = "portio.mask.v1";
+const msk = { local: "", remote: "" };
+let localHidden = 0;
+(function mkRead() {
+  try {
+    const p = JSON.parse(localStorage.getItem(MK_PREF) || "{}") || {};
+    if (typeof p.local === "string") msk.local = p.local;
+    if (typeof p.remote === "string") msk.remote = p.remote;
+  } catch (_) { /* 读坏了就当没设过，别让面板起不来 */ }
+})();
+
+function mkSave() { try { localStorage.setItem(MK_PREF, JSON.stringify(msk)); } catch (_) {} }
+function mkChip() {
+  const n = fmode === "remote" ? (cur?.hidden || 0) : localHidden;
+  const chip = $("mask-chip");
+  if (!n) { chip.hidden = true; return; }
+  chip.hidden = false;
+  chip.textContent = `已按掩码隐藏 ${n} 项`;
+}
+
+function mkSum() {
+  const bits = [];
+  if (msk.local.trim()) bits.push(`本机 ${msk.local.trim()}`);
+  if (msk.remote.trim()) bits.push(`远端 ${msk.remote.trim()}`);
+  $("mask-sum").textContent = bits.length ? bits.join(" · ") : "两侧都没设掩码";
+  $("mask-who").textContent = cur ? (cur.t.name || `${cur.t.user}@${cur.t.host}`) : "";
+}
+
+function openMask() {
+  $("mask-local").value = msk.local;
+  $("mask-remote").value = msk.remote;
+  mkSum();
+  $("mask").hidden = false;
+  $("mask-local").focus();
+}
+function closeMask() { $("mask").hidden = true; }
+
+async function applyMask() {
+  // 以输入框为准；不写"缓存字段再同步"那一套，避免 DT-452 那种两处真值打架
+  msk.local = $("mask-local").value.trim();
+  msk.remote = $("mask-remote").value.trim();
+  mkSave();
+  mkSum();
+  closeMask();
+  if (!cur) return;
+  // 只重列当前那一侧；另一侧在切栏时自然按新掩码重列
+  if (fmode === "remote") await ls(cur.cwd || cur.home || "/");
+  else await lsLocal(localCwd || null);
 }
 
 /* ---------- 目录比较：只比一层，照 WinSCP 的「比较目录」 ---------- */
@@ -2259,7 +2319,7 @@ async function fillSyncLocal() {
   if ($("sy-local").value.trim()) return;
   let dir = localCwd;
   if (!dir) {
-    try { dir = (await call("local_list", { path: null }))[0] || ""; } catch (_) {}
+    try { dir = (await call("local_list", { path: null })).path || ""; } catch (_) {}
   }
   if (dir && !$("sy-local").value.trim()) $("sy-local").value = dir;
 }
@@ -4649,6 +4709,16 @@ $("btn-disc").addEventListener("click", () => closeSession(cur));
 $("d-close").addEventListener("click", closeFiles);
 $("d-sync").addEventListener("click", openSync);
 $("d-compare").addEventListener("click", openCompare);
+$("d-mask").addEventListener("click", openMask);
+$("mask-chip").addEventListener("click", openMask);
+$("mask-close").addEventListener("click", closeMask);
+$("mask-close2").addEventListener("click", closeMask);
+$("mask-apply").addEventListener("click", applyMask);
+$("mask-clear").addEventListener("click", () => { $("mask-local").value = ""; $("mask-remote").value = ""; });
+$("mask").addEventListener("click", (e) => { if (e.target === $("mask")) closeMask(); });
+for (const id of ["mask-local", "mask-remote"]) {
+  $(id).addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); applyMask(); } });
+}
 $("cmp-close").addEventListener("click", closeCompare);
 $("cmp").addEventListener("click", (e) => { if (e.target === $("cmp")) closeCompare(); });
 for (const b of $("cmp-by").children) {
@@ -4661,6 +4731,7 @@ $("cmp-pick").addEventListener("click", async () => {
   if (dir) { $("cmp-local").value = dir; runCompare(); }
 });
 document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !$("mask").hidden) { e.preventDefault(); closeMask(); return; }
   if (e.key === "Escape" && !$("cmp").hidden) { e.preventDefault(); closeCompare(); }
 });
 $("d-mkdir").addEventListener("click", () => doMkdir());

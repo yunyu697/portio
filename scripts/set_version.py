@@ -35,7 +35,9 @@ SITE = ROOT / "docs" / "site" / "index.html"
 VER_TEXT = re.compile(r'<span class="ver"[^>]*>([^<]*)</span>')
 # 说明页上的版本串只用来指「当前这一版」（署名 / 安装 / 版本段几处）。
 # 想在同一页提到旧版就写「上一版」，别写完整版本号——否则会被这里一起换掉。
-VER_TOKEN = re.compile(r"(?<!\d)\d+\.\d+\.\d+(?:-(?:Alpha|RC)\d+)?(?!\d)")
+# 前后不许再贴着数字或点号：`127.0.0.1` 里的 `127.0.0` 不能算版本号（2026-12-08 踩过，
+# 一次进位把它换成了 `1.2.7-Alpha4.1`，把「只绑本机」的事实改没了）。
+VER_TOKEN = re.compile(r"(?<![\d.])\d+\.\d+\.\d+(?:-(?:Alpha|RC)\d+)?(?![\d.])")
 
 
 # Cargo.lock 里三个 workspace crate 各自一个 [[package]] 块，version 就在 name 的下一行。
@@ -88,6 +90,16 @@ def rewrite_site(text: str, version: str) -> str:
     version = (version or "").strip()
     if not version:
         return text
+    # 「版本与进度」那一节是**历史表**：里面的旧版本号是事实，整页替换会把每一行都改成当前版，
+    # 历史上发生过（2026-12-08 进 Alpha4 时整张表都成了 Alpha4）。所以只换这一节以外的串。
+    start = text.find('<section id="ver">')
+    if start >= 0:
+        stop = text.find("</section>", start)
+        if stop > 0:
+            # 三段：节前（署名/首屏/安装包名）要换，节本身（历史表）原样，节后（页脚）要换。
+            # 前一轮写成 `text[:start] + text[stop:]`，把整个节的正文切掉了，文件直接少 25 行。
+            before, body, after = text[:start], text[start:stop], text[stop:]
+            return VER_TOKEN.sub(version, before) + body + VER_TOKEN.sub(version, after)
     return VER_TOKEN.sub(version, text)
 
 
