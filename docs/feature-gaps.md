@@ -1,8 +1,8 @@
-# 功能缺口清单（基线 1.2.10-Alpha7）
+# 功能缺口清单（基线 1.2.10-Alpha8）
 
 这份表回答一个问题：**界面里现在真的能用什么、缺什么**。不看愿望，只看代码事实。
 
-- 基线：`v1.2.10-Alpha7` 功能提交，版本 `1.2.10-Alpha7`，`ui/main.js` 6,873 行 / `ui/index.html` 855 行。
+- 基线：`v1.2.10-Alpha8` 功能提交，版本 `1.2.10-Alpha8`，`ui/main.js` 6,899 行 / `ui/index.html` 855 行。
 - 判据：把 `crates/app/src/*.rs` 里注册的 76 个命令，与 `ui/main.js` 里实际 `invoke` 的名字逐个对。
   **后端有、前端 0 次调用 = 界面上没有入口**，不是"藏得深"。
 - `docs/ux-gap.md` 的 ✅ 判定是 1.2.4-RC9 界面重写之前的，重写后多数入口已不存在；现状以本文为准。
@@ -82,7 +82,15 @@
 
 理由：G1–G3 是动作闭环（缺了就只能回终端），G4/G5/G11 是后端白放着，G6/G7 是大块体验。G12 顺手就能做，建议塞进 Alpha2 一起发。
 
-## 现状（2026-12-09，1.2.10-Alpha7）
+## 现状（2026-12-09，1.2.10-Alpha8）
+
+- **多站点 `site:` 与 `group:`（1.2.10-Alpha8）**：`libQueryParse` 返回 `{sites,group,text}`——`site:`/`站点:`
+  可写多个（空格分开或一个词里逗号分开），每段都过 `aliasResolve(aliasNorm())` 去重（同一台的两种写法只算一次）；
+  `group:`/`分组:` 取第一个，按分组名子串收窄。`libSearchMatches` 里站点之间是「或」（`sites.some(libSiteSame)`），
+  站点与分组是「与」，最后才是文字子串；返回 `{rows,total,sites,group,text}`。`renderLib` 标题单个站点仍是
+  `站点 web-02 · 全库浏览`（旧口径不变），多个写 `站点 web-01、web-02`，带分组再接 ` · 分组 x`；空态按
+  「多站点 / 只有分组 / 单站点」分开说怎么改查询。`alpha3_e2e.py` 新增 `libmulti` 4 条 + 一张 `libmulti` 证据图，
+  整份 240 → 244。
 
 - **同机提示的忽略项（1.2.10-Alpha7）**：`portio.twin.off.v1` 存成对的站点键（两份写法先过
   `aliasResolve(aliasNorm())` 再按字典序拼 `\u0000`），最多 40 对；`siteTwin` 在候选里跳过已忽略的那一对，
@@ -92,12 +100,12 @@
   `portio.twin.off.v1` 进导出白名单随设置搬运。`alpha3_e2e.py` 新增 `twinoff` 6 条，整份 234 → 240；
   `setnav` 站点组行数 1 → 2。
 
-- **全库搜索的 `site:` 与截断说明**：`libQueryParse` 从查询里摘 `site:站点`（中英文冒号、大小写不敏感，
-  多个只认第一个），`libSiteSame` 把两边的写法都过 `aliasResolve(aliasNorm(...))` 再比，所以别名写法也认；
-  `libSearchMatches` 先按站点过滤、再按剩下文字做子串，返回 `{rows,total,site,text}`——`rows` 只截前 40、
-  `total` 照数，`renderLib` 计数写 `40/50 条 · 已截断`、列表尾巴补 `.lib-more` 说明还剩多少与怎么缩范围。
+- **全库搜索的 `site:` 与截断说明**：`libQueryParse` 从查询里摘站点（中英文冒号、大小写不敏感），
+  `libSiteSame` 把两边的写法都过 `aliasResolve(aliasNorm(...))` 再比，所以别名写法也认；
+  `libSearchMatches` 先按站点过滤、再按剩下文字做子串，`rows` 只截前 40、`total` 照数，
+  `renderLib` 计数写 `40/50 条 · 已截断`、列表尾巴补 `.lib-more` 说明还剩多少与怎么缩范围。
   `alpha3_e2e.py` 的 `libsearch` 组补 4 条：site 只留这台 / site 与文字同用 / site 认别名 / 超 40 条写明截断；
-  整份 230 → 234 条。
+  整份 230 → 234 条。Alpha8 之后这段的「多个只认第一个」已被上面的多站点替换。
 
 - **站点别名一拖多**：`portio.sitalias.v1` 仍是 `{写法: 站点键}`，但只允许一层——`aliasAdd` 加完就把
   「指向旧站点的写法」整体改指新根（`aliasFlatten`），`aliasRead` 重读时把老版本的 `A→B→C` 拍平并写回盘；

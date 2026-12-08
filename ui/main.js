@@ -601,16 +601,27 @@ function libRowsOf(lib, gid) { return lib.cmds.filter((c) => c.group === gid); }
    命中行带分组名与站点徽标——不然一堆同名的「重启服务」分不清是哪台的。
    1.2.10-Alpha6：认 `site:站点` 这个前缀词（中英文冒号都收，别名写法按别名解析），过滤完再按文字搜；
    上限 40 条：命令库本身最多 120 条，超出时把总数一起报出来，别让人以为库里只有 40 条。 */
+/* 1.2.10-Alpha8：`site:` 可以给多个（`site:a site:b`，也能 `site:a,b`），站点之间是「或」；
+   `group:分组` / `分组:分组` 按分组名收窄（子串、不区分大小写），和站点是「与」。 */
 function libQueryParse(raw) {
-  let site = "";
+  const sites = [];
+  let group = "";
   const words = [];
+  const addSite = (v) => {
+    for (const s of String(v || "").split(/[,，]/)) {
+      const t = s.trim();
+      if (t && !sites.some((x) => libSiteSame(x, t))) sites.push(t);
+    }
+  };
   for (const tok of String(raw || "").trim().split(/\s+/)) {
     if (!tok) continue;
-    const m = /^(?:site|站点)[:：](.+)$/i.exec(tok);
-    if (m) { if (!site) site = String(m[1]).trim(); continue; }
+    const sm = /^(?:site|站点)[:：](.+)$/i.exec(tok);
+    if (sm) { addSite(sm[1]); continue; }
+    const gm = /^(?:group|分组)[:：](.+)$/i.exec(tok);
+    if (gm) { if (!group) group = String(gm[1]).trim(); continue; }
     words.push(tok);
   }
-  return { site, text: words.join(" ") };
+  return { sites, group, text: words.join(" ") };
 }
 
 function libSiteSame(a, b) {
@@ -622,19 +633,22 @@ function libSiteSame(a, b) {
 function libSearchMatches(lib) {
   const p = libQueryParse(libQuery);
   const q = p.text.toLowerCase();
-  // 只打了一个 site: 也算搜——那是在问「这台配的都有哪些」
-  if (!q && !p.site) return null;
+  const grp = p.group.toLowerCase();
+  // 只打了 site: / group: 也算搜——那是在问「这些范围里都有哪些」
+  if (!q && !p.sites.length && !grp) return null;
   const out = [];
   let total = 0;
   for (const c of lib.cmds) {
     const g = lib.groups.find((x) => x.id === c.group) || null;
-    if (p.site && !(g && g.site && libSiteSame(g.site, p.site))) continue;
+    // 站点是「或」：命中任意一个写法的分组都收（别名写法算同一台）
+    if (p.sites.length && !(g && g.site && p.sites.some((s) => libSiteSame(g.site, s)))) continue;
+    if (grp && !((g && g.name.toLowerCase().includes(grp)) || c.group.toLowerCase().includes(grp))) continue;
     const hay = `${c.name} ${c.cmd} ${g ? g.name : ""} ${g ? g.site : ""}`.toLowerCase();
     if (q && !hay.includes(q)) continue;
     total++;
     if (out.length < LIB_SEARCH_MAX) out.push({ c, g });
   }
-  return { rows: out, total, site: p.site, text: p.text };
+  return { rows: out, total, sites: p.sites, group: p.group, text: p.text };
 }
 
 // 一行命令：正常运行只显示名字与命令；搜索结果多挂「分组 · 站点」小徽标
@@ -745,8 +759,13 @@ function renderLib() {
   const hits = libSearchMatches(lib);
   if ($("lib-title")) {
     const said = hits ? (hits.text ? `全库搜「${hits.text}」` : "全库浏览") : "";
+    const parts = [];
+    if (hits && hits.sites.length) {
+      parts.push(hits.sites.length === 1 ? `站点 ${hits.sites[0]}` : `站点 ${hits.sites.join("、")}`);
+    }
+    if (hits && hits.group) parts.push(`分组 ${hits.group}`);
     $("lib-title").textContent = hits
-      ? (hits.site ? `站点 ${hits.site} · ${said}` : said)
+      ? (parts.length ? `${parts.join(" · ")} · ${said}` : said)
       : (sel ? (sel.site ? `${sel.name} · ${sel.site}` : sel.name) : "—");
   }
   if ($("lib-search-clear")) $("lib-search-clear").hidden = !String(libQuery).trim();
@@ -762,10 +781,15 @@ function renderLib() {
   if (!rows.length) {
     const empty = document.createElement("li");
     empty.className = "p-empty";
+    const narrow = hits && (hits.sites.length || hits.group)
+      ? (hits.sites.length > 1
+        ? "这几个站点都没有匹配的命令：去掉一个 site: 或少一个 group: 再搜"
+        : (hits.group
+          ? "这个范围里没有匹配的命令：换个 group: 分组名，或去掉 group: 再搜"
+          : "这个站点没有匹配的命令：换成 site:别的站点，或去掉 site: 再搜"))
+      : "";
     empty.textContent = hits
-      ? (hits.site
-        ? `这个站点没有匹配的命令：换成 site:别的站点，或去掉 site: 再搜`
-        : "全库里没有匹配的命令：名字、命令、分组名、站点都能搜")
+      ? (narrow || "全库里没有匹配的命令：名字、命令、分组名、站点都能搜")
       : "这个分组还没有命令；下面填一条，或把别的分组里的命令打上星标放上命令栏";
     list.append(empty);
     return;
@@ -6478,6 +6502,8 @@ window.__portioAlpha10 = {
     // 1.2.8-Alpha9 全库搜索：查询 / 命中行（名字 + 分组 · 站点徽标）/ 清掉查询
     search: (q) => { if ($("lib-search")) $("lib-search").value = String(q == null ? "" : q); return libSetQuery(q); },
     query: () => libQuery,
+    // 1.2.10-Alpha8：解析结果直接给 e2e 看（多站点 / 分组 / 文字三段分得清就不会错配）
+    parse: (q) => libQueryParse(q),
     hits: () => [...$("lib-list").querySelectorAll(".lib-cmd")].map((li) => ({
       id: li.dataset.id,
       name: li.querySelector(".p-name") && !li.querySelector(".p-name").hidden ? li.querySelector(".p-name").textContent : "",

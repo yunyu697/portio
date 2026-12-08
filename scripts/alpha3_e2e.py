@@ -2162,6 +2162,61 @@ def main():
                   len(s2d.get("hits") or []) == 1
                   and "本站" in str((s2d.get("hits") or [{}])[0].get("name")), str(s2d)[:160])
 
+            # 2d2) Alpha8：`site:` 能给多个（空格或逗号分开），站点之间是「或」
+            p1 = json.loads(app.js("JSON.stringify({a:__portioAlpha10.cmdbar.parse('site:aa site:bb 重启'),"
+                                   "b:__portioAlpha10.cmdbar.parse('site:aa,bb'),"
+                                   "c:__portioAlpha10.cmdbar.parse('group:本站 重启'),"
+                                   "d:__portioAlpha10.cmdbar.parse('站点：aa  group:好')})") or "{}")
+            check("libmulti 解析：多个 site: 都收、逗号写法拆开、group: 与文字各自归位",
+                  p1.get("a", {}).get("sites") == ["aa", "bb"] and p1["a"].get("text") == "重启"
+                  and p1.get("b", {}).get("sites") == ["aa", "bb"] and p1["b"].get("text") == ""
+                  and p1.get("c", {}).get("group") == "本站" and p1["c"].get("text") == "重启"
+                  and p1.get("d", {}).get("sites") == ["aa"] and p1["d"].get("group") == "好",
+                  json.dumps(p1, ensure_ascii=False)[:220])
+
+            # 2d3) 两个站点一起搜：两台的命令都在，标题把两个站点都写出来
+            s2f = json.loads(app.js("(()=>{__portioAlpha10.cmdbar.search('site:'+%s+' site:'+%s);"
+                                    "return JSON.stringify({hits:__portioAlpha10.cmdbar.hits(),"
+                                    "title:__portioAlpha10.cmdbar.title(),n:__portioAlpha10.cmdbar.n()})})()"
+                                    % (json.dumps(site_now), json.dumps(site_far))) or "{}")
+            got_names = [h.get("name") for h in (s2f.get("hits") or [])]
+            check("libmulti 两个 site: 一起用：两台的命令都出来、标题并列两个站点",
+                  len(s2f.get("hits") or []) == 2 and any("本站" in str(x) for x in got_names)
+                  and any("别站" in str(x) for x in got_names)
+                  and ("站点 %s、%s" % (site_now, site_far)) in (s2f.get("title") or ""),
+                  str(s2f)[:220])
+
+            # 2d4) 站点与分组是「与」：同一台里换分组名就换结果，凑不到就空
+            s2g = json.loads(app.js("(()=>{__portioAlpha10.cmdbar.search('group:本站组 site:'+%s);"
+                                    "return JSON.stringify({hits:__portioAlpha10.cmdbar.hits(),"
+                                    "title:__portioAlpha10.cmdbar.title()})})()" % json.dumps(site_now)) or "{}")
+            s2h = json.loads(app.js("(()=>{__portioAlpha10.cmdbar.search('group:别站组 site:'+%s);"
+                                    "const e=document.querySelector('#lib-list .p-empty')||{};"
+                                    "return JSON.stringify({hits:__portioAlpha10.cmdbar.hits(),"
+                                    "empty:e.textContent||''})})()" % json.dumps(site_now)) or "{}")
+            check("libmulti 站点 + 分组是「与」：凑得到就只留那组、凑不到就空并说明",
+                  len(s2g.get("hits") or []) == 1 and "本站" in str((s2g.get("hits") or [{}])[0].get("name"))
+                  and "分组 本站组" in (s2g.get("title") or "")
+                  and len(s2h.get("hits") or []) == 0 and "没有匹配的命令" in (s2h.get("empty") or ""),
+                  "g=%s h=%s" % (str(s2g)[:120], str(s2h)[:120]))
+
+            # 2d5) 只给 group: 不带 site：按分组名收窄，不用记分组 id
+            s2i = json.loads(app.js("(()=>{__portioAlpha10.cmdbar.search('group:别站');"
+                                    "return JSON.stringify({hits:__portioAlpha10.cmdbar.hits(),"
+                                    "title:__portioAlpha10.cmdbar.title()})})()") or "{}")
+            check("libmulti 只给 group: 也能收窄（按分组名，不用记 id）",
+                  len(s2i.get("hits") or []) == 1 and "别站" in str((s2i.get("hits") or [{}])[0].get("name"))
+                  and "分组 别站" in (s2i.get("title") or ""), str(s2i)[:200])
+
+            # 证据图：浅色、两个站点一起搜、命中两台的命令
+            app.js("(()=>{__portioAlpha10.cmdbar.open();"
+                   "__portioAlpha10.cmdbar.search('site:'+%s+' site:'+%s);"
+                   "saveSettings(Object.assign(readSettings(),{theme:'light',termTheme:'auto'}));"
+                   "localStorage.removeItem('portio.termScheme'); $('toast').hidden = true; return 'ok'})()"
+                   % (json.dumps(site_now), json.dumps(site_far)))
+            time.sleep(0.6)
+            app.shot("portio-light-libmulti.png")
+
             # 2e) 超过 40 条：计数写「40/50」、列表尾巴说清还剩几条，不是悄悄截断
             app.js("(()=>{__portioAlpha10.cmdbar.groupAdd('批量组');"
                    "for(let i=1;i<=50;i++)__portioAlpha10.cmdbar.addCmd('批量 '+i,'echo bulk-'+i);"

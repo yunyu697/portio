@@ -1,6 +1,6 @@
 {
-  "version": "1.2.10-Alpha7",
-  "generated": "2026-12-09T03:02:10+08:00",
+  "version": "1.2.10-Alpha8",
+  "generated": "2026-12-09T03:56:31+08:00",
   "window": [
     1180,
     690
@@ -698,7 +698,16 @@
       "label": "设置·站点（浅色）：同机提示的忽略项，一对站点键一枚芯片，下面「全部恢复提示」",
       "width": 2360,
       "height": 1380,
-      "bytes": 125326
+      "bytes": 145555
+    },
+    {
+      "file": "portio-light-libmulti.png",
+      "scene": "cmdbar",
+      "theme": "light",
+      "label": "命令库（浅色）：两个站点一起搜（site:web-01 site:web-02），两台的命令各带分组 · 站点徽标",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 123154
     }
   ]
 }
