@@ -2503,6 +2503,100 @@ def main():
             app.js("applySettings(Object.assign(readSettings(),{theme:'light'})); 'ok'")
             time.sleep(0.4)
 
+        group = "sitetwin"
+        print("Alpha12 同一台机器的另一种写法：指纹认同机、只提示不自动改键、点一下就并桶")
+        tw_keys = ["portio.cmds.vals.v1", "portio.sitalias.v1", "portio.mask.v1"]
+        tw_saved = {k: app.js("localStorage.getItem(%s)" % json.dumps(k)) for k in tw_keys}
+        tw_sid = None
+        try:
+            app.js("(()=>{localStorage.removeItem('portio.cmds.vals.v1');"
+                   "localStorage.removeItem('portio.sitalias.v1');"
+                   "__portioAlpha10.vals.reload(); __portioAlpha10.alias.reload();"
+                   "__portioAlpha10.cmdbar.closeRun(); __portioAlpha10.cmdbar.close(); return 'ok'})()")
+            # 本站先记一份值，模拟「本来就在这台干过活」
+            home_site = (app.js("__portioAlpha10.vals.key()") or "").strip('"').lower()
+            app.js("__portioAlpha10.vals.write('svc','api'); 'ok'")
+            app.js("connect({host:'localhost',port:%d,user:'demo',name:'twin-b'},'',%s,false)"
+                   % (PORT, json.dumps(ck)))
+            wait_for(lambda: app.js("(typeof S!=='undefined')?[...S.values()].filter(s=>s.id&&s.state!=='closed').length:2"), 30,
+                     "另一种写法的会话打开")
+            tw_sid = app.js("(()=>{const s=[...S.values()].find(x=>x.t&&x.t.name==='twin-b');return s?s.id:''})()")
+
+            # 1) 证据基础：known_hosts 里这两种写法指纹一样（这才是「同机」的依据，不是猜写法）
+            twh = json.loads(app.js("(async()=>{const r=await __portioAlpha10.twin.hosts(); return JSON.stringify(r)})()") or "[]")
+            tw_hosts = [r for r in twh if r.get("host") in ("127.0.0.1", "localhost")]
+            check("sitetwin known_hosts 里两种写法指纹相同，才谈得上同机",
+                  len({r.get("fingerprint") for r in tw_hosts}) == 1 and len(tw_hosts) >= 2, str(tw_hosts)[:200])
+
+            # 2) 扫描：认出对照键，且明确指向「真存过值」的那个键
+            twr = json.loads(app.js("(async()=>{const r=await __portioAlpha10.twin.scan(%s); return JSON.stringify(r)})()" % json.dumps(tw_sid)) or "null")
+            check("sitetwin 新会话认出同一台机器的另一种写法",
+                  (twr or {}).get("key") == home_site and (twr or {}).get("host") == "127.0.0.1", str(twr)[:180])
+
+            # 3) 只提示、不改键：站点键还是自己那条，桶里也没有被悄悄搬走
+            tw1 = json.loads(app.js("JSON.stringify({k:__portioAlpha10.vals.key(),b:__portioAlpha10.vals.buckets(),"
+                                   "a:__portioAlpha10.alias.list()})") or "{}")
+            check("sitetwin 认出来也不自动改键（名字还按自己的写法算）",
+                  tw1.get("k") == "localhost" and "svc" not in (tw1.get("b") or {}).get("localhost", {})
+                  and not (tw1.get("a") or []), str(tw1)[:220])
+
+            # 4) 运行面板行尾那句提示：写清对照哪个键（两台会话同一台机器，提示是对称的）
+            app.js("__portioAlpha10.cmdbar.run('echo {{svc}}','同机'); 'ok'")
+            time.sleep(0.4)
+            twp = json.loads(app.js("JSON.stringify([...document.querySelectorAll('#cmdrun-targets .run-tag.twin')]"
+                                   ".map(e=>e.textContent))") or "[]")
+            check("sitetwin 运行面板标出「同机 · 另一个键」，而且是可点的那种提示",
+                  len(twp) >= 1 and all(x.startswith("同机 · ") for x in twp) and any(home_site in x for x in twp),
+                  str(twp)[:200])
+            # 证据图：暗色运行面板，一台当前、一台行尾带同机提示
+            app.js("saveSettings(Object.assign(readSettings(),{theme:'dark'})); $('toast').hidden=true; 'ok'")
+            time.sleep(0.6)
+            app.shot("portio-dark-sitetwin.png")
+            app.js("applySettings(Object.assign(readSettings(),{theme:'light'})); 'ok'")
+
+            # 5) 点「指向存过值那个键」的那一下：走别名并过去，桶跟着走、提示消失
+            app.js("(()=>{const e=[...document.querySelectorAll('#cmdrun-targets .run-tag.twin')]"
+                   ".find(x=>x.textContent.includes(%s)); if(e) e.click(); return 'ok'})()" % json.dumps(home_site))
+            time.sleep(0.5)
+            tw2 = json.loads(app.js("JSON.stringify({k:__portioAlpha10.vals.key(),b:__portioAlpha10.vals.buckets(),"
+                                   "a:__portioAlpha10.alias.list(),t:(document.querySelectorAll('#cmdrun-targets .run-tag.twin')).length})") or "{}")
+            check("sitetwin 点一下就并过去：别名记下、桶跟着走、提示消失",
+                  ((tw2.get("b") or {}).get("localhost") or {}).get("svc") is None
+                  and (tw2.get("a") or [{}])[0].get("to") == home_site
+                  and tw2.get("t") == 0, str(tw2)[:240])
+            # 并过去之后本会话的站点键就是那个键了：预填拿到原来那份，标「上次用过」
+            app.js("(()=>{const s=[...S.values()].find(x=>x.id===%s); if(s) setActive(s); return 'ok'})()" % json.dumps(tw_sid))
+            app.js("__portioAlpha10.cmdbar.run('systemctl restart {{svc}}','并过去'); 'ok'")
+            time.sleep(0.4)
+            tw3 = json.loads(app.js("JSON.stringify({pre:__portioAlpha10.cmdbar.prefill(),"
+                                   "hint:(document.querySelector('#cmdrun-params .run-last')||{}).textContent||''})") or "{}")
+            check("sitetwin 并过去之后：预填的是原来那份值，标「上次用过」",
+                  ((tw3.get("pre") or [{}])[0]).get("value") == "api" and "上次用过" in (tw3.get("hint") or ""),
+                  str(tw3)[:180])
+            # 证据图：亮色，并完之后预填到手、提示已消失
+            app.js("saveSettings(Object.assign(readSettings(),{theme:'light'})); $('toast').hidden=true; 'ok'")
+            time.sleep(0.6)
+            app.shot("portio-light-sitetwin.png")
+            app.js("__portioAlpha10.cmdbar.closeRun(); 'ok'")
+
+            # 6) 已经同一台了就不该再提示谁（别名生效后 resolve 归一，没有可并的第二条）
+            tw4 = json.loads(app.js("(async()=>{const r=await __portioAlpha10.twin.scan(%s); return JSON.stringify(r)})()" % json.dumps(tw_sid)) or "null")
+            check("sitetwin 并过之后不再提示：归一后没有第二个键可并",
+                  tw4 in (None, "null") or (tw4 or {}).get("key") == home_site, str(tw4)[:160])
+        finally:
+            if tw_sid:
+                app.js("(()=>{const s=[...S.values()].find(x=>x.id===%s); if(s) closeSession(s); return 'ok'})()"
+                       % json.dumps(tw_sid))
+                time.sleep(0.5)
+            app.js("(()=>{const o=%s;"
+                   "for(const [k,v] of Object.entries(o)){if(v===null)localStorage.removeItem(k);"
+                   "else localStorage.setItem(k,v);}__portioAlpha10.vals.reload(); __portioAlpha10.alias.reload();"
+                   "__portioAlpha10.cmdbar.closeRun(); return 'ok'})()" % json.dumps(tw_saved))
+            app.js("(()=>{const s=[...S.values()].find(x=>x.t&&x.t.host===%s); if(s){setActive(s);} return 'ok'})()"
+                   % json.dumps("127.0.0.1"))
+            app.js("applySettings(Object.assign(readSettings(),{theme:'light'})); 'ok'")
+            time.sleep(0.4)
+
         group = "cmpact"
         print("Alpha6 比较行一键上传/下载：方向只按状态给、先确认、真传、时间对齐、传完重扫")
         act_remote = os.path.join(root, "a6act")

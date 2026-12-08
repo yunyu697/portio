@@ -1407,3 +1407,6 @@ button.q-act:focus-visible { outline: 2px solid var(--primary); outline-offset: 
 .run-target { height: 32px; }
 .run-target input[type="checkbox"] { flex: none; width: 14px; height: 14px; accent-color: var(--primary); }
 .run-target .run-tag { flex: none; font-size: 11.5px; color: var(--text-4); }
+/* 1.2.10-Alpha2：指纹认出「同一台机器的另一种写法」，行尾给一句可点的提示（不是自动改键） */
+.run-target .run-tag.twin { color: var(--text-3); cursor: pointer; margin-left: 6px; text-decoration: underline dotted; text-underline-offset: 2px; }
+.run-target .run-tag.twin:hover { color: var(--text-2); }

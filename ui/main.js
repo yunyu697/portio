@@ -1082,6 +1082,70 @@ function sessionSiteKey(s) {
   return aliasResolve(name).slice(0, 60);
 }
 
+/* ---- 同一台机器的另一种写法：拿主机指纹认，不靠写法猜（1.2.10-Alpha2） ----
+   值桶与掩码都按站点键分，而站点键来自 host 文本：同一台机器用主机名连过、又用 IP 连一次，
+   就是两个桶，值看着像丢了。别名表能修，但得用户先发现。这里用 known_hosts 里的指纹当证据：
+   两颗写法不同的 host 若指纹一样，就是同一台机器，运行面板的行尾标一句「同机 · <另一个键>」，
+   点一下就按别名并过去（aliasAdd 自己会并桶）。只提示、不自动改键——自动改会把两个刻意的
+   桶悄悄合掉，比提示更糟。 */
+let hostRecs = null;
+let hostRecsAt = 0;
+async function hostRecords(force) {
+  if (!force && hostRecs && Date.now() - hostRecsAt < 30_000) return hostRecs;
+  try { hostRecs = (await call("hosts_list")) || []; } catch (_) { hostRecs = []; }
+  hostRecsAt = Date.now();
+  return hostRecs;
+}
+function hostRecOf(recs, t) {
+  const host = String((t && t.host) || "").trim();
+  const port = (t && t.port) || 22;
+  if (!host) return null;
+  return recs.find((r) => r.host === host && (r.port || 22) === port) || null;
+}
+async function siteTwin(s) {
+  const t = s && s.t;
+  if (!t || !t.host) return null;
+  const recs = await hostRecords();
+  const me = hostRecOf(recs, t);
+  if (!me || !me.fingerprint) return null;
+  const key = sessionSiteKey(s);
+  const seen = new Set([key]);
+  const out = [];
+  for (const r of recs) {
+    if (r.fingerprint !== me.fingerprint) continue;
+    if (r.host === me.host && (r.port || 22) === (me.port || 22)) continue;
+    const k = aliasResolve(String(r.host).trim().toLowerCase()).slice(0, 60);
+    if (!k || seen.has(k)) continue;
+    seen.add(k);
+    out.push({ key: k, host: r.host });
+  }
+  if (!out.length) return null;
+  // 优先指向「真存过值」的那个键：提示说「值也记在那儿」，那就得真在那儿
+  const has = (k) => Object.prototype.hasOwnProperty.call(valBySite, k) ? 1 : 0;
+  out.sort((a, b) => has(b.key) - has(a.key));
+  return out[0];
+}
+function twinPaint() {
+  if ($("quick") && !$("quick").hidden) { try { renderLib(); } catch (_) {} }
+  if ($("cmdrun") && !$("cmdrun").hidden) { try { renderRunTargets(); } catch (_) {} }
+}
+function twinDrop(s) {
+  if (!s) return;
+  s.twin = null;
+  twinPaint();
+}
+function twinAdopt(s) {
+  if (!s || !s.twin) return false;
+  const from = String((s.t && s.t.host) || "").trim().toLowerCase();
+  const key = s.twin.key;
+  const r = aliasAdd(from, key);
+  if (!r || !r.ok) { toast((r && r.why) || "并不过去"); return false; }
+  twinDrop(s);
+  toast(`已把「${from}」并到「${key}」，掩码与上次值都按这台认`);
+  return true;
+}
+
+
 let runCmd = "";
 let runLabel = "";
 const runMap = new Map();
@@ -1188,6 +1252,17 @@ function renderRunTargets() {
     tag.className = "run-tag";
     tag.textContent = t.cur ? "当前" : "";
     li.append(cb, name, tag);
+    // 指纹说这台的另一种写法已经存过东西：行尾标一句，点一下就并过去（不自动并，免得把刻意的两个桶合掉）
+    if (t.s && t.s.twin) {
+      const tw = t.s.twin;
+      const pin = document.createElement("span");
+      pin.className = "run-tag twin";
+      pin.dataset.key = tw.key;
+      pin.textContent = `同机 · ${tw.key}`;
+      pin.title = `这台机器的另一种写法是「${tw.host}」，值也记在那儿。点一下并成一个站点。`;
+      pin.addEventListener("click", (e) => { e.stopPropagation(); twinAdopt(t.s); });
+      li.append(pin);
+    }
     li.addEventListener("click", (e) => { if (e.target !== cb) cb.checked = !cb.checked; });
     list.append(li);
   }
@@ -2142,6 +2217,8 @@ async function connect(t, password, keyfile, keep, jump, rememberPass) {
     hideAlert();
     creds.set(ckey(t), { password: password || "", keyfile: keyfile || "" });
     const s = newSession(id, t, false);
+    // 同一台机器的另一种写法：连接成功后拿指纹比对一次，命中就在运行面板行尾提示一下
+    siteTwin(s).then((tw) => { if (tw && S.get(s.id)) { s.twin = tw; twinPaint(); } }).catch(() => {});
     s.cwd = "";
     try { s.logPath = await call("session_log_path", { id }) || ""; } catch (_) { s.logPath = ""; }
     if (s.logPath) toast(`本次会话记日志：${s.logPath}`);
@@ -6065,6 +6142,19 @@ window.__portioAlpha10 = {
     write: (name, value) => { const v = {}; v[name] = value; return saveVals(v); },
     // 1.2.10-Alpha11：多台下发时每台各记一份（e2e 直接喂站点键，不必真发一遍）
     writeFor: (values, sites) => saveVals(values, sites),
+  },
+  // 1.2.10-Alpha2「同一台机器的另一种写法」：指纹清单 / 某会话的对照键 / 重扫 / 一键并过去
+  twin: {
+    hosts: () => hostRecords(true),
+    of: (sid) => { const s = [...S.values()].find((x) => x.id === sid); return (s && s.twin) || null; },
+    scan: async (sid) => {
+      const s = [...S.values()].find((x) => x.id === sid);
+      if (!s) return null;
+      s.twin = await siteTwin(s);
+      twinPaint();
+      return s.twin;
+    },
+    adopt: (sid) => { const s = [...S.values()].find((x) => x.id === sid); return twinAdopt(s); },
   },
   // 1.2.9-Alpha10 站点别名：表 / 增删 / 归一键 / 存储原样（e2e 不点坐标）
   alias: {
