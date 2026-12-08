@@ -58,6 +58,9 @@ Alpha7 把站点标在了分组上，但库里堆到十几个组以后，别站�
 - `scripts/alpha3_e2e.py` 整份 **170/170** 通过（新增 `libhere` 5 条 + `masksite` 7 条）。
 - `python -m unittest discover -s scripts` 625 条通过（skipped=1）。
 - 证据图两张（`portio-light-libhere.png` 112,332 B / `portio-dark-masksite.png` 115,236 B），manifest **62** 条。
+- 发版后完整 RC（用已安装的官方包）**28 项 / 28 通过 / 0 失败 / 0 未验**，249.5 s、退出码 0。
+- Release 四资产按 size + sha256 逐条核过（setup 4,556,309 / dmg 13,257,479 / deb 8,476,956 / AppImage 86,227,448），
+  `docs/artifacts.json` **253 → 257** 条。
 
 ## [1.2.7-Alpha7] - 2026-12-08
 
