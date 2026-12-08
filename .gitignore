@@ -34,3 +34,7 @@ crates/ssh/examples/resume_probe.rs
 
 # 下载核验用的安装包副本（Release 收口时临时落地，不随仓库走）
 alpha*-assets/
+# e2e / RC 跑出来的临时报告（只在本机核证据，不进仓库）
+_a*-e2e.json
+_a*-rc*.err
+
