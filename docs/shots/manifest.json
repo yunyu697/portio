@@ -1,6 +1,6 @@
 {
-  "version": "1.2.10-Alpha4",
-  "generated": "2026-12-08T23:42:10+08:00",
+  "version": "1.2.10-Alpha5",
+  "generated": "2026-12-09T00:58:27+08:00",
   "window": [
     1180,
     690
@@ -140,7 +140,7 @@
       "label": "端口转发：本地与动态两条规则，高级绑定默认关闭",
       "width": 2360,
       "height": 1380,
-      "bytes": 132568
+      "bytes": 133653
     },
     {
       "file": "portio-dark-forward.png",
@@ -149,7 +149,7 @@
       "label": "端口转发（深色）",
       "width": 2360,
       "height": 1380,
-      "bytes": 123777
+      "bytes": 124766
     },
     {
       "file": "portio-light-forward-lan.png",
@@ -176,7 +176,7 @@
       "label": "远端权限：3×3 rwx 勾选 + 三位八进制",
       "width": 2360,
       "height": 1380,
-      "bytes": 133141
+      "bytes": 132038
     },
     {
       "file": "portio-dark-perm.png",
@@ -185,7 +185,7 @@
       "label": "远端权限（深色）",
       "width": 2360,
       "height": 1380,
-      "bytes": 130202
+      "bytes": 128982
     },
     {
       "file": "portio-light-find.png",
@@ -266,7 +266,7 @@
       "label": "终端配色：Monokai .xcs 已导入，自定义档点亮",
       "width": 2360,
       "height": 1380,
-      "bytes": 154755
+      "bytes": 130594
     },
     {
       "file": "portio-dark-scheme.png",
@@ -275,7 +275,7 @@
       "label": "终端配色（深色界面，终端配色不跟界面）",
       "width": 2360,
       "height": 1380,
-      "bytes": 155143
+      "bytes": 130994
     },
     {
       "file": "portio-light-files.png",
@@ -437,7 +437,7 @@
       "label": "断点续传：设置里三档 + 最小续传大小",
       "width": 2360,
       "height": 1380,
-      "bytes": 127230
+      "bytes": 103998
     },
     {
       "file": "portio-dark-resume.png",
@@ -446,7 +446,7 @@
       "label": "断点续传：设置里三档 + 最小续传大小",
       "width": 2360,
       "height": 1380,
-      "bytes": 125092
+      "bytes": 101932
     },
     {
       "file": "portio-light-compare.png",
@@ -455,7 +455,7 @@
       "label": "目录比较：本机 ⇄ 远端，八种状态、三档口径、只看差异",
       "width": 2360,
       "height": 1380,
-      "bytes": 152580
+      "bytes": 152508
     },
     {
       "file": "portio-dark-compare.png",
@@ -464,7 +464,7 @@
       "label": "目录比较：本机 ⇄ 远端，八种状态、三档口径、只看差异",
       "width": 2360,
       "height": 1380,
-      "bytes": 151614
+      "bytes": 151504
     },
     {
       "file": "portio-light-mask.png",
@@ -518,7 +518,7 @@
       "label": "比较面板第五列「操作」：本机较新 / 仅本机的行给「上传」，远端较新 / 仅远端的给「下载」，大小不同 / 类型冲突 / 目录不给按钮",
       "width": 2360,
       "height": 1380,
-      "bytes": 164336
+      "bytes": 164251
     },
     {
       "file": "portio-dark-cmpact-confirm.png",
@@ -527,7 +527,7 @@
       "label": "差异行一键的二次确认（深色）：标题带文件名，正文给两边全路径与大小，按钮字写明「下载」",
       "width": 2360,
       "height": 1380,
-      "bytes": 180068
+      "bytes": 179899
     },
     {
       "file": "portio-light-cmdscope.png",
@@ -585,21 +585,21 @@
     },
     {
       "file": "portio-light-aliaslist.png",
-      "scene": "site-alias",
+      "scene": "settings-site",
       "theme": "light",
-      "label": "设置面板（浅色）：站点别名一栏里两条「写法 → 站点」，空格与大小写都归一；下面一行说明掩码、上次值、只看本站都按它认",
+      "label": "设置（浅色）：站点别名按站点分组，一个站点键挂三种写法",
       "width": 2360,
       "height": 1380,
-      "bytes": 130956
+      "bytes": 92224
     },
     {
       "file": "portio-dark-aliasgroup.png",
-      "scene": "site-alias-group",
+      "scene": "cmdbar",
       "theme": "dark",
-      "label": "命令库面板（深色）：分组标的是别名写法 web-01，仍亮着算本站；标 db-02 的别站分组灰着",
+      "label": "命令库（深色）：别名写法的分组带着站点标签（未连接时不上色）",
       "width": 2360,
       "height": 1380,
-      "bytes": 101121
+      "bytes": 90086
     },
     {
       "file": "portio-dark-valsfan.png",
@@ -644,7 +644,7 @@
       "label": "设置（深色）：左栏五组，停在「站点」，右侧只显示站点别名——不再十行铺一页",
       "width": 2360,
       "height": 1380,
-      "bytes": 97964
+      "bytes": 103254
     },
     {
       "file": "portio-light-setnav.png",
@@ -662,7 +662,7 @@
       "label": "设置（深色）：第六组「关于」，版本 / 安装位置 / 数据目录 / 设置迁移四行",
       "width": 2360,
       "height": 1380,
-      "bytes": 126406
+      "bytes": 126380
     },
     {
       "file": "portio-light-about.png",
@@ -671,7 +671,16 @@
       "label": "设置（浅色）：同一组「关于」，两条路径单行省略，打开按钮在旁",
       "width": 2360,
       "height": 1380,
-      "bytes": 129135
+      "bytes": 129117
+    },
+    {
+      "file": "portio-dark-aliaslist.png",
+      "scene": "settings-site",
+      "theme": "dark",
+      "label": "设置（深色）：同一组分组的别名表，芯片与删除钮在位",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 87019
     }
   ]
 }

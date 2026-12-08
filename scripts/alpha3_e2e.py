@@ -477,11 +477,11 @@ def main():
 
         # 不限速对照：同样的 4 MB 明显更快，否则"限速"只是个开关。
         # 连跑整轮时前一个 WebView2 实例可能还在退，第一次对照会被它拖慢；允许隔一会儿再量一次，取最快。
-        app.js("q.rate=0; qApplyRate(); qPaint(); 'ok'")
+        app.js("(async()=>{q.rate=0; await qApplyRate(); qPaint(); return 'ok'})()")
         time.sleep(0.3)
         fast = None
         tries = 0
-        while tries < 2:
+        while tries < 3:
             tries += 1
             for n in ("u1.bin", "u2.bin", "u3.bin", "u4.bin"):
                 p2 = os.path.join(root, n)
@@ -2324,7 +2324,74 @@ def main():
                   and any(r.get("from") == alias_name for r in (a2.get("list") or []))
                   and (a2.get("up") or "") == home, str(a2)[:180])
 
+            # 2b) 一拖多：一次填多个写法，全部挂到同一个站点键上，按站点只出现一组
+            r2b = json.loads(app.js("JSON.stringify(__portioAlpha10.alias.add('web-02, web-03、WEB-04', %s))"
+                                    % json.dumps(home)) or "{}")
+            a2b = json.loads(app.js("JSON.stringify({g:__portioAlpha10.alias.groups(),"
+                                    "list:__portioAlpha10.alias.list(),"
+                                    "r1:__portioAlpha10.alias.resolve('web-02'),"
+                                    "r2:__portioAlpha10.alias.resolve('Web-03'),"
+                                    "r3:__portioAlpha10.alias.resolve('WEB-04')})") or "{}")
+            g2b = a2b.get("g") or {}
+            g2b_home = g2b.get(home) or []
+            check("sitalias 一拖多：一次加三个写法都挂到同一站点，查询各自都落到它",
+                  (r2b or {}).get("ok") is True and len((r2b or {}).get("added") or []) == 3
+                  and all(x in g2b_home for x in ["web-01", "web-02", "web-03", "web-04"])
+                  and len(g2b) == 1
+                  and all((r.get("to") or "") == home for r in (a2b.get("list") or []))
+                  and a2b.get("r1") == home and a2b.get("r2") == home and a2b.get("r3") == home,
+                  str(a2b)[:220])
+
+            # 2c) 加完即拍平：alpha→beta 再 beta→站点，两条都直接指站点，不留两层链
+            app.js("__portioAlpha10.alias.add('alpha','beta'); 'ok'")
+            app.js("__portioAlpha10.alias.add('beta', %s); 'ok'" % json.dumps(home))
+            a2c = json.loads(app.js("JSON.stringify({list:__portioAlpha10.alias.list(),"
+                                    "g:__portioAlpha10.alias.groups(),"
+                                    "r:__portioAlpha10.alias.resolve('alpha')})") or "{}")
+            rows2c = {r.get("from"): r.get("to") for r in (a2c.get("list") or [])}
+            g2c = (a2c.get("g") or {}).get(home) or []
+            check("sitalias 后加的站点把前一层拍平：alpha、beta 都直接指站点，不再 A→B→C",
+                  rows2c.get("alpha") == home and rows2c.get("beta") == home
+                  and a2c.get("r") == home and "alpha" in g2c and "beta" in g2c,
+                  str(rows2c)[:200])
+
+            # 2d) 老版本存下来的链式表，重读时拍平（不要求用户重新加一遍）
+            app.js("localStorage.setItem('portio.sitalias.v1', %s);"
+                   "__portioAlpha10.alias.reload(); 'ok'"
+                   % json.dumps(json.dumps({"legacy-one": "legacy-two", "legacy-two": home})))
+            a2d = json.loads(app.js("JSON.stringify({list:__portioAlpha10.alias.list(),"
+                                    "g:__portioAlpha10.alias.groups(),"
+                                    "saved:__portioAlpha10.alias.saved()})") or "{}")
+            rows2d = {r.get("from"): r.get("to") for r in (a2d.get("list") or [])}
+            check("sitalias 旧链式表重读即拍平，盘上也不再留 A→B→C",
+                  rows2d.get("legacy-one") == home and rows2d.get("legacy-two") == home
+                  and '"legacy-one":"%s"' % home in str(a2d.get("saved") or "").replace(" ", ""),
+                  str(a2d.get("saved"))[:180])
+
+            # 2e) 界面：输入框一次写两个（逗号隔开）点添加，列表按站点归成一组、芯片都挂这个站点
+            app.js("(()=>{__portioAlpha10.alias.reload(); openSettings(); setSecGo('site');"
+                   "$('alias-from').value='ui-a, ui-b'; $('alias-to').value=%s;"
+                   "$('alias-add').click(); return 'ok'})()" % json.dumps(home))
+            time.sleep(0.3)
+            a2e = json.loads(app.js("JSON.stringify({groups:document.querySelectorAll('#alias-list .alias-group').length,"
+                                    "sites:[...document.querySelectorAll('#alias-list .alias-site')].map(e=>e.textContent),"
+                                    "chips:[...document.querySelectorAll('#alias-list .alias-chip')].map(e=>e.dataset.to),"
+                                    "names:[...document.querySelectorAll('#alias-list .alias-chip')].map(e=>e.dataset.from)})") or "{}")
+            check("sitalias 面板按站点一组：一个站点一行，芯片全挂这个站点，输入框一次加两个",
+                  a2e.get("groups") == 1 and (a2e.get("sites") or []) == [home]
+                  and all(x == home for x in (a2e.get("chips") or []))
+                  and "ui-a" in (a2e.get("names") or []) and "ui-b" in (a2e.get("names") or []),
+                  str(a2e)[:200])
+
+            # 2f) 多写法里混一个「指回站点自己」的：好的照加、环的那条被跳过并报出来
+            r2f = json.loads(app.js("JSON.stringify(__portioAlpha10.alias.add('good-one, '+%s, %s))"
+                                    % (json.dumps(home), json.dumps(home))) or "{}")
+            check("sitalias 一次加多条时，环的那条被跳过、其余照加",
+                  (r2f or {}).get("ok") is True and (r2f or {}).get("added") == ["good-one"]
+                  and (r2f or {}).get("skipped") == [home], str(r2f)[:180])
+
             # 3) 命令库「只看本站」按别名认：分组标的是 web-01，也算本站
+            app.js("__portioAlpha10.alias.add('web-01', %s); 'ok'" % json.dumps(home))
             app.js("__portioAlpha10.cmdbar.groupAdd('别名组'); 'ok'")
             al_gid = app.js("__portioAlpha10.cmdbar.group()")
             app.js("__portioAlpha10.cmdbar.groupSite('web-01'); 'ok'")
@@ -2335,6 +2402,9 @@ def main():
                   bool(g3) and g3[0].get("here") is True, str(g3)[:160])
 
             # 4) 自己指自己、成环都拒掉（成环会让 resolve 停在半路，等于没归一）
+            app.js("localStorage.setItem('portio.sitalias.v1', %s);"
+                   "__portioAlpha10.alias.reload(); 'ok'"
+                   % json.dumps(json.dumps({"web-01": home})))
             a4 = json.loads(app.js("JSON.stringify({self:__portioAlpha10.alias.add('x','X'),"
                                    "ring:__portioAlpha10.alias.add(%s,'web-01')})"
                                    % json.dumps(home)) or "{}")
@@ -2350,15 +2420,17 @@ def main():
                                    "vb:__portioAlpha10.vals.buckets(),mask:__portioAlpha10.mask.eff()})") or "{}")
             g5 = [g for g in (a5.get("sites") or []) if g.get("id") == al_gid]
             check("sitalias 删掉别名后不再认那种写法，已并过去的值与掩码留在原站点",
-                  not (a5.get("list") or []) and bool(g5) and g5[0].get("here") is False
+                  not any(r.get("from") == "web-01" for r in (a5.get("list") or [])) and bool(g5) and g5[0].get("here") is False
                   and (a5.get("vb") or {}).get(home, {}).get("svc") == "api"
                   and (a5.get("mask") or {}).get("local") == "*.log", str(a5)[:200])
 
-            # 证据图 1：亮色设置面板里的别名列表（两条）
-            app.js("(()=>{__portioAlpha10.alias.add('web-01',%s);"
-                   "__portioAlpha10.alias.add('web-02','10.0.0.9');"
+            # 证据图 1：亮色设置面板里按站点分组的别名列表（一个站点挂三种写法）
+            app.js("(()=>{localStorage.setItem('portio.sitalias.v1',%s);"
+                   "__portioAlpha10.alias.reload();"
                    "saveSettings(Object.assign(readSettings(),{theme:'light'}));"
-                   "openSettings(); $('toast').hidden=true; return 'ok'})()" % json.dumps(home))
+                   "openSettings(); setSecGo('site'); $('toast').hidden=true; return 'ok'})()"
+                   % json.dumps(json.dumps({"web-01": home, "web-01.local": home,
+                                            "10.0.0.5": home})))
             time.sleep(0.7)
             app.shot("portio-light-aliaslist.png")
             app.js("$('settings').hidden = true; 'ok'")
@@ -2644,16 +2716,18 @@ def main():
 
             # 原有控件仍然能干活：在「站点」组里加一条别名，列表当场多一行
             app.js("__portioAlpha10.setnav.pick('site'); 'ok'")
+            sn_pre = int(app.js("document.querySelectorAll('#alias-list .alias-chip').length") or 0)
             sn_alias = app.js("(()=>{const r=__portioAlpha10.alias.add('snhost.test','127.0.0.1');"
                               "return JSON.stringify({ok:!!r.ok,rows:document.querySelectorAll('#alias-list .alias-chip').length})})()")
             sn_a = json.loads(sn_alias or "{}")
             check("setnav 藏在分组里的别名表照常工作（加一条当场出行）",
-                  sn_a.get("ok") is True and int(sn_a.get("rows") or 0) >= 1, str(sn_a)[:140])
+                  sn_a.get("ok") is True and int(sn_a.get("rows") or 0) == sn_pre + 1, str(sn_a)[:140])
             app.js("__portioAlpha10.alias.del('snhost.test'); 'ok'")
             time.sleep(0.3)
-            sn_b = app.js("document.querySelectorAll('#alias-list .alias-chip').length")
-            check("setnav 删掉别名也照旧生效", int(sn_b or 0) == 0 and bool(app.js("!!document.querySelector('#alias-list .alias-empty')")),
-                  f"rows={sn_b}")
+            sn_b = int(app.js("document.querySelectorAll('#alias-list .alias-chip').length") or 0)
+            check("setnav 删掉别名也照旧生效",
+                  sn_b == sn_pre and (sn_pre > 0 or bool(app.js("!!document.querySelector('#alias-list .alias-empty')"))),
+                  f"rows={sn_b} pre={sn_pre}")
 
             # 证据图：暗色停在「站点」，看得见左栏高亮与别名表
             app.js("saveSettings(Object.assign(readSettings(),{theme:'dark'})); $('toast').hidden=true; 'ok'")

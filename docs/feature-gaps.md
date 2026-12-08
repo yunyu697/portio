@@ -1,8 +1,8 @@
-# 功能缺口清单（基线 1.2.10-Alpha4）
+# 功能缺口清单（基线 1.2.10-Alpha5）
 
 这份表回答一个问题：**界面里现在真的能用什么、缺什么**。不看愿望，只看代码事实。
 
-- 基线：`v1.2.10-Alpha4` 功能提交，版本 `1.2.10-Alpha4`，`ui/main.js` 6,667 行 / `ui/index.html` 845 行。
+- 基线：`v1.2.10-Alpha5` 功能提交，版本 `1.2.10-Alpha5`，`ui/main.js` 6,736 行 / `ui/index.html` 845 行。
 - 判据：把 `crates/app/src/*.rs` 里注册的 76 个命令，与 `ui/main.js` 里实际 `invoke` 的名字逐个对。
   **后端有、前端 0 次调用 = 界面上没有入口**，不是"藏得深"。
 - `docs/ux-gap.md` 的 ✅ 判定是 1.2.4-RC9 界面重写之前的，重写后多数入口已不存在；现状以本文为准。
@@ -82,7 +82,14 @@
 
 理由：G1–G3 是动作闭环（缺了就只能回终端），G4/G5/G11 是后端白放着，G6/G7 是大块体验。G12 顺手就能做，建议塞进 Alpha2 一起发。
 
-## 现状（2026-12-08，1.2.10-Alpha4）
+## 现状（2026-12-09，1.2.10-Alpha5）
+
+- **站点别名一拖多**：`portio.sitalias.v1` 仍是 `{写法: 站点键}`，但只允许一层——`aliasAdd` 加完就把
+  「指向旧站点的写法」整体改指新根（`aliasFlatten`），`aliasRead` 重读时把老版本的 `A→B→C` 拍平并写回盘；
+  输入的写法可一次填多个（逗号 / 顿号 / 分号 / 空白分隔，`aliasTokens`），每个都归一、都挂到同一个站点键。
+  面板按站点分组（`.alias-group` 一行一站点 + `.alias-chip` 每种写法一枚），加多条时提示报「N 种写法都指到…」。
+  `alpha3_e2e.py` 的 `sitalias` 组补 5 条：一次加三个写法都挂到同一站点 / 后加站点把前一层拍平 /
+  旧链式表重读即拍平 / 面板按站点一组且输入框一次加两个 / 多写法里环的那条跳过其余照加；整份 225 → 230 条。
 
 - **设置第六组「关于」**：版本取 `app_info`（`package_info` 里那份，与门厅 `.ver`、安装包文件名同源）、
   安装位置取 `current_exe`、数据目录取 `app_data_dir`、配置目录与日志路径一并返回；路径单行省略、悬停看全，
@@ -184,13 +191,14 @@
   老平铺整份迁进通用桶；单桶 60 个名字、最多 60 个站点桶（通用桶不淘汰）。
   `alpha3_e2e.py` 新增 `libsearch` 6 条 + `valssite` 6 条，整份 182 条全过。
 
-- **站点别名表（1.2.9-Alpha10）**：`portio.sitalias.v1` 存 `{写法: 站点键}`（最多 40 条），
-  `aliasNorm` 做空白折叠 / trim / 小写 / 截 60，`aliasResolve` 顺链最多 4 跳；`aliasAdd` 拒自指与成环，
-  加完 `aliasMigrate` 把掩码桶（两侧各取有的那份）与「填过的值」桶（新键优先、只按名字补齐）并到站点键并写回，
-  再 `aliasTouch` 重算生效值、`aliasPaint` 重画表。`sessionSiteKey` 与 `siteIsHere` 都过 `aliasResolve`，
-  于是掩码 / 上次值 / 命令库「只看本站」三处判定自动认别名，存储里已有桶不改写；
-  `aliasDel` 只删映射，已并到站点键的值留在原处。设置面板 `.setting-row.alias-row` 给列表、两个输入框与「添加」。
-  `alpha3_e2e.py` 新增 `sitalias` 7 条，整份 189 条全过。
+- **站点别名表（1.2.9-Alpha10，1.2.10-Alpha5 改一拖多）**：`portio.sitalias.v1` 存 `{写法: 站点键}`（最多 40 条），
+  `aliasNorm` 做空白折叠 / trim / 小写 / 截 60；Alpha5 起表只留一层（`aliasFlatten` / `aliasRead` 拍平），
+  写法一次可填多个（`aliasTokens`）。`aliasAdd` 拒自指与成环，加完 `aliasMigrate` 把掩码桶（两侧各取有的那份）
+  与「填过的值」桶（新键优先、只按名字补齐）并到站点键并写回，再 `aliasTouch` 重算生效值、`aliasPaint` 按站点分组重画。
+  `sessionSiteKey` 与 `siteIsHere` 都过 `aliasResolve`，于是掩码 / 上次值 / 命令库「只看本站」三处判定自动认别名，
+  存储里已有桶不改写；`aliasDel` 只删映射，已并到站点键的值留在原处。
+  设置面板 `.setting-row.alias-row` 给分组列表、两个输入框与「添加」。
+  `alpha3_e2e.py` 原 `sitalias` 7 条 + Alpha5 补 5 条，整份 225 → 230 条。
 
 - **多台下发按各自站点记值（1.2.10-Alpha1）**：`saveVals(values, sites)` 第二个参数是要写的站点键列表，不传仍是当前站点（单台发送、测试口写值走这条）；`sendRun` 逐台取 `sessionSiteKey`，成功几台记几份，同一键在一次下发里只写一遍，各桶各自按名字去重、各自 60 个名字上限，最后统一按站点总数上限淘汰；有占位符且发到两台以上时 toast 写「已发到 N 台会话，值按各自站点记」，单台保持原句。`alpha3_e2e.py` 新增 `valsfan` 7 条，整份 196 条全过。
 

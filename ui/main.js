@@ -869,12 +869,21 @@ function aliasRead() {
     aliasMap[ka] = kb;
     if (++n >= ALIAS_MAX) break;
   }
+  // 老版本可能存着 A→B→C：读进来就拍平成 A→C、B→C，界面上一个站点只出现一组
+  let flatChanged = false;
+  for (const k of Object.keys(aliasMap)) {
+    const root = aliasResolve(k);
+    if (root !== aliasMap[k]) { aliasMap[k] = root; flatChanged = true; }
+  }
+  // 拍平结果写回盘：不然下次打开又要再拍一遍，`saved()` 读到的还是旧链
+  if (flatChanged) aliasWrite();
   return aliasMap;
 }
 function aliasWrite() {
   try { localStorage.setItem(ALIAS_PREF, JSON.stringify(aliasMap)); } catch (_) {}
 }
-// 顺着别名链走到头（A→B→C），最多 4 跳；成环或断链就停在能走到的那一步
+// 顺着别名链走到头（A→B→C），最多 4 跳；成环或断链就停在能走到的那一步。
+// 1.2.10-Alpha5 起新表只留一层（见 aliasAdd 的拍平），这个循环只为兜老版本存下来的链。
 function aliasResolve(v) {
   const start = aliasNorm(v);
   let at = start;
@@ -886,6 +895,27 @@ function aliasResolve(v) {
   return at;
 }
 function aliasRows() { return Object.keys(aliasMap).map((from) => ({ from, to: aliasMap[from] })); }
+// 一拖多：一个站点键能挂多个写法。表还是「写法 → 站点键」，按站点归组只是为了显示。
+function aliasGroups() {
+  const out = {};
+  for (const [from, to] of Object.entries(aliasMap)) {
+    if (!out[to]) out[to] = [];
+    out[to].push(from);
+  }
+  for (const to of Object.keys(out)) out[to].sort();
+  return out;
+}
+// 把「指向 oldSite 的写法」整体改指 newSite：a→b、b→c 加完就拍成 a→c、b→c，
+// 不留 A→B→C 那种要跳好几次的链，resolve 一眼到底。
+function aliasFlatten(oldSite, newSite) {
+  for (const k of Object.keys(aliasMap)) {
+    if (aliasMap[k] === oldSite) aliasMap[k] = newSite;
+  }
+}
+// 输入框里可以一次写多个（逗号、顿号、分号、空白都算分隔）；每个都归一
+function aliasTokens(v) {
+  return String(v || "").split(/[\s,，、;；]+/).map(aliasNorm).filter(Boolean).slice(0, ALIAS_MAX);
+}
 // 加别名时把旧桶并到新键：不然以前按「web-01」存的掩码与上次值，加了别名反而看不见了。
 // 掩码两侧各取有的那份、上次值按名字补齐（新键已有的优先，不覆盖人后来改过的）。
 function aliasMigrate(from, to) {
@@ -906,24 +936,44 @@ function aliasMigrate(from, to) {
   }
 }
 function aliasAdd(from, to) {
-  const a = aliasNorm(from);
-  const b = aliasNorm(to);
-  if (!a || !b) return { ok: false, why: "两种写法都要填" };
-  if (a === b) return { ok: false, why: "两种写法一样，不用加" };
-  // b 顺链走回来正好是 a，说明加完就成环；宁可不加，也不让 resolve 停在半路
-  if (aliasResolve(b) === a) return { ok: false, why: `「${b}」已经指回「${a}」，加成环了` };
-  const existed = Object.prototype.hasOwnProperty.call(aliasMap, a);
-  delete aliasMap[a];
-  aliasMap[a] = b;
+  const sites = aliasTokens(to);
+  if (sites.length !== 1) return { ok: false, why: "站点键只填一个" };
+  const b = sites[0];
+  const tokens = aliasTokens(from);
+  if (!tokens.length) return { ok: false, why: "至少填一种写法" };
+  const added = [];
+  const skipped = [];
+  const existed = tokens.some((t) => Object.prototype.hasOwnProperty.call(aliasMap, t));
+  let ring = "";
+  for (const a of tokens) {
+    const root = aliasResolve(b);
+    if (a === root) {
+      // 写法就是站点自己：要么纯重复，要么是「站点 → 它自己的写法」这种环
+      if (a === b) skipped.push(a);
+      else { skipped.push(a); ring = ring || `「${b}」已经指回「${a}」，加成环了`; }
+      continue;
+    }
+    // a 自己要是某个站点的键（已有写法指向它），这些写法一起跟到新根，不留两层
+    aliasFlatten(a, root);
+    aliasMigrate(a, root);
+    aliasMap[a] = root;
+    added.push(a);
+  }
   const keys = Object.keys(aliasMap);
-  for (const old of keys.slice(0, Math.max(0, keys.length - ALIAS_MAX))) delete aliasMap[old];
-  aliasMigrate(a, aliasResolve(b));
+  for (const old of keys.slice(0, Math.max(0, keys.length - ALIAS_MAX))) {
+    if (!added.includes(old)) delete aliasMap[old];
+  }
+  const count = Object.keys(aliasMap).length;
+  if (!added.length) {
+    const why = ring || (tokens.length === 1 ? "两种写法一样，不用加" : "这些写法都指回站点自己，没法加");
+    return { ok: false, why, added, skipped, count };
+  }
   aliasWrite();
   aliasPaint();
   aliasTouch();
   // 别名刚变：活会话的同机提示要按新表重算（刚并过去的会话，提示该消失）
   twinRescan().catch(() => {});
-  return { ok: true, existed, count: Object.keys(aliasMap).length };
+  return { ok: true, existed, added, skipped, count };
 }
 function aliasDel(from) {
   const a = aliasNorm(from);
@@ -945,30 +995,44 @@ function aliasPaint() {
   const box = $("alias-list");
   if (!box) return;
   box.textContent = "";
-  const rows = aliasRows();
-  if (!rows.length) {
+  const groups = aliasGroups();
+  const sites = Object.keys(groups).sort();
+  if (!sites.length) {
     const p = document.createElement("p");
     p.className = "small muted alias-empty";
-    p.textContent = "还没加别名：同一台机器的两种写法会各自记一份。";
+    p.textContent = "还没加别名：同一台机器的几种写法会各自记一份。";
     box.append(p);
     return;
   }
-  for (const r of rows) {
-    const chip = document.createElement("span");
-    chip.className = "alias-chip";
-    chip.dataset.from = r.from;
-    const pair = document.createElement("span");
-    pair.className = "alias-pair";
-    pair.textContent = `${r.from} → ${r.to}`;
-    const del = document.createElement("button");
-    del.type = "button";
-    del.className = "icon-btn alias-del";
-    del.title = `删掉别名 ${r.from}`;
-    del.setAttribute("aria-label", `删掉别名 ${r.from}`);
-    del.textContent = "×";
-    del.addEventListener("click", () => { aliasDel(r.from); });
-    chip.append(pair, del);
-    box.append(chip);
+  for (const site of sites) {
+    const group = document.createElement("div");
+    group.className = "alias-group";
+    group.dataset.site = site;
+    const head = document.createElement("span");
+    head.className = "alias-site";
+    head.textContent = site;
+    head.title = site;
+    group.append(head);
+    for (const from of groups[site]) {
+      const chip = document.createElement("span");
+      chip.className = "alias-chip";
+      chip.dataset.from = from;
+      chip.dataset.to = site;
+      const pair = document.createElement("span");
+      pair.className = "alias-pair";
+      pair.textContent = from;
+      pair.title = `${from} → ${site}`;
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "icon-btn alias-del";
+      del.title = `删掉别名 ${from}`;
+      del.setAttribute("aria-label", `删掉别名 ${from}`);
+      del.textContent = "×";
+      del.addEventListener("click", () => { aliasDel(from); });
+      chip.append(pair, del);
+      group.append(chip);
+    }
+    box.append(group);
   }
 }
 aliasRead();
@@ -5843,7 +5907,11 @@ function aliasAddFromForm() {
   $("alias-from").value = "";
   $("alias-to").value = "";
   $("alias-from").focus();
-  toast(res.existed ? `「${aliasNorm(from)}」改指「${aliasNorm(to)}」了` : "别名加上了");
+  const n = (res.added || []).length;
+  const skip = (res.skipped || []).length;
+  const site = aliasNorm(to);
+  toast(n > 1 ? `${n} 种写法都指到「${site}」了${skip ? `（跳过 ${skip} 条）` : ""}`
+    : res.existed ? `「${aliasNorm(from)}」改指「${site}」了` : "别名加上了");
   return true;
 }
 $("alias-add").addEventListener("click", aliasAddFromForm);
@@ -6357,6 +6425,7 @@ window.__portioAlpha10 = {
   // 1.2.9-Alpha10 站点别名：表 / 增删 / 归一键 / 存储原样（e2e 不点坐标）
   alias: {
     list: () => aliasRows(),
+    groups: () => aliasGroups(),
     add: aliasAdd,
     del: aliasDel,
     resolve: aliasResolve,
