@@ -3048,6 +3048,50 @@
       "bytes": 86243832,
       "sha256": "495ef2ff6cb2e7cc7847359146e92f58bb0f9376df968d9061386b237f961d4c",
       "delivered": "2026-12-08"
+    },
+    {
+      "version": "1.2.10-Alpha4",
+      "platform": "windows-x64",
+      "source": "ci",
+      "tag": "v1.2.10-Alpha4",
+      "asset": "Portio_1.2.10-Alpha4_x64-setup.exe",
+      "file": "../alpha14-assets/Portio_1.2.10-Alpha4_x64-setup.exe",
+      "bytes": 4582657,
+      "sha256": "721d32238f090feec45c8eec2b7c42c5e136571f474bbf23b5ad17c1f58e6673",
+      "delivered": "2026-12-09"
+    },
+    {
+      "version": "1.2.10-Alpha4",
+      "platform": "linux-deb",
+      "source": "ci",
+      "tag": "v1.2.10-Alpha4",
+      "asset": "Portio_1.2.10-Alpha4_amd64.deb",
+      "file": "../alpha14-assets/Portio_1.2.10-Alpha4_amd64.deb",
+      "bytes": 8503148,
+      "sha256": "0d5de7616656d72b266d36393eba5993f683c885b4c29164a79f7db6087cd192",
+      "delivered": "2026-12-09"
+    },
+    {
+      "version": "1.2.10-Alpha4",
+      "platform": "macos-universal",
+      "source": "ci",
+      "tag": "v1.2.10-Alpha4",
+      "asset": "Portio_1.2.10-Alpha4_universal.dmg",
+      "file": "../alpha14-assets/Portio_1.2.10-Alpha4_universal.dmg",
+      "bytes": 13306446,
+      "sha256": "a819325edb327b3e90b823f2a086ccb801d47d3bbb5a8b99ba9fc4ce4c241f9a",
+      "delivered": "2026-12-09"
+    },
+    {
+      "version": "1.2.10-Alpha4",
+      "platform": "linux-appimage",
+      "source": "ci",
+      "tag": "v1.2.10-Alpha4",
+      "asset": "Portio_1.2.10-Alpha4_amd64.AppImage",
+      "file": "../alpha14-assets/Portio_1.2.10-Alpha4_amd64.AppImage",
+      "bytes": 86264312,
+      "sha256": "7a0b5f7ec37c4b8fdac1ba5d58b95fec068d2679e46fe8f84aac636df140d074",
+      "delivered": "2026-12-09"
     }
   ]
 }
