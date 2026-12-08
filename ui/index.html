@@ -68,7 +68,7 @@
         </span>
       </div>
       <ul class="list" id="recent"></ul>
-      <p class="verline"><span class="ver">1.2.10-Alpha2</span></p>
+      <p class="verline"><span class="ver">1.2.10-Alpha3</span></p>
     </div>
   </section>
 
@@ -375,113 +375,133 @@
   </div>
 </div>
 
-<!-- 设置 -->
+<!-- 设置：左栏分组导航 + 右侧单组内容（1.2.10-Alpha3）。
+     分组只决定「看见哪几行」，每行原有的 id 与控件一个字没动，原有的取值/存盘/联动照旧。 -->
 <div class="modal-wrap" id="settings" hidden>
-  <div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="set-title">
+  <div class="modal modal-set" role="dialog" aria-modal="true" aria-labelledby="set-title">
     <div class="modal-head"><h2 id="set-title">设置</h2></div>
-    <div class="modal-body">
-      <div class="setting-row">
-        <span class="label">主题</span>
-        <div class="seg" id="s-theme">
-          <button type="button" data-v="auto">跟随系统</button><button type="button" data-v="light">亮</button><button type="button" data-v="dark">暗</button>
-        </div>
-      </div>
-      <div class="setting-row">
-        <span class="label">界面字号</span>
-        <div class="seg" id="s-font">
-          <button type="button" data-v="13">小</button><button type="button" data-v="14">标准</button><button type="button" data-v="16">大</button>
-        </div>
-      </div>
-      <div class="setting-row">
-        <span class="label">界面密度</span>
-        <div class="seg" id="s-density">
-          <button type="button" data-v="compact">紧凑</button><button type="button" data-v="normal">标准</button><button type="button" data-v="loose">宽松</button>
-        </div>
-      </div>
-      <div class="setting-row">
-        <span class="label">强调色</span>
-        <div class="swatches" id="s-accent">
-          <button type="button" data-v="blue" class="sw" style="--sw:#1677ff" title="蓝"></button>
-          <button type="button" data-v="cyan" class="sw" style="--sw:#13c2c2" title="青"></button>
-          <button type="button" data-v="green" class="sw" style="--sw:#52c41a" title="绿"></button>
-          <button type="button" data-v="orange" class="sw" style="--sw:#fa8c16" title="橙"></button>
-          <button type="button" data-v="purple" class="sw" style="--sw:#722ed1" title="紫"></button>
-        </div>
-      </div>
-      <div class="setting-row">
-        <span class="label">终端字号</span>
-        <div class="seg" id="s-term-font">
-          <button type="button" data-v="12">12</button><button type="button" data-v="13">13</button><button type="button" data-v="15">15</button>
-        </div>
-      </div>
-      <div class="setting-row">
-        <span class="label">终端配色</span>
-        <div class="term-theme-row">
-          <div class="seg" id="s-term-theme">
-            <button type="button" data-v="auto">跟随</button><button type="button" data-v="dark">暗</button><button type="button" data-v="light">亮</button><button type="button" data-v="custom">自定义</button>
-          </div>
-          <button class="btn btn-sm btn-text" id="scheme-import" type="button">导入 .xcs</button>
-          <button class="btn btn-sm btn-text" id="scheme-export" type="button">导出 .xcs</button>
-          <span class="small muted" id="scheme-name"></span>
-        </div>
-      </div>
-      <div class="setting-row">
-        <span class="label">断点续传</span>
-        <div class="resume-row">
-          <div class="seg" id="s-resume">
-            <button type="button" data-v="off">关</button><button type="button" data-v="auto">自动</button><button type="button" data-v="always">总是</button>
-          </div>
-          <label class="resume-min" title="只有「自动」用它：半截文件小于这个大小就不续，整份重来">
-            <input id="s-resume-min" type="number" min="0" max="1048576" step="10" value="100" inputmode="numeric">
-            <span class="small muted">KB 以下不续</span>
-          </label>
-        </div>
-      </div>
-      <div class="setting-row alias-row">
-        <span class="label">站点别名</span>
-        <div class="alias-box">
-          <div class="alias-list" id="alias-list"></div>
-          <div class="alias-add">
-            <input id="alias-from" type="text" placeholder="写法，如 web-01" spellcheck="false">
-            <span class="alias-arrow" aria-hidden="true">→</span>
-            <input id="alias-to" type="text" placeholder="站点键，如 10.0.0.5" spellcheck="false">
-            <button class="btn btn-sm" id="alias-add" type="button">添加</button>
-          </div>
-          <p class="small muted">同一台机器的两种写法归成一个站点：掩码、「上次填过的值」、命令库「只看本站」都按它认。</p>
-        </div>
-      </div>
-      <div class="setting-row upd-row">
-        <span class="label">软件更新</span>
-        <div class="upd">
-          <p class="upd-line" id="u-state">当前版本读取中…</p>
-          <div class="upd-btns">
-            <div class="seg" id="u-channel">
-              <button type="button" data-v="stable">稳定版</button><button type="button" data-v="preview">预览版</button>
+    <div class="modal-body set-body">
+      <nav class="set-nav" id="set-nav" role="tablist" aria-label="设置分组">
+        <button type="button" class="set-nav-item" role="tab" data-sec="look" id="setnav-look" aria-controls="setpane-look" aria-selected="true">外观</button>
+        <button type="button" class="set-nav-item" role="tab" data-sec="term" id="setnav-term" aria-controls="setpane-term" aria-selected="false">终端</button>
+        <button type="button" class="set-nav-item" role="tab" data-sec="move" id="setnav-move" aria-controls="setpane-move" aria-selected="false">传输</button>
+        <button type="button" class="set-nav-item" role="tab" data-sec="site" id="setnav-site" aria-controls="setpane-site" aria-selected="false">站点</button>
+        <button type="button" class="set-nav-item" role="tab" data-sec="upd" id="setnav-upd" aria-controls="setpane-upd" aria-selected="false">更新</button>
+      </nav>
+      <div class="set-panes" id="set-panes">
+        <section class="set-pane" id="setpane-look" data-sec="look" role="tabpanel" aria-labelledby="setnav-look">
+          <div class="setting-row">
+            <span class="label">主题</span>
+            <div class="seg" id="s-theme">
+              <button type="button" data-v="auto">跟随系统</button><button type="button" data-v="light">亮</button><button type="button" data-v="dark">暗</button>
             </div>
-            <select class="upd-freq" id="u-freq" title="多久自动查一次">
-              <option value="startup">每次启动检查</option>
-              <option value="daily">每天检查</option>
-              <option value="weekly">每周检查</option>
-              <option value="manual">只手动检查</option>
-            </select>
-            <button class="btn" id="u-check" type="button">检查更新</button>
           </div>
-          <div class="upd-btns" id="u-actions">
-            <button class="btn btn-primary" id="u-act" type="button" hidden>更新</button>
-            <button class="btn" id="u-dl" type="button" hidden>仅下载</button>
-            <button class="btn btn-text" id="u-install" type="button" hidden>安装</button>
-            <button class="btn btn-text" id="u-folder" type="button" hidden>打开下载文件夹</button>
-            <button class="btn btn-text" id="u-skip" type="button" hidden>跳过此版本</button>
-            <button class="btn btn-text" id="u-mute" type="button" hidden>永不提示</button>
-            <button class="btn btn-text" id="u-unmute" type="button" hidden>恢复提示</button>
+          <div class="setting-row">
+            <span class="label">界面字号</span>
+            <div class="seg" id="s-font">
+              <button type="button" data-v="13">小</button><button type="button" data-v="14">标准</button><button type="button" data-v="16">大</button>
+            </div>
           </div>
-          <div class="upd-bar" id="u-bar" hidden><i id="u-fill"></i></div>
-          <p class="upd-note" id="u-note" hidden></p>
-          <p class="upd-hint" id="u-hint" hidden></p>
-          <button class="btn btn-text upd-page" id="u-page" type="button">打开项目主页</button>
-        </div>
+          <div class="setting-row">
+            <span class="label">界面密度</span>
+            <div class="seg" id="s-density">
+              <button type="button" data-v="compact">紧凑</button><button type="button" data-v="normal">标准</button><button type="button" data-v="loose">宽松</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <span class="label">强调色</span>
+            <div class="swatches" id="s-accent">
+              <button type="button" data-v="blue" class="sw" style="--sw:#1677ff" title="蓝"></button>
+              <button type="button" data-v="cyan" class="sw" style="--sw:#13c2c2" title="青"></button>
+              <button type="button" data-v="green" class="sw" style="--sw:#52c41a" title="绿"></button>
+              <button type="button" data-v="orange" class="sw" style="--sw:#fa8c16" title="橙"></button>
+              <button type="button" data-v="purple" class="sw" style="--sw:#722ed1" title="紫"></button>
+            </div>
+          </div>
+        </section>
+        <section class="set-pane" id="setpane-term" data-sec="term" role="tabpanel" aria-labelledby="setnav-term">
+          <div class="setting-row">
+            <span class="label">终端字号</span>
+            <div class="seg" id="s-term-font">
+              <button type="button" data-v="12">12</button><button type="button" data-v="13">13</button><button type="button" data-v="15">15</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <span class="label">终端配色</span>
+            <div class="term-theme-row">
+              <div class="seg" id="s-term-theme">
+                <button type="button" data-v="auto">跟随</button><button type="button" data-v="dark">暗</button><button type="button" data-v="light">亮</button><button type="button" data-v="custom">自定义</button>
+              </div>
+              <button class="btn btn-sm btn-text" id="scheme-import" type="button">导入 .xcs</button>
+              <button class="btn btn-sm btn-text" id="scheme-export" type="button">导出 .xcs</button>
+              <span class="small muted" id="scheme-name"></span>
+            </div>
+          </div>
+        </section>
+        <section class="set-pane" id="setpane-move" data-sec="move" role="tabpanel" aria-labelledby="setnav-move">
+          <div class="setting-row">
+            <span class="label">断点续传</span>
+            <div class="resume-row">
+              <div class="seg" id="s-resume">
+                <button type="button" data-v="off">关</button><button type="button" data-v="auto">自动</button><button type="button" data-v="always">总是</button>
+              </div>
+              <label class="resume-min" title="只有「自动」用它：半截文件小于这个大小就不续，整份重来">
+                <input id="s-resume-min" type="number" min="0" max="1048576" step="10" value="100" inputmode="numeric">
+                <span class="small muted">KB 以下不续</span>
+              </label>
+            </div>
+          </div>
+        </section>
+        <section class="set-pane" id="setpane-site" data-sec="site" role="tabpanel" aria-labelledby="setnav-site">
+          <div class="setting-row alias-row">
+            <span class="label">站点别名</span>
+            <div class="alias-box">
+              <div class="alias-list" id="alias-list"></div>
+              <div class="alias-add">
+                <input id="alias-from" type="text" placeholder="写法，如 web-01" spellcheck="false">
+                <span class="alias-arrow" aria-hidden="true">→</span>
+                <input id="alias-to" type="text" placeholder="站点键，如 10.0.0.5" spellcheck="false">
+                <button class="btn btn-sm" id="alias-add" type="button">添加</button>
+              </div>
+              <p class="small muted">同一台机器的两种写法归成一个站点：掩码、「上次填过的值」、命令库「只看本站」都按它认。</p>
+            </div>
+          </div>
+        </section>
+        <section class="set-pane" id="setpane-upd" data-sec="upd" role="tabpanel" aria-labelledby="setnav-upd">
+          <div class="setting-row upd-row">
+            <span class="label">软件更新</span>
+            <div class="upd">
+              <p class="upd-line" id="u-state">当前版本读取中…</p>
+              <div class="upd-btns">
+                <div class="seg" id="u-channel">
+                  <button type="button" data-v="stable">稳定版</button><button type="button" data-v="preview">预览版</button>
+                </div>
+                <select class="upd-freq" id="u-freq" title="多久自动查一次">
+                  <option value="startup">每次启动检查</option>
+                  <option value="daily">每天检查</option>
+                  <option value="weekly">每周检查</option>
+                  <option value="manual">只手动检查</option>
+                </select>
+                <button class="btn" id="u-check" type="button">检查更新</button>
+              </div>
+              <div class="upd-btns" id="u-actions">
+                <button class="btn btn-primary" id="u-act" type="button" hidden>更新</button>
+                <button class="btn" id="u-dl" type="button" hidden>仅下载</button>
+                <button class="btn btn-text" id="u-install" type="button" hidden>安装</button>
+                <button class="btn btn-text" id="u-folder" type="button" hidden>打开下载文件夹</button>
+                <button class="btn btn-text" id="u-skip" type="button" hidden>跳过此版本</button>
+                <button class="btn btn-text" id="u-mute" type="button" hidden>永不提示</button>
+                <button class="btn btn-text" id="u-unmute" type="button" hidden>恢复提示</button>
+              </div>
+              <div class="upd-bar" id="u-bar" hidden><i id="u-fill"></i></div>
+              <p class="upd-note" id="u-note" hidden></p>
+              <p class="upd-hint" id="u-hint" hidden></p>
+              <button class="btn btn-text upd-page" id="u-page" type="button">打开项目主页</button>
+            </div>
+          </div>
+        </section>
+        <p class="small muted set-note">设置只存本机，换机器不会带走。</p>
       </div>
-      <p class="small muted">设置只存本机，换机器不会带走。</p>
     </div>
     <div class="modal-foot"><button class="btn btn-primary" id="s-close">完成</button></div>
   </div>

@@ -921,6 +921,8 @@ function aliasAdd(from, to) {
   aliasWrite();
   aliasPaint();
   aliasTouch();
+  // 别名刚变：活会话的同机提示要按新表重算（刚并过去的会话，提示该消失）
+  twinRescan().catch(() => {});
   return { ok: true, existed, count: Object.keys(aliasMap).length };
 }
 function aliasDel(from) {
@@ -930,6 +932,8 @@ function aliasDel(from) {
   aliasWrite();
   aliasPaint();
   aliasTouch();
+  // 别名刚删：本来并在一起的两种写法又分开了，提示该回来——不用重连
+  twinRescan().catch(() => {});
   return true;
 }
 // 别名改了，按站点算的那些「当前生效值」要立刻重算：掩码面板与列表别继续用旧键
@@ -1144,6 +1148,23 @@ function twinAdopt(s) {
   toast(`已把「${from}」并到「${key}」，掩码与上次值都按这台认`);
   return true;
 }
+/* 重扫（1.2.10-Alpha3）：Alpha2 只在连上的那一刻扫一次，之后别名加了/删了、新主机信任了都不会回头，
+   已经开着的会话就永远挂着旧结论（或者干脆没有）。这里把这三种「证据刚变过」的时刻统一补一遍：
+   丢掉 30 秒缓存、按当前指纹清单重算每个活会话的对照键，有变化才重画。 */
+async function twinRescan() {
+  hostRecs = null;
+  hostRecsAt = 0;
+  const recs = await hostRecords(true);
+  let changed = false;
+  for (const s of S.values()) {
+    if (!s || s.state === "closed" || !s.t || !s.t.host) continue;
+    const tw = await siteTwin(s);
+    const same = (tw ? tw.key : "") === (s.twin ? s.twin.key : "");
+    if (!same) { s.twin = tw; changed = true; }
+  }
+  if (changed) twinPaint();
+  return changed;
+}
 
 
 let runCmd = "";
@@ -1197,6 +1218,8 @@ function openRun(cmd, label) {
   }
   renderRunTargets();
   $("cmdrun").hidden = false;
+  // 打开面板就重扫一遍：连接之后又改过别名/信任过新主机的话，提示不该等到重连才出现
+  twinRescan().catch(() => {});
   setTimeout(() => {
     const first = box.querySelector("input");
     (first || $("cmdrun-send")).focus();
@@ -2253,6 +2276,8 @@ async function connect(t, password, keyfile, keep, jump, rememberPass) {
           copy: { label: "复制新指纹", value: newFp },
           run: async () => {
             await call("hosts_trust", { host: t.host, port: t.port, fingerprint: newFp });
+            // 刚信任了一台新主机：指纹清单变了，已开着的会话可能因此对上「同机」
+            twinRescan().catch(() => {});
             await connect(t, password, keyfile, keep, jump, rememberPass);
           },
         }
@@ -4739,6 +4764,8 @@ function renderHosts(q) {
         await call("hosts_forget", { host: r.host, port: r.port });
         hostRows = hostRows.filter((x) => !(x.host === r.host && Number(x.port) === Number(r.port)));
         renderHosts($("hosts-q").value);
+        // 指纹记录被删：同机判断的凭据没了，活会话的提示要跟着退场
+        twinRescan().catch(() => {});
         toast(`已忘记 ${r.host}:${r.port}`);
       } catch (err) { toast(`忘记失败：${err}`); }
     });
@@ -5571,9 +5598,31 @@ function updWire() {
 
 // 打开设置时顺手补一次静默检查（只手动模式除外）：上次失败的原因得在界面上看得见，
 // 而不是只活在启动的那一秒里。
+/* 设置分组：左栏只决定「现在看见哪几行」，每行控件的 id、取值与存盘一个字没动。
+   上次停在哪个分组记在本机，下次打开还停在那儿（1.2.10-Alpha3）。 */
+const SET_SECS = ["look", "term", "move", "site", "upd"];
+const SET_SEC_PREF = "portio.setsec.v1";
+let setSec = "look";
+function setSecGo(name, remember) {
+  const n = SET_SECS.includes(name) ? name : "look";
+  setSec = n;
+  const nav = $("set-nav");
+  if (nav) for (const b of nav.children) {
+    const on = b.dataset.sec === n;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-selected", on ? "true" : "false");
+  }
+  const panes = $("set-panes");
+  if (panes) for (const p of panes.querySelectorAll(".set-pane")) p.hidden = p.dataset.sec !== n;
+  if (remember !== false) { try { localStorage.setItem(SET_SEC_PREF, n); } catch (_) {} }
+  return n;
+}
+try { const saved = localStorage.getItem(SET_SEC_PREF); if (SET_SECS.includes(saved)) setSec = saved; } catch (_) {}
+
 function openSettings() {
   if (updBannerOn) { hideAlert(); updBannerOn = false; }
   aliasPaint();
+  setSecGo(setSec, false);
   $("settings").hidden = false;
   const f = updFreq();
   if ((f !== "manual" && upd.state === "idle") || (upd.state === "error" && !upd.checkedAt)) updCheck({ manual: false });
@@ -5642,6 +5691,7 @@ document.addEventListener("click", (e) => {
 });
 
 // 设置
+for (const b of $("set-nav").children) b.addEventListener("click", () => setSecGo(b.dataset.sec));
 for (const [id, k] of [["s-theme", "theme"], ["s-font", "uiSize"], ["s-density", "density"], ["s-term-font", "termFont"]]) {
   for (const b of $(id).children) b.addEventListener("click", () => saveSettings({ [k]: b.dataset.v }));
 }
@@ -6155,6 +6205,15 @@ window.__portioAlpha10 = {
       return s.twin;
     },
     adopt: (sid) => { const s = [...S.values()].find((x) => x.id === sid); return twinAdopt(s); },
+    rescan: () => twinRescan(),
+  },
+  // 1.2.10-Alpha3 设置左栏：分组名 / 当前组 / 切组 / 现在露出来的组（e2e 不点坐标）
+  setnav: {
+    secs: () => SET_SECS.slice(),
+    cur: () => setSec,
+    pick: (n) => setSecGo(n),
+    shown: () => [...document.querySelectorAll("#set-panes .set-pane")].filter((p) => !p.hidden).map((p) => p.dataset.sec),
+    saved: () => localStorage.getItem(SET_SEC_PREF),
   },
   // 1.2.9-Alpha10 站点别名：表 / 增删 / 归一键 / 存储原样（e2e 不点坐标）
   alias: {

@@ -2597,6 +2597,176 @@ def main():
             app.js("applySettings(Object.assign(readSettings(),{theme:'light'})); 'ok'")
             time.sleep(0.4)
 
+        group = "setnav"
+        print("Alpha13 设置面板左栏分组：不再一张长条铺到底、一组只露一组、上次停在哪还停在哪")
+        sn_saved = {k: app.js("localStorage.getItem(%s)" % json.dumps(k)) for k in ["portio.setsec.v1"]}
+        try:
+            app.js("(()=>{localStorage.removeItem('portio.setsec.v1');"
+                   "__portioAlpha10.cmdbar.closeRun(); __portioAlpha10.cmdbar.close();"
+                   "document.querySelector('#settings').hidden=true; return 'ok'})()")
+            app.js("(()=>{__portioAlpha10.setnav.pick('look'); openSettings(); return 'ok'})()")
+            time.sleep(0.5)
+            sn1 = json.loads(app.js(
+                "JSON.stringify({secs:__portioAlpha10.setnav.secs(),cur:__portioAlpha10.setnav.cur(),"
+                "shown:__portioAlpha10.setnav.shown(),"
+                "items:[...document.querySelectorAll('#set-nav .set-nav-item')].length,"
+                "h:(document.querySelector('#set-nav .set-nav-item')||{offsetHeight:0}).offsetHeight,"
+                "role:(document.querySelector('#set-nav .set-nav-item')||{getAttribute:()=>''}).getAttribute('role'),"
+                "w:(document.querySelector('#settings .modal')||{offsetWidth:0}).offsetWidth})") or "{}")
+            check("setnav 左栏五组命名齐全，打开时只露一组（外观）",
+                  sn1.get("secs") == ["look", "term", "move", "site", "upd"]
+                  and sn1.get("shown") == ["look"] and sn1.get("items") == 5
+                  and sn1.get("cur") == "look", str(sn1)[:220])
+            check("setnav 导航项是可点的 tab、行高够 32（DPP 可点行硬要求）",
+                  sn1.get("role") == "tab" and int(sn1.get("h") or 0) >= 32, str(sn1)[:120])
+
+            # 每组里的行都在原位：四/二/一/一/一，组只决定看得见哪几行
+            sn_rows = json.loads(app.js(
+                "JSON.stringify(__portioAlpha10.setnav.secs().map(k=>[k,"
+                "document.querySelectorAll('#setpane-'+k+' .setting-row').length]))") or "[]")
+            check("setnav 原来的行没拆没丢：外观 4 / 终端 2 / 传输 1 / 站点 1 / 更新 1",
+                  dict(sn_rows) == {"look": 4, "term": 2, "move": 1, "site": 1, "upd": 1}, str(sn_rows))
+
+            # 切组：露出的组有高度、其余组真的不占地方
+            sn_vis = {}
+            for sec in ("term", "move", "site", "upd"):
+                app.js("__portioAlpha10.setnav.pick(%s); 'ok'" % json.dumps(sec))
+                time.sleep(0.25)
+                sn_vis[sec] = json.loads(app.js(
+                    "JSON.stringify({shown:__portioAlpha10.setnav.shown(),"
+                    "h:document.querySelector('#setpane-'+%s).offsetHeight,"
+                    "hid:[...document.querySelectorAll('#set-panes .set-pane')]"
+                    ".filter(p=>p.dataset.sec!==%s).every(p=>p.offsetHeight===0)})"
+                    % (json.dumps(sec), json.dumps(sec))) or "{}")
+            check("setnav 切到哪一组就只露那一组，别组不留空白",
+                  all(v.get("shown") == [k] and int(v.get("h") or 0) > 0 and v.get("hid") for k, v in sn_vis.items()),
+                  str(sn_vis)[:260])
+
+            # 原有控件仍然能干活：在「站点」组里加一条别名，列表当场多一行
+            app.js("__portioAlpha10.setnav.pick('site'); 'ok'")
+            sn_alias = app.js("(()=>{const r=__portioAlpha10.alias.add('snhost.test','127.0.0.1');"
+                              "return JSON.stringify({ok:!!r.ok,rows:document.querySelectorAll('#alias-list .alias-chip').length})})()")
+            sn_a = json.loads(sn_alias or "{}")
+            check("setnav 藏在分组里的别名表照常工作（加一条当场出行）",
+                  sn_a.get("ok") is True and int(sn_a.get("rows") or 0) >= 1, str(sn_a)[:140])
+            app.js("__portioAlpha10.alias.del('snhost.test'); 'ok'")
+            time.sleep(0.3)
+            sn_b = app.js("document.querySelectorAll('#alias-list .alias-chip').length")
+            check("setnav 删掉别名也照旧生效", int(sn_b or 0) == 0 and bool(app.js("!!document.querySelector('#alias-list .alias-empty')")),
+                  f"rows={sn_b}")
+
+            # 证据图：暗色停在「站点」，看得见左栏高亮与别名表
+            app.js("saveSettings(Object.assign(readSettings(),{theme:'dark'})); $('toast').hidden=true; 'ok'")
+            time.sleep(0.7)
+            app.shot("portio-dark-setnav.png")
+            app.js("applySettings(Object.assign(readSettings(),{theme:'light'})); 'ok'")
+            time.sleep(0.3)
+
+            # 上次停在哪还停在哪：切到「更新」后关掉再开
+            app.js("__portioAlpha10.setnav.pick('upd'); 'ok'")
+            time.sleep(0.3)
+            app.js("document.querySelector('#settings').hidden=true; 'ok'")
+            time.sleep(0.2)
+            app.js("openSettings(); 'ok'")
+            time.sleep(0.4)
+            sn2 = json.loads(app.js(
+                "JSON.stringify({cur:__portioAlpha10.setnav.cur(),shown:__portioAlpha10.setnav.shown(),"
+                "saved:__portioAlpha10.setnav.saved()})") or "{}")
+            check("setnav 上次停在「更新」，再打开还是「更新」",
+                  sn2.get("cur") == "upd" and sn2.get("shown") == ["upd"] and sn2.get("saved") == "upd"
+                  and sn2.get("shown") == ["upd"], str(sn2)[:160])
+
+            # 证据图：亮色停在「外观」，四行 + 五个色块 + 左栏
+            app.js("__portioAlpha10.setnav.pick('look'); $('toast').hidden=true; 'ok'")
+            time.sleep(0.6)
+            app.shot("portio-light-setnav.png")
+
+            # 别撑破：600 宽的弹窗在 1180 视口里两边都留得下，内容不横向溢出
+            sn3 = json.loads(app.js("(()=>{const m=document.querySelector('#settings .modal');"
+                                    "const n=document.querySelector('#set-nav');"
+                                    "return JSON.stringify({w:m.offsetWidth,sw:m.scrollWidth,"
+                                    "nav:n.getBoundingClientRect().width,panes:document.querySelector('#set-panes').offsetWidth})})()") or "{}")
+            check("setnav 弹窗宽度 600、左栏 132、内容不横向溢出",
+                  int(sn3.get("w") or 0) == 600 and int(sn3.get("nav") or 0) == 132
+                  and int(sn3.get("sw") or 0) <= int(sn3.get("w") or 0) + 2, str(sn3)[:140])
+            app.js("document.querySelector('#settings').hidden=true; 'ok'")
+        finally:
+            app.js("document.querySelector('#settings').hidden=true; 'ok'")
+            app.js("(()=>{const o=%s;for(const [k,v] of Object.entries(o)){if(v===null)localStorage.removeItem(k);"
+                   "else localStorage.setItem(k,v);} return 'ok'})()" % json.dumps(sn_saved))
+            app.js("applySettings(Object.assign(readSettings(),{theme:'light'})); 'ok'")
+            time.sleep(0.4)
+
+        group = "twinrescan"
+        print("Alpha13 同机提示不该只扫一次：别名增删、面板重开都要按当前证据重算")
+        tr_saved = {k: app.js("localStorage.getItem(%s)" % json.dumps(k))
+                    for k in ("portio.cmds.vals.v1", "portio.sitalias.v1")}
+        tr_sid = None
+        try:
+            app.js("(()=>{localStorage.removeItem('portio.cmds.vals.v1');"
+                   "localStorage.removeItem('portio.sitalias.v1');"
+                   "__portioAlpha10.vals.reload(); __portioAlpha10.alias.reload();"
+                   "__portioAlpha10.cmdbar.closeRun(); return 'ok'})()")
+            tr_home = (app.js("__portioAlpha10.vals.key()") or "").strip('"').lower()
+            app.js("__portioAlpha10.vals.write('svc','api'); 'ok'")
+            app.js("connect({host:'localhost',port:%d,user:'demo',name:'twin-r'},'',%s,false)"
+                   % (PORT, json.dumps(ck)))
+            wait_for(lambda: app.js("(typeof S!=='undefined')?[...S.values()].filter(s=>s.id&&s.state!=='closed').length:2"), 30,
+                     "另一种写法的会话打开")
+            tr_sid = app.js("(()=>{const s=[...S.values()].find(x=>x.t&&x.t.name==='twin-r');return s?s.id:''})()")
+            # 先把面板打开，断言以面板里那条提示为准
+            app.js("__portioAlpha10.cmdbar.run('echo {{svc}}','重扫'); 'ok'")
+            time.sleep(0.5)
+            tr0 = app.js("document.querySelectorAll('#cmdrun-targets .run-tag.twin').length")
+            check("twinrescan 起点：面板上本来就有一条同机提示", int(tr0 or 0) >= 1, f"tags={tr0}")
+
+            # 1) 加上别名（=并过去），不重连，提示该当场消失
+            app.js("__portioAlpha10.alias.add('localhost',%s); 'ok'" % json.dumps(tr_home))
+            time.sleep(0.6)
+            tr1 = app.js("document.querySelectorAll('#cmdrun-targets .run-tag.twin').length")
+            check("twinrescan 别名加上之后不重连，提示当场消失",
+                  int(tr1 or 0) == 0, f"tags={tr1}")
+
+            # 2) 删掉别名，两种写法又分开：提示该自己回来（Alpha2 这里一直是空的，因为只在连接时扫）
+            app.js("__portioAlpha10.alias.del('localhost'); 'ok'")
+            time.sleep(0.8)
+            tr2 = app.js("JSON.stringify({tags:document.querySelectorAll('#cmdrun-targets .run-tag.twin').length,"
+                         "txt:[...document.querySelectorAll('#cmdrun-targets .run-tag.twin')].map(e=>e.textContent)})")
+            tr_2 = json.loads(tr2 or "{}")
+            check("twinrescan 别名删掉之后不重连，提示自己回来了",
+                  int(tr_2.get("tags") or 0) >= 1
+                  and any(tr_home in (x or "") for x in (tr_2.get("txt") or [])), str(tr_2)[:200])
+
+            # 3) 面板重开也算一次重扫：把结论清空后再开，提示还得回来
+            app.js("(()=>{const s=[...S.values()].find(x=>x.id===%s); if(s) s.twin=null; return 'ok'})()"
+                   % json.dumps(tr_sid))
+            app.js("__portioAlpha10.cmdbar.closeRun(); 'ok'")
+            time.sleep(0.3)
+            app.js("__portioAlpha10.cmdbar.run('echo {{svc}}','重开'); 'ok'")
+            time.sleep(0.8)
+            tr3 = app.js("document.querySelectorAll('#cmdrun-targets .run-tag.twin').length")
+            check("twinrescan 重新打开命令面板即重扫，提示补回来", int(tr3 or 0) >= 1, f"tags={tr3}")
+
+            # 4) rescan 直接调：结论与面板一致（返回值说没变化就真是没变化）
+            tr4 = json.loads(app.js("(async()=>{const r=await __portioAlpha10.twin.rescan();"
+                                    "const s=[...S.values()].find(x=>x.id===%s);"
+                                    "return JSON.stringify({changed:r,key:(s&&s.twin)?s.twin.key:null})})()"
+                                    % json.dumps(tr_sid)) or "{}")
+            check("twinrescan 幂等：再扫一遍没有变化、结论仍是那个键",
+                  tr4.get("changed") is False and tr4.get("key") == tr_home, str(tr4)[:140])
+        finally:
+            if tr_sid:
+                app.js("(()=>{const s=[...S.values()].find(x=>x.id===%s); if(s) closeSession(s); return 'ok'})()"
+                       % json.dumps(tr_sid))
+                time.sleep(0.5)
+            app.js("(()=>{const o=%s;for(const [k,v] of Object.entries(o)){if(v===null)localStorage.removeItem(k);"
+                   "else localStorage.setItem(k,v);}__portioAlpha10.vals.reload(); __portioAlpha10.alias.reload();"
+                   "__portioAlpha10.cmdbar.closeRun(); return 'ok'})()" % json.dumps(tr_saved))
+            app.js("(()=>{const s=[...S.values()].find(x=>x.t&&x.t.host===%s); if(s){setActive(s);} return 'ok'})()"
+                   % json.dumps("127.0.0.1"))
+            app.js("applySettings(Object.assign(readSettings(),{theme:'light'})); 'ok'")
+            time.sleep(0.4)
+
         group = "cmpact"
         print("Alpha6 比较行一键上传/下载：方向只按状态给、先确认、真传、时间对齐、传完重扫")
         act_remote = os.path.join(root, "a6act")

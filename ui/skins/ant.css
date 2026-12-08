@@ -552,6 +552,27 @@ h1, h2 { margin: 0; font-weight: 600; }
 /* 宽弹窗：连接表单与设置 */
 .modal-wide { width: 520px; }
 .modal-body { max-height: calc(100vh - 180px); overflow: auto; }
+/* 设置：左栏分组导航（1.2.10-Alpha3）。导航项高取 antd controlHeight 32（可点行 ≥32 的硬要求），
+   宽度 132 由最长项「外观 / 终端 / 传输 / 站点 / 更新」加左右内距 12 量出；选中态用 colorPrimaryBg + colorPrimaryText。
+   结构只放尺寸，颜色全走令牌，暗色由 darkAlgorithm 那套值接管。 */
+.modal-set { width: 600px; max-width: calc(100vw - 32px); }
+.set-body { display: grid; grid-template-columns: 132px minmax(0, 1fr); padding: 0; overflow: hidden; }
+.set-nav {
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 8px; background: var(--bg-spot); border-right: 1px solid var(--border-2);
+}
+.set-nav-item {
+  height: var(--h); padding: 0 12px; text-align: left; flex: none;
+  border: 0; border-radius: var(--r-sm); background: transparent;
+  color: var(--text-2); font: inherit; line-height: var(--h); cursor: pointer;
+  transition: background var(--motion), color var(--motion);
+}
+.set-nav-item:hover { background: var(--fill); color: var(--text); }
+.set-nav-item.on { background: var(--primary-bg); color: var(--primary-ink); font-weight: 500; }
+.set-nav-item:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.set-panes { padding: 14px 20px 0; max-height: calc(100vh - 200px); overflow: auto; min-width: 0; }
+.set-pane[hidden] { display: none; }
+.set-note { margin: 4px 0 14px; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
 .field-port { max-width: 96px; }
 .setting-row {
