@@ -31,6 +31,9 @@
 | 门禁 | fmt / clippy / 单测 / 版本 7 处 / 说明页 / CHANGELOG 事实对账 / 清单，见 `docs/rc-last-run.json` |
 | 设计口径 | 尾巴行 30 高 / 11.5px `--text-4` / 虚线 `border-top`；计数与标题同一行不换行 |
 | 发版前完整 RC | 首轮 27 项 24 过 2 失败 1 未验（A13 限速对照被同机负载抹平、A46 CHANGELOG 没点名新脚本）；改完重跑 **27 项 / 26 通过 / 0 失败 / 1 未验（A48 无 Release）** / 291.5 s / exit 3 |
+| 完整 RC（发版后） | **28 项 / 28 通过 / 0 失败 / 0 未验 / 293.7 s / exit 0**（`docs/rc-last-run.json`） |
+| CI 与 Release | CI success；Release 首轮 macOS 作业 `cancelled`（`steps=0`，队列没排上，DP-105 老坑），`gh run rerun --failed` 后 gate / macOS / windows / linux 四作业全 success |
+| 四资产（Release 上那份） | setup 4,585,496 / deb 8,506,020 / dmg 13,312,398 / AppImage 86,268,408 B，下载后 sha256 逐份对上一字不差 |
 | 安装包 | 本地 NSIS **4,581,312 B**，静默安装后注册表版本为 `1.2.10-Alpha6`、装完 0.7 s 拉起 |
 | 交付记录 | 证据图 manifest 75 → **76**；`docs/artifacts.json` 285 → **289**，`check_artifact_manifest` exit 0 |
 
