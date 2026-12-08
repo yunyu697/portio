@@ -2872,6 +2872,50 @@
       "bytes": 86235640,
       "sha256": "487fe94a2f3ee27ae5c874798fb6084f9b992042b550078160e3c42c49c927bd",
       "delivered": "2026-12-08"
+    },
+    {
+      "version": "1.2.9-Alpha10",
+      "platform": "windows-x64",
+      "source": "ci",
+      "tag": "v1.2.9-Alpha10",
+      "asset": "Portio_1.2.9-Alpha10_x64-setup.exe",
+      "file": "../alpha10-assets/Portio_1.2.9-Alpha10_x64-setup.exe",
+      "bytes": 4560871,
+      "sha256": "9c6adb619fdb59b12e0bf895d56a7bae2dba86812aa44f67328d9411d4379400",
+      "delivered": "2026-12-08"
+    },
+    {
+      "version": "1.2.9-Alpha10",
+      "platform": "macos-universal",
+      "source": "ci",
+      "tag": "v1.2.9-Alpha10",
+      "asset": "Portio_1.2.9-Alpha10_universal.dmg",
+      "file": "../alpha10-assets/Portio_1.2.9-Alpha10_universal.dmg",
+      "bytes": 13265671,
+      "sha256": "35b9e33f604bd73c32755f003b83ce7b8ea75e9194aa3349a0d5922068986334",
+      "delivered": "2026-12-08"
+    },
+    {
+      "version": "1.2.9-Alpha10",
+      "platform": "linux-deb",
+      "source": "ci",
+      "tag": "v1.2.9-Alpha10",
+      "asset": "Portio_1.2.9-Alpha10_amd64.deb",
+      "file": "../alpha10-assets/Portio_1.2.9-Alpha10_amd64.deb",
+      "bytes": 8481976,
+      "sha256": "02176127c402f09f732be834bca570f4d44c8e1659eef1ee7ab5ef14ae88f1f1",
+      "delivered": "2026-12-08"
+    },
+    {
+      "version": "1.2.9-Alpha10",
+      "platform": "linux-appimage",
+      "source": "ci",
+      "tag": "v1.2.9-Alpha10",
+      "asset": "Portio_1.2.9-Alpha10_amd64.AppImage",
+      "file": "../alpha10-assets/Portio_1.2.9-Alpha10_amd64.AppImage",
+      "bytes": 86243832,
+      "sha256": "bf85a2d2812261ac13c2b441838c39aa43c5a7c52f6f13fd24c59c94abf26a1c",
+      "delivered": "2026-12-08"
     }
   ]
 }

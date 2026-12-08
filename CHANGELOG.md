@@ -54,6 +54,8 @@ Alpha9 把掩码、上次值、命令库「只看本站」全按站点分了桶�
 
 - `scripts/alpha3_e2e.py` 整份 **189/189** 通过（新增 `sitalias` 7 条）。
 - 证据图两张（`portio-light-aliaslist.png` / `portio-dark-aliasgroup.png`），manifest **66** 条。
+- 发版后完整 RC **28 项 28 通过 / 0 失败 / 0 未验**（264.4 s，退出码 0）；四资产本地 sha256 与 Release digest
+  逐条一致，`docs/artifacts.json` 261 → **265**。
 
 ## [1.2.8-Alpha9] - 2026-12-08
 
