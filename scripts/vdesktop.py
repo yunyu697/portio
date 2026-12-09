@@ -17,13 +17,45 @@ WebView2 照常渲染、CDP 照常连，但屏幕上看不到，也不会抢焦�
 from __future__ import annotations
 
 import ctypes
-import ctypes.wintypes as wt
-import msvcrt
 import os
 import subprocess
 import sys
 import tempfile
 import time
+
+_WIN = sys.platform == "win32"
+
+# Linux / macOS 上 `ctypes.wintypes` 与 `msvcrt` 是导不进来的（`_type_ 'v' not supported` /
+# `No module named msvcrt`）——CI 会在 ubuntu 上无脑 `unittest discover` 一遍 scripts，
+# 那时 `import rc` 会连带 import 到这里，模块级硬 import 会让整条 CI 红（2026-12-09 实测）。
+# 所以 Windows 专属的东西全放进这一个分支里，非 Windows 拿到的是 None，谁调谁自己先看 enabled()。
+if _WIN:
+    import ctypes.wintypes as wt
+    import msvcrt
+    _user32 = ctypes.WinDLL("user32", use_last_error=True)
+    _k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+
+    class _SI(ctypes.Structure):
+        _fields_ = [
+            ("cb", wt.DWORD), ("lpReserved", wt.LPWSTR), ("lpDesktop", wt.LPWSTR), ("lpTitle", wt.LPWSTR),
+            ("dwX", wt.DWORD), ("dwY", wt.DWORD), ("dwXSize", wt.DWORD), ("dwYSize", wt.DWORD),
+            ("dwXCountChars", wt.DWORD), ("dwYCountChars", wt.DWORD), ("dwFillAttribute", wt.DWORD),
+            ("dwFlags", wt.DWORD), ("wShowWindow", wt.WORD), ("cbReserved2", wt.WORD),
+            ("lpReserved2", ctypes.c_void_p), ("hStdInput", wt.HANDLE),
+            ("hStdOutput", wt.HANDLE), ("hStdError", wt.HANDLE),
+        ]
+
+    class _PI(ctypes.Structure):
+        _fields_ = [("hProcess", wt.HANDLE), ("hThread", wt.HANDLE),
+                    ("dwProcessId", wt.DWORD), ("dwThreadId", wt.DWORD)]
+else:  # pragma: no cover - 这条分支只在 CI 的 mac/linux 上走
+    wt = None
+    msvcrt = None
+    _user32 = None
+    _k32 = None
+    _SI = None
+    _PI = None
+
 
 DESKTOP_NAME = "portio-e2e"
 _MAXIMUM_ALLOWED = 0x02000000
@@ -32,28 +64,9 @@ _STARTF_USESTDHANDLES = 0x00000100
 _HANDLE_FLAG_INHERIT = 0x00000001
 _CREATE_UNICODE_ENVIRONMENT = 0x00000400
 
-_user32 = ctypes.WinDLL("user32", use_last_error=True) if sys.platform == "win32" else None
-_k32 = ctypes.WinDLL("kernel32", use_last_error=True) if sys.platform == "win32" else None
-
 
 def enabled() -> bool:
-    return sys.platform == "win32" and os.environ.get(_OFF_ENV, "1") != "0"
-
-
-class _SI(ctypes.Structure):
-    _fields_ = [
-        ("cb", wt.DWORD), ("lpReserved", wt.LPWSTR), ("lpDesktop", wt.LPWSTR), ("lpTitle", wt.LPWSTR),
-        ("dwX", wt.DWORD), ("dwY", wt.DWORD), ("dwXSize", wt.DWORD), ("dwYSize", wt.DWORD),
-        ("dwXCountChars", wt.DWORD), ("dwYCountChars", wt.DWORD), ("dwFillAttribute", wt.DWORD),
-        ("dwFlags", wt.DWORD), ("wShowWindow", wt.WORD), ("cbReserved2", wt.WORD),
-        ("lpReserved2", ctypes.c_void_p), ("hStdInput", wt.HANDLE),
-        ("hStdOutput", wt.HANDLE), ("hStdError", wt.HANDLE),
-    ]
-
-
-class _PI(ctypes.Structure):
-    _fields_ = [("hProcess", wt.HANDLE), ("hThread", wt.HANDLE),
-                ("dwProcessId", wt.DWORD), ("dwThreadId", wt.DWORD)]
+    return _WIN and os.environ.get(_OFF_ENV, "1") != "0"
 
 
 class Desktop:
