@@ -37,9 +37,16 @@
 | 发布截图（A31） | `python scripts/shots.py` 重出 12 张基础场景，`manifest.json` 写成 `1.3.0-Alpha5`；**87 张逐张对上字节**（9.90 MiB） |
 | NSIS + 静默安装 | `Portio_1.3.0-Alpha5_x64-setup.exe` 4,592,467 B；装完 HKCU `DisplayVersion=1.3.0-Alpha5`，`%LOCALAPPDATA%\Portio\portio-app.exe` 18,514,944 B |
 | 起得来（A33/A50 复跑） | 2/2 通过（窗口标题 `Portio`，撑过 14s 没退） |
+| 发版前完整 RC | **27 通过 / 0 失败 / 1 未验，350.3 s，exit 3**——唯一未验是 A48（要 Release 资产） |
+| CI / Release | CI `48241793554` 五作业 success（version rule、fmt/clippy/test、三平台 build）；Release `48241015541` gate + 三平台 build 全 success |
+| 发版后完整 RC | **28 通过 / 0 失败 / 0 未验，343.7 s，exit 0**（`docs/rc-last-run.json`）——A48 转绿：盘上四份与 Release 逐份只读核对，325 条记录全对上 |
+| 交付资产 | setup 4,599,321 / dmg 13,346,571 / deb 8,509,718 / AppImage 86,284,792 字节，sha256 与 Release digest 逐份一致；`docs/artifacts.json` 321 → **325** |
 
 **首跑 RC 的两条红（已修）**：A33/A50 数不到私有桌面里的窗口（见上第 3 条）；A31 报「这套图是
-1.3.0-Alpha4 的」——重出截图后转绿。两项都是测试台问题，不是应用本身。
+1.3.0-Alpha4 的」——重出截图后转绿。两项都是测试台问题，不是应用本身。另有一处只在 CI 上炸的：
+`scripts/vdesktop.py` 模块级硬 import `ctypes.wintypes` / `msvcrt`，ubuntu 上的 `unittest discover` 一
+`import rc` 就连带炸掉（tag 那次 CI 就红在「进位规则单测」）。这两样 Windows 专属的 import 已收进
+`if _WIN:` 分支，打 tag 后的 `af33118` 上 CI 五作业全绿；应用本体与 Release 资产不因此改变。
 
 **证据图**：`docs/shots` 全套 87 张随 `shots.py` 重出并回填清单（本轮未动前端，12 张基础场景换新、
 75 条队列 / 转发 / 权限等证据沿用，字节未变）。

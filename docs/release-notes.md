@@ -6,8 +6,8 @@
 一页离线使用说明在 [`docs/site/index.html`](site/index.html)，安装包拿到手先看那一页。
 
 **当前状态**：版本在 `v1.3.0-Alpha5`（由 tag 触发 CI 出 Windows / macOS / Linux 包，Release
-<https://github.com/yunyu697/portio/releases/tag/v1.3.0-Alpha5> 四资产齐）；这一版的完整改动见仓库
-`CHANGELOG.md` 的 `[1.3.0-Alpha5]` 段。
+<https://github.com/yunyu697/portio/releases/tag/v1.3.0-Alpha5> 四资产齐）；发版后完整 RC **28 项全通过**
+（`docs/rc-last-run.json`）；这一版的完整改动见仓库 `CHANGELOG.md` 的 `[1.3.0-Alpha5]` 段。
 
 **1.3.0-Alpha5 收的是「闸设得再高，也打不满」。** Alpha4 把两道闸的算式修对了，实测 1 MB/s 能跑 0.98 MB/s——
 可那是本机回环。一片只带 32 KB，每片就是一次往返：对端 RTT 30–100 ms 时，32 KB 一片的天花板只有 0.32–1 MB/s，
