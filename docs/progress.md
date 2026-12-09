@@ -36,6 +36,9 @@
 |---|---|
 | `alpha3_e2e.py` 整份（发版前，末跑） | **275/275，exit 0**（274 + 双闸对照 1 条；c1=4.07 s、双闸=4.04 s） |
 | 发版前完整 RC | **28 项：27 通过 / 0 失败 / 1 未验，336.1 s，exit 3**——唯一未验是 A48（要 Release 资产，发版后重跑转绿） |
+| 发版后完整 RC | **28 通过 / 0 失败 / 0 未验，410.2 s，exit 0**（`docs/rc-last-run.json`）——A48 转绿：盘上四份与 Release 逐份只读核对，321 条记录全对上 |
+| CI / Release | CI `48226748224` 六个作业 success；Release `48226757988` gate + 三平台 build 全 success，四资产在 Release 上 |
+| 交付资产 | setup 4,598,247 / dmg 13,346,290 / deb 8,511,318 / AppImage 86,276,600 字节，sha256 与 Release digest 逐份一致；`docs/artifacts.json` 317 → **321** |
 | 首次整跑 | 274/275，红在 G4-4「单条 1 MB/s 把 4 MB 拖到 ~4s」c1=11.22 s；同轮双闸对照只有 4.02 s，定位到测试管道继承 + 主机计时器合并，改完转绿 |
 | 后端单测 | `cargo test -p portio-ssh` **59 条**全过；单道 4 MB@1 MB/s = 4.01 s、双道 = 4.006 s |
 | 门禁 | `cargo fmt --check` / `clippy --workspace --all-targets -D warnings` 绿；版本 7 处一致；说明页 9 节、CHANGELOG 191 节、A45/A46 事实对账全过 |

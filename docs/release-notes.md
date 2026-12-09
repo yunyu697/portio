@@ -5,8 +5,9 @@
 
 一页离线使用说明在 [`docs/site/index.html`](site/index.html)，安装包拿到手先看那一页。
 
-**当前状态**：版本在 `v1.3.0-Alpha4`（由 tag 触发 CI 出 Windows / macOS / Linux 包）；这一版的完整改动见仓库
-`CHANGELOG.md` 的 `[1.3.0-Alpha4]` 段。
+**当前状态**：版本在 `v1.3.0-Alpha4`（由 tag 触发 CI 出 Windows / macOS / Linux 包，Release
+<https://github.com/yunyu697/portio/releases/tag/v1.3.0-Alpha4> 四资产齐）；发版后完整 RC **28 项全通过**
+（`docs/rc-last-run.json`）；这一版的完整改动见仓库 `CHANGELOG.md` 的 `[1.3.0-Alpha4]` 段。
 
 **1.3.0-Alpha4 收的是「上一版那句『取更紧』没做到」。** Alpha3 给每条任务加了上限，可两道闸是逐片串行扣的：
 会话合计 1 MB/s 与单条 1 MB/s 同开，4 MB 走了 12.5 s，只开单条时才 5.7 s——等待被加起来，实际掉到 0.33 MB/s。
