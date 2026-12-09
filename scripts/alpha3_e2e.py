@@ -3038,6 +3038,113 @@ def main():
             time.sleep(0.4)
 
 
+        group = "aliasfull"
+        print("Alpha17 站点别名记满 40 条：不再静默挤掉最早那条，先让人挑谁退场")
+        af_saved = {k: app.js("localStorage.getItem(%s)" % json.dumps(k)) for k in ["portio.sitalias.v1"]}
+        af_theme = app.js("readSettings().theme") or "light"
+        try:
+            app.js("(()=>{localStorage.removeItem('portio.sitalias.v1');"
+                   "__portioAlpha10.alias.reload(); __portioAlpha10.cmdbar.closeRun(); __portioAlpha10.cmdbar.close();"
+                   "__portioAlpha10.setnav.pick('site'); openSettings();"
+                   "applySettings(Object.assign(readSettings(),{theme:'light'})); $('toast').hidden=true; return 'ok'})()")
+            time.sleep(0.5)
+            app.js("(()=>{for(let i=0;i<40;i++){"
+                   "__portioAlpha10.alias.add('w'+i+'.test','site'+i+'.test');} return 'ok'})()")
+            time.sleep(0.6)
+            af0 = json.loads(app.js(
+                "JSON.stringify({count:__portioAlpha10.alias.count(),full:__portioAlpha10.alias.countFull(),"
+                "old:__portioAlpha10.alias.oldest(),n:__portioAlpha10.alias.dist().n,"
+                "chips:document.querySelectorAll('#alias-list .alias-chip').length})") or "{}")
+            check("aliasfull 满 40 条：计数明说已满、会先让人挑，最早那条标「最早」",
+                  int(af0.get("n") or 0) == 40 and af0.get("full") is True
+                  and "已满" in (af0.get("count") or "") and "挑" in (af0.get("count") or "")
+                  and af0.get("old") == "w0.test → site0.test" and int(af0.get("chips") or 0) == 40,
+                  str(af0)[:240])
+            app.js("$('toast').hidden=true; 'ok'")
+            time.sleep(0.4)
+            app.shot("portio-light-aliasfull.png")
+            # 40 条芯片把计数行挤到面板底下去了：单独滚到那一行，把提醒色与文案拍下来
+            app.js("(()=>{const c=$('alias-count'); if(c) c.scrollIntoView({block:'center'}); return 'ok'})()")
+            time.sleep(0.4)
+            app.js("$('toast').hidden=true; 'ok'")
+            time.sleep(0.3)
+            app.shot("portio-light-aliascount.png")
+            app.js("(()=>{const l=$('alias-list'); if(l) l.scrollIntoView({block:'start'}); return 'ok'})()")
+            time.sleep(0.3)
+
+            # 满态下再记一条：不落盘，先弹候选面板（40 条按加入先后、首条标「最早」）
+            af_keep = app.js("localStorage.getItem('portio.sitalias.v1')")
+            af1 = json.loads(app.js(
+                "JSON.stringify({res:__portioAlpha10.alias.add('new41.test','site41.test'),"
+                "pick:__portioAlpha10.alias.pickShown(),saved:localStorage.getItem('portio.sitalias.v1'),"
+                "n:__portioAlpha10.alias.dist().n})") or "{}")
+            check("aliasfull 满后又加一条：不落盘先弹面板，40 条全列出、只有首条标「最早」、写清要记哪两个键",
+                  (af1.get("res") or {}).get("pending") is True
+                  and (af1.get("pick") or {}).get("open") is True
+                  and len((af1.get("pick") or {}).get("rows") or []) == 40
+                  and sum(1 for r in ((af1.get("pick") or {}).get("rows") or []) if r.get("old")) == 1
+                  and ((af1.get("pick") or {}).get("rows") or [{}])[0].get("old") is True
+                  and "new41.test" in ((af1.get("pick") or {}).get("why") or "")
+                  and "site41.test" in ((af1.get("pick") or {}).get("why") or "")
+                  and af1.get("saved") == af_keep and int(af1.get("n") or 0) == 40,
+                  str(af1)[:280])
+            app.js("$('toast').hidden=true; 'ok'")
+            time.sleep(0.4)
+            app.shot("portio-light-aliaspick.png")
+
+            # 挑第 5 条退场：不挤最早那条，新写法记上，条数还是 40
+            app.js("(()=>{const rows=[...document.querySelectorAll('#aliaspick-list .twin-pick-row')]"
+                   ".find(x=>{const k=x.querySelector('.twin-off-k');"
+                   "return k&&k.textContent==='w4.test → site4.test';});"
+                   "if(rows) rows.click(); return 'ok'})()")
+            time.sleep(0.5)
+            af2 = json.loads(app.js(
+                "JSON.stringify({pick:__portioAlpha10.alias.pickShown(),rows:__portioAlpha10.alias.list(),"
+                "n:__portioAlpha10.alias.dist().n,first:__portioAlpha10.alias.dist().first,"
+                "old:__portioAlpha10.alias.oldest(),full:__portioAlpha10.alias.countFull()})") or "{}")
+            pairs = {r.get("from"): r.get("to") for r in (af2.get("rows") or [])}
+            check("aliasfull 挑第 5 条退场：它没了、新写法记上、最早那条原位没动、面板关掉且仍是满 40",
+                  pairs.get("w4.test") is None and pairs.get("new41.test") == "site41.test"
+                  and af2.get("first") == "w0.test" and af2.get("old") == "w0.test → site0.test"
+                  and int(af2.get("n") or 0) == 40 and af2.get("full") is True
+                  and (af2.get("pick") or {}).get("open") is False, str(af2)[:260])
+
+            # 「先不记」：条数与存储一字不动
+            af3a = app.js("localStorage.getItem('portio.sitalias.v1')")
+            app.js("__portioAlpha10.alias.add('keep2.test','sitekeep.test'); 'ok'")
+            time.sleep(0.4)
+            app.js("(()=>{const b=$('aliaspick-cancel'); if(b) b.click(); return 'ok'})()")
+            time.sleep(0.4)
+            af3 = json.loads(app.js(
+                "JSON.stringify({pick:__portioAlpha10.alias.pickShown(),"
+                "n:__portioAlpha10.alias.dist().n,"
+                "has:__portioAlpha10.alias.resolve('keep2.test'),"
+                "saved:localStorage.getItem('portio.sitalias.v1')})") or "{}")
+            check("aliasfull 点「先不记」：面板关掉、条数与存储一字未变、新写法没记上",
+                  (af3.get("pick") or {}).get("open") is False and int(af3.get("n") or 0) == 40
+                  and af3.get("has") != "sitekeep.test" and af3.get("saved") == af3a, str(af3)[:220])
+
+            # 退到 39 条后再加：不该再弹面板（只有真满才拦）
+            app.js("__portioAlpha10.alias.del('w30.test'); 'ok'")
+            time.sleep(0.4)
+            af4 = json.loads(app.js(
+                "JSON.stringify({res:__portioAlpha10.alias.add('room.test','siteroom.test'),"
+                "pick:__portioAlpha10.alias.pickShown(),n:__portioAlpha10.alias.dist().n})") or "{}")
+            check("aliasfull 只剩 39 条时照常加，不再弹面板",
+                  (af4.get("res") or {}).get("ok") is True
+                  and ((af4.get("res") or {}).get("pending") is not True)
+                  and (af4.get("pick") or {}).get("open") is False and int(af4.get("n") or 0) == 40,
+                  str(af4)[:200])
+        finally:
+            app.js("(()=>{const o=%s;"
+                   "for(const [k,v] of Object.entries(o)){if(v===null)localStorage.removeItem(k);"
+                   "else localStorage.setItem(k,v);}__portioAlpha10.alias.reload();"
+                   "applySettings(Object.assign(readSettings(),{theme:%s}));"
+                   "document.querySelector('#settings').hidden=true; return 'ok'})()"
+                   % (json.dumps(af_saved), json.dumps(af_theme)))
+            time.sleep(0.4)
+
+
         group = "setnav"
         print("Alpha13 设置面板左栏分组：不再一张长条铺到底、一组只露一组、上次停在哪还停在哪")
         sn_saved = {k: app.js("localStorage.getItem(%s)" % json.dumps(k)) for k in ["portio.setsec.v1"]}

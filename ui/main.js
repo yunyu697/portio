@@ -1001,6 +1001,22 @@ function aliasAdd(from, to) {
   const b = sites[0];
   const tokens = aliasTokens(from);
   if (!tokens.length) return { ok: false, why: "至少填一种写法" };
+  // 满了先让人挑（1.2.11-Alpha1）：Alpha10 只告知「会挤掉最早加的那条」，挤谁仍由代码决定
+  return aliasPutOrPick(tokens, b);
+}
+// 还放得下就直接写；放不下就开候选面板，等人挑一条退场再写。数的是「这次会新增几条写法」：
+// 已存在的写法只是改指，不占新位置。
+function aliasPutOrPick(tokens, b) {
+  const root = aliasResolve(b);
+  const room = ALIAS_MAX - Object.keys(aliasMap).length;
+  const fresh = tokens.filter((a) => !Object.prototype.hasOwnProperty.call(aliasMap, a) && a !== root).length;
+  if (fresh > room) {
+    aliasPickOpen(tokens, b);
+    return { ok: false, pending: true, why: `别名表已满 ${ALIAS_MAX} 条，先挑一条让它退场` };
+  }
+  return aliasPut(tokens, b);
+}
+function aliasPut(tokens, b) {
   const added = [];
   const skipped = [];
   const existed = tokens.some((t) => Object.prototype.hasOwnProperty.call(aliasMap, t));
@@ -1060,9 +1076,69 @@ function aliasCountPaint() {
   const sites = Object.keys(aliasGroups()).length;
   const full = n >= ALIAS_MAX;
   box.textContent = full
-    ? `已记 ${sites} 个站点、${n} 条写法：已满 ${ALIAS_MAX} 条，再记新写法会挤掉最早加的那条`
+    ? `已记 ${sites} 个站点、${n} 条写法：已满 ${ALIAS_MAX} 条，再记新写法会先让你挑挤掉哪一条`
     : `已记 ${sites} 个站点、${n} 条写法 / 上限 ${ALIAS_MAX} 条`;
   box.classList.toggle("full", full);
+}
+/* 别名表满了挑谁退场（1.2.11-Alpha1）：跟同机忽略同一套——按加入先后列出，第一条标「最早」，
+   点谁谁退场、新写法随即记上；点「先不记」条数与存储一字不动。不再由代码静默挤掉最早那条。 */
+let aliasPick = null;
+function aliasOrder() { return Object.keys(aliasMap).map((from) => ({ from, to: aliasMap[from] })); }
+function aliasPickOpen(tokens, b) {
+  if (!tokens || !tokens.length) return false;
+  if (Object.keys(aliasMap).length < ALIAS_MAX) return false;
+  aliasPick = { tokens, to: b };
+  const why = $("aliaspick-why");
+  if (why) {
+    why.textContent = `要记「${tokens.join("、")}」到「${b}」，但已经记满 ${ALIAS_MAX} 条写法。点下面任意一条让它退场，这条随即换上新写法；点「先不记」就原样不动。`;
+  }
+  const box = $("aliaspick-list");
+  if (box) {
+    box.textContent = "";
+    aliasOrder().forEach((r, i) => {
+      const row = document.createElement("button");
+      row.type = "button";
+      row.className = "twin-off-chip twin-pick-row";
+      row.title = `让「${r.from} → ${r.to}」退场，把新写法记上`;
+      const k = document.createElement("span");
+      k.className = "twin-off-k";
+      k.textContent = `${r.from} → ${r.to}`;
+      row.append(k);
+      if (!i) {
+        const old = document.createElement("span");
+        old.className = "twin-off-old";
+        old.textContent = "最早";
+        row.append(old);
+      }
+      row.addEventListener("click", () => aliasPickChoose(r.from));
+      box.append(row);
+    });
+  }
+  const wrap = $("aliaspick");
+  if (wrap) wrap.hidden = false;
+  return true;
+}
+function aliasPickClose() {
+  aliasPick = null;
+  const wrap = $("aliaspick");
+  if (wrap) wrap.hidden = true;
+}
+function aliasPickChoose(from) {
+  if (!aliasPick) return false;
+  const p = aliasPick;
+  aliasPick = null;
+  const wrap = $("aliaspick");
+  if (wrap) wrap.hidden = true;
+  if (!Object.prototype.hasOwnProperty.call(aliasMap, from)) return false;
+  delete aliasMap[from];
+  aliasWrite();
+  aliasPaint();
+  aliasTouch();
+  // 一次挑不够（比如一次想记两条、空位只有一个）就再开一次面板，接着挑下一条
+  const r = aliasPutOrPick(p.tokens, p.to);
+  if (r && r.ok) toast(`「${from}」退场，「${r.added.join("、")}」记上了`);
+  else if (!r || !r.pending) toast((r && r.why) || "没记上");
+  return !!(r && r.ok);
 }
 function aliasPaint() {
   const box = $("alias-list");
@@ -1078,6 +1154,9 @@ function aliasPaint() {
     aliasCountPaint();
     return;
   }
+  // 满 40 条时把最早加的那条标出来（1.2.11-Alpha1）：键的插入顺序就是加入先后
+  const full = Object.keys(aliasMap).length >= ALIAS_MAX;
+  const oldest = Object.keys(aliasMap)[0];
   for (const site of sites) {
     const group = document.createElement("div");
     group.className = "alias-group";
@@ -1109,6 +1188,12 @@ function aliasPaint() {
       del.textContent = "×";
       del.addEventListener("click", () => { aliasDel(from); });
       chip.append(pair, del);
+      if (full && from === oldest) {
+        const old = document.createElement("span");
+        old.className = "twin-off-old";
+        old.textContent = "最早";
+        chip.append(old);
+      }
       group.append(chip);
     }
     box.append(group);
@@ -6088,6 +6173,8 @@ $("ask").addEventListener("click", (e) => { if (e.target === $("ask")) unask(); 
 // 记满 40 对时挑一条退场：取消就原样不动，点外面也算取消
 $("twinpick-cancel").addEventListener("click", twinOffPickClose);
 $("twinpick").addEventListener("click", (e) => { if (e.target === $("twinpick")) twinOffPickClose(); });
+$("aliaspick-cancel").addEventListener("click", aliasPickClose);
+$("aliaspick").addEventListener("click", (e) => { if (e.target === $("aliaspick")) aliasPickClose(); });
 
 // 新建 / 编辑连接
 $("btn-new").addEventListener("click", () => openConn(null));
@@ -6758,6 +6845,30 @@ window.__portioAlpha10 = {
       site: g.dataset.site || "",
       n: g.querySelector(".alias-n") ? g.querySelector(".alias-n").textContent : "",
     })),
+    // 1.2.11-Alpha1：满 40 挑退场——开面板 / 取消 / 挑一条 / 面板现状（e2e 不点坐标）
+    pickOpen: (from, to) => aliasPickOpen(aliasTokens(from), aliasNorm(to)),
+    pickCancel: () => { aliasPickClose(); return true; },
+    pickChoose: (from) => aliasPickChoose(aliasNorm(from)),
+    pickShown: () => {
+      const wrap = $("aliaspick");
+      return {
+        open: !!(wrap && !wrap.hidden),
+        why: $("aliaspick-why") ? $("aliaspick-why").textContent : "",
+        rows: $("aliaspick-list")
+          ? [...$("aliaspick-list").children].map((b) => ({
+            k: b.querySelector(".twin-off-k") ? b.querySelector(".twin-off-k").textContent : "",
+            old: !!b.querySelector(".twin-off-old"),
+          }))
+          : [],
+      };
+    },
+    // 列表里最早那条有没有「最早」徽标（满 40 才标）
+    oldest: () => {
+      const chips = [...$("alias-list").querySelectorAll(".alias-chip")];
+      const hit = chips.find((c) => c.querySelector(".twin-off-old"));
+      return hit ? `${hit.dataset.from} → ${hit.dataset.to}` : "";
+    },
+    dist: () => ({ n: Object.keys(aliasMap).length, first: Object.keys(aliasMap)[0] || "" }),
   },
   compose: {
     open: () => toggleCompose(true), close: () => toggleCompose(false),

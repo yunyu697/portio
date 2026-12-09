@@ -667,6 +667,8 @@ h1, h2 { margin: 0; font-weight: 600; }
 .twin-pick-list { display: flex; flex-direction: column; gap: 4px; max-height: 300px; overflow-y: auto; }
 /* 同机忽略项记满时的候选面板：它多半在设置面板打开着的时候弹出来，层高必须压过 .modal-wrap 的 60 */
 #twinpick { z-index: 70; }
+/* 别名表记满时的候选面板（1.2.11-Alpha1）：同一套候选行与层高规矩 */
+#aliaspick { z-index: 70; }
 .twin-pick-row {
   width: 100%; height: 26px; padding: 0 8px; cursor: pointer;
   text-align: left; font: inherit; color: var(--text-2);
