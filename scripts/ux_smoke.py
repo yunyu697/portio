@@ -21,6 +21,9 @@ import urllib.request
 
 import websocket
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import vdesktop  # noqa: E402
+
 EXE = os.environ.get("PORTIO_EXE") or os.path.join(os.environ["LOCALAPPDATA"], "Portio", "portio-app.exe")
 PORT = 9411
 
@@ -97,7 +100,8 @@ def main():
     env = dict(os.environ)
     env["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = f"--remote-debugging-port={PORT}"
 
-    proc = subprocess.Popen([EXE], env=env)
+    # 私有桌面：窗口与 WebView2 都在里面，屏幕上看不到、不抢焦点（CDP 与截图照旧）
+    proc = vdesktop.popen([EXE], env=env)
     checks = []
     try:
         cdp = Cdp(wait_target(PORT))

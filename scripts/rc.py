@@ -131,6 +131,8 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+import vdesktop  # noqa: E402  （被测应用统一放私有桌面：不占前台、不抢焦点）
 UI = ROOT / "ui"
 EXE_KINDS = ("release", "debug")  # 「用户装的那份」排前：release 才是真交付物
 
@@ -939,7 +941,7 @@ def launch_verdict(titles: list[str], alive: bool, waited: float) -> tuple[str, 
 
 
 def probe_launch(exe: Path, wait_window: float = LAUNCH_WAIT, hold: float = LAUNCH_HOLD,
-                 window_fn=top_windows, popen=subprocess.Popen,
+                 window_fn=top_windows, popen=vdesktop.popen,
                  kill=kill_tree, enum=None) -> tuple[str, str]:
     """把 exe 真拉起来、等窗口、再盯一会儿、然后收干净。"""
     reap_own_processes(kill=kill, enum=enum)
@@ -1521,7 +1523,7 @@ def webview_verdict(sig: dict | None, version: str, waited: float,
 
 
 def probe_webview(exe: Path, version: str, wait: float = WEBVIEW_WAIT, port: int | None = None,
-                  popen=subprocess.Popen, kill=kill_tree, enum=None) -> tuple[str, str]:
+                  popen=vdesktop.popen, kill=kill_tree, enum=None) -> tuple[str, str]:
     """把 exe 拉起来、等 webview 导航到界面、进它肚子里读 DOM、再收干净。"""
     port = port or free_port()
     leftover = reap_own_processes(kill=kill, enum=enum)
@@ -1721,7 +1723,7 @@ def run_selftest(ws_url: str, hook: str, expect: str, wait: float = SELFTEST_WAI
 
 
 def probe_selftests(exe: Path, version: str, wait: float = WEBVIEW_WAIT, port: int | None = None,
-                    popen=subprocess.Popen, kill=kill_tree, enum=None,
+                    popen=vdesktop.popen, kill=kill_tree, enum=None,
                     hooks=SELFTESTS, runner=run_selftest,
                     value=cdp_value) -> tuple[str, str]:
     """拉起 exe，在真 webview 里把这几条自检跑一遍，再把偏好原样写回去、收干净。"""
@@ -1926,7 +1928,7 @@ def fresh_verdict(rows: list[tuple[str, str, str]], fresh_used: bool,
 
 
 def probe_fresh_selftests(exe: Path, version: str, wait: float = FRESH_PROFILE_WAIT,
-                          port: int | None = None, popen=subprocess.Popen, kill=kill_tree,
+                          port: int | None = None, popen=vdesktop.popen, kill=kill_tree,
                           hooks=FRESH_SELFTESTS, runner=run_selftest, value=cdp_value,
                           mkdtemp=tempfile.mkdtemp, sleep=time.sleep) -> tuple[str, str]:
     """拉起 exe（配一份一次性 profile），把这批会改设置的自检跑一遍，收干净并核隔离。"""
@@ -2127,7 +2129,7 @@ def app_files_verdict(rows: list[tuple[str, str, str]], wrote: bool,
 
 
 def probe_app_selftests(exe: Path, version: str, wait: float = FRESH_PROFILE_WAIT,
-                        port: int | None = None, popen=subprocess.Popen, kill=kill_tree,
+                        port: int | None = None, popen=vdesktop.popen, kill=kill_tree,
                         hooks=A39_SELFTESTS, runner=run_selftest, value=cdp_value,
                         mkdtemp=tempfile.mkdtemp, sleep=time.sleep,
                         collect=collect_app_state, restore=restore_app_state) -> tuple[str, str]:
@@ -2383,7 +2385,7 @@ def narrow_verdict(rows: list[tuple[str, str, str, int]], fresh_used: bool,
 
 
 def probe_narrow(exe: Path, version: str, wait: float = FRESH_PROFILE_WAIT,
-                 port: int | None = None, popen=subprocess.Popen, kill=kill_tree,
+                 port: int | None = None, popen=vdesktop.popen, kill=kill_tree,
                  views=NARROW_VIEWPORTS, runner=run_narrow, opener=CdpSession,
                  mkdtemp=tempfile.mkdtemp, sleep=time.sleep) -> tuple[str, str]:
     """拉起 exe（一次性 profile），在一根长连会话里换两档视口把窄窗自检跑完，收干净并核隔离。"""
@@ -2562,7 +2564,7 @@ def quiet_verdict(rows: list[tuple[str, str, str]], proof_bad: list[str],
 
 
 def probe_quiet_selftests(exe: Path, version: str, wait: float = FRESH_PROFILE_WAIT,
-                          port: int | None = None, popen=subprocess.Popen, kill=kill_tree,
+                          port: int | None = None, popen=vdesktop.popen, kill=kill_tree,
                           hooks=A41_SELFTESTS, runner=run_selftest, value=cdp_value,
                           call=cdp_call, sleep=time.sleep, collect=collect_app_state,
                           restore=restore_app_state) -> tuple[str, str]:
@@ -2798,7 +2800,7 @@ def _await_webview_page(proc, port: int, wait: float, sleep=time.sleep,
 
 
 def probe_broken_store(exe: Path, version: str, wait: float = WEBVIEW_WAIT,
-                       port: int | None = None, popen=subprocess.Popen, kill=kill_tree,
+                       port: int | None = None, popen=vdesktop.popen, kill=kill_tree,
                        value=cdp_value, sleep=time.sleep, collect=collect_app_state,
                        restore=restore_app_state, root: Path | None = None) -> tuple[str, str]:
     """拉起 release 那份 exe 两趟：先种一截坏清单，再跑一趟好档对照，跑完把盘收回原样。"""

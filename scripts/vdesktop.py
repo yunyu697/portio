@@ -1,0 +1,185 @@
+"""把被测应用放进一个私有桌面：测试照跑，你的前台不被打扰。
+
+为什么不是「虚拟桌面」：Windows 的虚拟桌面（Win+Ctrl+D 那套）没有公开 API，
+脚本切过去还会把你自己的窗口一起带走。这里用的是 Win32 的桌面对象
+（`CreateDesktopW`）——一个不带输入、不显示的独立桌面，进程在里面照常建窗口、
+WebView2 照常渲染、CDP 照常连，但屏幕上看不到，也不会抢焦点。
+
+为什么必须走 `CreateProcessW`：`subprocess.Popen(startupinfo=...)` 在我们的
+环境里 lpDesktop 会被丢掉（2026-12-09 实测：用 Popen 拉 Portio，EnumWindows
+在默认桌面上照样数得到 'Portio' 窗口）；直接调 `CreateProcessW` 就干净了
+（同一份 exe：默认桌面 0 个该进程窗口、CDP 命中、截图 102 KB 真图）。
+
+用法：`popen([EXE], env=env, stdout=out, stderr=out)` 代替 `subprocess.Popen`；
+不想用时设 `PORTIO_E2E_DESKTOP=0`，行为退回老的 Popen。
+"""
+
+from __future__ import annotations
+
+import ctypes
+import ctypes.wintypes as wt
+import msvcrt
+import os
+import subprocess
+import sys
+import tempfile
+import time
+
+DESKTOP_NAME = "portio-e2e"
+_MAXIMUM_ALLOWED = 0x02000000
+_OFF_ENV = "PORTIO_E2E_DESKTOP"
+_STARTF_USESTDHANDLES = 0x00000100
+_HANDLE_FLAG_INHERIT = 0x00000001
+_CREATE_UNICODE_ENVIRONMENT = 0x00000400
+
+_user32 = ctypes.WinDLL("user32", use_last_error=True) if sys.platform == "win32" else None
+_k32 = ctypes.WinDLL("kernel32", use_last_error=True) if sys.platform == "win32" else None
+
+
+def enabled() -> bool:
+    return sys.platform == "win32" and os.environ.get(_OFF_ENV, "1") != "0"
+
+
+class _SI(ctypes.Structure):
+    _fields_ = [
+        ("cb", wt.DWORD), ("lpReserved", wt.LPWSTR), ("lpDesktop", wt.LPWSTR), ("lpTitle", wt.LPWSTR),
+        ("dwX", wt.DWORD), ("dwY", wt.DWORD), ("dwXSize", wt.DWORD), ("dwYSize", wt.DWORD),
+        ("dwXCountChars", wt.DWORD), ("dwYCountChars", wt.DWORD), ("dwFillAttribute", wt.DWORD),
+        ("dwFlags", wt.DWORD), ("wShowWindow", wt.WORD), ("cbReserved2", wt.WORD),
+        ("lpReserved2", ctypes.c_void_p), ("hStdInput", wt.HANDLE),
+        ("hStdOutput", wt.HANDLE), ("hStdError", wt.HANDLE),
+    ]
+
+
+class _PI(ctypes.Structure):
+    _fields_ = [("hProcess", wt.HANDLE), ("hThread", wt.HANDLE),
+                ("dwProcessId", wt.DWORD), ("dwThreadId", wt.DWORD)]
+
+
+class Desktop:
+    """一个私有桌面；handle 关掉后，桌面随里面最后一个窗口一起消失。"""
+
+    def __init__(self, name: str = DESKTOP_NAME):
+        self.name = name
+        self.handle = None
+        if not enabled():
+            return
+        _user32.CreateDesktopW.restype = wt.HANDLE
+        _user32.CreateDesktopW.argtypes = [wt.LPCWSTR, wt.LPCWSTR, ctypes.c_void_p,
+                                           wt.DWORD, wt.DWORD, ctypes.c_void_p]
+        handle = _user32.CreateDesktopW(name, None, None, 0, _MAXIMUM_ALLOWED, None)
+        if not handle:
+            raise OSError(ctypes.get_last_error(), f"CreateDesktopW({name}) 失败")
+        self.handle = handle
+
+    def close(self) -> None:
+        if self.handle:
+            _user32.CloseDesktop(self.handle)
+            self.handle = None
+
+    def __enter__(self) -> "Desktop":
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()
+
+
+class Proc:
+    """够用的 Popen 替身：pid / terminate / kill / wait / poll / returncode。"""
+
+    def __init__(self, handle, pid, desktop, opened_fds):
+        self._handle = handle
+        self.pid = pid
+        self._desktop = desktop
+        self._fds = opened_fds
+        self.returncode = None
+
+    def poll(self):
+        if self.returncode is not None:
+            return self.returncode
+        code = wt.DWORD()
+        if _k32.GetExitCodeProcess(self._handle, ctypes.byref(code)) and code.value != 259:
+            self.returncode = code.value
+        return self.returncode
+
+    def wait(self, timeout: float | None = None):
+        ms = 0xFFFFFFFF if timeout is None else int(timeout * 1000)
+        _k32.WaitForSingleObject(self._handle, ms)
+        self.poll()
+        return self.returncode
+
+    def terminate(self) -> None:
+        if self.poll() is None:
+            _k32.TerminateProcess(self._handle, 1)
+
+    kill = terminate
+
+
+def _std_handle(target, opened: list[int]) -> int:
+    """把 stdout/stderr 参数变成一个可继承的 OS 句柄。"""
+    if target == subprocess.DEVNULL:
+        fd = os.open(os.devnull, os.O_WRONLY)
+        opened.append(fd)
+        return msvcrt.get_osfhandle(fd)
+    if target is not None and hasattr(target, "fileno"):
+        return msvcrt.get_osfhandle(target.fileno())
+    if target is None:
+        fd = os.open(os.path.join(tempfile.gettempdir(), "_portio-vd-app.log"),
+                     os.O_WRONLY | os.O_CREAT | os.O_APPEND)
+        opened.append(fd)
+        return msvcrt.get_osfhandle(fd)
+    raise TypeError(f"不认识的 stdout/stderr 参数：{target!r}")
+
+
+def _env_block(env: dict | None) -> ctypes.c_void_p:
+    items = sorted((env if env is not None else os.environ).items(), key=lambda kv: kv[0].upper())
+    text = "\0".join(f"{k}={v}" for k, v in items) + "\0\0"
+    buf = ctypes.create_unicode_buffer(text)
+    addr = ctypes.addressof(buf)
+    _keepalive.append(buf)  # 环境块要在 CreateProcess 期间一直活着
+    return ctypes.c_void_p(addr)
+
+
+_keepalive: list = []
+
+
+def popen(cmd, env=None, cwd=None, stdout=None, stderr=None, **_ignored) -> Proc | subprocess.Popen:
+    if not enabled():
+        return subprocess.Popen(cmd, env=env, cwd=cwd, stdout=stdout, stderr=stderr,
+                                **_ignored)
+    opened: list[int] = []
+    desktop = Desktop()
+    try:
+        h_out = _std_handle(stdout, opened)
+        h_err = _std_handle(stderr, opened)
+        if h_err == h_out:
+            h_err = h_out  # 同一个文件对象：两个槽指同一个句柄，Windows 允许
+        fd_in = os.open(os.devnull, os.O_RDONLY)
+        opened.append(fd_in)
+        h_in = msvcrt.get_osfhandle(fd_in)
+        for h in (h_out, h_err, h_in):
+            _k32.SetHandleInformation(wt.HANDLE(h), _HANDLE_FLAG_INHERIT, _HANDLE_FLAG_INHERIT)
+        si = _SI()
+        si.cb = ctypes.sizeof(_SI)
+        si.lpDesktop = desktop.name
+        si.dwFlags = _STARTF_USESTDHANDLES
+        si.hStdInput = h_in
+        si.hStdOutput = h_out
+        si.hStdError = h_err
+        args = " ".join(f'"{a}"' if " " in str(a) else str(a) for a in (cmd if isinstance(cmd, (list, tuple)) else [cmd]))
+        pi = _PI()
+        ok = _k32.CreateProcessW(None, args, None, None, True, _CREATE_UNICODE_ENVIRONMENT,
+                                 _env_block(env),
+                                 str(cwd) if cwd else None, ctypes.byref(si), ctypes.byref(pi))
+        if not ok:
+            raise OSError(ctypes.get_last_error(), f"CreateProcessW({args}) 失败")
+        _k32.CloseHandle(pi.hThread)
+        return Proc(pi.hProcess, pi.dwProcessId, desktop, opened)
+    except Exception:
+        desktop.close()
+        for fd in opened:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+        raise

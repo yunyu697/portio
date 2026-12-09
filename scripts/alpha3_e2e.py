@@ -38,6 +38,7 @@ TAKE_SHOTS = True
 sys.path.insert(0, HERE)
 
 import paramiko  # noqa: E402
+import vdesktop  # noqa: E402
 from files_e2e import FsHandle, FsIface  # noqa: E402
 from ssh_e2e import free_port, wait_for  # noqa: E402
 from ux_smoke import Cdp, wait_target  # noqa: E402
@@ -283,7 +284,9 @@ class App:
         # 落成文件既解开堵，又留下现场的日志。
         out = open(os.path.join(ROOT, "_app-e2e.log"), "wb")
         self._out = out
-        self.proc = subprocess.Popen([EXE], env=env, stdout=out, stderr=out)
+        # 应用放进私有桌面：WebView2、CDP、截图都照旧，但窗口不进你的屏幕、也不抢焦点
+        # （2026-12-09 实测：foreground 窗口全程不变，截图 102 KB 真图）。
+        self.proc = vdesktop.popen([EXE], env=env, stdout=out, stderr=out)
         ws = wait_target(CDP_PORT, timeout=40)
         self.cdp = Cdp(ws)
         self.cdp.call("Page.enable")
@@ -320,6 +323,9 @@ class App:
             self._out.close()
         except Exception:
             pass
+        desk = getattr(self.proc, "_portio_desktop", None)
+        if desk is not None:
+            desk.close()
 
 
 def saved_bytes():
