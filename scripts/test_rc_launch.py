@@ -113,6 +113,19 @@ class WiredTest(unittest.TestCase):
         self.assertGreater(rc.LAUNCH_WAIT, 2.0)
         self.assertGreater(rc.LAUNCH_HOLD, 0.0)
 
+    def test_windows_on_the_private_desktop_are_counted(self):
+        """被测应用跑在 vdesktop 私有桌面里：`EnumWindows` 看不见它的窗口，
+        只用它会报「窗没画出来」。得把私有桌面那一路并进来（Alpha5 首跑 A33/A50 就是这么红的）。"""
+        if sys.platform != "win32":
+            self.skipTest("没有 user32")
+        import vdesktop
+        old = vdesktop.desktop_windows
+        vdesktop.desktop_windows = lambda pid: ["Portio"]
+        try:
+            self.assertIn("Portio", rc.top_windows(rc.os.getpid()))
+        finally:
+            vdesktop.desktop_windows = old
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

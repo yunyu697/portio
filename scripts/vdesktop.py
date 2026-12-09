@@ -141,6 +141,44 @@ def _env_block(env: dict | None) -> ctypes.c_void_p:
 
 
 _keepalive: list = []
+_live: dict[int, "Desktop"] = {}
+
+
+def desktop_for(pid: int) -> "Desktop | None":
+    """这个 pid 被放进了哪个私有桌面（走的是默认桌面的进程就给 None）。"""
+    return _live.get(pid)
+
+
+def desktop_windows(pid: int) -> list[str]:
+    """私有桌面上这个 pid 名下带标题的窗口。
+
+    `EnumWindows` 只看得见调用线程所在的桌面，所以 A33/A50 那种「等窗口标题」的探针
+    必须再走一遍 `EnumDesktopWindows`，否则进程明明起来了、窗口也画了，探针却数到 0。
+    """
+    if not enabled() or _user32 is None:
+        return []
+    d = desktop_for(pid)
+    if d is None or not d.handle:
+        return []
+    out: list[str] = []
+    visit_type = ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
+
+    def visit(hwnd, _lparam):
+        owner = wt.DWORD()
+        _user32.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
+        if owner.value == pid:
+            n = _user32.GetWindowTextLengthW(hwnd)
+            if n > 0:
+                buf = ctypes.create_unicode_buffer(n + 1)
+                _user32.GetWindowTextW(hwnd, buf, n + 1)
+                if buf.value.strip():
+                    out.append(buf.value.strip())
+        return True
+
+    _user32.EnumDesktopWindows.argtypes = [wt.HANDLE, visit_type, wt.LPARAM]
+    _user32.EnumDesktopWindows(d.handle, visit_type(visit), 0)
+    return out
+
 
 
 def popen(cmd, env=None, cwd=None, stdout=None, stderr=None, **_ignored) -> Proc | subprocess.Popen:
@@ -174,6 +212,7 @@ def popen(cmd, env=None, cwd=None, stdout=None, stderr=None, **_ignored) -> Proc
         if not ok:
             raise OSError(ctypes.get_last_error(), f"CreateProcessW({args}) 失败")
         _k32.CloseHandle(pi.hThread)
+        _live[pi.dwProcessId] = desktop
         return Proc(pi.hProcess, pi.dwProcessId, desktop, opened)
     except Exception:
         desktop.close()

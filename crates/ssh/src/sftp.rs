@@ -23,6 +23,14 @@ use crate::{SshError, SshSession};
 pub const NO_SFTP_SERVER: &str = "服务器没有响应 SFTP 子系统：这台主机多半没装 sftp-server\
 （OpenWrt/dropbear：apk add openssh-sftp-server；Debian/Ubuntu：apt install openssh-sftp-server）。终端连接不受影响。";
 
+/// 一次 SFTP 读/写带多少字节。
+///
+/// 32 KB 时每片就是一次往返：本机回环 RTT 极低，1 MB/s 能跑到 0.98 MB/s（那时是闸限的）；
+/// 真机远端点 RTT 30–100 ms 时，32 KB 一片的天然上限只有 0.32–1 MB/s，闸设再高也打不满。
+/// 128 KB 把往返次数降到 1/4，闸的语义（令牌桶）一点没变。
+/// `russh-sftp` 会按服务器公告的 `max_read_len` 再切小，不必自己探。
+const CHUNK_SIZE: usize = 128 * 1024;
+
 /// SFTP 通道的建立入口挂在会话上——同一个 SSH 连接上可以同时跑终端和文件传输。
 impl SshSession {
     pub async fn open_sftp(&self) -> Result<Sftp, SshError> {
@@ -418,7 +426,7 @@ impl Sftp {
                 .map_err(|e| SshError::Protocol(format!("远端定位到 {start} 失败：{e}")))?;
         }
 
-        let mut buf = vec![0u8; 32 * 1024];
+        let mut buf = vec![0u8; CHUNK_SIZE];
         let mut done = start;
         progress(done, total);
         loop {
@@ -501,7 +509,7 @@ impl Sftp {
                 .map_err(|e| err("创建远端文件", e))?
         };
 
-        let mut buf = vec![0u8; 32 * 1024];
+        let mut buf = vec![0u8; CHUNK_SIZE];
         let mut done = start;
         progress(done, total);
         loop {
@@ -854,5 +862,36 @@ mod tests {
             t.elapsed(),
             one_gate
         );
+    }
+
+    #[test]
+    fn chunk_size_is_bigger_than_alpha4() {
+        // Alpha4 是 32 KB 一片；远端点 RTT 一高就打不满闸值。这条钉住「别再改回去」。
+        let chunk = CHUNK_SIZE;
+        assert!(chunk >= 64 * 1024, "分片又回到 32 KB 了：{chunk}");
+        assert!(
+            chunk.is_multiple_of(32 * 1024),
+            "分片要是 32 KB 的整数倍：{chunk}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_chunk_bigger_than_one_second_of_tokens_still_paces() {
+        // 256 KB/s 下过 4 片 128 KB：头两片吃初始桶（一片一秒的量），后两片各睡 0.5 s。
+        // 分片大于「一秒的令牌」也照样按令牌桶走，不会因为 cap 提前放行。
+        let g = RateGate::new(0);
+        g.set_rate(256 * 1024);
+        let t = Instant::now();
+        for _ in 0..4 {
+            Limits {
+                session: None,
+                job: Some(&g),
+            }
+            .consume(CHUNK_SIZE as u64)
+            .await;
+        }
+        let ms = t.elapsed().as_millis();
+        println!("4 × 128 KB @256KB/s = {ms} ms");
+        assert!((700..=2500).contains(&ms), "大片没按令牌桶走：{ms} ms");
     }
 }

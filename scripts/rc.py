@@ -820,6 +820,9 @@ def top_windows(pid: int) -> list[str]:
         return True
 
     user32.EnumWindows(proc_type(visit), 0)
+    # 被测应用跑在私有桌面里（vdesktop），EnumWindows 看不见它——得再走一遍 EnumDesktopWindows，
+    # 否则 A33/A50 会数到 0 个窗口、报「窗没画出来」，而进程其实好好的（Alpha5 首跑就是这么红的）。
+    out.extend(vdesktop.desktop_windows(pid))
     return out
 
 

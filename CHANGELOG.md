@@ -5,6 +5,41 @@
 
 ## [Unreleased]
 
+## [1.3.0-Alpha5] - 2026-12-09
+
+Alpha4 把两道闸的算式修对了，但天花板又冒出来一个：一片只带 32 KB，每片就是一次往返。本机回环 RTT 极低，
+1 MB/s 能跑到 0.98 MB/s（那是闸在限）；真机远端点 RTT 30–100 ms 时，32 KB 一片的天然上限只有
+0.32–1 MB/s，闸设得再高也打不满。这一版把分片抬到 128 KB，往返次数降到 1/4，令牌桶的语义一点没变。
+
+### Changed
+
+- **SFTP 分片 32 KB → 128 KB**：`crates/ssh/src/sftp.rs` 新增 `CHUNK_SIZE`，`download` 与 `upload` 两处
+  `vec![0u8; 32 * 1024]` 都改用它。`russh-sftp` 会按服务器公告的 `max_read_len` 再切小，不需要自己探。
+- **测试台改进测台**：`scripts/vdesktop.py`（新增）把被测应用放进 Win32 私有桌面——`CreateDesktopW` +
+  直接 `CreateProcessW`（`subprocess.Popen` 的 `lpDesktop` 在这台机器上会被丢掉）；窗口不进用户屏幕、
+  不抢焦点，CDP 与截图照旧。`scripts/alpha3_e2e.py`、`scripts/ux_smoke.py`、`scripts/rc.py` 的 popen
+  注入点全部改走它，`PORTIO_E2E_DESKTOP=0` 可退回老口径。
+
+### Added
+
+- **单测两条**：`chunk_size_is_bigger_than_alpha4`（分片不得回到 32 KB、须是 32 KB 整数倍）、
+  `a_chunk_bigger_than_one_second_of_tokens_still_paces`（256 KB/s 下过 4 片 128 KB 仍按令牌桶走，
+  实测约 1 s）。`cargo test -p portio-ssh` 59 → **61 条**全过。
+
+### Fixed
+
+- **A33/A50 数不到私有桌面里的窗口**：`rc.py` 的 `top_windows` 只走 `EnumWindows`，它只看得见调用
+  线程所在的桌面；被测应用搬进 `vdesktop` 之后进程起来了、窗口也画了，探针却数到 0，报「14s 内一个窗口
+  标题都没拿到」。改成默认桌面 + `vdesktop.desktop_windows(pid)`（`EnumDesktopWindows`，按 pid→桌面的
+  登记表找）两遍并起来，A33/A50 复跑 2/2 通过（窗口标题 `Portio`，撑过 14s 没退）。
+
+### Notes
+
+- 本机回环看不出加速——那时是闸在限速；这一版的收益在远端点（RTT 越大越明显）。
+- 128 KB 一片让单片的停顿粒度变粗：1 / 5 / 10 MB/s 三档下分别约 0.13 / 0.026 / 0.013 s 一片，
+  队列刷新按 0.1 s 采样，看不出跳格。
+- SCP 通道仍不吃这两道闸、单条上限仍是内存态（既有口径，本版没改）。
+
 ## [1.3.0-Alpha4] - 2026-12-09
 
 上一版末尾写着「两道闸串联，实际速度取更紧的那条」，实测不成立：会话合计 1 MB/s 与单条 1 MB/s 同时开，
