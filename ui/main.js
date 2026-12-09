@@ -2975,18 +2975,50 @@ const Q_PREF = "portio.queue.pref.v1";
 // 单条上限的档位与上面的会话合计同数，不另造数值；0 = 跟随（只受会话合计约束）
 const Q_CAPS = [0, 1048576, 5242880, 10485760];
 const qCapLabel = (v) => (v ? `≤${Math.round(v / 1048576)}M` : "跟随");
-const q = { jobs: [], seq: 1, group: 0, conc: 2, rate: 0, paused: false, stopAll: false };
+const q = { jobs: [], seq: 1, group: 0, conc: 2, rate: 0, paused: false, stopAll: false, caps: {} };
 const qJobKey = (j) => `q-${j.sid}-${j.uid}`;
+// 单条上限的记忆键：跨应用重启要能对上「同一条」，所以不能用 sid / uid，
+// 用方向 + 站点 + 源 + 落点（上传按 base/名字，下载按远端路径 + 指定落点）
+const Q_CAPS_MAX = 60;
+function qCapKey(j) {
+  const s = S.get(j.sid);
+  const site = s && s.t ? `${s.t.host}:${s.t.port || 22}:${s.t.user}` : (j.sname || "");
+  const base = j.dir === "up" ? String(j.base || "").replace(/\/+$/, "") : "";
+  const to = j.dir === "down" ? (j.to || "default") : "";
+  return `${j.dir}|${site}|${base}|${j.from}|${j.name}|${j.isDir ? "d" : "f"}|${to}`;
+}
 
-(function qPrefRead() {
+function qPrefRead() {
   try {
     const p = JSON.parse(localStorage.getItem(Q_PREF) || "{}") || {};
     if ([1, 2, 4].includes(p.conc)) q.conc = p.conc;
     if ([0, 1048576, 5242880, 10485760].includes(p.rate)) q.rate = p.rate;
+    // caps：记过上限的那些「同一条」；坏值（不在档位里 / 0）直接丢，只留最近的 60 条
+    q.caps = {};
+    if (p.caps && typeof p.caps === "object") {
+      for (const [k, v] of Object.entries(p.caps)) {
+        if (typeof k !== "string" || !k || k.length > 400) continue;
+        const n = Number(v);
+        if (!Q_CAPS.includes(n) || !n) continue;
+        q.caps[k] = n;
+      }
+      const keys = Object.keys(q.caps);
+      while (keys.length > Q_CAPS_MAX) delete q.caps[keys.shift()];
+    }
   } catch (_) {}
-})();
+}
+qPrefRead();
 function qPrefWrite() {
-  try { localStorage.setItem(Q_PREF, JSON.stringify({ conc: q.conc, rate: q.rate })); } catch (_) {}
+  try { localStorage.setItem(Q_PREF, JSON.stringify({ conc: q.conc, rate: q.rate, caps: q.caps })); } catch (_) {}
+}
+// 记/撤这一条的上限：撤档（跟随）就把键删掉，不留 0，免得桶越攒越多
+function qCapRemember(j, v) {
+  const k = qCapKey(j);
+  delete q.caps[k];
+  if (v) q.caps[k] = v;
+  const keys = Object.keys(q.caps);
+  while (keys.length > Q_CAPS_MAX) delete q.caps[keys.shift()];
+  qPrefWrite();
 }
 
 const qActive = () => q.jobs.filter((j) => j.state === "queue" || j.state === "run" || j.state === "paused");
@@ -3007,8 +3039,10 @@ function qAdd(spec) {
     size: Number(spec.size) || 0, done: 0, total: Number(spec.size) || 0,
     state: "queue", err: "", group: spec.group || 0, started: 0, pausedRun: false,
     // cap = 这一条的上限（0 = 跟随，只受会话合计约束）；排队时只记着，开跑时随 bps 带给后端
-    cap: Number(spec.cap) || 0,
+    // 调用方没显式给 cap 时，先查这张表里记过的「同一条」——关应用再传同一份还记得
+    cap: 0,
   };
+  j.cap = spec.cap === undefined ? (q.caps[qCapKey(j)] || 0) : (Number(spec.cap) || 0);
   q.jobs.push(j);
   // 队列只留最近 60 条已完成，跑长活时不至于越攒越重
   const doneRows = q.jobs.filter((x) => x.state !== "queue" && x.state !== "run");
@@ -3238,6 +3272,8 @@ async function qSetJobCap(j, v) {
   if (!j || v === j.cap) return;
   const was = j.cap;
   j.cap = v;
+  // 先记档：排队中的那条不碰后端，但这一档要活过重启
+  qCapRemember(j, v);
   qPaint();
   const s = S.get(j.sid);
   const live = !s || s.demo ? false : (j.state === "run" || (j.state === "paused" && j.pausedRun));
@@ -3247,13 +3283,13 @@ async function qSetJobCap(j, v) {
     try {
       if (await call("sftp_set_job_rate", { job: key, bps: v })) return;
     } catch (err) {
-      j.cap = was; qPaint();
+      j.cap = was; qCapRemember(j, was); qPaint();
       showAlert(`改 ${j.name} 的上限失败：${err}`);
       return;
     }
     if (i === 0) await new Promise((r) => setTimeout(r, 60));
   }
-  j.cap = was;
+  j.cap = was; qCapRemember(j, was);
   qPaint();
   showAlert(`改 ${j.name} 的上限失败：这条传输已经结束`);
 }
@@ -3338,6 +3374,15 @@ function qClearDone() {
 window.__portioAlpha3 = {
   caps: () => Q_CAPS.slice(),
   label: (v) => qCapLabel(Number(v) || 0),
+  keyOf: (uid) => {
+    const j = q.jobs.find((x) => x.uid === Number(uid));
+    return j ? qCapKey(j) : null;
+  },
+  remembered: () => Object.keys(q.caps).map((k) => ({ key: k, cap: q.caps[k] })),
+  // 模拟重启后的读路径：把内存里那张表清掉，只从 localStorage 重建
+  reread: () => { qPrefRead(); return { caps: Object.keys(q.caps).length }; },
+  // 清空记忆表（e2e 起测前用：上一次跑留下的旧路径键不能混进来）
+  forget: () => { q.caps = {}; qPrefWrite(); return 0; },
   jobs: () => q.jobs.map((j) => ({
     uid: j.uid, name: j.name, dir: j.dir, state: j.state, cap: j.cap, label: qCapLabel(j.cap),
   })),

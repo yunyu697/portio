@@ -973,6 +973,66 @@ def main():
               os.path.isfile(os.path.join(root, "c3.bin")) and os.path.getsize(os.path.join(root, "c3.bin")) == 8 * MB, "")
         app.js("qClearDone(); q.rate=0; qApplyRate(); qSetConc(1); qPaint(); 'ok'")
 
+        # ---------- G4-5 单条上限持久化 ----------
+        # 起测先把记忆表清空：上一次跑留下的临时路径键还在 localStorage 里，混进来会误判
+        print("G4-5 单条上限写进队列偏好：改档即落盘、重启能读回、同一条再排自动带回")
+        pref_raw = app.js("localStorage.getItem('portio.queue.pref.v1')")
+        app.js("__portioAlpha3.forget()")
+        # 这一轮自己造一条：paused 队列里排 c1.bin，设 ≤1M
+        p = os.path.join(root, "c1.bin")
+        if os.path.isfile(p):
+            os.remove(p)
+        app.js("qClearDone(); q.paused=true; q.stopAll=false; qPaint(); 'ok'")
+        time.sleep(0.2)
+        enqueue(["c1.bin"], 8)
+        wait_for(lambda: app.js("q.jobs.filter(j=>j.state==='queue').length") >= 1, 5, "记档那份排队")
+        uid_p = app.js("q.jobs.find(j=>j.name==='c1.bin').uid")
+        key_p = app.js(f"__portioAlpha3.keyOf({uid_p})")
+        app.js(f"__portioAlpha3.set({uid_p},1048576); 'ok'")
+        caps_map = json.loads(app.js("localStorage.getItem('portio.queue.pref.v1')") or "{}").get("caps") or {}
+        check("G4-5 改过的档写进了 portio.queue.pref.v1 的 caps 字段",
+              caps_map.get(key_p) == 1048576 and len(caps_map) == 1, str(caps_map)[:200])
+        check("G4-5 记忆键按方向 + 站点 + 路径，不是 sid/uid（跨重启对得上）",
+              bool(key_p) and "c1.bin" in key_p and "|" in key_p and key_p != str(uid_p), str(key_p)[:200])
+
+        # 模拟重启：只从 localStorage 重建内存表，条数与档位都要原样回来
+        rr = app.js("__portioAlpha3.reread()")
+        rem_after = app.js("__portioAlpha3.remembered()")
+        check("G4-5 重启后从存储重建，档位与条数原样回来",
+              int(rr.get("caps") or 0) == 1 and len(rem_after) == 1 and
+              rem_after[0]["key"] == key_p and rem_after[0]["cap"] == 1048576,
+              f"{rr} / {str(rem_after)[:160]}")
+
+        # 再排同一份、调用方不传 cap：入队时要自动带回 ≤1M（这正是「关应用再传还记得」）
+        app.js("qClearDone(); q.paused=true; qPaint(); 'ok'")
+        time.sleep(0.2)
+        enqueue(["c1.bin"], 8)
+        wait_for(lambda: app.js("q.jobs.filter(j=>j.state==='queue').length") >= 1, 5, "复排那份排队")
+        uid2 = app.js("q.jobs.find(j=>j.name==='c1.bin').uid")
+        inh = app.js(f"(()=>{{const j=q.jobs.find(x=>x.uid==={uid2});"
+                     f"return {{cap:j.cap,label:__portioAlpha3.label(j.cap),key:__portioAlpha3.keyOf({uid2})}};}})()")
+        check("G4-5 同一份重新排队，档位自动带回 ≤1M",
+              bool(inh) and inh["cap"] == 1048576 and inh["label"] == "≤1M" and inh["key"] == key_p, str(inh))
+        # 收尾：撤档 → 表里该键消失；再放行（去掉限速，别把后面几组拖慢）
+        app.js(f"__portioAlpha3.set({uid2},0); 'ok'")
+        rem_drop = app.js("__portioAlpha3.remembered()")
+        check("G4-5 撤档后偏好里那条跟着消失",
+              all(x["key"] != key_p for x in rem_drop) and not rem_drop, str(rem_drop)[:200])
+        app.js("q.paused=false; qPump(); qPaint(); 'ok'")
+        wait_for(lambda: app.js("qActive().length") == 0, 20, "复排那份跑完")
+        # 上限 60 条：塞 65 条假键，重建后只留 60（丢最早的）
+        app.js("(()=>{const p=JSON.parse(localStorage.getItem('portio.queue.pref.v1')||'{}');"
+               "p.caps={}; for(let i=0;i<65;i++) p.caps['fake'+i]=1048576;"
+               "localStorage.setItem('portio.queue.pref.v1',JSON.stringify(p)); return 'ok';})()")
+        n60 = app.js("__portioAlpha3.reread().caps")
+        earliest = app.js("__portioAlpha3.remembered()[0].key")
+        check("G4-5 记忆表最多 60 条，超了丢最早的", int(n60 or 0) == 60 and earliest == "fake5", f"{n60} / 首条 {earliest}")
+        if pref_raw is None:
+            app.js("localStorage.removeItem('portio.queue.pref.v1'); 'ok'")
+        else:
+            app.js("localStorage.setItem('portio.queue.pref.v1',%s); 'ok'" % json.dumps(pref_raw))
+        app.js("__portioAlpha3.reread(); qClearDone(); q.rate=0; qApplyRate(); qSetConc(1); qPaint(); 'ok'")
+
         # ---------- G5 端口转发 ----------
         group = "forward"
         print("G5 转发：local 真流量 / dynamic SOCKS5 / remote 失败要说清")
