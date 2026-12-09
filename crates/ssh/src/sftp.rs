@@ -241,6 +241,27 @@ impl RateGate {
         self.bps.load(Ordering::Relaxed)
     }
 
+    /// 这次要过闸得先等多久：**只算不扣**。`ZERO` 表示现在就能过。
+    /// 两道闸一起用时先各算一遍、睡较大值，再各自扣令牌，这样实际速度取更紧那条，
+    /// 而不是把两个等待相加（Alpha3 就是相加，会话 1 MB/s + 单条 1 MB/s 会掉到 0.33 MB/s）。
+    pub async fn delay_for(&self, bytes: u64) -> Duration {
+        let bps = self.bps.load(Ordering::Relaxed);
+        if bps == 0 || bytes == 0 {
+            return Duration::ZERO;
+        }
+        let st = self.state.lock().await;
+        let now = Instant::now();
+        let elapsed = now.duration_since(st.last).as_secs_f64();
+        let cap = (bps as f64).max(32.0 * 1024.0);
+        let tokens = (st.tokens + elapsed * bps as f64).min(cap);
+        let need = bytes as f64;
+        if tokens >= need {
+            Duration::ZERO
+        } else {
+            Duration::from_secs_f64((need - tokens) / bps as f64)
+        }
+    }
+
     pub async fn consume(&self, bytes: u64) {
         let bps = self.bps.load(Ordering::Relaxed);
         if bps == 0 || bytes == 0 {
@@ -257,16 +278,18 @@ impl RateGate {
             st.tokens -= need;
             return;
         }
-        let wait = (need - st.tokens) / bps as f64;
-        st.tokens = 0.0;
-        // 令牌桶锁一直握着：并发传输在这里排队，合起来才不会超过总带宽。
-        tokio::time::sleep(Duration::from_secs_f64(wait)).await;
-        st.last = Instant::now();
+        // 记成欠账而不是把桶清零：Windows 的 sleep 粒度约 15.6 ms，睡多了的那部分
+        // 下次按经过时间补回来（清零会让每一次都白等一个粒度，1 MB/s 实测掉到 0.33 MB/s）。
+        st.tokens -= need;
+        let deficit = -st.tokens; // 之前欠下的部分（正数）
+                                  // 令牌桶锁一直握着：并发传输在这里排队，合起来才不会超过总带宽。
+        tokio::time::sleep(Duration::from_secs_f64(deficit / bps as f64)).await;
     }
 }
 
 /// 一把传输要过的两道闸：会话合计上限（队列级）与这条任务自己的上限。
-/// 两道都过一遍，实际速度取更紧的那条；任一道没有就是 `None`。
+/// 两道都在时**取更紧的那条**：先各算一次要等多久，睡较大值，再各自扣令牌。
+/// 任一道没有（或 `bps = 0`）就是不限，只按另一道走。
 pub struct Limits<'a> {
     pub session: Option<&'a RateGate>,
     pub job: Option<&'a RateGate>,
@@ -274,6 +297,22 @@ pub struct Limits<'a> {
 
 impl Limits<'_> {
     pub async fn consume(&self, bytes: u64) {
+        if bytes == 0 {
+            return;
+        }
+        let ds = match self.session {
+            Some(gate) => gate.delay_for(bytes).await,
+            None => Duration::ZERO,
+        };
+        let dj = match self.job {
+            Some(gate) => gate.delay_for(bytes).await,
+            None => Duration::ZERO,
+        };
+        let wait = ds.max(dj);
+        if !wait.is_zero() {
+            tokio::time::sleep(wait).await;
+        }
+        // 睡够之后两道各扣一次：更松的那道已经攒够，不会再睡；更紧的那道刚好够。
         if let Some(gate) = self.session {
             gate.consume(bytes).await;
         }
@@ -746,6 +785,74 @@ mod tests {
             t.elapsed() >= Duration::from_millis(10),
             "会话闸在 job=None 时没生效：{:?}",
             t.elapsed()
+        );
+    }
+
+    #[tokio::test]
+    async fn one_mb_per_second_over_32kb_chunks_takes_about_four_seconds() {
+        // 真链路一轮 4 MB 走 32 KB 一片，1 MB/s 应当约 4 s；Windows 的 sleep 粒度会带来一点富余
+        let g = RateGate::new(0);
+        g.set_rate(1024 * 1024);
+        let t = Instant::now();
+        for _ in 0..128 {
+            Limits {
+                session: None,
+                job: Some(&g),
+            }
+            .consume(32 * 1024)
+            .await;
+        }
+        let ms = t.elapsed().as_millis();
+        println!("128 × 32 KB @1MB/s = {ms} ms");
+        assert!((3500..=6000).contains(&ms), "1 MB/s 实际跑了 {ms} ms");
+    }
+
+    #[tokio::test]
+    async fn two_mbps_gates_do_not_add_up_over_4mb() {
+        let s = RateGate::new(0);
+        let j = RateGate::new(0);
+        s.set_rate(1024 * 1024);
+        j.set_rate(1024 * 1024);
+        let t = Instant::now();
+        for _ in 0..128 {
+            Limits {
+                session: Some(&s),
+                job: Some(&j),
+            }
+            .consume(32 * 1024)
+            .await;
+        }
+        let ms = t.elapsed().as_millis();
+        println!("两道 1 MB/s、128×32KB = {ms} ms");
+        assert!((3500..=6000).contains(&ms), "两道同时开跑了 {ms} ms");
+    }
+
+    #[tokio::test]
+    async fn two_gates_do_not_add_up() {
+        // 会话 64 KB/s + 单条 64 KB/s 同开，过 16 KB：取更紧那条应当约 0.25 s，
+        // 串行相加会变成 0.5 s。判据只要「明显小于相加」，不写死上限。
+        let s = RateGate::new(0);
+        let j = RateGate::new(0);
+        s.set_rate(64 * 1024);
+        j.set_rate(64 * 1024);
+        let t = Instant::now();
+        Limits {
+            session: Some(&s),
+            job: Some(&j),
+        }
+        .consume(16 * 1024)
+        .await;
+        let one_gate = 16.0 * 1024.0 / (64.0 * 1024.0); // ≈ 0.25 s
+        assert!(
+            t.elapsed() >= Duration::from_millis(200),
+            "两道闸都没卡住：{:?}",
+            t.elapsed()
+        );
+        assert!(
+            t.elapsed() < Duration::from_secs_f64(one_gate * 1.6),
+            "两道闸的等待相加了：{:?}（单道应约 {:.2}s）",
+            t.elapsed(),
+            one_gate
         );
     }
 }
