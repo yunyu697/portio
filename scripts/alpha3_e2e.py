@@ -392,7 +392,8 @@ def main():
 
     # 队列用的源文件：大小确定，限速才量得准
     for name, size in (("u1.bin", MB), ("u2.bin", MB), ("u3.bin", MB), ("u4.bin", MB),
-                       ("v1.bin", 2 * MB), ("v2.bin", 2 * MB), ("v3.bin", 2 * MB)):
+                       ("v1.bin", 2 * MB), ("v2.bin", 2 * MB), ("v3.bin", 2 * MB),
+                       ("c1.bin", 4 * MB), ("c2.bin", 4 * MB), ("c3.bin", 8 * MB)):
         with open(os.path.join(ldir, name), "wb") as f:
             f.write(os.urandom(size))
 
@@ -579,6 +580,92 @@ def main():
         half = (not os.path.isfile(p)) or os.path.getsize(p) < 2 * MB
         check("G4 正在传的那份被打断在半路", half, f"size={os.path.getsize(p) if os.path.isfile(p) else 'absent'}")
         check("G4 取消有可见说明", "取消" in note, note[:40])
+
+        # ---------- G4-4 单条限速 ----------
+        print("G4 单条限速：排队记档 / 跑起来双闸串联 / 在跑改档即生效")
+        for n in ("c1.bin", "c2.bin", "c3.bin"):
+            p = os.path.join(root, n)
+            if os.path.isfile(p):
+                os.remove(p)
+        app.js("qClearDone(); q.stopAll=false; q.paused=false; q.rate=0; qApplyRate(); qSetConc(1); qPaint(); 'ok'")
+        time.sleep(0.3)
+
+        # 界面口径：档位沿用队列那四档，文案只说这一条的上限
+        caps = app.js("__portioAlpha3.caps()")
+        labels = app.js("[__portioAlpha3.label(0),__portioAlpha3.label(1048576),"
+                        "__portioAlpha3.label(5242880),__portioAlpha3.label(10485760)]")
+        check("G4-4 单条档位沿用队列四档", caps == [0, 1048576, 5242880, 10485760], str(caps))
+        check("G4-4 文案是「跟随 / ≤N」", labels == ["跟随", "≤1M", "≤5M", "≤10M"], str(labels))
+
+        # 排队时就设上限：按住队列，两条分别设 1 MB/s 与跟随，再放行
+        app.js("q.paused=true; qPaint(); 'ok'")
+        enqueue(["c1.bin", "c2.bin"], 5)
+        wait_for(lambda: app.js("q.jobs.filter(j=>j.state==='queue').length") >= 2, 5, "两条排队")
+        uid1 = app.js("q.jobs.find(j=>j.name==='c1.bin').uid")
+        uid2 = app.js("q.jobs.find(j=>j.name==='c2.bin').uid")
+        c1set = app.js(f"__portioAlpha3.set({uid1},1048576)")
+        app.js(f"__portioAlpha3.set({uid2},0); 'ok'")
+        # 属性值必须带引号：CSS 选择器里 [data-uid=123] 不是合法标识符，整条 JS 会抛 SyntaxError
+        rowbtn = app.js("(()=>{const b=document.querySelector('.q-capbtn[data-uid=\"%d\"]');"
+                        "return b?{text:b.textContent.trim(),on:b.classList.contains('on')}:null})()" % uid1)
+        check("G4-4 排队时记下这一条的档", bool(c1set) and c1set["cap"] == 1048576, str(c1set))
+        check("G4-4 行内按钮显示档位并高亮", bool(rowbtn) and rowbtn["text"] == "≤1M" and rowbtn["on"], str(rowbtn))
+
+        # 小菜单：四项、当前那一项带标记、点它才关
+        menu = app.js(f"__portioAlpha3.menu({uid1})")
+        check("G4-4 小菜单四项且标出当前档",
+              bool(menu) and menu["hidden"] is False and menu["target"] == uid1
+              and len(menu["items"]) == 4 and "≤1M" in menu["items"][1]["text"]
+              and "当前" in menu["items"][1]["text"], str(menu))
+        app.js("qCapClose(); 'ok'")
+        # 证据图：行内 ≤1M + 小菜单同屏（亮/暗各一张）
+        app.js("openQueue(); 'ok'")
+        app.js(f"__portioAlpha3.menu({uid1}); 'ok'")
+        app.js("document.documentElement.dataset.theme='light'")
+        app.shot("portio-light-queue-cap.png")
+        app.js("document.documentElement.dataset.theme='dark'")
+        app.shot("portio-dark-queue-cap.png")
+        app.js("qCapClose(); document.documentElement.dataset.theme='light'; 'ok'")
+
+        # 放行：会话不限（rate=0），上限只由这一条自己的闸决定
+        app.js("q.paused=false; qSetConc(2); qPump(); qPaint(); 'ok'")
+        wait_for(lambda: app.js("qRunning().length") >= 2, 8, "两条同时开跑")
+        t0 = time.time()
+        finish = {}
+        end = time.time() + 20
+        while time.time() < end:
+            for j in jobs():
+                if j["name"] in ("c1.bin", "c2.bin") and j["state"] in ("done", "fail"):
+                    finish.setdefault(j["name"], time.time() - t0)
+            if len(finish) == 2:
+                break
+            time.sleep(0.1)
+        wait_for(lambda: app.js("qActive().length") == 0, 20, "两条跑完")
+        t1 = finish.get("c1.bin")
+        t2 = finish.get("c2.bin")
+        landed_ok = all(os.path.isfile(os.path.join(root, n)) and os.path.getsize(os.path.join(root, n)) == 4 * MB
+                        for n in ("c1.bin", "c2.bin"))
+        check("G4-4 单条 1 MB/s 把 4 MB 拖到 ~4s", bool(t1) and 3.0 <= t1 <= 10.0, f"c1={t1}")
+        check("G4-4 同会话跟随那条明显更快", bool(t1) and bool(t2) and t2 < t1 * 0.6, f"c1={t1} c2={t2}")
+        check("G4-4 两条都按原字节落盘", landed_ok, "")
+
+        # 在跑改档：8 MB 先按 1 MB/s 走，跑起来后改成跟随，剩下的应当立刻提速
+        app.js("qClearDone(); q.stopAll=false; q.paused=true; qSetConc(1); qPaint(); 'ok'")
+        enqueue(["c3.bin"], 6)
+        wait_for(lambda: app.js("q.jobs.find(j=>j.name==='c3.bin').state==='queue'"), 5, "c3 排队")
+        uid3 = app.js("q.jobs.find(j=>j.name==='c3.bin').uid")
+        app.js(f"__portioAlpha3.set({uid3},1048576); 'ok'")
+        app.js("q.paused=false; qPump(); qPaint(); 'ok'")
+        wait_for(lambda: app.js("q.jobs.find(j=>j.name==='c3.bin').state==='run'"), 8, "c3 起跑")
+        wait_for(lambda: (app.js("q.jobs.find(j=>j.name==='c3.bin').done") or 0) > 512 * 1024, 8, "c3 走出 0.5 MB")
+        t_switch = time.time()
+        sw = app.js(f"__portioAlpha3.set({uid3},0)")
+        wait_for(lambda: app.js("q.jobs.find(j=>j.name==='c3.bin').state==='done'"), 20, "c3 跑完")
+        tail = time.time() - t_switch
+        check("G4-4 在跑改档立即生效", bool(sw) and sw["cap"] == 0 and tail < 2.0, f"改档后剩余 {tail:.1f}s")
+        check("G4-4 改档后仍按原字节落盘",
+              os.path.isfile(os.path.join(root, "c3.bin")) and os.path.getsize(os.path.join(root, "c3.bin")) == 8 * MB, "")
+        app.js("qClearDone(); q.rate=0; qApplyRate(); qSetConc(1); qPaint(); 'ok'")
 
         # ---------- G5 端口转发 ----------
         group = "forward"

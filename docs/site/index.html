@@ -205,7 +205,7 @@ html{scroll-behavior:smooth}
       <rect x="11.2" y="16.1" width="4.2" height="1.5" rx=".75" fill="var(--mark-accent)"/>
     </svg>
     <span class="name">Portio</span>
-    <span class="ver">1.3.0-Alpha2</span>
+    <span class="ver">1.3.0-Alpha3</span>
   </div>
   <nav id="toc">
     <a href="#install">安装</a>
@@ -232,7 +232,7 @@ html{scroll-behavior:smooth}
   <h1>一个窗口，两件事</h1>
   <p class="lead">连机器、搬文件本来是一件事：提示符里敲命令，要拿文件时把抽屉拉出来。
   不用在 <code>ssh</code> 和另一个客户端之间来回切。</p>
-  <p class="sub">Windows 版，当前 <span class="verchip">1.3.0-Alpha2</span>。装完双击图标就能用。</p>
+  <p class="sub">Windows 版，当前 <span class="verchip">1.3.0-Alpha3</span>。装完双击图标就能用。</p>
 
   <div class="mock" aria-hidden="true">
     <div class="bar">
@@ -255,7 +255,7 @@ html{scroll-behavior:smooth}
 <!-- ===== 安装 ===== -->
 <section id="install">
   <h2><span class="n">01</span>安装</h2>
-  <p>拿到的文件形如 <code>Portio_1.3.0-Alpha2_x64-setup.exe</code>，双击、下一步、装完。</p>
+  <p>拿到的文件形如 <code>Portio_1.3.0-Alpha3_x64-setup.exe</code>，双击、下一步、装完。</p>
   <ol class="steps">
     <li>双击安装包。装的是<strong>当前用户</strong>，不弹管理员授权，位置在 <code>%LOCALAPPDATA%\Portio</code>。</li>
     <li>桌面和开始菜单都会出现 Portio 快捷方式。</li>
@@ -486,6 +486,7 @@ html{scroll-behavior:smooth}
 <tr><td class="w">1.2.10-Alpha7</td><td>同机提示加「不是同一台」：同镜像两台时点一下就记成一对忽略，设置里看得到、能全部恢复，随设置导出导入</td></tr>
 <tr><td class="w">1.2.10-Alpha8</td><td>命令库 <code>site:</code> 可写多个（空格或逗号，站点之间是「或」，别名照认），新增 <code>group:分组</code> 按分组名收窄（与站点是「与」）；标题与空态按范围分开说话</td></tr>
 <tr><td class="w">1.2.10-Alpha9</td><td>同机提示每一对后面加 ×，只撤这一对；芯片下写明「已记 n / 40 对」，满 40 对明说会挤掉最早的一条</td></tr>
+<tr><td class="w">1.3.0-Alpha3</td><td>传输队列的单条限速：每行一颗「跟随 / ≤1M」按钮，点开四档（跟随 / ≤1M / ≤5M / ≤10M）；排队时先记档、开跑时带给后端，正在跑的改档立即生效（没接住就退回原档）。两道闸串联——行内只管这一条，上面那排仍是同一会话的合计，实际速度取更紧的那条</td></tr>
 <tr><td class="w">1.3.0-Alpha2</td><td>关于组补两行：「运行日志」给出真路径并可一键在文件管理器里选中该文件，「检查更新」给出上次检查的本机时间、点「立即检查」当场跑一次并就地刷新；两值都现取，关于组由 4 行变 6 行</td></tr>
 <tr><td class="w">1.3.0-Alpha1</td><td>站点别名记满 40 条时先弹候选让人挑谁退场（按加入先后列出、首条标「最早」，点「先不记」原样不动、条数与存储一字不变）；满 40 条时列表里最早那条标「最早」，计数改成「已满 40 条，再记新写法会先让你挑挤掉哪一条」</td></tr>
 <tr><td class="w">1.2.10-Alpha10</td><td>同机提示记满 40 对时先弹候选让人挑谁退场（首条标「最早」，点「先不记」原样不动）；站点别名列表加顶层计数「N 个站点、M 条写法」与每个站点「· N 条」</td></tr>

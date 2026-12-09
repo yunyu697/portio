@@ -68,7 +68,7 @@
         </span>
       </div>
       <ul class="list" id="recent"></ul>
-      <p class="verline"><span class="ver">1.3.0-Alpha2</span></p>
+      <p class="verline"><span class="ver">1.3.0-Alpha3</span></p>
     </div>
   </section>
 
@@ -660,6 +660,8 @@
 
 <!-- 文件右键菜单：新建 / 重命名 / 删除 / 编辑，只在抽屉里有意义 -->
 <div class="menu ctxmenu" id="ctxmenu" hidden></div>
+<!-- 队列行里「跟随 / ≤1M」的小菜单：管这一条的上限 -->
+<div class="menu ctxmenu" id="q-capmenu" hidden></div>
 
 <!-- 改名 / 新建文件夹：WebView 里没有 window.prompt，自己给一个 -->
 <div class="modal-wrap" id="namebox" hidden>
@@ -735,7 +737,7 @@
         <button class="btn btn-sm btn-text" id="q-clear" type="button">清空已完成</button>
       </div>
       <ul class="q-list" id="q-list"></ul>
-      <p class="small muted" id="q-note">队列暂停只停新任务；要冻住正在传的这一条，用行尾「暂停」——SFTP 会在 32 KB 分片边界停住。</p>
+      <p class="small muted" id="q-note">队列暂停只停新任务；要冻住正在传的这一条，用行尾「暂停」——SFTP 会在 32 KB 分片边界停住。行内「跟随 / ≤1M」管这一条：上面那排是同一会话的合计，两道串联，实际速度取更紧的那条。</p>
     </div>
     <div class="modal-foot">
       <span class="foot-hint">Ctrl+J 打开 · Esc 关闭</span>

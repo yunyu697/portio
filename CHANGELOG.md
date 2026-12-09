@@ -5,6 +5,53 @@
 
 ## [Unreleased]
 
+## [1.3.0-Alpha3] - 2026-12-09
+
+队列级限速从 Alpha3 就在，可它管的是「这台会话合计」：一条大文件把整条带宽吃掉时，旁边那条小文件
+也跟着慢——想「让这一条慢一点、别的先走」没有入口。这一版给每条任务加了自己的令牌桶：排队时就先记下
+这一条的上限（跟随 / ≤1 MB/s / ≤5 MB/s / ≤10 MB/s），开跑时随命令带给后端；正在跑的改档立即生效，
+后端没接住（这条已经传完）就把界面上的值退回去。两道闸串联，实际速度取更紧的那条。
+
+### Added
+
+- **单条上限的令牌桶**：`crates/ssh/src/sftp.rs` 新增 `Limits<'a>{session, job}` 与 `consume()`——
+  两道闸各过一次，实际速度取更紧的那条；`download`/`upload` 的 `limit` 参数由 `Option<&RateGate>`
+  改成 `Option<&Limits<'_>>`，分片循环里的扣令牌位置不变。
+- **按任务的闸表与命令**：`crates/app/src/sessions.rs` 的 `Registry` 加 `caps`；`cap_of()` 按 `qJobKey`
+  建门（`RateGate::new(0)`，0 = 跟随），`CapLease` 在 Drop 时删表项（跑一天也不会攒死令牌）；
+  新命令 `sftp_set_job_rate(job, bps)` 只改已存在的门、不补建，任务已结束返回 false。
+- **四个传输命令都带 `bps`**：`sftp_download` / `sftp_upload` / `sftp_upload_dir` / `sftp_download_dir`
+  签名加 `bps: Option<u64>`，体内建 `cap` + `CapLease`，逐文件/整目录共用同一个 `Limits`；
+  拖出准备（`stage_remote_drag`）没有队列令牌，`job: None` 只受会话合计约束。
+- **队列行内的上限按钮**：每行 `q-pct` 与状态之间多一颗 `≤1M / 跟随` 按钮（`min-width 44`、高 24），
+  点开小菜单四项（跟随 / ≤1M / ≤5M / ≤10M，当前档带「当前」标记），点外或 Esc 关闭；档位沿用队列那四档，
+  不另造数值。`q-sub` 与行高不变，弹窗仍 640 宽不横向溢出。
+- **排队记档、开跑带下去**：`qAdd` 多一个 `cap` 字段（0 = 跟随），排队时只记值；`qRun` 把
+  `bps: j.cap || 0` 随四条传输命令带给后端。
+- **在跑改档即生效**：`qSetJobCap` 对 `run`（含「已开跑但暂停」）立刻调 `sftp_set_job_rate`，
+  失败（门已收，这条已传完）就把显示值退回原档并弹提示，与行尾暂停的失败回退同一套风格。
+- **真链路 e2e 10 条**：`alpha3_e2e.py` 新增 G4-4 组——四档与「跟随 / ≤N」文案、排队时记档、
+  行内按钮显示并高亮、小菜单四项且标出当前档、单条 1 MB/s 真把 4 MB 拖到 ~4 s、
+  同会话跟随那条明显更快（0.2 s 对 5.7 s）、两条都按原字节落盘、在跑改档立即生效（改档后剩余 0.5 s 收工）、
+  改档后仍按原字节落盘。整份 264 → **274 条**，274/274 exit 0。
+- **单测**：`limits_take_the_tighter_of_two_gates`——会话更紧、单条更紧、`job=None` 三段各用一对新闸
+  （复用同一对会被上一段攒下的令牌量不出来），`cargo test -p portio-ssh` 56 条全过。
+
+### Changed
+
+- 队列脚注补一句口径：行内管这一条，上面那排是同一会话的合计，两道串联取更紧的那条。
+- 证据图：`portio-light-queue.png` / `portio-dark-queue.png` 因行内多了按钮重拍，新增
+  `portio-light-queue-cap.png` / `portio-dark-queue-cap.png`（行内 ≤1M + 小菜单同屏）；
+  新增 `scripts/merge_queuecap_shots.py` 按盘上字节 upsert 四张，manifest 85 → **87**。
+  其余 44 张被 e2e 顺带重拍的图按 `git checkout --` 回退。
+
+### Notes
+
+- SCP 通道（`scp_upload` / `scp_download`）不吃 `Limits`：稳定通道回落到 SCP 时，单条与会话限速都不生效，
+  这是既有口径、本版没改（SCP 没有分片循环，只能在文件边界停）。
+- 单条上限是内存态：关应用、断会话就没了，不入 `localStorage`（队列偏好只存并发与会话合计）。
+- 「跟随」是 0，不是「按会话合计再除几份」：两条都跟随时仍可一起吃满会话合计。
+
 ## [1.3.0-Alpha2] - 2026-12-09
 
 关于组从 Alpha4 起就只报三条：版本、装在哪、数据在哪。「设置存哪、换机器怎么带走」有了，可出问题时

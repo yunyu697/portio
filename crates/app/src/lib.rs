@@ -218,6 +218,7 @@ pub fn run() {
             sessions::sftp_cancel,
             sessions::sftp_pause_job,
             sessions::sftp_set_rate,
+            sessions::sftp_set_job_rate,
             sessions::sftp_chmod,
             sessions::sftp_read_text,
             sessions::sftp_write_text,

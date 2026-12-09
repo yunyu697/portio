@@ -1,6 +1,6 @@
 {
-  "version": "1.3.0-Alpha2",
-  "generated": "2026-12-09T09:04:33+08:00",
+  "version": "1.3.0-Alpha3",
+  "generated": "2026-12-09T10:04:57+08:00",
   "window": [
     1180,
     690
@@ -119,19 +119,19 @@
       "file": "portio-light-queue.png",
       "scene": "queue",
       "theme": "light",
-      "label": "传输队列：一条运行中暂停在 28%，另一条排队已暂停，行尾「继续」",
+      "label": "传输队列：一条运行中暂停在 28%、另一条排队已暂停，行尾「继续」；每行带单条上限（跟随 / ≤1M）",
       "width": 2360,
       "height": 1380,
-      "bytes": 129967
+      "bytes": 154386
     },
     {
       "file": "portio-dark-queue.png",
       "scene": "queue",
       "theme": "dark",
-      "label": "传输队列（深色）：单任务暂停态与逐条进度",
+      "label": "传输队列（深色）：单任务暂停态、逐条进度与行内单条上限",
       "width": 2360,
       "height": 1380,
-      "bytes": 126398
+      "bytes": 150077
     },
     {
       "file": "portio-light-forward.png",
@@ -771,6 +771,24 @@
       "width": 2360,
       "height": 1380,
       "bytes": 140857
+    },
+    {
+      "file": "portio-light-queue-cap.png",
+      "scene": "queue-cap",
+      "theme": "light",
+      "label": "传输队列：行内单条上限选中「≤1M」，小菜单四项（跟随 / ≤1M / ≤5M / ≤10M），当前档带标记",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 145817
+    },
+    {
+      "file": "portio-dark-queue-cap.png",
+      "scene": "queue-cap",
+      "theme": "dark",
+      "label": "传输队列（深色）：单条上限小菜单与「≤1M」当前档",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 142376
     }
   ]
 }

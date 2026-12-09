@@ -1172,6 +1172,18 @@ h1, h2 { margin: 0; font-weight: 600; }
 button.q-act { cursor: pointer; }
 button.q-act:hover { background: var(--bg-spot); color: var(--text); }
 button.q-act:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+/* 行内单条上限：显示当前档，点开选「跟随 / ≤1M / ≤5M / ≤10M」 */
+.q-capbtn {
+  flex: none; min-width: 44px; height: 24px; padding: 0 6px;
+  border: 1px solid var(--border); border-radius: var(--r-sm);
+  background: transparent; color: var(--text-3);
+  font: inherit; font-size: 11.5px; line-height: 22px; text-align: center;
+  font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.q-capbtn:hover { background: var(--bg-spot); color: var(--text); }
+.q-capbtn.on { color: var(--primary-ink); border-color: var(--primary); }
+.q-capbtn:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+#q-capmenu { min-width: 152px; }
 .q-empty { padding: 24px 12px; text-align: center; font-size: 13px; color: var(--text-3); }
 .q-note { margin: 8px 0 0; }
 

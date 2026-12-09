@@ -11,8 +11,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use portio_ssh::{
     options, perm_string, start_forward, AuthMethod, ForwardInfo, ForwardKind, ForwardRuntime,
-    ForwardSpec, HostKeyVerdict, KnownHosts, Mask, PauseGate, PtySize, RateGate, RemoteEntry,
-    Resume, ResumeMode, Sftp, ShellCommand, ShellEvent, SshError, SshSession,
+    ForwardSpec, HostKeyVerdict, KnownHosts, Limits, Mask, PauseGate, PtySize, RateGate,
+    RemoteEntry, Resume, ResumeMode, Sftp, ShellCommand, ShellEvent, SshError, SshSession,
 };
 use serde::{Deserialize, Serialize};
 use tauri::ipc::Channel;
@@ -68,6 +68,9 @@ pub struct Registry {
     /// 单任务暂停门，按前端传下来的 job 令牌索引。同一个会话并发两条传输时，
     /// 暂停只冻住自己那条，不能像取消那样一刀切整台会话。
     pauses: Arc<Mutex<HashMap<String, Arc<PauseGate>>>>,
+    /// 单任务限速门，同样按 job 令牌索引。队级 `sftp_set_rate` 管整台会话的合计，
+    /// 这里管某一条任务自己的上限；两道都过，实际速度取更紧的那条。
+    caps: Arc<Mutex<HashMap<String, Arc<RateGate>>>>,
     /// 端口转发。按转发 id 存，条目里记住属于哪条会话，断开时一起撤。
     forwards: Mutex<HashMap<u32, ForwardEntry>>,
     next_forward_id: Mutex<u32>,
@@ -214,6 +217,43 @@ fn pause_of(reg: &Registry, job: &str) -> Arc<PauseGate> {
     map.entry(job.to_string())
         .or_insert_with(|| Arc::new(PauseGate::new()))
         .clone()
+}
+
+/// 取（或先建）一条传输自己的限速门。和暂停门同理：先建出来再开跑，
+/// 用户刚开跑就改档那一拍才不会落空。`bps = 0` 表示这条不额外限速。
+fn cap_of(reg: &Registry, job: &str) -> Arc<RateGate> {
+    let mut map = match reg.caps.lock() {
+        Ok(m) => m,
+        Err(e) => e.into_inner(),
+    };
+    map.entry(job.to_string())
+        .or_insert_with(|| Arc::new(RateGate::new(0)))
+        .clone()
+}
+
+/// 命令退出时把限速门收掉，免得跑一天攒一堆死令牌。
+struct CapLease {
+    map: Arc<Mutex<HashMap<String, Arc<RateGate>>>>,
+    job: String,
+}
+
+impl CapLease {
+    fn new(reg: &Registry, job: String) -> Self {
+        Self {
+            map: Arc::clone(&reg.caps),
+            job,
+        }
+    }
+}
+
+impl Drop for CapLease {
+    fn drop(&mut self) {
+        let mut map = match self.map.lock() {
+            Ok(m) => m,
+            Err(e) => e.into_inner(),
+        };
+        map.remove(&self.job);
+    }
 }
 
 /// 命令退出时把暂停门收掉。用 RAII 而不是在每个 `?` 前手写清理：
@@ -1162,11 +1202,17 @@ pub async fn sftp_download(
     job: String,
     remote: String,
     local: String,
+    bps: Option<u64>,
 ) -> Result<u64, String> {
     let sftp_mode = is_sftp(&reg, id)?;
     let rate = rate_of(&reg, id)?;
     let pause = pause_of(&reg, &job);
+    let cap = cap_of(&reg, &job);
+    if let Some(b) = bps {
+        cap.set_rate(b);
+    }
     let _lease = PauseLease::new(&reg, job.clone());
+    let _cap_lease = CapLease::new(&reg, job.clone());
 
     let name = remote.rsplit('/').next().unwrap_or("file").to_string();
 
@@ -1200,8 +1246,17 @@ pub async fn sftp_download(
         cancel.store(false, Ordering::Relaxed);
         sftp.set_cancel(cancel);
         sftp.set_pause(pause.clone());
-        sftp.download(&remote, &local_path, resume_of(&reg), &mut cb, Some(&rate))
-            .await
+        sftp.download(
+            &remote,
+            &local_path,
+            resume_of(&reg),
+            &mut cb,
+            Some(&Limits {
+                session: Some(&rate),
+                job: Some(&cap),
+            }),
+        )
+        .await
     } else {
         let handle = files_of(&reg, id)?;
         let guard = handle.lock().await;
@@ -1308,8 +1363,18 @@ pub async fn stage_remote_drag(
                 };
                 match &*guard {
                     Files::Sftp(sftp) => {
-                        sftp.download(&e.path, &target, resume_of(&reg), &mut cb, Some(&rate))
-                            .await
+                        // 拖出准备没有队列令牌，只受会话合计上限约束
+                        sftp.download(
+                            &e.path,
+                            &target,
+                            resume_of(&reg),
+                            &mut cb,
+                            Some(&Limits {
+                                session: Some(&rate),
+                                job: None,
+                            }),
+                        )
+                        .await
                     }
                     Files::Scp { session, .. } => {
                         session
@@ -1343,8 +1408,17 @@ pub async fn stage_remote_drag(
             };
             match &*guard {
                 Files::Sftp(sftp) => {
-                    sftp.download(remote, local, resume_of(&reg), &mut cb, Some(&rate))
-                        .await
+                    sftp.download(
+                        remote,
+                        local,
+                        resume_of(&reg),
+                        &mut cb,
+                        Some(&Limits {
+                            session: Some(&rate),
+                            job: None,
+                        }),
+                    )
+                    .await
                 }
                 Files::Scp { session, .. } => {
                     session
@@ -1424,11 +1498,17 @@ pub async fn sftp_upload(
     job: String,
     local: String,
     remote: String,
+    bps: Option<u64>,
 ) -> Result<u64, String> {
     let sftp_mode = is_sftp(&reg, id)?;
     let rate = rate_of(&reg, id)?;
     let pause = pause_of(&reg, &job);
+    let cap = cap_of(&reg, &job);
+    if let Some(b) = bps {
+        cap.set_rate(b);
+    }
     let _lease = PauseLease::new(&reg, job.clone());
+    let _cap_lease = CapLease::new(&reg, job.clone());
     let name = local
         .rsplit(['\\', '/'])
         .next()
@@ -1462,8 +1542,17 @@ pub async fn sftp_upload(
         cancel.store(false, Ordering::Relaxed);
         sftp.set_cancel(cancel);
         sftp.set_pause(pause.clone());
-        sftp.upload(&local_path, &remote, resume_of(&reg), &mut cb, Some(&rate))
-            .await
+        sftp.upload(
+            &local_path,
+            &remote,
+            resume_of(&reg),
+            &mut cb,
+            Some(&Limits {
+                session: Some(&rate),
+                job: Some(&cap),
+            }),
+        )
+        .await
     } else {
         let handle = files_of(&reg, id)?;
         let guard = handle.lock().await;
@@ -1557,7 +1646,26 @@ pub fn sftp_pause_job(reg: State<'_, Registry>, job: String, paused: bool) -> bo
     }
 }
 
-/// 远端目录整棵扫一遍：给递归下载和同步比较共用，保留修改时间。
+/// 改一条传输自己的限速档。`bps = 0` 表示「跟随会话」，即这条不额外限速。
+/// 和暂停门一样只改已经开跑那条的门：排队中的任务由前端在开跑时带 `bps` 下来，
+/// 在这里补建只会留下永不回收的死条目。
+#[tauri::command]
+pub fn sftp_set_job_rate(reg: State<'_, Registry>, job: String, bps: u64) -> bool {
+    if job.trim().is_empty() {
+        return false;
+    }
+    let map = match reg.caps.lock() {
+        Ok(m) => m,
+        Err(e) => e.into_inner(),
+    };
+    match map.get(&job) {
+        Some(gate) => {
+            gate.set_rate(bps);
+            true
+        }
+        None => false,
+    }
+}
 struct RemoteNode {
     path: String,
     rel: String,
@@ -1609,6 +1717,7 @@ pub async fn sftp_upload_dir(
     job: String,
     local: String,
     remote: String,
+    bps: Option<u64>,
 ) -> Result<u64, String> {
     let src = PathBuf::from(&local);
     if !src.is_dir() {
@@ -1649,7 +1758,12 @@ pub async fn sftp_upload_dir(
     let cancel = cancel_of(&reg, id);
     cancel.store(false, Ordering::Relaxed);
     let pause = pause_of(&reg, &job);
+    let cap = cap_of(&reg, &job);
+    if let Some(b) = bps {
+        cap.set_rate(b);
+    }
     let _lease = PauseLease::new(&reg, job.clone());
+    let _cap_lease = CapLease::new(&reg, job.clone());
     let handle = files_of(&reg, id)?;
     let mut guard = handle.lock().await;
     if let Files::Sftp(sftp) = &mut *guard {
@@ -1703,8 +1817,17 @@ pub async fn sftp_upload_dir(
         };
         match &*guard {
             Files::Sftp(sftp) => {
-                sftp.upload(path, &target, resume_of(&reg), &mut cb, Some(&rate))
-                    .await
+                sftp.upload(
+                    path,
+                    &target,
+                    resume_of(&reg),
+                    &mut cb,
+                    Some(&Limits {
+                        session: Some(&rate),
+                        job: Some(&cap),
+                    }),
+                )
+                .await
             }
             Files::Scp { session, .. } => {
                 session
@@ -1738,12 +1861,18 @@ pub async fn sftp_download_dir(
     job: String,
     remote: String,
     local: String,
+    bps: Option<u64>,
 ) -> Result<u64, String> {
     let handle = files_of(&reg, id)?;
     let mut guard = handle.lock().await;
     let rate = rate_of(&reg, id)?;
     let pause = pause_of(&reg, &job);
+    let cap = cap_of(&reg, &job);
+    if let Some(b) = bps {
+        cap.set_rate(b);
+    }
     let _lease = PauseLease::new(&reg, job.clone());
+    let _cap_lease = CapLease::new(&reg, job.clone());
     let cancel = cancel_of(&reg, id);
     cancel.store(false, Ordering::Relaxed);
     if let Files::Sftp(sftp) = &mut *guard {
@@ -1802,8 +1931,17 @@ pub async fn sftp_download_dir(
         };
         match &*guard {
             Files::Sftp(sftp) => {
-                sftp.download(&e.path, &target, resume_of(&reg), &mut cb, Some(&rate))
-                    .await
+                sftp.download(
+                    &e.path,
+                    &target,
+                    resume_of(&reg),
+                    &mut cb,
+                    Some(&Limits {
+                        session: Some(&rate),
+                        job: Some(&cap),
+                    }),
+                )
+                .await
             }
             Files::Scp { session, .. } => {
                 session
@@ -2422,8 +2560,17 @@ pub async fn sync_apply(
             };
             match &*guard {
                 Files::Sftp(sftp) => {
-                    sftp.upload(&src, &target, resume_of(&reg), &mut cb, Some(&rate))
-                        .await
+                    sftp.upload(
+                        &src,
+                        &target,
+                        resume_of(&reg),
+                        &mut cb,
+                        Some(&Limits {
+                            session: Some(&rate),
+                            job: None,
+                        }),
+                    )
+                    .await
                 }
                 Files::Scp { session, .. } => {
                     session
@@ -2464,8 +2611,17 @@ pub async fn sync_apply(
             };
             match &*guard {
                 Files::Sftp(sftp) => {
-                    sftp.download(&src, &target, resume_of(&reg), &mut cb, Some(&rate))
-                        .await
+                    sftp.download(
+                        &src,
+                        &target,
+                        resume_of(&reg),
+                        &mut cb,
+                        Some(&Limits {
+                            session: Some(&rate),
+                            job: None,
+                        }),
+                    )
+                    .await
                 }
                 Files::Scp { session, .. } => {
                     session
@@ -2663,8 +2819,17 @@ async fn run_sync_watch(
             cancel.store(false, Ordering::Relaxed);
             let result = match &*handle {
                 Files::Sftp(sftp) => {
-                    sftp.upload(&src, &target, resume, &mut cb, Some(&rate))
-                        .await
+                    sftp.upload(
+                        &src,
+                        &target,
+                        resume,
+                        &mut cb,
+                        Some(&Limits {
+                            session: Some(&rate),
+                            job: None,
+                        }),
+                    )
+                    .await
                 }
                 Files::Scp { session, .. } => {
                     session.scp_upload(&src, &target, resume, &mut cb).await

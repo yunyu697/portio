@@ -2972,6 +2972,9 @@ function size(n) {
 // SCP 没有中途暂停，只能停在这份文件的边界上。
 
 const Q_PREF = "portio.queue.pref.v1";
+// 单条上限的档位与上面的会话合计同数，不另造数值；0 = 跟随（只受会话合计约束）
+const Q_CAPS = [0, 1048576, 5242880, 10485760];
+const qCapLabel = (v) => (v ? `≤${Math.round(v / 1048576)}M` : "跟随");
 const q = { jobs: [], seq: 1, group: 0, conc: 2, rate: 0, paused: false, stopAll: false };
 const qJobKey = (j) => `q-${j.sid}-${j.uid}`;
 
@@ -3003,6 +3006,8 @@ function qAdd(spec) {
     to: spec.to || "", then: spec.then || null,
     size: Number(spec.size) || 0, done: 0, total: Number(spec.size) || 0,
     state: "queue", err: "", group: spec.group || 0, started: 0, pausedRun: false,
+    // cap = 这一条的上限（0 = 跟随，只受会话合计约束）；排队时只记着，开跑时随 bps 带给后端
+    cap: Number(spec.cap) || 0,
   };
   q.jobs.push(j);
   // 队列只留最近 60 条已完成，跑长活时不至于越攒越重
@@ -3062,11 +3067,11 @@ async function qRun(j) {
       // to = 调用方指定的落点父目录（比较面板用自己填的那一侧）；没给才用会话默认下载目录
       const base = j.to || s.localDir;
       const local = j.isDir ? base : joinLocal(base, j.name);
-      await call(j.isDir ? "sftp_download_dir" : "sftp_download", { id: s.id, job: qJobKey(j), remote: j.from, local });
+      await call(j.isDir ? "sftp_download_dir" : "sftp_download", { id: s.id, job: qJobKey(j), remote: j.from, local, bps: j.cap || 0 });
       j.state = "done";
     } else {
       const remote = j.isDir ? j.base : joinRemote(j.base, j.name);
-      await call(j.isDir ? "sftp_upload_dir" : "sftp_upload", { id: s.id, job: qJobKey(j), local: j.from, remote });
+      await call(j.isDir ? "sftp_upload_dir" : "sftp_upload", { id: s.id, job: qJobKey(j), local: j.from, remote, bps: j.cap || 0 });
       j.state = "done";
     }
     j.done = j.total || j.size || 0;
@@ -3177,6 +3182,7 @@ function qPaint() {
       <span class="q-sub">${esc(j.sname)} · ${j.total ? `${size(j.done)} / ${size(j.total)}` : (j.err ? esc(j.err) : "大小未知")}</span></span>
       <span class="q-bar"><i style="width:${pct}%"></i></span>
       <span class="q-pct">${pct}%</span>
+      <button class="q-capbtn${j.cap ? " on" : ""}" type="button" data-uid="${j.uid}" title="这一条的上限（上面那排是同一会话的合计，两道串联取更紧的）">${qCapLabel(j.cap)}</button>
       <span class="q-state" data-s="${j.state}">${Q_STATE[j.state] || ""}</span>
       ${act}`;
     ul.append(li);
@@ -3187,7 +3193,7 @@ function openQueue() {
   if ($("queue").hidden) { qPaint(); $("queue").hidden = false; }
   $("q-close").focus();
 }
-function closeQueue() { $("queue").hidden = true; }
+function closeQueue() { qCapClose(); $("queue").hidden = true; }
 
 function qSetConc(n) {
   q.conc = n;
@@ -3201,6 +3207,55 @@ function qTogglePause() {
   q.paused = !q.paused;
   if (!q.paused) { q.stopAll = false; qPump(); }
   qPaint();
+}
+
+// 单条上限的小菜单：挂在行内那颗「跟随 / ≤1M」按钮下面
+let qCapFor = 0;
+function qCapOpen(btn, j) {
+  const box = $("q-capmenu");
+  box.textContent = "";
+  qCapFor = j.uid;
+  for (const v of Q_CAPS) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.dataset.v = String(v);
+    b.innerHTML = `<span>${v ? `${qCapLabel(v)}/s` : "跟随会话"}</span>${v === j.cap ? `<span class="kbd">当前</span>` : ""}`;
+    box.append(b);
+  }
+  box.style.left = "0px";
+  box.style.top = "0px";
+  box.style.right = "auto";
+  box.hidden = false;
+  const r = box.getBoundingClientRect();
+  const br = btn.getBoundingClientRect();
+  box.style.left = Math.max(8, Math.min(br.right - r.width, window.innerWidth - r.width - 8)) + "px";
+  box.style.top = Math.max(8, Math.min(br.bottom + 4, window.innerHeight - r.height - 8)) + "px";
+}
+function qCapClose() { $("q-capmenu").hidden = true; qCapFor = 0; }
+
+// 排队中的只记值，开跑时随 bps 带下去；正在跑的立刻调后端，失败就把显示值退回去
+async function qSetJobCap(j, v) {
+  if (!j || v === j.cap) return;
+  const was = j.cap;
+  j.cap = v;
+  qPaint();
+  const s = S.get(j.sid);
+  const live = !s || s.demo ? false : (j.state === "run" || (j.state === "paused" && j.pausedRun));
+  if (!live) return;
+  const key = qJobKey(j);
+  for (let i = 0; i < 2; i += 1) {
+    try {
+      if (await call("sftp_set_job_rate", { job: key, bps: v })) return;
+    } catch (err) {
+      j.cap = was; qPaint();
+      showAlert(`改 ${j.name} 的上限失败：${err}`);
+      return;
+    }
+    if (i === 0) await new Promise((r) => setTimeout(r, 60));
+  }
+  j.cap = was;
+  qPaint();
+  showAlert(`改 ${j.name} 的上限失败：这条传输已经结束`);
 }
 
 // 后端只改已经存在的门。命令刚发出时门可能还没建好，重试一次再判失败。
@@ -3278,6 +3333,34 @@ function qClearDone() {
   q.jobs = q.jobs.filter((j) => j.state === "queue" || j.state === "run");
   qPaint();
 }
+
+// 测试口：单条限速直接指挥，不靠点坐标
+window.__portioAlpha3 = {
+  caps: () => Q_CAPS.slice(),
+  label: (v) => qCapLabel(Number(v) || 0),
+  jobs: () => q.jobs.map((j) => ({
+    uid: j.uid, name: j.name, dir: j.dir, state: j.state, cap: j.cap, label: qCapLabel(j.cap),
+  })),
+  open: openQueue,
+  set: (uid, v) => {
+    const j = q.jobs.find((x) => x.uid === Number(uid));
+    if (!j) return null;
+    qSetJobCap(j, Number(v));
+    return { cap: j.cap, label: qCapLabel(j.cap) };
+  },
+  menu: (uid) => {
+    const j = q.jobs.find((x) => x.uid === Number(uid));
+    if (!j) return null;
+    const btn = $("q-list").querySelector(`.q-capbtn[data-uid="${j.uid}"]`);
+    if (!btn) return null;
+    qCapOpen(btn, j);
+    return {
+      hidden: $("q-capmenu").hidden,
+      items: [...$("q-capmenu").querySelectorAll("button")].map((b) => ({ v: Number(b.dataset.v), text: b.textContent })),
+      target: qCapFor,
+    };
+  },
+};
 
 /* 下载 / 上传一律进队列：调用方只负责排队，成败在队列面板里逐条看 */
 function download(f, quiet, group) {
@@ -6238,6 +6321,7 @@ $("menu").addEventListener("click", (e) => {
 document.addEventListener("click", (e) => {
   if (!$("menu").hidden && !e.target.closest("#menu, #btn-more")) closeMenu();
   if (!$("ctxmenu").hidden && !e.target.closest("#ctxmenu")) ctxClose();
+  if (!$("q-capmenu").hidden && !e.target.closest("#q-capmenu, .q-capbtn")) qCapClose();
 });
 
 // 设置
@@ -6377,10 +6461,23 @@ $("q-pause").addEventListener("click", qTogglePause);
 $("q-cancel").addEventListener("click", qCancelRest);
 $("q-clear").addEventListener("click", qClearDone);
 $("q-list").addEventListener("click", (e) => {
+  const c = e.target.closest(".q-capbtn");
+  if (c && c.dataset.uid) {
+    const j = q.jobs.find((x) => x.uid === Number(c.dataset.uid));
+    if (j) qCapOpen(c, j);
+    return;
+  }
   const b = e.target.closest(".q-act");
   if (!b || !b.dataset.uid) return;
   const j = q.jobs.find((x) => x.uid === Number(b.dataset.uid));
   if (j) qToggleJob(j);
+});
+$("q-capmenu").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-v]");
+  if (!b) return;
+  const j = q.jobs.find((x) => x.uid === qCapFor);
+  qCapClose();
+  if (j) qSetJobCap(j, Number(b.dataset.v));
 });
 
 // 同步面板：方向 / 路径 / 扫描 / 开始 / 取消 / 守护上传
@@ -7047,6 +7144,7 @@ window.addEventListener("keydown", (e) => {
     else if (!$("perm").hidden) closePerm();
     else if (!$("syncbox").hidden) closeSync();
     else if (!$("queue").hidden) closeQueue();
+    else if (!$("q-capmenu").hidden) qCapClose();
     else if (!$("ctxmenu").hidden) ctxClose();
     else if (!$("edit").hidden) closeEditor(false);
     else if (!$("confirm").hidden) closeConfirm();

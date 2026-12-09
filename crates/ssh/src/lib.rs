@@ -21,7 +21,7 @@ pub use mask::Mask;
 pub use resume::{
     part_path, remote_part_path, resume_offset, Resume, ResumeMode, ResumePlan, DEFAULT_MIN_BYTES,
 };
-pub use sftp::{join, parent_of, perm_string, PauseGate, RateGate, RemoteEntry, Sftp};
+pub use sftp::{join, parent_of, perm_string, Limits, PauseGate, RateGate, RemoteEntry, Sftp};
 pub use tunnels::{start_forward, ForwardInfo, ForwardKind, ForwardRuntime, ForwardSpec};
 
 /// 连接参数。

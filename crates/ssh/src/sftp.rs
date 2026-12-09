@@ -265,6 +265,24 @@ impl RateGate {
     }
 }
 
+/// 一把传输要过的两道闸：会话合计上限（队列级）与这条任务自己的上限。
+/// 两道都过一遍，实际速度取更紧的那条；任一道没有就是 `None`。
+pub struct Limits<'a> {
+    pub session: Option<&'a RateGate>,
+    pub job: Option<&'a RateGate>,
+}
+
+impl Limits<'_> {
+    pub async fn consume(&self, bytes: u64) {
+        if let Some(gate) = self.session {
+            gate.consume(bytes).await;
+        }
+        if let Some(gate) = self.job {
+            gate.consume(bytes).await;
+        }
+    }
+}
+
 impl Sftp {
     /// 登录后的落脚点，通常是 /home/<user>。
     pub async fn home(&self) -> Result<String, SshError> {
@@ -314,7 +332,7 @@ impl Sftp {
         local: &Path,
         resume: Resume,
         progress: &mut (dyn FnMut(u64, u64) + Send),
-        limit: Option<&RateGate>,
+        limit: Option<&Limits<'_>>,
     ) -> Result<u64, SshError> {
         let mut file = self
             .inner
@@ -399,7 +417,7 @@ impl Sftp {
         remote: &str,
         resume: Resume,
         progress: &mut (dyn FnMut(u64, u64) + Send),
-        limit: Option<&RateGate>,
+        limit: Option<&Limits<'_>>,
     ) -> Result<u64, SshError> {
         let mut input = tokio::fs::File::open(local)
             .await
@@ -673,5 +691,61 @@ mod tests {
         let t = Instant::now();
         gate.consume(1024).await;
         assert!(t.elapsed() < Duration::from_millis(5));
+    }
+
+    #[tokio::test]
+    async fn limits_take_the_tighter_of_two_gates() {
+        // 每段用一对新闸：上一段消费掉的令牌桶会攒回令牌，复用同一对就量不出第二段的等待
+        let s1 = RateGate::new(0);
+        let j1 = RateGate::new(0);
+        // 会话 64 KB/s、单条 1 MB/s：1 KB 被会话那道卡住，至少等约 15ms
+        s1.set_rate(64 * 1024);
+        j1.set_rate(1024 * 1024);
+        let t = Instant::now();
+        Limits {
+            session: Some(&s1),
+            job: Some(&j1),
+        }
+        .consume(1024)
+        .await;
+        assert!(
+            t.elapsed() >= Duration::from_millis(10),
+            "会话闸没卡住：{:?}",
+            t.elapsed()
+        );
+
+        // 反过来让单条更紧：仍然要等，而不是只按会话算
+        let s2 = RateGate::new(0);
+        let j2 = RateGate::new(0);
+        s2.set_rate(1024 * 1024);
+        j2.set_rate(64 * 1024);
+        let t = Instant::now();
+        Limits {
+            session: Some(&s2),
+            job: Some(&j2),
+        }
+        .consume(1024)
+        .await;
+        assert!(
+            t.elapsed() >= Duration::from_millis(10),
+            "单条闸没卡住：{:?}",
+            t.elapsed()
+        );
+
+        // 拖出准备这类没有队列令牌的调用：job 为 None 只走会话闸，不 panic
+        let s3 = RateGate::new(0);
+        s3.set_rate(64 * 1024);
+        let t = Instant::now();
+        Limits {
+            session: Some(&s3),
+            job: None,
+        }
+        .consume(1024)
+        .await;
+        assert!(
+            t.elapsed() >= Duration::from_millis(10),
+            "会话闸在 job=None 时没生效：{:?}",
+            t.elapsed()
+        );
     }
 }
