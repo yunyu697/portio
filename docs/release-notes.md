@@ -5,8 +5,11 @@
 
 一页离线使用说明在 [`docs/site/index.html`](site/index.html)，安装包拿到手先看那一页。
 
-**当前状态**：版本在 `v1.3.0-Alpha7`（由 tag 触发 CI 出 Windows / macOS / Linux 包；Release 四资产字节见下）；这一版
-的完整改动见仓库 `CHANGELOG.md` 的 `[1.3.0-Alpha7]` 段。
+**当前状态**：版本在 `v1.3.0-Alpha7`（由 tag 触发 CI 出 Windows / macOS / Linux 包，Release
+<https://github.com/yunyu697/portio/releases/tag/v1.3.0-Alpha7> 四资产齐：setup 4,595,201 B / dmg
+13,343,119 B / deb 8,513,390 B / AppImage 86,284,792 B）；发版后完整 RC **27 项通过 / 0 失败 / 1 未验**
+（355.4 s，`docs/rc-last-run.json`；未验是 A51「本机没有快捷方式」）；这一版的完整改动见仓库
+`CHANGELOG.md` 的 `[1.3.0-Alpha7]` 段。
 
 **1.3.0-Alpha7 收的是「档位活不过一次重启」。** Alpha3 的单条上限只在当前这轮队列里有效：关掉应用、或者清一次队列，
 再传同一份文件就又回到「跟随」，该慢的文件照样把带宽吃满。这一版把每条任务的上限写进队列偏好

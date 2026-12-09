@@ -3620,6 +3620,50 @@
       "bytes": 86276600,
       "sha256": "dae2775f9fea7411a4f091b9b26c956e25566adbc91fd22bdc5996a13f03ae6c",
       "delivered": "2026-12-09"
+    },
+    {
+      "version": "1.3.0-Alpha7",
+      "platform": "windows-x64",
+      "source": "ci",
+      "tag": "v1.3.0-Alpha7",
+      "asset": "Portio_1.3.0-Alpha7_x64-setup.exe",
+      "file": "alpha27-assets/Portio_1.3.0-Alpha7_x64-setup.exe",
+      "bytes": 4595201,
+      "sha256": "d07d563cdba77a4b9ab1621b7872091427143a7b4c2cd14dfbb68f7685a23b3e",
+      "delivered": "2026-12-09"
+    },
+    {
+      "version": "1.3.0-Alpha7",
+      "platform": "macos-universal",
+      "source": "ci",
+      "tag": "v1.3.0-Alpha7",
+      "asset": "Portio_1.3.0-Alpha7_universal.dmg",
+      "file": "alpha27-assets/Portio_1.3.0-Alpha7_universal.dmg",
+      "bytes": 13343119,
+      "sha256": "5bded59d49214dcba4567ec58bab56a9ef05ffd7c1c70f51ac0b40e78dfd77ab",
+      "delivered": "2026-12-09"
+    },
+    {
+      "version": "1.3.0-Alpha7",
+      "platform": "linux-deb",
+      "source": "ci",
+      "tag": "v1.3.0-Alpha7",
+      "asset": "Portio_1.3.0-Alpha7_amd64.deb",
+      "file": "alpha27-assets/Portio_1.3.0-Alpha7_amd64.deb",
+      "bytes": 8513390,
+      "sha256": "a7fc9e7da33a8471b28dbe4ebc8d8077f0619b6b6d552b987123f9b58776800b",
+      "delivered": "2026-12-09"
+    },
+    {
+      "version": "1.3.0-Alpha7",
+      "platform": "linux-appimage",
+      "source": "ci",
+      "tag": "v1.3.0-Alpha7",
+      "asset": "Portio_1.3.0-Alpha7_amd64.AppImage",
+      "file": "alpha27-assets/Portio_1.3.0-Alpha7_amd64.AppImage",
+      "bytes": 86284792,
+      "sha256": "e6519fcfb4a4280c68d37f31dea8c69ddbbdd84ee2b72c11f2dc66e30e150cd4",
+      "delivered": "2026-12-09"
     }
   ]
 }

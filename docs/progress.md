@@ -33,14 +33,15 @@
 | NSIS + 静默安装 | `Portio_1.3.0-Alpha7_x64-setup.exe` **4,603,347 B**；装完 HKCU `DisplayVersion=1.3.0-Alpha7`，`%LOCALAPPDATA%\Portio\portio-app.exe` **18,511,872 B** |
 | 起得来（A33/A50） | 2/2 通过（窗口标题 `Portio`，撑过 14s 没退） |
 | 发版前完整 RC | **26 通过 / 0 失败 / 2 未验，314.5 s，exit 3**（未验：A48 要 Release 资产、A51 本机没有快捷方式） |
-| CI / Release | CI `（待回填）`；Release `（待回填）`，四资产字节见下 |
-| 发版后完整 RC | `（待回填）` |
-| 交付资产 | `（待回填）` |
+| CI / Release | CI `48282388558` success（4m20s）；Release `48282415542` success，四资产齐 |
+| 发版后完整 RC | **27 通过 / 0 失败 / 1 未验，355.4 s，exit 3**（`docs/rc-last-run.json`，28 项含 A49）——A48 转绿：盘上四份与 Release 逐份对上、333 条记录全对；唯一未验是 A51（本机没有桌面 / 开始菜单快捷方式，图标链没得核） |
+| 交付资产 | setup **4,595,201** / dmg **13,343,119** / deb **8,513,390** / AppImage **86,284,792** 字节，sha256 与 Release digest 逐份一致；`docs/artifacts.json` 329 → **333** |
 
 **首轮完整 RC 抓到的三处（修完复跑全绿）**：① `A35/A45` 嫌 CHANGELOG 的子标题 `Tests` 不在白名单，
 改 `验证方式`；② `A13` 的「撤档后偏好里那条跟着消失」被**上一次 e2e 留下的旧临时路径键**误判——断言按
 `c1.bin` 全文匹配，而键里含上一轮的 temp 目录；改为起测先 `forget()` 清表、并只认这一轮那条键；③
-同一处顺带修掉「7 条 → 6 条」的计数口径（合并了 c3 那条重复断言）。
+同一处顺带修掉「7 条 → 6 条」的计数口径（合并了 c3 那条重复断言）。发版后第一轮 RC 的 `A48` 又退成未验：
+`rc.py` 子进程的 PATH 里没有 `gh`（在 `WinGet\Links` 下），补上 `gh` + 代理后 A48 转绿（DT-599）。
 
 **证据图**：`docs/shots` 全套 87 张随 `shots.py` 重出并回填清单（本轮未动前端视觉，12 张基础场景换新、
 75 条队列 / 转发 / 权限等证据沿用，字节未变）。
@@ -79,5 +80,7 @@
 - 私有桌面里的窗口要靠 `EnumDesktopWindows` 才数得到（`EnumWindows` 只看调用线程所在桌面）；
   `rc.py` 的 `top_windows` 已经两遍并起来，A33/A50 不再误报「窗没画出来」。
 - e2e 里凡是要活过重启的表，起测先清空再断言，别让上一次跑留在 localStorage 的键混进来（本轮 A13 就是这么红的）。
+- 发版后那一轮 RC 要核 Release，子进程 PATH 得带 `gh`（`WinGet\Links`）并给 `HTTPS_PROXY`；缺了它 A48 只报
+  「未验」不报红，别拿「0 失败」当成已核。
 - 删除不可逆（`[IO.File]::Delete` / `[IO.Directory]::Delete`），不进回收站。
 - 交付的图先上传取 URL、回核字节与 sha256 再发，不用本地路径。
