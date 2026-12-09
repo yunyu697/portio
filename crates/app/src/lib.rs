@@ -8,6 +8,7 @@ mod dragout;
 mod session_log;
 mod session_store;
 mod sessions;
+mod testhooks;
 mod updater;
 
 /// 把一条错误的整条来源链拼成一行：顶层消息 → 根因。
@@ -236,7 +237,9 @@ pub fn run() {
             updater::open_external,
             updater::update_download,
             updater::update_install,
-            updater::update_reveal
+            updater::update_reveal,
+            testhooks::test_chunk_set,
+            testhooks::test_chunk_get
         ])
         .setup(|app| {
             // 崩溃采集先装钩子：后面任何地方 panic（含 setup 自己、tokio 任务）都能落一行日志。

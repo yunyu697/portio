@@ -3383,6 +3383,10 @@ window.__portioAlpha3 = {
   reread: () => { qPrefRead(); return { caps: Object.keys(q.caps).length }; },
   // 清空记忆表（e2e 起测前用：上一次跑留下的旧路径键不能混进来）
   forget: () => { q.caps = {}; qPrefWrite(); return 0; },
+  // 分片字节数（0 = 默认 256 KB）：只给 e2e 在同一份二进制里换档位用，
+  // 界面上没有入口，传输也不会读它做默认值。
+  chunkSet: (n) => call("test_chunk_set", { bytes: Number(n) || 0 }),
+  chunkGet: () => call("test_chunk_get"),
   jobs: () => q.jobs.map((j) => ({
     uid: j.uid, name: j.name, dir: j.dir, state: j.state, cap: j.cap, label: qCapLabel(j.cap),
   })),

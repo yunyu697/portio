@@ -52,6 +52,7 @@ PORT = 2225
 CDP_PORT = 9415
 ECHO_PORT = 2226
 SCP_PORT = 2227  # 只支持 SCP 的第二台假服务器：验证回退通道也吃限速
+SHIM_PORT = 2228  # 延迟垫片：把 2225 包起来，给每个方向加固定延迟（分片实测用）
 APP_DATA = os.path.join(os.environ["APPDATA"], "io.portio.desktop")
 KEEP = ("sessions.json", "credentials.json", "known_hosts")
 
@@ -647,7 +648,7 @@ def main():
     json_path = args.json
     if not os.path.isfile(EXE):
         raise SystemExit(f"没有待测 exe：{EXE}")
-    for port in (PORT, CDP_PORT, ECHO_PORT, SCP_PORT):
+    for port in (PORT, CDP_PORT, ECHO_PORT, SCP_PORT, SHIM_PORT, 2229, 2230):
         if not free_port(port):
             raise SystemExit(f"{port} 被占用了，先放掉再跑")
 
@@ -667,6 +668,10 @@ def main():
                        ("c1.bin", 4 * MB), ("c2.bin", 4 * MB), ("c3.bin", 8 * MB)):
         with open(os.path.join(ldir, name), "wb") as f:
             f.write(os.urandom(size))
+
+    # 分片实测的下载源：远端放一份 4 MB，六格都用它，字节数固定才比得动
+    with open(os.path.join(root, "r4.bin"), "wb") as f:
+        f.write(os.urandom(4 * MB))
 
     k1 = os.path.join(tmp, "host1")
     ck = os.path.join(tmp, "client_ed25519")
@@ -689,7 +694,8 @@ def main():
     if os.path.isfile(kh_path):
         with open(kh_path, "rb") as f:
             rows = [x for x in f.read().split(b"\n")
-                    if b"127.0.0.1:2225" not in x and b"127.0.0.1:2227" not in x]
+                    if b"127.0.0.1:2225" not in x and b"127.0.0.1:2227" not in x
+                    and b"127.0.0.1:2228" not in x]
         with open(kh_path, "wb") as f:
             f.write(b"\n".join(rows))
     checks = []
@@ -1032,6 +1038,182 @@ def main():
         else:
             app.js("localStorage.setItem('portio.queue.pref.v1',%s); 'ok'" % json.dumps(pref_raw))
         app.js("__portioAlpha3.reread(); qClearDone(); q.rate=0; qApplyRate(); qSetConc(1); qPaint(); 'ok'")
+
+        # ---------- G4-6 分片在延迟下的吞吐（本机延迟垫片） ----------
+        # 手上没有可实测的远端（台账 DT-600），就用一层固定延迟把 2225 包起来：
+        # 延迟按字节排队投放，垫片自己不引入带宽上限，于是「一片一次往返」的代价和真链路一样，
+        # 128 KB 与 256 KB 的差别才是真的差别，而不是构建噪声。
+        group = "queue"
+        print("G4-6 分片实测：4 MB 在 30/50/100 ms × 128/256 KB 下各下一次")
+        SHIM = os.path.join(HERE, "latency_proxy.py")
+
+        def shim_start(rtt_ms, port):
+            p = subprocess.Popen(
+                [sys.executable, SHIM, "--listen", str(port),
+                 "--upstream", "127.0.0.1:%d" % PORT, "--rtt-ms", str(rtt_ms)],
+                cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+            )
+            line = p.stdout.readline().strip()
+            if "监听" not in line:
+                raise RuntimeError("垫片没起来：%s" % line)
+            return p
+
+        def shim_stop(p):
+            try:
+                p.terminate()
+                p.wait(timeout=5)
+            except Exception:
+                try:
+                    p.kill()
+                except Exception:
+                    pass
+            try:
+                p.stdout.close()
+            except Exception:
+                pass
+
+        def open_on(port):
+            app.js("connect({host:'127.0.0.1',port:%d,user:'demo'},'',%s,false)"
+                   % (port, json.dumps(ck)))
+            wait_for(lambda: app.js(
+                "(typeof S!=='undefined')?[...S.values()].filter("
+                "s=>s.id&&s.state!=='closed'&&s.t&&s.t.port==%d).length:0" % port),
+                25, "会话打开 :%d" % port)
+
+        def one_cell(tag, chunk):
+            """换档 → 空落点 → 下 4 MB ×3 取最快 → 量墙钟。返回 (秒, 落盘字节, 换档回读值)。
+
+            取最快是因为系统计时器会合并、后台抖动也躲不掉：单跑一次时 50 ms 那格的比值会在
+            1.33–1.7 之间跳（Alpha8 实测）。两次还不够——30 ms 的 256 KB 那格两次撞上抖动时
+            量到过 2.65 MB/s（与 50 ms 那格同值），比值掉到 0.83 直接判红。三次取最小，
+            把「撞上抖动」的概率压下去，也不必把门槛压到没有判别力。
+            """
+            got = app.js("(async()=>{await __portioAlpha3.chunkSet(%d);"
+                         "return __portioAlpha3.chunkGet()})()" % chunk)
+            best, last_n = None, 0
+            for attempt in range(3):
+                local = os.path.join(tmp, "dl-%s-%d" % (tag, attempt))
+                os.makedirs(local, exist_ok=True)
+                app.js("cur.localDir=%s; 'ok'" % json.dumps(local))
+                app.js("qClearDone(); q.paused=false; q.stopAll=false; q.rate=0;"
+                       " qApplyRate(); qSetConc(1); qPaint(); 'ok'")
+                t0 = time.time()
+                app.js("downloadMany([{name:'r4.bin',path:'/r4.bin',size:%d,is_dir:false}]); 'ok'"
+                       % (4 * MB))
+                wait_for(lambda: app.js("qActive().length") == 0, 90, "下载跑完 " + tag)
+                dt = time.time() - t0
+                p = os.path.join(local, "r4.bin")
+                last_n = os.path.getsize(p) if os.path.isfile(p) else 0
+                best = dt if best is None else min(best, dt)
+            return best, last_n, got
+
+        bench, applied, shims = {}, [], {}
+        try:
+            # 基线就用当前这条主会话：再新开一条 2225 会让后面「分屏正好两栏」那条
+            # 多数出一条（G7 是按 S 里会话条数断言的）。
+            if app.js("cur&&cur.t?cur.t.port:null") != PORT:
+                open_on(PORT)
+            for chunk in (128 * 1024, 256 * 1024):
+                dt, n, got = one_cell("base-%dK" % (chunk // 1024), chunk)
+                bench[("直连", chunk)] = (dt, n)
+                applied.append(got)
+            # 三条垫片一次全起、各自一条端口一条会话：
+            # 中途掐断再来会把「掉线重连」混进测量，也让后面几格吃到不同的会话状态。
+            for rtt, port in ((30, 2228), (50, 2229), (100, 2230)):
+                shims[rtt] = shim_start(rtt, port)
+                open_on(port)
+                for chunk in (128 * 1024, 256 * 1024):
+                    dt, n, got = one_cell("%dms-%dK" % (rtt, chunk // 1024), chunk)
+                    bench[(rtt, chunk)] = (dt, n)
+                    applied.append(got)
+        finally:
+            # 先把垫片上的三条会话显式断开、把 cur 切回主会话，再去掐垫片进程：
+            # 直接掐的话界面会停在「127.0.0.1 已断开 / 重连」，后面的转发组拿不到活会话
+            # （Alpha8 首跑就栽在这里：G5 报「对外绑定转发建立」超时）。
+            app.js("(async()=>{for(const s of [...S.values()]){"
+                   "if(s.t&&s.t.port&&s.t.port>=2228&&s.t.port<=2230&&s.id){"
+                   "try{await call('ssh_disconnect',{id:s.id})}catch(_){}}}return 'ok'})()")
+            # 断开还不够：会话条目还挂在 S 里，G7 那条「分屏正好两栏」会数出 6 条。
+            app.js("(()=>{for(const [k,s] of [...S.entries()]){"
+                   "if(s.t&&s.t.port&&s.t.port>=2228&&s.t.port<=2230){"
+                   "try{s.view&&s.view.remove()}catch(_){}"
+                   "try{s.term&&s.term.dispose()}catch(_){}"
+                   "S.delete(k);}}return S.size})()")
+            back = app.js("(()=>{const s=[...S.values()].find("
+                          "x=>x.id&&x.state!=='closed'&&x.t&&x.t.port==%d);"
+                          "if(s)cur=s; hideAlert(); return cur&&cur.t?cur.t.port:null})()" % PORT)
+            print(f"  收尾：cur 切回主会话 {back}")
+            for p in shims.values():
+                shim_stop(p)
+            app.js("__portioAlpha3.chunkSet(0); 'ok'")
+
+        def rate(rtt, chunk):
+            dt, n = bench.get((rtt, chunk), (0, 0))
+            return (n / dt) / MB if dt > 0 else 0.0
+
+        sizes_ok = all(v[1] == 4 * MB for v in bench.values()) and len(bench) == 8
+        check("G4-6 八格都完整落盘（4 MB/格）", sizes_ok,
+              " ".join("%s/%dK=%.0fB" % (k[0], k[1] // 1024, v[1]) for k, v in bench.items())[:220])
+        check("G4-6 分片档位真的换进去了（回读 = 设定值）",
+              applied == [128 * 1024, 256 * 1024] * 4, str(applied))
+
+        # 门槛按 RTT 分档：垫片每片要额外扛一段固定开销（实测约 30–40 ms/片），
+        # RTT 越低，这段固定开销占比越大，30 ms 那档几乎是「两档持平」。
+        # 30 ms 的 256 KB 实测落在 2.65–3.18 MB/s（同一天同一份 exe），比值 0.83–1.00：
+        # 这一档的分辨率不足以断言「更快」，只能断言「不崩」——所以只拦明显掉速（<0.75×）。
+        # 50/100 ms 固定开销占比小，才要求真的更快。
+        ratios, floors = {}, {30: 0.75, 50: 1.25, 100: 1.40}
+        for rtt in (30, 50, 100):
+            r1, r2 = rate(rtt, 128 * 1024), rate(rtt, 256 * 1024)
+            ratios[rtt] = (r2 / r1) if r1 > 0 else 0.0
+            check("G4-6 %d ms：256 KB %s（≥%.2f×）" % (rtt, "不崩" if rtt == 30 else "更快",
+                                                    floors[rtt]),
+                  ratios[rtt] >= floors[rtt],
+                  "128K=%.2f MB/s  256K=%.2f MB/s  比值=%.2f" % (r1, r2, ratios[rtt]))
+
+        # RTT 越大越慢：同样 128 KB 一片，30 ms 必须明显快于 100 ms（理论 3.3×，门槛 1.4×）
+        r30, r100 = rate(30, 128 * 1024), rate(100, 128 * 1024)
+        check("G4-6 RTT 越高越慢（128 KB：30 ms ≥ 1.4× 100 ms）",
+              r30 >= 1.4 * r100 if r100 > 0 else False,
+              "30ms=%.2f MB/s  100ms=%.2f MB/s  比值=%.2f" % (r30, r100, (r30 / r100) if r100 else 0))
+
+        # 垫片自己不能成为瓶颈：直连基线必须远快于最慢那一格（否则量到的是垫片）
+        base = rate("直连", 128 * 1024)
+        slow = min(rate(rtt, 256 * 1024) for rtt in (30, 50, 100))
+        check("G4-6 垫片没压带宽（直连基线 ≥ 3× 最慢一格）", base >= 3 * slow if slow > 0 else False,
+              "直连=%.2f MB/s  最慢=%.2f MB/s" % (base, slow))
+
+        # 收尾必须把测试口放回 0，否则后面所有传输都还停在最后一格的档位上。
+        # 默认分片这轮定成 256 KB（单包 262144 B 扣 9 B 头后 262135 B 是硬上限）。
+        restored = app.js("__portioAlpha3.chunkGet()")
+        check("G4-6 收尾恢复默认分片（256 KB）", restored == 256 * 1024, "chunkGet=%s" % restored)
+
+        # 落一份可引用的数据文件（文档里引用的就是这些数，不靠回忆复述）
+        # 版本号从根 Cargo.toml 的 [workspace.package] 读（crates/app 是 version.workspace = true，
+        # 里面没有实数）；界面里那串是异步拿到的，落盘这一刻可能还没到（上一轮就写成了空串）。
+        with open(os.path.join(ROOT, "Cargo.toml"), "r", encoding="utf-8") as fv:
+            cargo = fv.read()
+        ver = re.search(r'^version\s*=\s*"([^"]+)"', cargo, re.M)
+        bench_doc = {
+            "version": ver.group(1) if ver else "",
+            "file": "r4.bin",
+            "bytes": 4 * MB,
+            "default_chunk_kb": restored // 1024 if restored else 0,
+            "rtt_note": "本机延迟垫片（scripts/latency_proxy.py），非真远端；每片另有 30–40 ms 固定开销",
+            "cells": [
+                {"rtt_ms": k[0], "chunk_kb": k[1] // 1024,
+                 "seconds": round(v[0], 3), "bytes": v[1],
+                 "mbs": round(rate(k[0], k[1]), 2)}
+                for k, v in bench.items()
+            ],
+            "ratios_256_over_128": {str(k): round(v, 2) for k, v in ratios.items()},
+            "baseline_direct_mbs": round(base, 2),
+        }
+        with open(os.path.join(ROOT, "docs", "split-bench.json"), "w", encoding="utf-8") as f:
+            json.dump(bench_doc, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+        print("  分片实测：" + "  ".join(
+            "%s/%dK %.2f MB/s" % (k[0], k[1] // 1024, rate(k[0], k[1])) for k in bench))
 
         # ---------- G5 端口转发 ----------
         group = "forward"

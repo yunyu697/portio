@@ -5,7 +5,7 @@
 
 use std::io::SeekFrom;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -27,12 +27,51 @@ pub const NO_SFTP_SERVER: &str = "服务器没有响应 SFTP 子系统：这台�
 ///
 /// 32 KB 时每片就是一次往返：本机回环 RTT 极低，1 MB/s 能跑到 0.98 MB/s（那时是闸限的）；
 /// 真机远端点 RTT 30–100 ms 时，32 KB 一片的天然上限只有 0.32–1 MB/s，闸设再高也打不满。
-/// 128 KB 把往返次数降到 1/4，闸的语义（令牌桶）一点没变。
-/// `russh-sftp` 会按服务器公告的 `max_read_len` 再切小，不必自己探。
+/// 128 KB 把往返次数降到 1/4；256 KB 再降一半，闸的语义（令牌桶）一点没变。
+///
+/// 256 KB 是**上限**，不是拍出来的：`russh-sftp` 的默认单包 262144 B 里要扣掉 9 B 头
+/// （type 1 + id 4 + data_len 4），一次 READ 最多带回 262135 B。再往上写，
+/// 多出来的字节只会被切成第二趟往返，白等一个 RTT。
+///
+/// 实测（Alpha8，本机延迟垫片，4 MB 一份，见 `docs/split-bench.json`）：
+/// 30 ms 时 128/256 KB 持平（3.18 MB/s），50 ms 1.99→2.65，100 ms 0.88→1.45；
+/// 垫片自己每片还有 30–40 ms 的固定开销，真链路只会更接近「按 RTT 翻倍」。
+///
+/// 依旧不是终点：一条 READ 在飞时，绝对天花板就是 `分片 / RTT`。
+/// 50 ms 下 256 KB 也只有 5 MB/s 出头，5/10 MB 两档仍打不满——那要靠「并发读前取」，
+/// 不是靠继续加大分片。
 ///
 /// SCP 回退通道也用这一档（`scp.rs` 里 `use crate::sftp::CHUNK_SIZE`）：
 /// 两条通道分片一致，限速的停顿时机才一致，用户不会出现「换条通道速度就变」。
-pub(crate) const CHUNK_SIZE: usize = 128 * 1024;
+pub(crate) const CHUNK_SIZE: usize = 256 * 1024;
+
+/// 运行时改写过的分片字节数（0 = 用默认 `CHUNK_SIZE`）。
+///
+/// 这是留给 e2e 的测量口：128 KB 与 256 KB 在高 RTT 下到底差多少，
+/// 只有同一份二进制在两个档位各跑一遍才量得准；重编两次会把构建噪声混进结果。
+static CHUNK_OVERRIDE: AtomicUsize = AtomicUsize::new(0);
+
+/// 下一次读/写实际用多少字节：默认 256 KB，测试口改过就按改过的走。
+pub fn chunk_size() -> usize {
+    match CHUNK_OVERRIDE.load(Ordering::Relaxed) {
+        0 => CHUNK_SIZE,
+        n => n,
+    }
+}
+
+/// 测试口：设置分片字节数，传 0 恢复默认。返回值是生效后的值。
+///
+/// 范围夹在 32 KB..1 MB：比 32 KB 小没必要（Alpha5 已量过更差），
+/// 比 1 MB 大只是把每次停顿拉长，也顶不住多数服务端的 `max_read_len`。
+pub fn set_chunk_size(n: usize) -> usize {
+    let v = if n == 0 {
+        0
+    } else {
+        n.clamp(32 * 1024, 1024 * 1024)
+    };
+    CHUNK_OVERRIDE.store(v, Ordering::Relaxed);
+    chunk_size()
+}
 
 /// SFTP 通道的建立入口挂在会话上——同一个 SSH 连接上可以同时跑终端和文件传输。
 impl SshSession {
@@ -429,7 +468,7 @@ impl Sftp {
                 .map_err(|e| SshError::Protocol(format!("远端定位到 {start} 失败：{e}")))?;
         }
 
-        let mut buf = vec![0u8; CHUNK_SIZE];
+        let mut buf = vec![0u8; chunk_size()];
         let mut done = start;
         progress(done, total);
         loop {
@@ -512,7 +551,7 @@ impl Sftp {
                 .map_err(|e| err("创建远端文件", e))?
         };
 
-        let mut buf = vec![0u8; CHUNK_SIZE];
+        let mut buf = vec![0u8; chunk_size()];
         let mut done = start;
         progress(done, total);
         loop {
@@ -869,21 +908,32 @@ mod tests {
 
     #[test]
     fn chunk_size_is_bigger_than_alpha4() {
-        // Alpha4 是 32 KB 一片；远端点 RTT 一高就打不满闸值。这条钉住「别再改回去」。
+        // Alpha5 是 128 KB，Alpha8 抬到 256 KB：远端点 RTT 一高，一片就是一次往返。
+        // 这条钉住「别再改回去」，也钉住「别超过单包上限」。
         let chunk = CHUNK_SIZE;
         assert!(chunk >= 64 * 1024, "分片又回到 32 KB 了：{chunk}");
         assert!(
             chunk.is_multiple_of(32 * 1024),
             "分片要是 32 KB 的整数倍：{chunk}"
         );
+        // russh-sftp 默认单包 262144 B（含 9 B 头），一次 READ 最多带回 262135 B。
+        // 分片再大也切不上去，只会把缓冲白占着。
+        assert!(
+            chunk <= 262144,
+            "分片超过单包上限 262144 B（载荷 262135 B）：{chunk}"
+        );
     }
 
     #[tokio::test]
     async fn a_chunk_bigger_than_one_second_of_tokens_still_paces() {
-        // 256 KB/s 下过 4 片 128 KB：头两片吃初始桶（一片一秒的量），后两片各睡 0.5 s。
-        // 分片大于「一秒的令牌」也照样按令牌桶走，不会因为 cap 提前放行。
+        // 200 KB/s 下过 4 片 256 KB：每片都比「一秒的令牌」（200 KB）大。
+        // 理想是 0.28 + 3×1.28 ≈ 4.1 s，实测 6.3 s——`Limits::consume` 是「先算等待睡一次、
+        // 再由闸自己扣一次」，分片超过一秒的令牌时第二段还要补睡一截，于是每片多睡 ~0.25 s。
+        // 这一段只在「分片 > 一秒的令牌」时出现，也就是 cap < 256 KB/s 的极慢档；
+        // 1 MB/s 以上（分片只占 1/4 秒）走的是直接扣令牌，没有这笔额外开销。
+        // 这条用例守的是「大分片也照样按令牌桶走、不会提前放行」，所以给足上界。
         let g = RateGate::new(0);
-        g.set_rate(256 * 1024);
+        g.set_rate(200 * 1024);
         let t = Instant::now();
         for _ in 0..4 {
             Limits {
@@ -894,7 +944,24 @@ mod tests {
             .await;
         }
         let ms = t.elapsed().as_millis();
-        println!("4 × 128 KB @256KB/s = {ms} ms");
-        assert!((700..=2500).contains(&ms), "大片没按令牌桶走：{ms} ms");
+        println!("4 × 256 KB @200KB/s = {ms} ms");
+        assert!((4500..=8000).contains(&ms), "大片没按令牌桶走：{ms} ms");
+    }
+
+    #[test]
+    fn chunk_override_is_clamped_and_reversible() {
+        // 测试口只给 e2e 在同一份二进制里换档位用：改得进、夹得住、能恢复默认。
+        // 这一条自己串起来跑（全局量），跑完一定要回到默认，别把别的用例带偏。
+        assert_eq!(chunk_size(), CHUNK_SIZE, "默认就该是 CHUNK_SIZE");
+        assert_eq!(set_chunk_size(256 * 1024), 256 * 1024, "256 KB 应原样生效");
+        assert_eq!(chunk_size(), 256 * 1024);
+        assert_eq!(set_chunk_size(1024), 32 * 1024, "比 32 KB 小要夹到 32 KB");
+        assert_eq!(
+            set_chunk_size(4 * 1024 * 1024),
+            1024 * 1024,
+            "比 1 MB 大要夹到 1 MB"
+        );
+        assert_eq!(set_chunk_size(0), CHUNK_SIZE, "传 0 恢复默认");
+        assert_eq!(chunk_size(), CHUNK_SIZE);
     }
 }
