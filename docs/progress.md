@@ -38,6 +38,9 @@
 | NSIS + 静默安装 | `Portio_1.3.0-Alpha6_x64-setup.exe` 4,600,892 B；装完 HKCU `DisplayVersion=1.3.0-Alpha6`，`%LOCALAPPDATA%\Portio\portio-app.exe` 18,512,896 B |
 | 起得来（A33/A50） | 2/2 通过（窗口标题 `Portio`，撑过 14s 没退） |
 | 发版前完整 RC | **26 通过 / 0 失败 / 1 未验，416.7 s，exit 3**——唯一未验是 A48（要 Release 资产） |
+| CI / Release | CI `48266949974` 全作业 success；Release `48266963724` success，四资产齐 |
+| 发版后完整 RC | **28 通过 / 0 失败 / 0 未验，360.1 s，exit 0**（`docs/rc-last-run.json`）——A48 转绿：盘上四份与 Release 逐份只读核对，329 条记录全对上 |
+| 交付资产 | setup 4,598,885 / dmg 13,342,782 / deb 8,511,364 / AppImage 86,276,600 字节，sha256 与 Release digest 逐份一致；`docs/artifacts.json` 325 → **329** |
 
 **测试台踩的三个坑（已修，见台账）**：① paramiko 服务端 `check_channel_exec_request` 收到的 `command` 是
 **bytes**，直接进 `shlex.split` 就静默死在回调线程里（WT-122）；② 通道要 accept 之后才算 active，而 accept 往往

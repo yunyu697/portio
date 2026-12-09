@@ -3576,6 +3576,50 @@
       "bytes": 86284792,
       "sha256": "8df36ce9b8a2da6edebe9ce279f97d9f85d75c97c7457653a6d600642aed4969",
       "delivered": "2026-12-09"
+    },
+    {
+      "version": "1.3.0-Alpha6",
+      "platform": "windows-x64",
+      "source": "ci",
+      "tag": "v1.3.0-Alpha6",
+      "asset": "Portio_1.3.0-Alpha6_x64-setup.exe",
+      "file": "alpha26-assets/Portio_1.3.0-Alpha6_x64-setup.exe",
+      "bytes": 4598885,
+      "sha256": "be5d2a34e5019c8f121dce82d699603cdc3512784c306baca535c71bb399a59c",
+      "delivered": "2026-12-09"
+    },
+    {
+      "version": "1.3.0-Alpha6",
+      "platform": "macos-universal",
+      "source": "ci",
+      "tag": "v1.3.0-Alpha6",
+      "asset": "Portio_1.3.0-Alpha6_universal.dmg",
+      "file": "alpha26-assets/Portio_1.3.0-Alpha6_universal.dmg",
+      "bytes": 13342782,
+      "sha256": "6c0851b66f7497ea80c64a99869c7f2f452c817d3a30fd3fee5f56e0e09bc2b9",
+      "delivered": "2026-12-09"
+    },
+    {
+      "version": "1.3.0-Alpha6",
+      "platform": "linux-deb",
+      "source": "ci",
+      "tag": "v1.3.0-Alpha6",
+      "asset": "Portio_1.3.0-Alpha6_amd64.deb",
+      "file": "alpha26-assets/Portio_1.3.0-Alpha6_amd64.deb",
+      "bytes": 8511364,
+      "sha256": "5e9cb3838e02693a8c5d9f2a54dabfc75e27615c054636df678c8837cc50549b",
+      "delivered": "2026-12-09"
+    },
+    {
+      "version": "1.3.0-Alpha6",
+      "platform": "linux-appimage",
+      "source": "ci",
+      "tag": "v1.3.0-Alpha6",
+      "asset": "Portio_1.3.0-Alpha6_amd64.AppImage",
+      "file": "alpha26-assets/Portio_1.3.0-Alpha6_amd64.AppImage",
+      "bytes": 86276600,
+      "sha256": "dae2775f9fea7411a4f091b9b26c956e25566adbc91fd22bdc5996a13f03ae6c",
+      "delivered": "2026-12-09"
     }
   ]
 }

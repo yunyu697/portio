@@ -6,8 +6,9 @@
 一页离线使用说明在 [`docs/site/index.html`](site/index.html)，安装包拿到手先看那一页。
 
 **当前状态**：版本在 `v1.3.0-Alpha6`（由 tag 触发 CI 出 Windows / macOS / Linux 包，Release
-<https://github.com/yunyu697/portio/releases/tag/v1.3.0-Alpha6> 四资产齐）；发版后完整 RC **28 项全通过**
-（`docs/rc-last-run.json`）；这一版的完整改动见仓库 `CHANGELOG.md` 的 `[1.3.0-Alpha6]` 段。
+<https://github.com/yunyu697/portio/releases/tag/v1.3.0-Alpha6> 四资产齐：setup 4,598,885 B / dmg
+13,342,782 B / deb 8,511,364 B / AppImage 86,276,600 B）；发版后完整 RC **28 项全通过**（360.1 s，
+`docs/rc-last-run.json`）；这一版的完整改动见仓库 `CHANGELOG.md` 的 `[1.3.0-Alpha6]` 段。
 
 **1.3.0-Alpha6 收的是「换了条通道，闸就不管了」。** Alpha3 到 Alpha5 的限速一直只覆盖稳定通道。真机上目标
 没装 `sftp-server` 时（OpenWrt / dropbear 的常见情形）会落到 SCP 回退通道，那条路是裸 `channel.data()` 加
