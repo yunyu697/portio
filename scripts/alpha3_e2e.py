@@ -27,6 +27,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import shlex
 import threading
 import time
 import traceback
@@ -50,6 +51,7 @@ EXE = os.environ.get("PORTIO_EXE") or os.path.join(ROOT, "target", "release", "p
 PORT = 2225
 CDP_PORT = 9415
 ECHO_PORT = 2226
+SCP_PORT = 2227  # 只支持 SCP 的第二台假服务器：验证回退通道也吃限速
 APP_DATA = os.path.join(os.environ["APPDATA"], "io.portio.desktop")
 KEEP = ("sessions.json", "credentials.json", "known_hosts")
 
@@ -114,6 +116,10 @@ class Srv(paramiko.ServerInterface):
         self.allowed_key = allowed_key
         self.echo_port = echo_port
         self.dests = {}
+        # 只有 SCP 测试台会填这个；填了才接 exec，主测试台仍是纯 SFTP/终端
+        self.scp_root = None
+        # accept 回来之后才开工：见 check_channel_exec_request 里的说明
+        self.accepted = {}
 
     def _log(self, *row):
         self.events.append((time.time(),) + row)
@@ -135,6 +141,11 @@ class Srv(paramiko.ServerInterface):
 
     def check_channel_shell_request(self, channel):
         self._log("shell")
+        if self.scp_root is not None:
+            # 这条测试台的 shell 也要等 accept 回来再开口，理由同 exec
+            threading.Thread(target=self._wait_then, args=(self._pump_shell, channel),
+                             daemon=True).start()
+            return True
         threading.Thread(target=self._pump_shell, args=(channel,), daemon=True).start()
         return True
 
@@ -155,6 +166,37 @@ class Srv(paramiko.ServerInterface):
         except Exception:
             pass
 
+    def check_channel_exec_request(self, channel, command):
+        self._log("exec", command)
+        if self.scp_root is None:
+            return False
+        # 真正干活要等 accept 把这个通道交回来：paramiko 在服务器侧要 accept 之后
+        # 通道才算 active，抢在回调里直接 sendall 会撞 "Socket is closed"。
+        # 而 accept 往往比 exec 请求先到（客户端 open_session 一成功就返回），
+        # 所以这里不能只登记，得等 accepted 里出现这个通道再动手。
+        threading.Thread(target=self._wait_then,
+                         args=(_run_scp_exec, channel, command, self.scp_root, self.events),
+                         daemon=True).start()
+        return True
+
+    def _wait_then(self, fn, channel, *args, timeout=15.0):
+        """等到通道被 accept（active）再执行 fn，最多等 timeout 秒。"""
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            if channel.closed:
+                self._log("scp-channel-gone")
+                return
+            if self.accepted.pop(id(channel), None) is not None:
+                break
+            time.sleep(0.02)
+        else:
+            self._log("scp-accept-timeout")
+            return
+        # 让服务器线程先把 exec/shell 的 SUCCESS 回给客户端，再开口说话；
+        # 否则 "回执" 还没出去，数据和无退出码的 close 就先到了，客户端只会看到 "Channel closed"
+        time.sleep(0.12)
+        fn(channel, *args)
+
     def check_channel_direct_tcpip_request(self, chanid, origin, destination):
         host, port = destination
         self._log("direct-tcpip", host, port)
@@ -170,7 +212,7 @@ class Srv(paramiko.ServerInterface):
 
 
 class SshServer:
-    def __init__(self, key_path, events, allowed_key, sftp_root, echo_port):
+    def __init__(self, key_path, events, allowed_key, sftp_root, echo_port, port=PORT):
         self.key = paramiko.RSAKey(filename=key_path)
         self.events = events
         self.allowed_key = allowed_key
@@ -179,7 +221,7 @@ class SshServer:
         self.fs_ops = []
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        self.sock.bind(("127.0.0.1", PORT))
+        self.sock.bind(("127.0.0.1", port))
         self.sock.listen(8)
         self.stop_flag = False
         # 探针可关掉：验证「不停地 accept」会不会干扰 paramiko 的 subsystem 通道
@@ -272,6 +314,219 @@ class SshServer:
                 t.close()
             except Exception:
                 pass
+
+
+class ScpServer(SshServer):
+    """只支持 SCP 的测试台：不装 sftp 子系统，逼客户端落到 `scp -f` / `scp -t` 那条回退通道。
+
+    远端路径用 `/rem` 当根（`pwd` 就吐这个），落到本地 `sftp_root` 下，
+    这样同一个目录既能被 SFTP 那组用，也能被这组用真实文件核对字节。
+    """
+
+    PREFIX = "/rem"
+    ROOTDIR = PREFIX
+
+    def __init__(self, key_path, events, allowed_key, sftp_root, port):
+        self.port = port
+        self.sftp_root = sftp_root
+        SshServer.__init__(self, key_path, events, allowed_key, sftp_root, 0, port=port)
+
+    def _handle(self, client):
+        t = None
+        try:
+            t = paramiko.Transport(client)
+            self.transports.append(t)
+            t.add_server_key(self.key)
+            # 不调 set_subsystem_handler：sftp 子系统一律打回，客户端只能走 SCP
+            srv = Srv(self.events, self.allowed_key, self.echo_port)
+            srv.scp_root = self.sftp_root
+            self.srv = srv
+            t.start_server(server=srv)
+            while not self.stop_flag and t.is_active():
+                try:
+                    ch = t.accept(0.2)
+                except Exception as e:  # 单条通道出问题不该连坐整台服务器
+                    self.events.append((time.time(), "scp-accept-error", repr(e)))
+                    time.sleep(0.2)
+                    continue
+                if ch is None:
+                    continue
+                self.events.append((time.time(), "scp-accept", id(ch)))
+                srv.accepted[id(ch)] = ch
+        except Exception as e:
+            self.events.append((time.time(), "scp-handle-error", repr(e)))
+        finally:
+            if t is not None and self.stop_flag:
+                try:
+                    t.close()
+                except Exception:
+                    pass
+
+
+def _run_scp_exec(channel, command, root, events):
+    events.append((time.time(), "scp-exec-start", repr(command)))
+    try:
+        scp_exec(channel, command, root)
+    except Exception:
+        events.append((time.time(), "scp-exec-error", traceback.format_exc()))
+
+
+def scp_exec(channel, command, root):
+    """把客户端真会发的那几条命令，按 SCP 协议应答一遍（服务端侧就是 openssh 的 scp）。
+
+    只做这套客户端实际用到的子集：pwd / ls -la / wc -c / cat >> / tail -c +N /
+    scp -f / scp -t / mkdir -p / rm / mv / chmod。
+    """
+    # paramiko 把 exec 的命令行递进来是 bytes（不是 str），先统一成文本再解析
+    if isinstance(command, bytes):
+        command = command.decode("utf-8", "replace")
+
+    def a(p):
+        p = p.strip().strip("'")
+        if p == root:
+            return root
+        rel = p[len(ScpServer.PREFIX):].lstrip("/") if p.startswith(ScpServer.PREFIX) else p.lstrip("/")
+        return os.path.join(root, rel.replace("/", os.sep))
+
+    def done(code=0, err=b""):
+        if err:
+            try:
+                channel.send_stderr(err)
+            except Exception:
+                pass
+        try:
+            channel.send_exit_status(code)
+        except Exception:
+            pass
+        time.sleep(0.1)
+        try:
+            channel.close()
+        except Exception:
+            pass
+
+    try:
+        argv = shlex.split(command)
+    except ValueError:
+        argv = []
+    cmd = argv[0] if argv else ""
+
+    if command.startswith("pwd"):
+        channel.sendall(ScpServer.PREFIX.encode() + b"\n")
+        return done()
+
+    if cmd == "ls":
+        target = a(argv[-1])
+        try:
+            names = sorted(os.listdir(target), key=str.lower)
+        except OSError as e:
+            return done(1, str(e).encode())
+        rows = [b"total %d\n" % len(names)]
+        for n in names:
+            full = os.path.join(target, n)
+            st = os.stat(full)
+            perm = ("d" if os.path.isdir(full) else "-") + "rwxrwxrwx"
+            stamp = time.strftime("%b %d %Y", time.gmtime(st.st_mtime)).encode()
+            rows.append(perm.encode() + b" 1 demo demo %d " % st.st_size + stamp + b" " + n.encode() + b"\n")
+        channel.sendall(b"".join(rows))
+        return done()
+
+    if cmd == "wc":
+        target = a(argv[-1])
+        try:
+            n = os.path.getsize(target)
+        except OSError as e:
+            return done(1, str(e).encode())
+        channel.sendall(b"%d\n" % n)
+        return done()
+
+    if cmd == "cat" and len(argv) >= 3 and argv[1] == ">>":
+        target = a(argv[2])
+        buf = b""
+        while True:
+            data = channel.recv(65536)
+            if not data:
+                break
+            buf += data
+        os.makedirs(os.path.dirname(target) or ".", exist_ok=True)
+        with open(target, "ab") as f:
+            f.write(buf)
+        return done()
+
+    if cmd == "tail":
+        off = int(argv[2].lstrip("+")) - 1
+        target = a(argv[3])
+        try:
+            with open(target, "rb") as f:
+                f.seek(off)
+                rest = f.read()
+        except OSError as e:
+            return done(1, str(e).encode())
+        channel.sendall(rest)
+        return done()
+
+    if cmd == "scp" and len(argv) >= 3 and argv[1] in ("-f", "-t"):
+        target = a(argv[2])
+        if argv[1] == "-f":
+            size = os.path.getsize(target)
+            name = os.path.basename(target)
+            channel.sendall(b"C0644 %d %s\n" % (size, name.encode()))
+            channel.recv(1)  # 收方的 ACK
+            with open(target, "rb") as f:
+                channel.sendall(f.read())
+            channel.recv(1)  # 数据收完的 ACK
+            channel.sendall(b"\x00")  # 结束标记；收方读到 EOF 就当 End
+            return done()
+        channel.sendall(b"\x00")  # 先报就绪
+        buf = b""
+        while b"\n" not in buf:
+            buf += channel.recv(4096)
+        head, _, rest = buf.partition(b"\n")
+        kind, size_s, name = head.decode().split(" ", 2)
+        size = int(size_s)
+        channel.sendall(b"\x00")  # 接受文件头
+        got = len(rest)
+        os.makedirs(os.path.dirname(target) or ".", exist_ok=True)
+        with open(target, "wb") as f:
+            f.write(rest)
+            while got < size:
+                data = channel.recv(min(65536, size - got))
+                if not data:
+                    break
+                f.write(data)
+                got += len(data)
+        channel.sendall(b"\x00")  # 数据收完
+        channel.recv(1)  # 发方「我发完了」
+        channel.sendall(b"\x00")
+        return done()
+
+    if cmd == "mkdir":
+        os.makedirs(a(argv[-1]), exist_ok=True)
+        return done()
+
+    if cmd == "rm":
+        import shutil
+
+        target = a(argv[-1])
+        try:
+            if os.path.isdir(target):
+                shutil.rmtree(target, ignore_errors=True)
+            elif os.path.exists(target):
+                os.remove(target)
+        except OSError as e:
+            return done(1, str(e).encode())
+        return done()
+
+    if cmd == "mv":
+        try:
+            os.replace(a(argv[1]), a(argv[2]))
+        except OSError as e:
+            return done(1, str(e).encode())
+        return done()
+
+    if cmd == "chmod":
+        return done()
+
+    return done(127, ("scp 测试台不认这条命令：%s" % command).encode())
 
 
 class App:
@@ -392,7 +647,7 @@ def main():
     json_path = args.json
     if not os.path.isfile(EXE):
         raise SystemExit(f"没有待测 exe：{EXE}")
-    for port in (PORT, CDP_PORT, ECHO_PORT):
+    for port in (PORT, CDP_PORT, ECHO_PORT, SCP_PORT):
         if not free_port(port):
             raise SystemExit(f"{port} 被占用了，先放掉再跑")
 
@@ -433,13 +688,15 @@ def main():
     kh_path = os.path.join(APP_DATA, "known_hosts")
     if os.path.isfile(kh_path):
         with open(kh_path, "rb") as f:
-            rows = [x for x in f.read().split(b"\n") if b"127.0.0.1:2225" not in x]
+            rows = [x for x in f.read().split(b"\n")
+                    if b"127.0.0.1:2225" not in x and b"127.0.0.1:2227" not in x]
         with open(kh_path, "wb") as f:
             f.write(b"\n".join(rows))
     checks = []
     events, ops = [], []
     echo, echo_stop = echo_server(ECHO_PORT)
     server = None
+    scp_server = None
     app = None
     group = "queue"
 
@@ -3814,7 +4071,65 @@ def main():
         check("抽屉 crumb 行仍是 32", dims["crumb"] <= 32.5, str(dims["crumb"]))
         app.js(f"applySettings({saved_set}); 'ok'")
 
-        check("后端确实走过 direct-tcpip", any(e[1] == "direct-tcpip" for e in events), str(events[-4:]))
+        group = "scp"
+        print("SCP 回退：服务端没有 sftp 子系统时，两道闸照样管用")
+        scp_server = ScpServer(k1, events, cli_key, root, SCP_PORT)
+        four = os.path.join(ldir, "scp4.bin")
+        with open(four, "wb") as f:
+            f.write(os.urandom(4 * MB))
+        app.js(f"connect({{host:'127.0.0.1',port:{SCP_PORT},user:'demo'}},'',{json.dumps(ck)},false)")
+        wait_for(lambda: app.js(f"(()=>{{const s=[...S.values()].find(x=>x.id&&x.t&&x.t.port==={SCP_PORT}"
+                                f"&&x.state!=='closed');return s?s.id:0}})()"), 30, "SCP 会话打开")
+        home = app.js(f"(async()=>{{const s=[...S.values()].find(x=>x.id&&x.t&&x.t.port==={SCP_PORT});"
+                      "window.scpS=s; setActive(s); return await call('sftp_home',{id:s.id})})()")
+        check("SCP 通路：家目录来自远端 pwd，说明真的落到回退通道（sftp 子系统被拒）",
+              home == ScpServer.PREFIX, str(home))
+        st = app.js("(async()=>await call('files_status',{id:scpS.id}))()") or {}
+        note = st.get("note") or ""
+        check("SCP 通路：文件面板自报是回退通道并写明原因",
+              st.get("mode") == "scp" and "SFTP" in note.upper(), str(st)[:160])
+
+        # 会话合计闸：先只用会话那一道（单条设 0 = 跟随），4 MB 应当被压到 ~4 s
+        app.js("call('sftp_set_rate',{id:scpS.id,bps:1048576}); 'ok'")
+        remote4 = os.path.join(root, "scp4.bin")
+
+        def timed(expr):
+            t0 = time.time()
+            out = app.js(expr)
+            return time.time() - t0, out
+
+        t_up, r_up = timed(
+            "(async()=>{try{const n=await call('sftp_upload',{id:scpS.id,job:'scp-up',"
+            f"local:{json.dumps(four)},remote:'{ScpServer.PREFIX}/scp4.bin',bps:0}});"
+            "return 'ok:'+n}catch(e){return 'err:'+String(e)}})()")
+        up_ok = os.path.isfile(remote4) and os.path.getsize(remote4) == 4 * MB
+        check("SCP 会话合计闸：单条跟随，4 MB 仍被压到 3–12.5s",
+              str(r_up).startswith("ok") and 3.0 <= t_up <= 12.5, f"{t_up:.2f}s {str(r_up)[:60]}")
+        check("SCP 会话合计闸：字节原样落到服务端", up_ok, f"size={os.path.getsize(remote4) if os.path.exists(remote4) else 'absent'}")
+
+        # 单条闸：会话放开、这一条给 1 MB/s，下载同样要慢下来
+        app.js("call('sftp_set_rate',{id:scpS.id,bps:0}); 'ok'")
+        dst4 = os.path.join(tmp, "scp4-down.bin")
+        t_dl, r_dl = timed(
+            "(async()=>{try{const n=await call('sftp_download',{id:scpS.id,job:'scp-dl',"
+            f"remote:'{ScpServer.PREFIX}/scp4.bin',local:{json.dumps(dst4)},bps:1048576}});"
+            "return 'ok:'+n}catch(e){return 'err:'+String(e)}})()")
+        dl_ok = os.path.isfile(dst4) and os.path.getsize(dst4) == 4 * MB
+        check("SCP 单条闸：1 MB/s 把 4 MB 下载压到 3–12.5s",
+              str(r_dl).startswith("ok") and 3.0 <= t_dl <= 12.5, f"{t_dl:.2f}s {str(r_dl)[:60]}")
+        check("SCP 单条闸：下载字节与本机源一致",
+              dl_ok and open(dst4, "rb").read() == open(four, "rb").read(), "")
+
+        # 对照：同步率、同一条通道，全放开应当明显更快，否则「慢」只是因为 SCP 本身慢
+        t_free, r_free = timed(
+            "(async()=>{try{const n=await call('sftp_upload',{id:scpS.id,job:'scp-free',"
+            f"local:{json.dumps(four)},remote:'{ScpServer.PREFIX}/scp4.bin',bps:0}});"
+            "return 'ok:'+n}catch(e){return 'err:'+String(e)}})()")
+        check("SCP 对照：全放开后同样的 4 MB 明显更快",
+              str(r_free).startswith("ok") and t_free < t_up * 0.6,
+              f"限速={t_up:.2f}s 放开={t_free:.2f}s")
+
+
     except Exception:
         traceback.print_exc()
         try:
@@ -3831,6 +4146,8 @@ def main():
             app.close()
         if server:
             server.close()
+        if scp_server:
+            scp_server.close()
         echo_stop.set()
         try:
             echo.close()

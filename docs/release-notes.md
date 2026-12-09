@@ -5,9 +5,22 @@
 
 一页离线使用说明在 [`docs/site/index.html`](site/index.html)，安装包拿到手先看那一页。
 
-**当前状态**：版本在 `v1.3.0-Alpha5`（由 tag 触发 CI 出 Windows / macOS / Linux 包，Release
-<https://github.com/yunyu697/portio/releases/tag/v1.3.0-Alpha5> 四资产齐）；发版后完整 RC **28 项全通过**
-（`docs/rc-last-run.json`）；这一版的完整改动见仓库 `CHANGELOG.md` 的 `[1.3.0-Alpha5]` 段。
+**当前状态**：版本在 `v1.3.0-Alpha6`（由 tag 触发 CI 出 Windows / macOS / Linux 包，Release
+<https://github.com/yunyu697/portio/releases/tag/v1.3.0-Alpha6> 四资产齐）；发版后完整 RC **28 项全通过**
+（`docs/rc-last-run.json`）；这一版的完整改动见仓库 `CHANGELOG.md` 的 `[1.3.0-Alpha6]` 段。
+
+**1.3.0-Alpha6 收的是「换了条通道，闸就不管了」。** Alpha3 到 Alpha5 的限速一直只覆盖稳定通道。真机上目标
+没装 `sftp-server` 时（OpenWrt / dropbear 的常见情形）会落到 SCP 回退通道，那条路是裸 `channel.data()` 加
+32 KB 缓冲：队列上写着 1 MB/s，实际能跑满带宽，单条上限也一样失效。这一版把 SCP 的四个传输入口
+（续传上传 `cat >>`、续传下载 `tail -c +N`、`scp -f`、`scp -t`）全接到同一对 `Limits`，下载改按 128 KB 一片
+取再落盘，两条通道的分片从此同一档，停顿时机才对得上。真链路实测（无 sftp 子系统的假服务器）：1 MB/s 下
+上传 4 MB **4.27 s**、下载 4 MB **4.02 s**，全放开同一份 **0.65 s**。
+
+**已知限制（1.3.0-Alpha6）**：SCP 的限速只能在数据片之间停，做不到「一条文件一次停顿」那种粒度——分片与
+SFTP 同为 128 KB，1 MB/s 下约 0.13 s 一片；SCP 通道不做 `max_read_len` 协商，服务端一次吐多少由它自己决定，
+超出的部分按片切开过闸；128 KB 仍是推理出来的一档，还没在 RTT 30–100 ms 的真远端上量过 128 KB 与 256 KB；
+单条上限仍是内存态，关应用或断会话就没了；Alpha5 及更早的限制仍在（「跟随」不是按条数平分、拖出准备没有
+队列令牌、上次检查时间只存本机、日志单文件滚动、候选面板只在满后出现等）。
 
 **1.3.0-Alpha5 收的是「闸设得再高，也打不满」。** Alpha4 把两道闸的算式修对了，实测 1 MB/s 能跑 0.98 MB/s——
 可那是本机回环。一片只带 32 KB，每片就是一次往返：对端 RTT 30–100 ms 时，32 KB 一片的天花板只有 0.32–1 MB/s，

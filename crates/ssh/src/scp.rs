@@ -15,7 +15,7 @@ use russh::client::Msg;
 use russh::{Channel, ChannelMsg};
 
 use crate::resume::Resume;
-use crate::sftp::RemoteEntry;
+use crate::sftp::{Limits, RemoteEntry, CHUNK_SIZE};
 use crate::{SshError, SshSession};
 
 const EXEC_TIMEOUT: Duration = Duration::from_secs(30);
@@ -128,6 +128,7 @@ impl SshSession {
         start: u64,
         total: u64,
         progress: &mut (dyn FnMut(u64, u64) + Send),
+        limit: Option<&Limits<'_>>,
     ) -> Result<u64, SshError> {
         let mut channel = self
             .handle
@@ -144,7 +145,7 @@ impl SshSession {
         tokio::io::AsyncSeekExt::seek(&mut file, std::io::SeekFrom::Start(start))
             .await
             .map_err(|e| SshError::Protocol(format!("本地定位到 {start} 失败：{e}")))?;
-        let mut buf = vec![0u8; 32 * 1024];
+        let mut buf = vec![0u8; CHUNK_SIZE];
         let mut done = start;
         progress(done, total);
         loop {
@@ -153,6 +154,9 @@ impl SshSession {
                 .map_err(|e| SshError::Protocol(e.to_string()))?;
             if n == 0 {
                 break;
+            }
+            if let Some(gate) = limit {
+                gate.consume(n as u64).await;
             }
             channel
                 .data(&buf[..n])
@@ -179,6 +183,8 @@ impl SshSession {
     }
 
     /// 续传下载：远端从 `start` 起用 `tail -c +N` 吐出来，追加到本地半截文件。
+    // start/total/进度/闸四样都得逐个传；捆成结构体只是把参数换个地方摆，读起来更绕
+    #[allow(clippy::too_many_arguments)]
     async fn download_from(
         &self,
         remote: &str,
@@ -187,6 +193,7 @@ impl SshSession {
         start: u64,
         total: u64,
         progress: &mut (dyn FnMut(u64, u64) + Send),
+        limit: Option<&Limits<'_>>,
     ) -> Result<u64, SshError> {
         let mut channel = self
             .handle
@@ -210,9 +217,16 @@ impl SshSession {
         loop {
             match tokio::time::timeout(Duration::from_secs(60), channel.wait()).await {
                 Ok(Some(ChannelMsg::Data { data })) => {
-                    tokio::io::AsyncWriteExt::write_all(&mut out, &data)
-                        .await
-                        .map_err(|e| SshError::Protocol(e.to_string()))?;
+                    // 服务端一次吐多少由它自己决定，这里按 CHUNK_SIZE 切片过闸，
+                    // 免得一大段缓冲一口吞下去、限速形同虚设。
+                    for piece in data.chunks(CHUNK_SIZE) {
+                        if let Some(gate) = limit {
+                            gate.consume(piece.len() as u64).await;
+                        }
+                        tokio::io::AsyncWriteExt::write_all(&mut out, piece)
+                            .await
+                            .map_err(|e| SshError::Protocol(e.to_string()))?;
+                    }
                     done += data.len() as u64;
                     progress(done, total);
                 }
@@ -255,6 +269,7 @@ impl SshSession {
         local: &Path,
         resume: Resume,
         progress: &mut (dyn FnMut(u64, u64) + Send),
+        limit: Option<&Limits<'_>>,
     ) -> Result<u64, SshError> {
         // 断点续传：上次留了半截文件、远端又比它大、且过了策略这一关 → 从半截末尾接着拉。
         let part = crate::resume::part_path(local);
@@ -266,7 +281,7 @@ impl SshSession {
             let plan = resume.plan(part_len, total);
             if plan.offset > 0 {
                 return self
-                    .download_from(remote, &part, local, plan.offset, total, progress)
+                    .download_from(remote, &part, local, plan.offset, total, progress, limit)
                     .await;
             }
             if plan.discard_part {
@@ -302,9 +317,15 @@ impl SshSession {
                     let mut remaining = size;
                     let mut total_check = 0u64;
                     while remaining > 0 {
-                        let n = s.take_bytes(&mut file, remaining).await?;
+                        // 按分片要，不要一次要全量：SCP 的 `take_bytes` 只在凑够 max 才返回，
+                        // 一次要 4 MB 就整段是裸奔，限速根本插不进去。
+                        let want = remaining.min(CHUNK_SIZE as u64);
+                        let n = s.take_bytes(&mut file, want).await?;
                         if n == 0 {
                             return Err(SshError::Protocol("对端提前结束传输".into()));
+                        }
+                        if let Some(gate) = limit {
+                            gate.consume(n as u64).await;
                         }
                         remaining -= n;
                         total_check += n;
@@ -339,6 +360,7 @@ impl SshSession {
         remote: &str,
         resume: Resume,
         progress: &mut (dyn FnMut(u64, u64) + Send),
+        limit: Option<&Limits<'_>>,
     ) -> Result<u64, SshError> {
         let meta = std::fs::metadata(local).map_err(|e| SshError::Protocol(e.to_string()))?;
         let total = meta.len();
@@ -353,7 +375,7 @@ impl SshSession {
         let plan = resume.plan(part_len, total);
         if plan.offset > 0 {
             let done = self
-                .upload_from(local, &part, plan.offset, total, progress)
+                .upload_from(local, &part, plan.offset, total, progress, limit)
                 .await?;
             self.scp_rename(&part, remote).await?;
             return Ok(done);
@@ -390,7 +412,7 @@ impl SshSession {
         let mut file = tokio::fs::File::open(local)
             .await
             .map_err(|e| SshError::Protocol(e.to_string()))?;
-        let mut buf = vec![0u8; 32 * 1024];
+        let mut buf = vec![0u8; CHUNK_SIZE];
         let mut done = 0u64;
         progress(0, total);
         loop {
@@ -399,6 +421,9 @@ impl SshSession {
                 .map_err(|e| SshError::Protocol(e.to_string()))?;
             if n == 0 {
                 break;
+            }
+            if let Some(gate) = limit {
+                gate.consume(n as u64).await;
             }
             s.send(&buf[..n]).await?;
             done += n as u64;
@@ -751,5 +776,44 @@ mod tests {
     fn shell_quoting_survives_single_quotes() {
         assert_eq!(sq("/tmp/a b"), "'/tmp/a b'");
         assert_eq!(sq("it's"), "'it'\\''s'");
+    }
+
+    #[test]
+    fn scp_chunk_uses_the_shared_chunk_size() {
+        // SCP 与 SFTP 共用一档分片：换条通道，限速的停顿时机才一致。
+        // 这里钉住「SCP 也按 sftp::CHUNK_SIZE 切」，改回去这条会红。
+        assert_eq!(CHUNK_SIZE, crate::sftp::CHUNK_SIZE);
+        // 常量断言放 const 块里：clippy 的 assertions_on_constants 认这个写法
+        const { assert!(CHUNK_SIZE >= 64 * 1024, "SCP 分片回到 32 KB 了") };
+    }
+
+    #[tokio::test]
+    async fn scp_shape_paces_four_megabytes_at_one_megabyte_per_second() {
+        // 与 scp_download / scp_upload 的循环同形：每片先过闸再发/写。
+        // 4 MB = 32 片 × 128 KB，1 MB/s 的会话闸下总时长必须落在 4 s 附近，
+        // 而不是「一次要全量、闸插不进去」的 0 秒。
+        use crate::sftp::RateGate;
+        use std::time::Instant;
+
+        let total = 4 * 1024 * 1024u64;
+        let chunk = CHUNK_SIZE as u64;
+        let g = RateGate::new(1024 * 1024);
+        let t = Instant::now();
+        let mut left = total;
+        while left > 0 {
+            let want = left.min(chunk);
+            Limits {
+                session: Some(&g),
+                job: None,
+            }
+            .consume(want)
+            .await;
+            left -= want;
+        }
+        let secs = t.elapsed().as_secs_f64();
+        assert!(
+            (2.8..=6.0).contains(&secs),
+            "SCP 形状的 4 MB @1 MB/s 跑成了 {secs:.2}s（应约 4 s）"
+        );
     }
 }

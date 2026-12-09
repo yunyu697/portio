@@ -1263,7 +1263,16 @@ pub async fn sftp_download(
         match &*guard {
             Files::Scp { session, .. } => {
                 session
-                    .scp_download(&remote, &local_path, resume_of(&reg), &mut cb)
+                    .scp_download(
+                        &remote,
+                        &local_path,
+                        resume_of(&reg),
+                        &mut cb,
+                        Some(&Limits {
+                            session: Some(&rate),
+                            job: Some(&cap),
+                        }),
+                    )
                     .await
             }
             Files::Sftp(_) => unreachable!(),
@@ -1377,8 +1386,18 @@ pub async fn stage_remote_drag(
                         .await
                     }
                     Files::Scp { session, .. } => {
+                        // 拖出准备没有队列令牌，只受会话合计上限约束；SCP 回退通道也一样
                         session
-                            .scp_download(&e.path, &target, resume_of(&reg), &mut cb)
+                            .scp_download(
+                                &e.path,
+                                &target,
+                                resume_of(&reg),
+                                &mut cb,
+                                Some(&Limits {
+                                    session: Some(&rate),
+                                    job: None,
+                                }),
+                            )
                             .await
                     }
                 }
@@ -1422,7 +1441,16 @@ pub async fn stage_remote_drag(
                 }
                 Files::Scp { session, .. } => {
                     session
-                        .scp_download(remote, local, resume_of(&reg), &mut cb)
+                        .scp_download(
+                            remote,
+                            local,
+                            resume_of(&reg),
+                            &mut cb,
+                            Some(&Limits {
+                                session: Some(&rate),
+                                job: None,
+                            }),
+                        )
                         .await
                 }
             }
@@ -1559,7 +1587,16 @@ pub async fn sftp_upload(
         match &*guard {
             Files::Scp { session, .. } => {
                 session
-                    .scp_upload(&local_path, &remote, resume_of(&reg), &mut cb)
+                    .scp_upload(
+                        &local_path,
+                        &remote,
+                        resume_of(&reg),
+                        &mut cb,
+                        Some(&Limits {
+                            session: Some(&rate),
+                            job: Some(&cap),
+                        }),
+                    )
                     .await
             }
             Files::Sftp(_) => unreachable!(),
@@ -1831,7 +1868,16 @@ pub async fn sftp_upload_dir(
             }
             Files::Scp { session, .. } => {
                 session
-                    .scp_upload(path, &target, resume_of(&reg), &mut cb)
+                    .scp_upload(
+                        path,
+                        &target,
+                        resume_of(&reg),
+                        &mut cb,
+                        Some(&Limits {
+                            session: Some(&rate),
+                            job: Some(&cap),
+                        }),
+                    )
                     .await
             }
         }
@@ -1945,7 +1991,16 @@ pub async fn sftp_download_dir(
             }
             Files::Scp { session, .. } => {
                 session
-                    .scp_download(&e.path, &target, resume_of(&reg), &mut cb)
+                    .scp_download(
+                        &e.path,
+                        &target,
+                        resume_of(&reg),
+                        &mut cb,
+                        Some(&Limits {
+                            session: Some(&rate),
+                            job: Some(&cap),
+                        }),
+                    )
                     .await
             }
         }
@@ -2574,7 +2629,16 @@ pub async fn sync_apply(
                 }
                 Files::Scp { session, .. } => {
                     session
-                        .scp_upload(&src, &target, resume_of(&reg), &mut cb)
+                        .scp_upload(
+                            &src,
+                            &target,
+                            resume_of(&reg),
+                            &mut cb,
+                            Some(&Limits {
+                                session: Some(&rate),
+                                job: None,
+                            }),
+                        )
                         .await
                 }
             }
@@ -2625,7 +2689,16 @@ pub async fn sync_apply(
                 }
                 Files::Scp { session, .. } => {
                     session
-                        .scp_download(&src, &target, resume_of(&reg), &mut cb)
+                        .scp_download(
+                            &src,
+                            &target,
+                            resume_of(&reg),
+                            &mut cb,
+                            Some(&Limits {
+                                session: Some(&rate),
+                                job: None,
+                            }),
+                        )
                         .await
                 }
             }
@@ -2832,7 +2905,18 @@ async fn run_sync_watch(
                     .await
                 }
                 Files::Scp { session, .. } => {
-                    session.scp_upload(&src, &target, resume, &mut cb).await
+                    session
+                        .scp_upload(
+                            &src,
+                            &target,
+                            resume,
+                            &mut cb,
+                            Some(&Limits {
+                                session: Some(&rate),
+                                job: None,
+                            }),
+                        )
+                        .await
                 }
             };
             match result {
@@ -3020,7 +3104,7 @@ pub async fn sftp_read_text(
         }
         Files::Scp { session, .. } => {
             session
-                .scp_download(&path, &tmp, resume_of(&reg), &mut sink)
+                .scp_download(&path, &tmp, resume_of(&reg), &mut sink, None)
                 .await
         }
     }
@@ -3066,7 +3150,7 @@ pub async fn sftp_write_text(
         }
         Files::Scp { session, .. } => {
             session
-                .scp_upload(&tmp, &path, resume_of(&reg), &mut sink)
+                .scp_upload(&tmp, &path, resume_of(&reg), &mut sink, None)
                 .await
         }
     };

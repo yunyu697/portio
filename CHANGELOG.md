@@ -5,6 +5,47 @@
 
 ## [Unreleased]
 
+## [1.3.0-Alpha6] - 2026-12-09
+
+Alpha3 给 SFTP 通道接上了两道闸，Alpha4 修了算式，Alpha5 抬了分片——但这条链一直只覆盖稳定通道。
+真机上目标没装 `sftp-server` 时会落到 SCP 回退通道，那条路用的是裸 `channel.data()` 与 32 KB 缓冲，
+**单条与会话限速全都失效**：队列上写着 1 MB/s，实际能跑满带宽。这一版把 SCP 的四个传输入口也接到同一对
+`Limits`，两条通道的分片统一成 128 KB，闸的语义与停顿节奏才对得上。
+
+### Changed
+
+- **SCP 回退通道吃同一套令牌桶**：`crates/ssh/src/scp.rs` 的 `upload_from`（续传 `cat >>`）、
+  `download_from`（续传 `tail -c +N`）、`scp_download`（`scp -f`）、`scp_upload`（`scp -t`）四个入口各加
+  `limit: Option<&Limits<'_>>`，上传在 `channel.data()` 前、下载在 `write_all()` 前 `consume`。
+  `crates/app/src/sessions.rs` 11 处调用照同一函数里 SFTP 分支的既有实参逐处镜像（拖出准备、同步、守护上传
+  只受会话合计上限约束；编辑器读写临时文件本来就是 `None`）。
+- **下载不再一口吞**：`scp_download` 原先用 `take_bytes(remaining)` 要把剩余量一次凑齐，现在按
+  `remaining.min(CHUNK_SIZE)` 一片片取，每片过闸再落盘，1 MB 文件也是 8 次停顿而不是 1 次。
+- **分片常量共用**：`sftp::CHUNK_SIZE` 改 `pub(crate)`，SCP 的收发缓冲直接用它，两条通道的分片一致。
+
+### Added
+
+- **单测两条**（61 → **63**）：`scp_chunk_uses_the_shared_chunk_size`（两条通道分片必须同值且 ≥ 64 KB）、
+  `scp_shape_paces_four_megabytes_at_one_megabyte_per_second`（1 MB/s 下 4 MB 分 32 片过闸，断言 2.8–6.0 s）。
+- **e2e 新增 SCP 组**（`scripts/alpha3_e2e.py`）：第二台假服务器只听 2227、不装 sftp 子系统，逼客户端落到
+  `scp -f` / `scp -t`；6 条断言覆盖「家目录来自远端 `pwd`」「文件面板自报回退通道并写明原因」
+  「会话合计闸压住 4 MB 上传」「字节原样落盘」「单条闸压住 4 MB 下载且字节一致」「全放开明显更快」。
+  实测 1 MB/s 下上传 4.27 s / 下载 4.02 s，全放开 0.65 s；e2e 由 275 条增至 **281/281**。
+
+### Fixed
+
+- **测试台的 exec 命令是 bytes**：paramiko 服务端 `check_channel_exec_request` 递进来的 `command` 是
+  `bytes`，直接进 `shlex.split` 会崩在 exec 线程里，客户端只看到通道空转。先 `decode` 再分片派发。
+- **通道要等 accept 才算 active**：服务器侧抢在回调里 `sendall` 会撞 `Socket is closed`；而客户端
+  `open_session()` 一成功就返回，accept 往往比 exec 请求先到。改成「回调登记、accept 之后按
+  `accepted[id]` 认领，再让服务器线程把 SUCCESS 回执发出去」三件事排好序，裸 paramiko 客户端
+  `pwd` / `ls -la` / `wc -c` / `scp -f` 四条全部拿到正确字节。
+
+### Notes
+
+- 分片仍定在 128 KB，没往 256 KB 走：本机回环测不出差别，等拿到 RTT 30–100 ms 的远端再量。
+- SCP 通道的停顿粒度与 SFTP 一致（1 MB/s 下约 0.13 s 一片），队列面板的 0.1 s 采样看不出跳格。
+
 ## [1.3.0-Alpha5] - 2026-12-09
 
 Alpha4 把两道闸的算式修对了，但天花板又冒出来一个：一片只带 32 KB，每片就是一次往返。本机回环 RTT 极低，

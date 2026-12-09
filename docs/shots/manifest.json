@@ -1,6 +1,6 @@
 {
-  "version": "1.3.0-Alpha5",
-  "generated": "2026-12-09T13:57:26+08:00",
+  "version": "1.3.0-Alpha6",
+  "generated": "2026-12-09T16:35:21+08:00",
   "window": [
     1180,
     690
@@ -14,7 +14,7 @@
       "label": "门厅：地址栏 + 最近连接",
       "width": 2360,
       "height": 1380,
-      "bytes": 76860
+      "bytes": 76986
     },
     {
       "file": "portio-light-form.png",
@@ -32,7 +32,7 @@
       "label": "更多菜单：会话、新建、设置、已知主机与三种导入来源",
       "width": 2360,
       "height": 1380,
-      "bytes": 137333
+      "bytes": 137444
     },
     {
       "file": "portio-light-hosts.png",
@@ -41,7 +41,7 @@
       "label": "已知主机：known_hosts 路径与空态",
       "width": 2360,
       "height": 1380,
-      "bytes": 79333
+      "bytes": 93063
     },
     {
       "file": "portio-light-settings.png",
@@ -59,7 +59,7 @@
       "label": "会话面板：已打开 / 已保存",
       "width": 2360,
       "height": 1380,
-      "bytes": 93294
+      "bytes": 93401
     },
     {
       "file": "portio-dark-main.png",
@@ -68,7 +68,7 @@
       "label": "门厅：地址栏 + 最近连接",
       "width": 2360,
       "height": 1380,
-      "bytes": 76715
+      "bytes": 76848
     },
     {
       "file": "portio-dark-form.png",
@@ -86,7 +86,7 @@
       "label": "更多菜单：会话、新建、设置、已知主机与三种导入来源",
       "width": 2360,
       "height": 1380,
-      "bytes": 131193
+      "bytes": 131296
     },
     {
       "file": "portio-dark-hosts.png",
@@ -95,7 +95,7 @@
       "label": "已知主机：known_hosts 路径与空态",
       "width": 2360,
       "height": 1380,
-      "bytes": 74663
+      "bytes": 87988
     },
     {
       "file": "portio-dark-settings.png",
@@ -113,7 +113,7 @@
       "label": "会话面板：已打开 / 已保存",
       "width": 2360,
       "height": 1380,
-      "bytes": 82058
+      "bytes": 82183
     },
     {
       "file": "portio-light-queue.png",

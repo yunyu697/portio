@@ -29,7 +29,10 @@ pub const NO_SFTP_SERVER: &str = "服务器没有响应 SFTP 子系统：这台�
 /// 真机远端点 RTT 30–100 ms 时，32 KB 一片的天然上限只有 0.32–1 MB/s，闸设再高也打不满。
 /// 128 KB 把往返次数降到 1/4，闸的语义（令牌桶）一点没变。
 /// `russh-sftp` 会按服务器公告的 `max_read_len` 再切小，不必自己探。
-const CHUNK_SIZE: usize = 128 * 1024;
+///
+/// SCP 回退通道也用这一档（`scp.rs` 里 `use crate::sftp::CHUNK_SIZE`）：
+/// 两条通道分片一致，限速的停顿时机才一致，用户不会出现「换条通道速度就变」。
+pub(crate) const CHUNK_SIZE: usize = 128 * 1024;
 
 /// SFTP 通道的建立入口挂在会话上——同一个 SSH 连接上可以同时跑终端和文件传输。
 impl SshSession {
