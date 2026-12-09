@@ -20,6 +20,7 @@ import base64
 import json
 import os
 import posixpath
+import re
 import shutil
 import socket
 import struct
@@ -3172,8 +3173,8 @@ def main():
             sn_rows = json.loads(app.js(
                 "JSON.stringify(__portioAlpha10.setnav.secs().map(k=>[k,"
                 "document.querySelectorAll('#setpane-'+k+' .setting-row').length]))") or "[]")
-            check("setnav 原来的行没拆没丢：外观 4 / 终端 2 / 传输 1 / 站点 2 / 更新 1 / 关于 4",
-                  dict(sn_rows) == {"look": 4, "term": 2, "move": 1, "site": 2, "upd": 1, "about": 4}, str(sn_rows))
+            check("setnav 原来的行没拆没丢：外观 4 / 终端 2 / 传输 1 / 站点 2 / 更新 1 / 关于 6",
+                  dict(sn_rows) == {"look": 4, "term": 2, "move": 1, "site": 2, "upd": 1, "about": 6}, str(sn_rows))
 
             # 切组：露出的组有高度、其余组真的不占地方
             sn_vis = {}
@@ -3323,7 +3324,7 @@ def main():
             "portio.settings.v1", "portio.setsec.v1", "portio.sitalias.v1", "portio.termScheme",
             "portio.mask.v1", "portio.queue.pref.v1", "portio.lib.here.v1",
             "portio.update.channel", "portio.update.frequency",
-            "portio.update.skipVersion", "portio.update.muted",
+            "portio.update.skipVersion", "portio.update.muted", "portio.update.lastAttempt",
         ]
         ab_saved = {k: app.js("localStorage.getItem(%s)" % json.dumps(k)) for k in ab_keys}
         try:
@@ -3332,7 +3333,7 @@ def main():
             ab0 = json.loads(app.js(
                 "(async()=>{await __portioAlpha10.about.paint(); const s=__portioAlpha10.about.shown();"
                 "const p=document.querySelector('#setpane-about'); const m=document.querySelector('#settings .modal');"
-                "return JSON.stringify({ver:s.ver,kind:s.kind,exe:s.exe,data:s.data,"
+                "return JSON.stringify({ver:s.ver,kind:s.kind,exe:s.exe,data:s.data,log:s.log,last:s.last,"
                 "dot:(document.querySelector('.ver')||{textContent:''}).textContent,"
                 "rows:p.querySelectorAll('.setting-row').length,"
                 "paths:[...p.querySelectorAll('.about-path')].map(e=>e.offsetHeight),"
@@ -3343,13 +3344,34 @@ def main():
             check("about 安装位与数据目录都是现取的真路径，不是前端拼的占位",
                   str(ab0.get("exe") or "").lower().endswith("portio-app.exe")
                   and "portio" in str(ab0.get("data") or "").lower(), str(ab0)[:220])
-            check("about 四行齐（版本 / 安装位置 / 数据目录 / 设置迁移），路径一行高 22、打开钮 24 起",
-                  int(ab0.get("rows") or 0) == 4
+            check("about 六行齐（版本 / 安装位置 / 数据目录 / 运行日志 / 检查更新 / 设置迁移），路径一行高 22、打开钮 24 起",
+                  int(ab0.get("rows") or 0) == 6
+                  and len(ab0.get("paths") or []) == 3
                   and all(int(h or 0) == 22 for h in (ab0.get("paths") or []))
-                  and all(int(h or 0) >= 24 for h in (ab0.get("btns") or [])), str(ab0)[:200])
+                  and len(ab0.get("btns") or []) == 4
+                  and all(int(h or 0) >= 24 for h in (ab0.get("btns") or [])), str(ab0)[:220])
             check("about 拉长路径也不把弹窗撑宽（600 宽、不横向溢出）",
                   int(ab0.get("w") or 0) == 600
                   and int(ab0.get("sw") or 0) <= int(ab0.get("w") or 0) + 2, str(ab0)[:160])
+
+            # 运行日志：路径是后端现取的那份（app_info.logPath），不是前端拼的
+            ab_log = str(ab0.get("log") or "")
+            check("about 运行日志这一行指到后端那份日志文件（…logs\\portio.log）",
+                  ab_log.lower().endswith("portio.log") and "\\logs\\" in ab_log.lower(), ab_log[:200])
+            check("about 日志文件此刻真在盘上（点按钮之前路径就是有效的）",
+                  bool(ab_log) and os.path.isfile(ab_log), ab_log[:200])
+
+            # 上次检查更新：没查过就明说，有记录就显示到分钟（不是「这次运行里查过没有」）
+            ab_last0 = json.loads(app.js(
+                "(()=>{localStorage.removeItem('portio.update.lastAttempt');"
+                "const a=__portioAlpha10.about.lastPaint();"
+                "localStorage.setItem('portio.update.lastAttempt', String(Date.now()));"
+                "const b=__portioAlpha10.about.lastPaint();"
+                "return JSON.stringify({empty:a,now:b})})()") or "{}")
+            check("about 上次检查更新：没有记录就说「还没查过」，有记录就显示到分钟",
+                  ab_last0.get("empty") == "还没查过"
+                  and re.match(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}（本机时间）$", str(ab_last0.get("now") or "")),
+                  str(ab_last0)[:200])
 
             # 快照只带「偏好」这一层：白名单内、且明确不含历史/命令库/凭据
             ab1 = json.loads(app.js(
@@ -3416,6 +3438,17 @@ def main():
             time.sleep(0.5)
             app.js("$('toast').hidden=true; 'ok'")
             app.shot("portio-light-about.png")
+
+            # 一键打开日志目录：真点按钮 → 后端 diag_reveal 在资源管理器里选中 portio.log。
+            # 只核两件事：没弹错误提示、那一行指的日志此刻真在盘上（不把「点了没反应」当通过）。
+            app.js("$('toast').hidden=true; 'ok'")
+            app.js("(()=>{$('ab-log-open').click(); return 'ok'})()")
+            time.sleep(1.2)
+            ab_click = json.loads(app.js(
+                "JSON.stringify({toast:$('toast').hidden?'':$('toast').textContent,log:$('ab-log').title})") or "{}")
+            check("about 一键打开日志目录：真点按钮不弹错误提示，日志文件仍在盘上",
+                  not str(ab_click.get("toast") or "").strip()
+                  and os.path.isfile(str(ab_click.get("log") or "")), str(ab_click)[:200])
         finally:
             app.js("document.querySelector('#settings').hidden=true; 'ok'")
             app.js("(()=>{const o=%s;for(const [k,v] of Object.entries(o)){if(v===null)localStorage.removeItem(k);"

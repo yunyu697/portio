@@ -5861,6 +5861,7 @@ async function updCheck({ manual = false } = {}) {
   }
   if (manual && upd.state === "ok") toast(`已是最新版本（${upd.latest}）`);
   if (manual && upd.state === "older") toast(`本机比公开最新还新（${upd.latest}）`);
+  aboutLastPaint();
   updPaint();
   updBanner();
   return upd.state;
@@ -6056,11 +6057,28 @@ function aboutPath(id, value) {
   el.title = value || "";
 }
 
+/** 上次检查更新的时间：取 localStorage 里那份（跨启动留着），不是只活在这一次运行里。 */
+function aboutWhen(ms) {
+  const d = new Date(ms);
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function aboutLastPaint() {
+  const el = $("ab-last");
+  if (!el) return;
+  const last = Number(localStorage.getItem(UPD_K.last) || 0);
+  el.textContent = last > 0 ? `${aboutWhen(last)}（本机时间）` : "还没查过";
+  el.title = last > 0 ? "上一次检查更新的时间；每次检查（含自动）都会记" : "";
+  return el.textContent;
+}
+
 async function aboutPaint() {
   const ver = $("ab-ver");
   if (!core) {
     if (ver) ver.textContent = "v" + (updCurrent() || "—");
     $("ab-build").textContent = "浏览器预览";
+    aboutLastPaint();
     return null;
   }
   try { aboutInfo = await call("app_info", {}); } catch (_) { aboutInfo = null; }
@@ -6069,6 +6087,8 @@ async function aboutPaint() {
   $("ab-build").textContent = i.exe ? aboutKind(i.exe) : "";
   aboutPath("ab-exe", i.exe);
   aboutPath("ab-data", i.dataDir);
+  aboutPath("ab-log", i.logPath);
+  aboutLastPaint();
   return aboutInfo;
 }
 
@@ -6252,6 +6272,17 @@ $("ab-data-open").addEventListener("click", () => {
   const p = aboutInfo && aboutInfo.dataDir;
   if (!p || !core) return;
   call("reveal_path", { path: p }).catch((e) => prefNote(`打不开：${e}`, true));
+});
+// 运行日志：后端 diag_reveal 会在资源管理器里直接选中 portio.log（没有就先落一份空文件），
+// 所以这里不用前端拼路径，也不自己拼 explorer 命令行。
+$("ab-log-open").addEventListener("click", () => {
+  if (!core) return toast("浏览器预览没有后端，打不开日志目录");
+  call("diag_reveal").catch((e) => toast(`打开日志目录失败：${e}`));
+});
+$("ab-check").addEventListener("click", async () => {
+  if (!core) return toast("浏览器预览没有后端，更新链路不可用");
+  await updCheck({ manual: true });
+  aboutLastPaint();
 });
 // 站点别名：两个框 + 添加；回车等于点添加。加完清空两个框，列表当场重画
 function aliasAddFromForm() {
@@ -6827,7 +6858,12 @@ window.__portioAlpha10 = {
       kind: $("ab-build").textContent,
       exe: $("ab-exe").title,
       data: $("ab-data").title,
+      log: $("ab-log").title,
+      last: $("ab-last").textContent,
     }),
+    // 1.3.0-Alpha2：运行日志目录一键打开（走后端 diag_reveal，前端不拼命令行）
+    revealLog: () => call("diag_reveal"),
+    lastPaint: () => aboutLastPaint(),
   },
   // 1.2.9-Alpha10 站点别名：表 / 增删 / 归一键 / 存储原样（e2e 不点坐标）
   alias: {
