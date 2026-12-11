@@ -4546,15 +4546,29 @@ def main():
               d2.get("gapL") is True and d2.get("lastL") is True and d2.get("fitLast") is True
               and (d2.get("titleL") or "").endswith(SHOTS_NAME), json.dumps(d2, ensure_ascii=False))
 
-        # 队列并排的位置要跟着抽屉宽度退，不能再写死 360，否则 660 的抽屉会压住队列左半边
+        # 双栏 660 时队列不再并排（并排会把终端挤到 100 px），改成盖在抽屉右缘：终端宽度不动
         app.js("openQueue(); 'ok'")
         time.sleep(0.4)
-        d3 = app.js("(()=>{const q=$('queue');const r=q.getBoundingClientRect();"
-                    "return {right:+r.right.toFixed(1),win:innerWidth,sit:q.classList.contains('beside-drawer')}})()") or {}
-        check("Alpha4 双栏 660 下队列并排让位 660（不是按 360 压上去）",
-              d3.get("sit") is True and abs((d3.get("win") or 0) - (d3.get("right") or 0) - 660) < 1.5,
-              json.dumps(d3, ensure_ascii=False))
-        app.js("(()=>{closeQueue();applySettings(Object.assign(readSettings(),{theme:'light'}));return 'ok'})()")
+        d3 = app.js("(()=>{const q=$('queue');const r=q.getBoundingClientRect();const d=$('drawer');"
+                    "const dr=d.getBoundingClientRect();"
+                    "return {right:+r.right.toFixed(1),win:innerWidth,sit:q.classList.contains('beside-drawer'),"
+                    "over:q.classList.contains('over-drawer'),drawerW:+dr.width.toFixed(1),"
+                    "qW:+r.width.toFixed(1)}})()") or {}
+        check("Alpha4 双栏 660 下队列改贴窗口右缘、盖在抽屉上（不再并排挤终端）",
+              d3.get("sit") is False and d3.get("over") is True
+              and abs((d3.get("win") or 0) - (d3.get("right") or 0)) < 1.5
+              and (d3.get("drawerW") or 0) == 660, json.dumps(d3, ensure_ascii=False))
+        # 回到单栏时并排照旧：抽屉 360、队列贴在 360 左侧
+        app.js("(()=>{applyDual(false,false);return 'ok'})()")
+        time.sleep(0.3)
+        d3b = app.js("(()=>{const q=$('queue');const r=q.getBoundingClientRect();"
+                     "return {right:+r.right.toFixed(1),win:innerWidth,sit:q.classList.contains('beside-drawer'),"
+                     "over:q.classList.contains('over-drawer')}})()") or {}
+        check("Alpha4 单栏下队列仍并排让 360（双栏那条规则没有往回串）",
+              d3b.get("sit") is True and d3b.get("over") is False
+              and abs((d3b.get("win") or 0) - (d3b.get("right") or 0) - 360) < 1.5,
+              json.dumps(d3b, ensure_ascii=False))
+        app.js("(()=>{closeQueue();applyDual(true,true);applySettings(Object.assign(readSettings(),{theme:'light'}));return 'ok'})()")
         time.sleep(0.4)
         app.shot("portio-light-dualpane.png")
 
@@ -4606,6 +4620,29 @@ return {path:a.path,same:a.path===bb.path,before:!!a.hit,n:n,cached:!!c.hit,size
               json.dumps(d6, ensure_ascii=False))
         check("Alpha4 file_open 只认绝对路径（相对路径直接报错，不会乱开程序）",
               "绝对路径" in (d6.get("relerr") or ""), json.dumps(d6, ensure_ascii=False))
+
+        # 远端媒体「取回再打开」的进度浮条：拿 c3.bin（8 MB）限速 256 KB/s 起一条，
+        # 验它在、百分比在走，再验取消能把它收掉（不真弹播放器，取回到缓存为止）。
+        app.js("(()=>{if(!$('queue').hidden)closeQueue();"
+               "applySettings(Object.assign(readSettings(),{theme:'light'}));"
+               "const f=cur.rows.find(r=>r.name==='c3.bin');"
+               "__portioAlpha4.reset();window.__pbp=__portioAlpha4.fetch(f,262144);return {ok:!!f}})()")
+        time.sleep(1.5)
+        pb1 = app.js("(()=>{const r=$('playbar').getBoundingClientRect();"
+                     "const c=$('pb-cancel').getBoundingClientRect();"
+                     "const s=__portioAlpha4.state();s.w=r.width;s.h=r.height;s.cancelW=c.width;return s})()") or {}
+        pb_pct = int(str(pb1.get("pct") or "0").replace("%", "") or 0)
+        check("Alpha4 远端取回时左下角出现进度浮条（名字 + 2 高进度 + 取消），百分比在走",
+              pb1.get("shown") is True and pb1.get("name") == "c3.bin"
+              and 0 < pb_pct <= 99 and pb1.get("h") == 36 and (pb1.get("cancelW") or 0) >= 32,
+              json.dumps(pb1, ensure_ascii=False))
+        app.shot("portio-light-playbar.png")
+        app.js("(async()=>{await __portioAlpha4.cancel();return 'ok'})()")
+        time.sleep(2.0)
+        pb2 = app.js("(()=>{const s=__portioAlpha4.state();return {shown:s.shown,pct:s.pct}})()") or {}
+        check("Alpha4 取消取回后浮条收起、不再往下拉（取消点传完当前分片就停）",
+              pb2.get("shown") is False, json.dumps(pb2, ensure_ascii=False))
+        app.js("(()=>{applyDual(true,false);applySettings(Object.assign(readSettings(),{theme:'light'}));return 'ok'})()")
 
         # 回到单栏，后面的证据图与「更多」菜单都按单栏形态拍
         app.js("(()=>{applyDual(false,true);setMode('remote');return 'ok'})()")

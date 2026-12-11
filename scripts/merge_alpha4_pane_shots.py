@@ -20,6 +20,8 @@ MAN = os.path.join(OUT, "manifest.json")
 ALPHA4 = [
     ("portio-light-dualpane.png", "dualpane", "light",
      "文件双面板：本机在左、远端在右，两列各带自己的路径行"),
+    ("portio-light-playbar.png", "playbar", "light",
+     "远端媒体取回时的进度浮条：文件名 + 进度 + 百分比 + 取消"),
 ]
 
 

@@ -923,6 +923,14 @@
   </div>
 </div>
 
+<!-- 远端媒体取回进度：只在等下载时出现。取消是会话级的（这条会话上正在传的其它任务也会停在文件边界）。 -->
+<div class="playbar" id="playbar" hidden>
+  <span class="pb-name" id="pb-name"></span>
+  <span class="pb-track"><span class="pb-fill" id="pb-fill"></span></span>
+  <span class="pb-pct" id="pb-pct">0%</span>
+  <button class="btn btn-sm btn-text" id="pb-cancel" title="取消取回（这条会话上正在传的其它任务也会停在文件边界）">取消</button>
+</div>
+
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="vendor/xterm.js"></script>

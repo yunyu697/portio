@@ -560,6 +560,15 @@ h1, h2 { margin: 0; font-weight: 600; }
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:min(560px,calc(100vw - 48px));padding:10px 14px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg-container);color:var(--text);font-size:14px;line-height:1.5;box-shadow:0 6px 16px rgba(0,0,0,.12);z-index:60;word-break:break-all}
 .toast[hidden]{display:none}
 
+/* 远端媒体取回进度（左下角浮条）：只放名字 + 2 高进度 + 百分比 + 取消。
+   高度 36 与按钮档对齐；颜色全走 token，不引第二套数值。 */
+.playbar{position:fixed;left:12px;bottom:12px;z-index:40;display:flex;align-items:center;gap:8px;height:36px;padding:0 6px 0 12px;max-width:min(520px,calc(100vw - 24px));background:var(--bg-container);border:1px solid var(--border-2);border-radius:var(--r-sm);box-shadow:0 6px 16px rgba(0,0,0,.12)}
+.playbar[hidden]{display:none}
+.pb-name{font-size:12px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px}
+.pb-track{flex:none;width:120px;height:2px;border-radius:1px;background:var(--fill);overflow:hidden}
+.pb-fill{display:block;height:100%;width:0;background:var(--primary);transition:width .12s linear}
+.pb-pct{flex:none;min-width:34px;text-align:right;font-size:12px;color:var(--text-3);font-variant-numeric:tabular-nums}
+
 /* ============ 可用性补齐（RC9 后续） ============
    以下组件同样取 antd 5 token：按钮 32/24、输入 32、圆角 6、间距 8/12/16、
    字号 14/12、controlOutline rgba(5,145,255,.1)。不引入第二套规范数值。 */
@@ -1221,6 +1230,8 @@ h1, h2 { margin: 0; font-weight: 600; }
   z-index: 26; display: flex; flex-direction: column;
 }
 .side-panel.beside-drawer { right: var(--drawer-w, 360px); }
+/* 双栏 660 时队列不再并排（并排会把终端挤到 100 px），改成盖在抽屉右缘：终端宽度不动 */
+.side-panel.over-drawer { right: 0; }
 .side-head {
   flex: none; height: 40px; display: flex; align-items: center; gap: 8px;
   padding: 0 4px 0 12px; border-bottom: 1px solid var(--border-2);

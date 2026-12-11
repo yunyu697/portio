@@ -1,6 +1,6 @@
 {
   "version": "1.4.0-Alpha2",
-  "generated": "2026-12-11T21:17:48+08:00",
+  "generated": "2026-12-11T22:11:45+08:00",
   "window": [
     1180,
     690
@@ -140,7 +140,7 @@
       "label": "端口转发：本地与动态两条规则，高级绑定默认关闭",
       "width": 2360,
       "height": 1380,
-      "bytes": 157295
+      "bytes": 157188
     },
     {
       "file": "portio-dark-forward.png",
@@ -149,7 +149,7 @@
       "label": "端口转发（深色）",
       "width": 2360,
       "height": 1380,
-      "bytes": 144269
+      "bytes": 144144
     },
     {
       "file": "portio-light-forward-lan.png",
@@ -176,7 +176,7 @@
       "label": "远端权限：3×3 rwx 勾选 + 三位八进制",
       "width": 2360,
       "height": 1380,
-      "bytes": 149349
+      "bytes": 150441
     },
     {
       "file": "portio-dark-perm.png",
@@ -185,7 +185,7 @@
       "label": "远端权限（深色）",
       "width": 2360,
       "height": 1380,
-      "bytes": 144497
+      "bytes": 145497
     },
     {
       "file": "portio-light-find.png",
@@ -401,7 +401,7 @@
       "label": "触发规则：文本/正则匹配，标色 · 提示 · 发送",
       "width": 2360,
       "height": 1380,
-      "bytes": 156325
+      "bytes": 156333
     },
     {
       "file": "portio-dark-rules.png",
@@ -527,7 +527,7 @@
       "label": "差异行一键的二次确认（深色）：标题带文件名，正文给两边全路径与大小，按钮字写明「下载」",
       "width": 2360,
       "height": 1380,
-      "bytes": 188234
+      "bytes": 188951
     },
     {
       "file": "portio-light-cmdscope.png",
@@ -662,7 +662,7 @@
       "label": "设置·关于（暗色）：版本 / 安装位置 / 数据目录 / 运行日志（可一键打开）/ 上次检查更新 / 设置迁移",
       "width": 2360,
       "height": 1380,
-      "bytes": 160907
+      "bytes": 161316
     },
     {
       "file": "portio-light-about.png",
@@ -671,7 +671,7 @@
       "label": "设置·关于（浅色）：版本 / 安装位置 / 数据目录 / 运行日志（可一键打开）/ 上次检查更新 / 设置迁移",
       "width": 2360,
       "height": 1380,
-      "bytes": 164077
+      "bytes": 164495
     },
     {
       "file": "portio-dark-aliaslist.png",
@@ -797,7 +797,7 @@
       "label": "文件抽屉头：队列 / 更多 / 关闭三个钮，「更多」五行 · 命令栏在顶栏",
       "width": 2360,
       "height": 1380,
-      "bytes": 97017
+      "bytes": 98230
     },
     {
       "file": "portio-light-dualpane.png",
@@ -806,7 +806,16 @@
       "label": "文件双面板：本机在左、远端在右，两列各带自己的路径行",
       "width": 2360,
       "height": 1380,
-      "bytes": 144315
+      "bytes": 144493
+    },
+    {
+      "file": "portio-light-playbar.png",
+      "scene": "playbar",
+      "theme": "light",
+      "label": "远端媒体取回时的进度浮条：文件名 + 进度 + 百分比 + 取消",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 152348
     }
   ]
 }

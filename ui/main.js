@@ -3016,6 +3016,71 @@ function fill(rows, kind) {
 const MEDIA_RE = /\.(mp4|m4v|mkv|mov|avi|webm|flv|wmv|ts|mpg|mpeg|mp3|m4a|aac|flac|wav|ogg|opus|wma|png|jpg|jpeg|gif|webp|bmp)$/i;
 const isMediaName = (name) => MEDIA_RE.test(String(name || ""));
 
+/* 取回进度：远端媒体要先落到缓存才打得开，大文件可能等十几秒。
+   只在「等下载」这段时间出现，带一条 2 高进度与一颗取消；命中缓存时根本不出现。 */
+const play = { id: 0, name: "", stop: false };
+
+function pbShow(name) {
+  play.name = name;
+  $("pb-name").textContent = name;
+  $("pb-name").title = name;
+  $("pb-fill").style.width = "0%";
+  $("pb-pct").textContent = "0%";
+  $("playbar").hidden = false;
+}
+function pbSet(pct) {
+  const v = Math.max(0, Math.min(100, Math.round(pct)));
+  $("pb-fill").style.width = `${v}%`;
+  $("pb-pct").textContent = `${v}%`;
+}
+function pbHide() {
+  $("playbar").hidden = true;
+  play.name = "";
+}
+async function pbCancel() {
+  if (!play.name) return;
+  play.stop = true;
+  const s = cur;
+  if (s && !s.demo) {
+    try { await call("sftp_cancel", { id: s.id }); } catch (_) {}
+  }
+  // 后端只有「会话级」这把闸，取消会连带这条会话上正在传的其它任务一起停在文件边界
+  note("已取消取回：这条会话上正在传的其它任务也会停在文件边界");
+}
+
+/* 远端文件 → 缓存路径。命中直接返回；未命中走一次下载并让出进度。 */
+async function fetchRemoteToCache(f, s, bps) {
+  const cache = await call("media_cache_path", {
+    id: s.id,
+    remote: f.path,
+    size: Number(f.size) || 0,
+    modified: Number(f.modified) || 0,
+  });
+  if (cache.hit) return { path: cache.path, hit: true };
+  play.stop = false;
+  play.id = s.id;
+  pbShow(f.name);
+  pbSet(0);
+  try {
+    await call("sftp_download", {
+      id: s.id,
+      job: `media-${s.id}-${Date.now()}`,
+      remote: f.path,
+      local: cache.path,
+      bps: Number(bps) || null,
+    });
+  } catch (err) {
+    pbHide();
+    if (play.stop) { play.stop = false; note(`已取消取回：${f.name}`); return {}; }
+    showAlert(`取回 ${f.name} 失败：${err}`);
+    return {};
+  }
+  play.stop = false;
+  pbSet(100);
+  setTimeout(pbHide, 400);
+  return { path: cache.path, hit: false };
+}
+
 /* 本机：交给系统默认程序；远端：先落到播放缓存再交给默认程序。
    缓存键含 站点 + 路径 + 大小 + 修改时间，同一份文件重复双击直接命中，不再拉第二遍。 */
 async function playFile(f, kind) {
@@ -3029,25 +3094,12 @@ async function playFile(f, kind) {
       note(`已播放：${f.name}`);
       return;
     }
-    const cache = await call("media_cache_path", {
-      id: s.id,
-      remote: f.path,
-      size: Number(f.size) || 0,
-      modified: Number(f.modified) || 0,
-    });
-    if (!cache.hit) {
-      note(`正在取回 ${f.name} 到播放缓存…`);
-      await call("sftp_download", {
-        id: s.id,
-        job: `media-${s.id}-${Date.now()}`,
-        remote: f.path,
-        local: cache.path,
-        bps: null,
-      });
-    }
-    await call("file_open", { path: cache.path });
+    const r = await fetchRemoteToCache(f, s);
+    if (!r.path) return;
+    await call("file_open", { path: r.path });
     note(`已播放：${f.name}`);
   } catch (err) {
+    pbHide();
     showAlert(`打不开 ${f.name}：${err}`);
   }
 }
@@ -3389,7 +3441,14 @@ function openQueue() {
 }
 function closeQueue() { qCapClose(); $("queue").hidden = true; }
 // 队列是右侧栏：抽屉开着就挨在抽屉左边站，抽屉收起就贴右边框
-function qQueueSit() { $("queue").classList.toggle("beside-drawer", !$("drawer").hidden); }
+function qQueueSit() {
+  const open = !$("drawer").hidden;
+  // 双栏抽屉 660：队列再并排就把终端挤到 100 px，没法用。
+  // 这时队列改成贴在窗口右缘、盖在抽屉上（看完就关），终端宽度不动。
+  const over = open && dual;
+  $("queue").classList.toggle("beside-drawer", open && !over);
+  $("queue").classList.toggle("over-drawer", over);
+}
 function closeQueue() { qCapClose(); $("queue").hidden = true; }
 
 function qSetConc(n) {
@@ -3572,6 +3631,21 @@ window.__portioAlpha3 = {
       target: qCapFor,
     };
   },
+};
+
+/* 测试口：远端取回进度与取消。界面入口是双击 / 右键「播放」，
+   e2e 不能真弹播放器（会占前台），所以这里只走到「取回到缓存」为止。 */
+window.__portioAlpha4 = {
+  fetch: (f, bps) => fetchRemoteToCache(f, cur, bps),
+  state: () => ({
+    shown: !$("playbar").hidden,
+    name: play.name,
+    pct: $("pb-pct").textContent,
+    width: $("pb-fill").style.width,
+    stop: play.stop,
+  }),
+  cancel: () => pbCancel(),
+  reset: () => { play.stop = false; pbHide(); return true; },
 };
 
 /* 下载 / 上传一律进队列：调用方只负责排队，成败在队列面板里逐条看 */
@@ -4417,6 +4491,10 @@ if (bus) {
     const dir = p.dir === "up" ? "up" : "down";
     const job = q.jobs.find((j) => j.sid === s.id && j.state === "run" && j.dir === dir && (!name || j.name === name))
       || q.jobs.find((j) => j.sid === s.id && j.state === "run");
+    // 取回播放缓存的那条下载也在这条通道上：先喂给左下角的进度条，别让它去认队列里的行
+    if (play.name && p.id === play.id && dir === "down" && name === play.name && total) {
+      pbSet(Math.max(0, Math.min(99, Math.round((done / total) * 100))));
+    }
     if (job) {
       if (total) { job.total = total; job.done = Math.min(done, total); }
       else if (done) { job.done = done; }
@@ -6757,6 +6835,7 @@ document.addEventListener("keydown", (e) => {
 });
 $("ft-mkdir").addEventListener("click", () => doMkdir());
 $("d-queue").addEventListener("click", openQueue);
+$("pb-cancel").addEventListener("click", pbCancel);
 
 // 传输队列面板
 $("q-close").addEventListener("click", closeQueue);
