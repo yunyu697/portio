@@ -757,8 +757,40 @@ def main():
     try:
         server = SshServer(k1, events, cli_key, root, ECHO_PORT)
         app = App()
+        # 入口层 §2 的两条口径：顶栏可见集合是按「有没有会话」变的，连接前只该剩全局钮，
+        # 分屏 / 命令栏 / 文件 / 断开这四件必须等会话开了才出现。两次采样用同一份 id 清单，
+        # 免得断言自己漂移。
+        TOPBAR = ["btn-new", "btn-sessions", "btn-split", "btn-cmdbar", "btn-files", "btn-disc", "btn-more"]
+        tb_js = ("(()=>{const ids=%s;return ids.filter(i=>!$(i).hidden)})()" % json.dumps(TOPBAR))
+        tb_pre = app.js(tb_js) or []
+        group = "layout"
+        check("Alpha3 入口层：连接前顶栏只露 新建 / 会话 / 更多（分屏 · 命令栏 · 文件 · 断开都在藏）",
+              tb_pre == ["btn-new", "btn-sessions", "btn-more"], str(tb_pre))
         app.js(f"connect({{host:'127.0.0.1',port:{PORT},user:'demo'}},'',{json.dumps(ck)},false)")
         wait_for(lambda: app.js("(typeof S!=='undefined')?[...S.values()].filter(s=>s.id&&s.state!=='closed').length:0"), 30, "会话打开")
+        tb_post = app.js(tb_js) or []
+        check("Alpha3 入口层：连接后顶栏出现 命令栏 / 文件 / 断开；分屏要等第二台会话才露出（单台时仍藏）",
+              tb_post == ["btn-new", "btn-sessions", "btn-cmdbar", "btn-files", "btn-disc", "btn-more"],
+              str(tb_post))
+        split_post = app.js("(()=>{const n=[...S.values()].filter(s=>s.id&&s.state!=='closed').length;"
+                            "return {sessions:n,sessionBtnHidden:$(%s).hidden}})()"
+                            % json.dumps("btn-split")) or {}
+        check("Alpha3 入口层：分屏钮的门槛就是「会话数 > 1」——单台会话时它不在顶栏",
+              split_post.get("sessions") == 1 and split_post.get("sessionBtnHidden") is True,
+              json.dumps(split_post, ensure_ascii=False))
+        # 队列两个键位：Ctrl+J 开关、Esc 关闭。都从真窗口里发 keydown，不看源码里有没有写。
+        qk = app.js("(()=>{const k=(o)=>{document.dispatchEvent(new KeyboardEvent('keydown',o));"
+                    "return $('queue').hidden};"
+                    "const k0=$('queue').hidden;"
+                    "const j1=k({key:'j',ctrlKey:true,bubbles:true});"
+                    "const j2=k({key:'j',ctrlKey:true,bubbles:true});"
+                    "const j3=k({key:'j',ctrlKey:true,bubbles:true});"
+                    "const e1=k({key:'Escape',bubbles:true});"
+                    "return {k0:k0,j1:j1,j2:j2,j3:j3,e1:e1}})()") or {}
+        group = "queue"
+        check("Alpha3 队列键位：Ctrl+J 开关、Esc 关闭，真窗口里都生效",
+              qk.get("j1") is False and qk.get("j2") is True and qk.get("j3") is False
+              and qk.get("e1") is True, json.dumps(qk, ensure_ascii=False))
         app.js("(async()=>{ await openFiles(); await ls('/'); return cur.rows.length })()")
         # 抽屉七个动作在 Alpha11 收进「更多」菜单：点这些钮之前得先把菜单打开，
         # 否则测的是「隐藏菜单里的按钮能被 JS 点」——那不是用户能走到的路径。

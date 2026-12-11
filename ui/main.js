@@ -3427,7 +3427,7 @@ function qPaint() {
       <span class="q-main"><span class="q-name">${esc(j.name)}${j.isDir ? "/" : ""}</span>
       <span class="q-sub">${esc(j.sname)} · ${j.total ? `${size(j.done)} / ${size(j.total)} · ${pct}%` : (j.err ? esc(j.err) : "大小未知")}</span>
       <span class="q-bar"><i style="width:${pct}%"></i></span></span>
-      <button class="q-capbtn${j.cap ? " on" : ""}" type="button" data-uid="${j.uid}" title="这一条的上限（上面那排是同一会话的合计，两道串联取更紧的）">${qCapLabel(j.cap)}</button>
+      <button class="q-capbtn${j.cap ? " on" : ""}" type="button" data-uid="${j.uid}" title="这一条的上限（头部「限速」那行是同一会话的合计，两道串联取更紧的）">${qCapLabel(j.cap)}</button>
       <span class="q-state" data-s="${j.state}">${Q_STATE[j.state] || ""}</span>
       ${act}`;
     ul.append(li);

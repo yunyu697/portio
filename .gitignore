@@ -47,3 +47,4 @@ _a*.json
 _a*.log
 _commitmsg*.txt
 _app-e2e.log
+deliver/
