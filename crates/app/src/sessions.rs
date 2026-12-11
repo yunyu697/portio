@@ -1229,7 +1229,9 @@ fn prune_media_cache(root: &std::path::Path) {
         if !meta.is_file() {
             continue;
         }
-        let Ok(modified) = meta.modified() else { continue };
+        let Ok(modified) = meta.modified() else {
+            continue;
+        };
         if now
             .duration_since(modified)
             .map(|age| age > MEDIA_CACHE_TTL)

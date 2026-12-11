@@ -139,7 +139,17 @@
 单栏队列并排回归、主钮方向、媒体判定、远端 / 本机右键、缓存落点稳定、缓存字节命中、`file_open` 只认绝对路径、
 取回浮条出现与取消收起），全过；新证据图 `portio-light-dualpane.png`、`portio-light-playbar.png`。
 
-剩余：版本进位 `1.4.0-Alpha4`、CHANGELOG / release-notes 段、完整 RC、nsis 打包、发版与资产回填。
+发版准备（2026-12-12）：版本进位 `1.4.0-Alpha4`（`set_version.py` 七处一致，`check_versions.py` OK）；CHANGELOG 补
+`[1.4.0-Alpha4]` 与欠着的 `[1.4.0-Alpha3]` 两段（`check_changelog.py` / `check_changelog_facts.py` 都过）；
+`docs/release-notes.md` 首段改到 Alpha4 并给「一句话」；`cargo fmt` 后 fmt/clippy 零警告；release 重编 1m23s；
+NSIS 4,614,969 B，静默安装后注册表 `DisplayVersion=1.4.0-Alpha4`；`shots.py` 重出 12 张基础图，manifest 转
+`v1.4.0-Alpha4`、90 张、0 缺。
+
+完整 RC 首轮 28 项 25 过 / 1 红 / 2 未验：红在 `check_changelog_facts.py`（新脚本 `merge_alpha4_pane_shots.py`
+没在更新内容里点名），补一句 Notes 后单测即绿；未验是 A31（图还是 Alpha2 那版）与「这一版还没有可核的发行资产」。
+修完重出图、重跑 RC，状态见 `docs\rc-last-run.json`。
+
+剩余：打 tag → CI 出 Windows / macOS / Linux 四资产 → 逐份下载核 sha256 → `docs/artifacts.json` 回填 → 发版后 RC。
 
 ## 版本流水（近五版）
 
