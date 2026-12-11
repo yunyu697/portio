@@ -3018,7 +3018,7 @@ const isMediaName = (name) => MEDIA_RE.test(String(name || ""));
 
 /* 取回进度：远端媒体要先落到缓存才打得开，大文件可能等十几秒。
    只在「等下载」这段时间出现，带一条 2 高进度与一颗取消；命中缓存时根本不出现。 */
-const play = { id: 0, name: "", stop: false };
+const play = { id: 0, name: "", stop: false, job: "" };
 
 function pbShow(name) {
   play.name = name;
@@ -3036,16 +3036,16 @@ function pbSet(pct) {
 function pbHide() {
   $("playbar").hidden = true;
   play.name = "";
+  play.job = "";
 }
 async function pbCancel() {
   if (!play.name) return;
   play.stop = true;
-  const s = cur;
-  if (s && !s.demo) {
-    try { await call("sftp_cancel", { id: s.id }); } catch (_) {}
+  // 只掐这一条任务：job 令牌是取回时自己生的，同会话并发的上传/下载不受影响。
+  if (play.job) {
+    try { await call("sftp_cancel_job", { job: play.job }); } catch (_) {}
   }
-  // 后端只有「会话级」这把闸，取消会连带这条会话上正在传的其它任务一起停在文件边界
-  note("已取消取回：这条会话上正在传的其它任务也会停在文件边界");
+  note("已取消取回：只停这一条，同会话其它传输继续");
 }
 
 /* 远端文件 → 缓存路径。命中直接返回；未命中走一次下载并让出进度。 */
@@ -3059,12 +3059,13 @@ async function fetchRemoteToCache(f, s, bps) {
   if (cache.hit) return { path: cache.path, hit: true };
   play.stop = false;
   play.id = s.id;
+  play.job = `media-${s.id}-${Date.now()}`;
   pbShow(f.name);
   pbSet(0);
   try {
     await call("sftp_download", {
       id: s.id,
-      job: `media-${s.id}-${Date.now()}`,
+      job: play.job,
       remote: f.path,
       local: cache.path,
       bps: Number(bps) || null,
@@ -3577,11 +3578,11 @@ async function qCancelRest() {
     if (j.state === "queue" || (j.state === "paused" && !j.pausedRun)) j.state = "cancel";
   }
   qPaint(); qSyncProg();
-  // 正在传的那几份（含已冻住的）：后端标记"传完当前文件就停"，不硬断通道
-  for (const id of [...new Set(qOccupied().map((j) => j.sid))]) {
-    const s = S.get(id);
-    if (!s || s.demo) continue;
-    try { await call("sftp_cancel", { id: s.id }); } catch (_) {}
+  // 正在传的那几条：逐条掐自己的闸（传完当前分片就停，不硬断通道），
+  // 也不连累同会话里排队找取回播放的那一条
+  for (const j of qOccupied()) {
+    if (S.get(j.sid)?.demo) continue;
+    try { await call("sftp_cancel_job", { job: qJobKey(j) }); } catch (_) {}
   }
   if (qOccupied().length) note("已取消队列：正在传的这份到文件边界停");
   qPump();

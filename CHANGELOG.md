@@ -5,6 +5,46 @@
 
 ## [Unreleased]
 
+## [1.4.0-Alpha5] - 2026-12-12
+
+取消取回从「一刀切整台会话」改为**只掐那一条任务**。上一版留下的唯一代价——取消一次远端取回会连带
+同会话正在传的其它任务停在文件边界——这一版消掉了；取消本身的手感（分片边界停、不硬断通道）没变。
+
+### Added
+
+- 后端 `sftp_cancel_job(job) -> bool`：按队列令牌只拨这一条的取消闸，同会话并发的其它传输不受影响；
+  未知 / 空令牌返回 `false`，不会误把整台会话的任务一起掐掉。
+- `Registry.stops`（`Arc<Mutex<HashMap<String, Arc<AtomicBool>>>>`）与 `StopLease`：闸门随命令退出回收，
+  下次同 key 的任务不会一开跑就被上一次留下的置位标记掐死。
+
+### Changed
+
+- 取回浮条 `#pb-cancel` 改调 `sftp_cancel_job`（job = `media-<站点>-<时间戳>`，收在 `play.job`）；
+  取消后的 toast 与按钮 title 从「同会话其它任务也会停在文件边界」改成「只停这一条，同会话其它传输继续」。
+- 队列「取消」（`#q-cancel`）从按会话调 `sftp_cancel` 改成逐条 `sftp_cancel_job`：正在传的每条各自停在文件边界，
+  不再顺带掐掉同会话里排队取回播放的那一条。
+- 会话级 `sftp_cancel` 保留原语义（整台会话一刀切），顶栏单传输条与同步动作仍走它。
+
+### Fixed
+
+- 单文件下载 / 上传、整目录上传 / 下载四个入口都挂上 job 闸：`Sftp::stopped()` 把「会话级 cancel」与
+  「任务级 job_cancel」取或，单文件 32 KB 分片、目录传输的文件间检查都会看这两道。
+
+### 验证方式
+
+- 单测 `cargo test -p portio-app --lib cancel_job`：`cancel_job_flips_only_its_own_gate` —— 只拨自己那条、
+  另一条闸不动、已结束任务返回 false 且不补建条目、空令牌直接拒。
+- e2e `scripts\alpha3_e2e.py` 336 → **338/338**：新增两条（并发两条 4 MB 下载，只掐一条后另一条必须跑完 4,194,304 字节；
+  未知 / 空令牌只返回 false）。
+- 完整 RC 28 项全过（见 `docs/rc-last-run.json`）。
+
+### Notes
+
+- 上一版发版收口留下的入账脚本 `scripts/merge_a4_artifacts.py`（Release 四资产的 size / sha256 逐份对过再 upsert 进
+  `docs/artifacts.json`）随这次提交一并进主线，行为未改，这里补上交代。
+- 易被忽略：job 闸和暂停门一样「只改已经开跑那条，不在命令里补建」——补建会留下永不回收的死标记。
+- SCP 路径没有分片 checkpoint，任务级取消在 SCP 上仍等效于「文件边界停」；SCP 是降级路径，不额外改。
+
 ## [1.4.0-Alpha4] - 2026-12-12
 
 文件面板从「一张列表、按来源切换」变成**两栏并置**，并且两侧的媒体文件双击就能直接播放。

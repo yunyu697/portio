@@ -65,6 +65,10 @@ pub struct Registry {
     /// 每会话一个"要不要停"的开关。整目录传输是长动作，用户点取消就得真的停；
     /// 单文件传到一半没法中断（协议层没有 abort），所以这个开关只在文件与文件之间生效。
     cancels: Mutex<HashMap<u32, Arc<AtomicBool>>>,
+    /// 单任务取消闸，按前端传下来的 job 令牌索引。会话级 `cancels` 是一刀切，
+    /// 这里只掐一条：同一会话里并发的另一条传输照跑到完。
+    /// 两道闸在 `Sftp::stopped` 处取或，所以「队列全取消」仍能靠会话闸一次停干净。
+    stops: Arc<Mutex<HashMap<String, Arc<AtomicBool>>>>,
     /// 单任务暂停门，按前端传下来的 job 令牌索引。同一个会话并发两条传输时，
     /// 暂停只冻住自己那条，不能像取消那样一刀切整台会话。
     pauses: Arc<Mutex<HashMap<String, Arc<PauseGate>>>>,
@@ -205,6 +209,44 @@ fn cancel_of(reg: &Registry, id: u32) -> Arc<AtomicBool> {
     map.entry(id)
         .or_insert_with(|| Arc::new(AtomicBool::new(false)))
         .clone()
+}
+
+/// 取（或先建）一条传输自己的取消闸。和暂停门同理：开跑前先建，
+/// 用户刚开跑就点取消那一拍才不会落空。
+fn stop_of(reg: &Registry, job: &str) -> Arc<AtomicBool> {
+    let mut map = match reg.stops.lock() {
+        Ok(m) => m,
+        Err(e) => e.into_inner(),
+    };
+    map.entry(job.to_string())
+        .or_insert_with(|| Arc::new(AtomicBool::new(false)))
+        .clone()
+}
+
+/// 命令退出时把取消闸收掉。不清会在表里留一堆置了位的死标记，
+/// 下次同 key 的任务一开跑就被自己掐死。
+struct StopLease {
+    map: Arc<Mutex<HashMap<String, Arc<AtomicBool>>>>,
+    job: String,
+}
+
+impl StopLease {
+    fn new(reg: &Registry, job: String) -> Self {
+        Self {
+            map: Arc::clone(&reg.stops),
+            job,
+        }
+    }
+}
+
+impl Drop for StopLease {
+    fn drop(&mut self) {
+        let mut map = match self.map.lock() {
+            Ok(m) => m,
+            Err(e) => e.into_inner(),
+        };
+        map.remove(&self.job);
+    }
 }
 
 /// 取（或先建）一条传输的暂停门。先建出来再开跑，才不会漏掉
@@ -1314,11 +1356,14 @@ pub async fn sftp_download(
     let rate = rate_of(&reg, id)?;
     let pause = pause_of(&reg, &job);
     let cap = cap_of(&reg, &job);
+    let stop = stop_of(&reg, &job);
+    stop.store(false, Ordering::Relaxed);
     if let Some(b) = bps {
         cap.set_rate(b);
     }
     let _lease = PauseLease::new(&reg, job.clone());
     let _cap_lease = CapLease::new(&reg, job.clone());
+    let _stop_lease = StopLease::new(&reg, job.clone());
 
     let name = remote.rsplit('/').next().unwrap_or("file").to_string();
 
@@ -1351,6 +1396,7 @@ pub async fn sftp_download(
         let cancel = cancel_of(&reg, id);
         cancel.store(false, Ordering::Relaxed);
         sftp.set_cancel(cancel);
+        sftp.set_job_cancel(stop.clone());
         sftp.set_pause(pause.clone());
         sftp.download(
             &remote,
@@ -1638,11 +1684,14 @@ pub async fn sftp_upload(
     let rate = rate_of(&reg, id)?;
     let pause = pause_of(&reg, &job);
     let cap = cap_of(&reg, &job);
+    let stop = stop_of(&reg, &job);
+    stop.store(false, Ordering::Relaxed);
     if let Some(b) = bps {
         cap.set_rate(b);
     }
     let _lease = PauseLease::new(&reg, job.clone());
     let _cap_lease = CapLease::new(&reg, job.clone());
+    let _stop_lease = StopLease::new(&reg, job.clone());
     let name = local
         .rsplit(['\\', '/'])
         .next()
@@ -1675,6 +1724,7 @@ pub async fn sftp_upload(
         let cancel = cancel_of(&reg, id);
         cancel.store(false, Ordering::Relaxed);
         sftp.set_cancel(cancel);
+        sftp.set_job_cancel(stop.clone());
         sftp.set_pause(pause.clone());
         sftp.upload(
             &local_path,
@@ -1765,6 +1815,35 @@ pub async fn sftp_chmod(
 #[tauri::command]
 pub fn sftp_cancel(reg: State<'_, Registry>, id: u32) {
     cancel_of(&reg, id).store(true, Ordering::Relaxed);
+}
+
+/// 只取消一条任务：`job` 是前端队列行的令牌，只把这一条自己那道闸拨到 true。
+/// 同一会话里并发的另一条传输不受影响，照跑到完；整目录任务在文件边界停。
+/// 返回 false 表示这条任务已经结束（闸门随命令退出被回收了），前端照旧收尾即可。
+/// 把某条任务的取消闸拨到 true。抽出来是为了能单测：
+/// 只动这一条，别的任务闸必须原封不动。
+fn flip_stop(stops: &Mutex<HashMap<String, Arc<AtomicBool>>>, job: &str) -> bool {
+    if job.trim().is_empty() {
+        return false;
+    }
+    // 和暂停门一样只看已经开跑那条，不在这里新建：
+    // 补建只会留下永不回收的死标记，还可能掐死下一次同 key 的任务。
+    let map = match stops.lock() {
+        Ok(m) => m,
+        Err(e) => e.into_inner(),
+    };
+    match map.get(job) {
+        Some(flag) => {
+            flag.store(true, Ordering::Relaxed);
+            true
+        }
+        None => false,
+    }
+}
+
+#[tauri::command]
+pub fn sftp_cancel_job(reg: State<'_, Registry>, job: String) -> bool {
+    flip_stop(&reg.stops, &job)
 }
 
 /// 暂停 / 继续一条传输。`job` 是前端队列行的令牌，只冻住这一条；
@@ -1902,15 +1981,19 @@ pub async fn sftp_upload_dir(
     cancel.store(false, Ordering::Relaxed);
     let pause = pause_of(&reg, &job);
     let cap = cap_of(&reg, &job);
+    let stop = stop_of(&reg, &job);
+    stop.store(false, Ordering::Relaxed);
     if let Some(b) = bps {
         cap.set_rate(b);
     }
     let _lease = PauseLease::new(&reg, job.clone());
     let _cap_lease = CapLease::new(&reg, job.clone());
+    let _stop_lease = StopLease::new(&reg, job.clone());
     let handle = files_of(&reg, id)?;
     let mut guard = handle.lock().await;
     if let Files::Sftp(sftp) = &mut *guard {
         sftp.set_cancel(cancel.clone());
+        sftp.set_job_cancel(stop.clone());
         sftp.set_pause(pause.clone());
     }
     let rate = rate_of(&reg, id)?;
@@ -1922,7 +2005,7 @@ pub async fn sftp_upload_dir(
     };
     for d in &dirs {
         pause.wait().await;
-        if cancel.load(Ordering::Relaxed) {
+        if cancel.load(Ordering::Relaxed) || stop.load(Ordering::Relaxed) {
             return Err("已取消".into());
         }
         let path = format!("{remote_root}/{d}");
@@ -1937,7 +2020,7 @@ pub async fn sftp_upload_dir(
     let mut sent = 0u64;
     for (path, rel, size) in &files {
         pause.wait().await;
-        if cancel.load(Ordering::Relaxed) {
+        if cancel.load(Ordering::Relaxed) || stop.load(Ordering::Relaxed) {
             return Err("已取消".into());
         }
         let target = format!("{remote_root}/{rel}");
@@ -2025,10 +2108,14 @@ pub async fn sftp_download_dir(
     }
     let _lease = PauseLease::new(&reg, job.clone());
     let _cap_lease = CapLease::new(&reg, job.clone());
+    let _stop_lease = StopLease::new(&reg, job.clone());
     let cancel = cancel_of(&reg, id);
     cancel.store(false, Ordering::Relaxed);
+    let stop = stop_of(&reg, &job);
+    stop.store(false, Ordering::Relaxed);
     if let Files::Sftp(sftp) = &mut *guard {
         sftp.set_cancel(cancel.clone());
+        sftp.set_job_cancel(stop.clone());
         sftp.set_pause(pause.clone());
     }
     let tree = remote_tree(&guard, &remote).await?;
@@ -2057,7 +2144,7 @@ pub async fn sftp_download_dir(
             continue;
         }
         pause.wait().await;
-        if cancel.load(Ordering::Relaxed) {
+        if cancel.load(Ordering::Relaxed) || stop.load(Ordering::Relaxed) {
             return Err("已取消".into());
         }
         let target = root_local.join(e.rel.replace('/', std::path::MAIN_SEPARATOR_STR));
@@ -3482,6 +3569,29 @@ pub fn local_remove(path: String, is_dir: bool) -> Result<(), String> {
 mod tests {
     use super::*;
     use portio_ssh::SshError;
+
+    /// 任务级取消只能拨自己那条：同会话并发的另一条必须原封不动。
+    /// 这是「取消取回不连带别的传输」的全部依据，错在这里就要重做大文件。
+    #[test]
+    fn cancel_job_flips_only_its_own_gate() {
+        let stops: Mutex<HashMap<String, Arc<AtomicBool>>> = Mutex::new(HashMap::new());
+        for job in ["q-1-a", "q-1-b"] {
+            stops
+                .lock()
+                .unwrap()
+                .insert(job.to_string(), Arc::new(AtomicBool::new(false)));
+        }
+        assert!(flip_stop(&stops, "q-1-a"));
+        let guard = stops.lock().unwrap();
+        assert!(guard["q-1-a"].load(Ordering::Relaxed), "点的那条得停");
+        assert!(!guard["q-1-b"].load(Ordering::Relaxed), "另一条不许被牵连");
+        drop(guard);
+        // 已经结束的任务没有闸门了：返回 false，且不留下新的死标记
+        assert!(!flip_stop(&stops, "q-1-gone"));
+        assert_eq!(stops.lock().unwrap().len(), 2, "不许补建条目");
+        // 空令牌直接拒绝，不能当成「全部任务」
+        assert!(!flip_stop(&stops, "  "));
+    }
 
     /// 主机密钥变更是界面唯一需要"停下来问人"的连接错误，前缀必须原样、可解析。
     #[test]

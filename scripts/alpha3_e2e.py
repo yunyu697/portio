@@ -4642,6 +4642,33 @@ return {path:a.path,same:a.path===bb.path,before:!!a.hit,n:n,cached:!!c.hit,size
         pb2 = app.js("(()=>{const s=__portioAlpha4.state();return {shown:s.shown,pct:s.pct}})()") or {}
         check("Alpha4 取消取回后浮条收起、不再往下拉（取消点传完当前分片就停）",
               pb2.get("shown") is False, json.dumps(pb2, ensure_ascii=False))
+
+        # 任务级取消的隔离性：同一条会话上同时跑两条 4 MB 下载（各限 1 MB/s，约 4 秒），
+        # 900 ms 后只掐 A 那条的 job 闸，B 必须照跑到完。这是「取消取回不连带别的传输」的全部依据。
+        iso_a = os.path.join(tmp, "iso-a.bin")
+        iso_b = os.path.join(tmp, "iso-b.bin")
+        d7 = app.js("""(async()=>{
+const s=cur;
+const f1=s.rows.find(r=>r.name==='c1.bin'),f2=s.rows.find(r=>r.name==='c2.bin');
+const A=call('sftp_download',{id:s.id,job:'iso-a',remote:f1.path,local:%s,bps:1048576})
+  .then(n=>({n}),e=>({err:String(e)}));
+const B=call('sftp_download',{id:s.id,job:'iso-b',remote:f2.path,local:%s,bps:1048576})
+  .then(n=>({n}),e=>({err:String(e)}));
+await new Promise(r=>setTimeout(r,900));
+const okc=await call('sftp_cancel_job',{job:'iso-a'});
+const gone=await call('sftp_cancel_job',{job:'iso-none'});
+const blank=await call('sftp_cancel_job',{job:'  '});
+const ra=await A,rb=await B;
+return {okc,gone,blank,a:ra,b:rb}})()""" % (json.dumps(iso_a), json.dumps(iso_b))) or {}
+        iso_b_res = d7.get("b") or {}
+        check("Alpha5 取消一条任务只掐它自己：同会话并发的另一条照跑到完",
+              d7.get("okc") is True
+              and "已取消" in str((d7.get("a") or {}).get("err") or "")
+              and iso_b_res.get("n") == 4 * MB,
+              json.dumps(d7, ensure_ascii=False))
+        check("Alpha5 未知 / 空 job 令牌只返回 false，不会把整台会话的任务一起掐掉",
+              d7.get("gone") is False and d7.get("blank") is False,
+              json.dumps({"gone": d7.get("gone"), "blank": d7.get("blank")}, ensure_ascii=False))
         app.js("(()=>{applyDual(true,false);applySettings(Object.assign(readSettings(),{theme:'light'}));return 'ok'})()")
 
         # 回到单栏，后面的证据图与「更多」菜单都按单栏形态拍

@@ -63,7 +63,7 @@
 
       <div class="list-head"><span>最近连接</span><span class="muted" id="recent-count"></span></div>
       <ul class="list" id="recent"></ul>
-      <p class="verline"><span class="ver">1.4.0-Alpha4</span></p>
+      <p class="verline"><span class="ver">1.4.0-Alpha5</span></p>
     </div>
   </section>
 
@@ -923,12 +923,12 @@
   </div>
 </div>
 
-<!-- 远端媒体取回进度：只在等下载时出现。取消是会话级的（这条会话上正在传的其它任务也会停在文件边界）。 -->
+<!-- 远端媒体取回进度：只在等下载时出现。取消只掐这一条任务，同会话并发的其它传输照跑到完。 -->
 <div class="playbar" id="playbar" hidden>
   <span class="pb-name" id="pb-name"></span>
   <span class="pb-track"><span class="pb-fill" id="pb-fill"></span></span>
   <span class="pb-pct" id="pb-pct">0%</span>
-  <button class="btn btn-sm btn-text" id="pb-cancel" title="取消取回（这条会话上正在传的其它任务也会停在文件边界）">取消</button>
+  <button class="btn btn-sm btn-text" id="pb-cancel" title="取消取回（只停这一条，同会话其它传输继续）">取消</button>
 </div>
 
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>

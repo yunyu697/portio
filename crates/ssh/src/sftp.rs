@@ -99,6 +99,7 @@ impl SshSession {
         Ok(Sftp {
             inner: session,
             cancel: None,
+            job_cancel: None,
             pause: None,
         })
     }
@@ -178,6 +179,9 @@ pub struct Sftp {
     /// 界面按下"取消"后置 true：单文件搬运也要能在半路停下，
     /// 不能只在每个文件之间看一眼标记（大文件一传半小时就取消不掉）。
     cancel: Option<Arc<AtomicBool>>,
+    /// 单任务取消闸：只掐挂了这个门的那一条传输。会话级 `cancel` 是一刀切，
+    /// 两道闸取或——哪个先置位都停，但同会话别的任务不受牵连。
+    job_cancel: Option<Arc<AtomicBool>>,
     /// 单任务暂停：只冻住挂了这个门的这一条传输，同一会话的其它并发任务照跑。
     pause: Option<Arc<PauseGate>>,
 }
@@ -232,11 +236,24 @@ impl Sftp {
         self.pause = Some(gate);
     }
 
+    /// 单条传输自己的取消闸。和暂停门一样按任务挂：只掐这一条，
+    /// 同会话并发的其它传输照跑到完。
+    pub fn set_job_cancel(&mut self, flag: Arc<AtomicBool>) {
+        self.job_cancel = Some(flag);
+    }
+
     fn stopped(&self) -> bool {
-        self.cancel
+        let whole = self
+            .cancel
             .as_ref()
             .map(|c| c.load(Ordering::Relaxed))
-            .unwrap_or(false)
+            .unwrap_or(false);
+        let mine = self
+            .job_cancel
+            .as_ref()
+            .map(|c| c.load(Ordering::Relaxed))
+            .unwrap_or(false);
+        whole || mine
     }
 
     /// 每个 32 KB 分片前过一道：先看取消，再等暂停，恢复后重新确认取消。
