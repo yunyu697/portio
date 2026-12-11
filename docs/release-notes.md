@@ -6,7 +6,8 @@
 一页离线使用说明在 [`docs/site/index.html`](site/index.html)，安装包拿到手先看那一页。
 
 **当前状态**：版本在 `v1.4.0-Alpha2`（tag 触发 CI 出 Windows / macOS / Linux 包，Release
-<https://github.com/yunyu697/portio/releases/tag/v1.4.0-Alpha2>，四资产字节与 digest 在发版后回填本节）。
+<https://github.com/yunyu697/portio/releases/tag/v1.4.0-Alpha2>）四资产齐：setup 4,603,861 B / dmg 13,348,535 B /
+deb 8,514,068 B / AppImage 86,276,600 B，四份逐份下载核 sha256 与 Release digest 一致（`docs/artifacts.json` 349 → 353）。
 这一版的完整改动见仓库 `CHANGELOG.md` 的 `[1.4.0-Alpha2]` 段。
 
 **1.4.0-Alpha2 收的是「抽屉头收好了，点开的那四页内部还是拼的」。** 上一版把「更多」菜单收出来，落到的四个面板

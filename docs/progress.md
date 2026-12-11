@@ -56,7 +56,10 @@
   `scripts/test_*.py` 626 条、`scripts/check_changelog.py` 199 节、`scripts/check_changelog_facts.py`（39 文件改动 / 新增 4）。
 - 静默安装（`install_quiet.py`）：setup 4,597,544 B → 安装态 18,595,328 B，HKCU `DisplayVersion=1.4.0-Alpha2`，
   装完桌面无 Portio 窗口。
-- 完整 RC 与发版前后两轮数字：见 `docs/rc-last-run.json` 与 `docs/rc-checklist.md` 首部（本节随发版补）。
+- 完整 RC 两轮：发版前 **28 项 27 通过 / 0 失败 / 1 未验**（408.6 s，exit 3，未验是 A48 资产待 Release 核），
+  发版后 **28/28 通过 / 0 未验**（419.0 s，exit 0）。四资产 setup 4,603,861 / dmg 13,348,535 / deb 8,514,068 /
+  AppImage 86,276,600 字节，逐份下载核 sha256 与 Release digest 一致，`docs/artifacts.json` 349 → 353。
+  CI 与 Release 两个 workflow 均 success（Release 9m58s）。
 
 **结论与下一步**
 
