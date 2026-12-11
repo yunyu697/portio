@@ -37,6 +37,9 @@ PORT = 9413
 W, H, SCALE = 1180, 690, 2
 KEEP = ("theme.txt", "sessions.json", "known_hosts")
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import vdesktop  # noqa: E402  （被测应用放进私有桌面：不占前台、不抢焦点）
+
 
 def exe_path():
     """待测 exe：`PORTIO_EXE` 优先，否则取安装目录那份。
@@ -234,6 +237,29 @@ def main(argv):
         for name, label, kind in SCENES:
             print(f"{name:9} {label}  →  {kind}")
         return 0
+    if "--sync" in argv:
+        # 只把清单里的字节数跟上盘上的图，不重拍：e2e 自己重拍的图（队列那两张，进度是活的）
+        # 由 e2e 在写完时就记账，这里兜底对齐一次（A31 核的就是「清单与盘上逐张对得上」）。
+        doc = load_manifest()
+        if not doc:
+            raise SystemExit("没有清单可同步")
+        ver = version()
+        doc["version"] = ver
+        changed = 0
+        missing = []
+        for row in doc.get("shots") or []:
+            full = os.path.join(OUT, row.get("file") or "")
+            if not row.get("file") or not os.path.isfile(full):
+                missing.append(row.get("file") or "?")
+                continue
+            size = os.path.getsize(full)
+            if row.get("bytes") != size:
+                row["bytes"] = size
+                changed += 1
+        with open(MANIFEST, "w", encoding="utf-8") as f:
+            json.dump(doc, f, ensure_ascii=False, indent=2)
+        print(f"清单同步：v{ver} · {len(doc.get('shots') or [])} 张、{changed} 条字节数更新、缺 {len(missing)} 张")
+        return 0
     exe = exe_path()
     if not os.path.isfile(exe):
         raise SystemExit(f"没有待测 exe：{exe}")
@@ -243,7 +269,7 @@ def main(argv):
 
     env = dict(os.environ)
     env["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = f"--remote-debugging-port={PORT}"
-    proc = subprocess.Popen([exe], env=env)
+    proc = vdesktop.popen([exe], env=env)
     shots = []
     try:
         cdp = Cdp(wait_target(PORT))

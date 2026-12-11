@@ -41,6 +41,34 @@ sys.path.insert(0, HERE)
 import paramiko  # noqa: E402
 import vdesktop  # noqa: E402
 from files_e2e import FsHandle, FsIface  # noqa: E402
+
+
+def sync_manifest_bytes(name, size=None):
+    """重拍一张图就把清单里那条的字节数跟上。
+
+    `docs/shots/manifest.json` 是 A31 与 press-kit 的唯一真值；这里以前是「只在 shots.py 里写清单」，
+    于是 e2e 自己重拍的那几张（例如队列：进度百分比与速率是活的）在清单里永远是上一次的字节数，
+    A31 一跑就报「图跟清单记的对不上」。谁写图谁记账，才不会出现这种假红。
+    """
+    path = os.path.join(SHOTS, "manifest.json")
+    if size is None:
+        full = os.path.join(SHOTS, name)
+        if not os.path.isfile(full):
+            return
+        size = os.path.getsize(full)
+    try:
+        with open(path, encoding="utf-8") as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return
+    rows = doc.get("shots") or []
+    for row in rows:
+        if row.get("file") == name:
+            if row.get("bytes") != size:
+                row["bytes"] = size
+                with open(path, "w", encoding="utf-8") as f:
+                    json.dump(doc, f, ensure_ascii=False, indent=2)
+            return
 from ssh_e2e import free_port, wait_for  # noqa: E402
 from ux_smoke import Cdp, wait_target  # noqa: E402
 
@@ -563,6 +591,7 @@ class App:
         os.makedirs(SHOTS, exist_ok=True)
         with open(os.path.join(SHOTS, name), "wb") as f:
             f.write(data)
+        sync_manifest_bytes(name)
         print(f"  shot {name}  {len(data)} B")
         return len(data)
 

@@ -89,6 +89,9 @@ body {
   overflow: hidden;
 }
 button, input { font-family: inherit; font-size: 14px; color: inherit; }
+/* DPP §7.6：先清 UA 默认外观（padding 1px 6px / border 2px outset / 灰底），
+   固定宽高的图标钮才不会整体偏 3~4px。尺寸与外观一律由控件类自己给。 */
+button { margin: 0; padding: 0; border: 0; background: none; cursor: pointer; }
 h1, h2 { margin: 0; font-weight: 600; }
 .mono { font-family: var(--mono); }
 .small { font-size: 12px; }
@@ -100,9 +103,9 @@ h1, h2 { margin: 0; font-weight: 600; }
   height: 32px;
   flex: none;
   display: flex;
-  align-items: stretch;
-  gap: 8px;
-  padding-left: 6px;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px 0 6px;
   background: var(--bg-container);
   border-bottom: 1px solid var(--border-2);
   position: relative;
@@ -111,7 +114,7 @@ h1, h2 { margin: 0; font-weight: 600; }
 .tabs { display: flex; align-items: stretch; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .tabs::-webkit-scrollbar { display: none; }
 .tab {
-  height: 32px;
+  height: 26px;
   position: relative;
   display: flex;
   align-items: center;
@@ -119,13 +122,16 @@ h1, h2 { margin: 0; font-weight: 600; }
   padding: 0 10px;
   font-size: 13px;
   color: var(--text-2);
-  border-bottom: 2px solid transparent;
+  border: 0;
+  border-radius: var(--r);
+  background: transparent;
   white-space: nowrap;
   cursor: pointer;
   max-width: 260px;
 }
 .tab:hover { color: var(--text); background: var(--fill); }
-.tab.active { color: var(--primary-ink); border-bottom-color: var(--primary-ink); }
+/* 选中 = 底色 + 文字加深，不用下划线：下划线贴在窗口顶边，和顶栏 1px 分隔线撞成双重边框 */
+.tab.active { color: var(--text); background: var(--fill); font-weight: 500; }
 .tab .name { overflow: hidden; text-overflow: ellipsis; }
 .tab .pct { font-size: 12px; color: var(--primary-ink); }
 /* 传输中的取消：贴在百分比后面的小方钮，命中区撑满 tab 高，不撑宽 tab */
@@ -152,7 +158,15 @@ h1, h2 { margin: 0; font-weight: 600; }
 .dot.wait { background: var(--warning); }
 
 .bar-actions { margin-left: auto; display: flex; align-items: center; gap: 2px; padding-right: 4px; }
-.bar .btn { height: var(--h); padding: 0 8px; font-size: 13px; border-color: transparent; background: transparent; }
+/* 顶栏里的文字动作：24 高、4 圆角、透明底；不占主色，主色只给主操作与焦点 */
+.bar .btn {
+  height: 24px; padding: 0 8px; font-size: 12.5px;
+  border-color: transparent; border-radius: var(--r-sm);
+  background: transparent; color: var(--text-2);
+}
+.bar .btn:hover { background: var(--fill); color: var(--text); }
+.bar .btn.danger { color: #cf1322; }
+.bar .btn.danger:hover { background: color-mix(in srgb, #cf1322 8%, transparent); color: #cf1322; }
 
 /* ---------- 按钮：small 24 / 默认 32，命中区 32 ---------- */
 .btn {
@@ -297,7 +311,7 @@ h1, h2 { margin: 0; font-weight: 600; }
   padding: 24px;
   overflow: auto;
 }
-.gate-inner { width: 480px; max-width: 100%; padding-bottom: 40px; }
+.gate-inner { width: 520px; max-width: 100%; padding-bottom: 8px; }
 .brandline {
   margin: 0 0 18px;
   font-size: 12px;
@@ -361,7 +375,7 @@ h1, h2 { margin: 0; font-weight: 600; }
   width: 22px; height: 22px; flex: none;
   border-radius: 50%;
   display: grid; place-items: center;
-  background: var(--primary-bg); color: var(--primary);
+  background: var(--fill); color: var(--text-2);
   font-size: 12px;
 }
 .r-main { min-width: 0; flex: 1; display: flex; align-items: baseline; gap: 8px; }
@@ -383,11 +397,13 @@ h1, h2 { margin: 0; font-weight: 600; }
 .views.split > .view { position: relative; inset: auto; flex: 1 1 0; min-width: 0; }
 .views.split > .view.pane-a { display: flex; order: 1; }
 .views.split > .view.pane-b { display: flex; order: 2; border-left: 1px solid var(--border-2); }
+/* 焦点在哪个 pane 就只在那一条上打 2px 主色内条；单 pane 也成立，不留无主的空容器 */
 .views.split > .view.pane-a.active .term-holder,
-.views.split > .view.pane-b.active .term-holder { box-shadow: inset 0 2px 0 var(--primary); }
-.term-holder { flex: 1 1 auto; min-height: 0; padding: 8px; background: var(--term-bg); }
+.views.split > .view.pane-b.active .term-holder,
+.view.active:not(.pane-b) .term-holder { box-shadow: inset 0 2px 0 var(--primary); }
+.term-holder { flex: 1 1 auto; min-height: 0; padding: 8px 10px; background: var(--term-bg); }
 .term-holder .xterm { height: 100%; }
-.term-holder .xterm-viewport { border-radius: var(--r); }
+.term-holder .xterm-viewport { border-radius: 0; }
 .term-holder .xterm-screen { padding: 0; }
 
 /* ---------- 文件：右侧浮层 360，不进遮罩 ---------- */
@@ -401,10 +417,17 @@ h1, h2 { margin: 0; font-weight: 600; }
 }
 .crumb-row {
   height: 32px; flex: none;
-  display: flex; align-items: center; gap: 8px;
+  display: flex; align-items: center; gap: 4px;
   padding: 0 4px 0 8px;
   border-bottom: 1px solid var(--border-2);
 }
+/* 抽屉只有 360：这一行要放段器 + 路径 + 七个动作，图标钮必须收成 24，
+   否则整排溢出到窗口外，最后两个钮被裁掉（Alpha9 实测 1180 宽即溢出）。 */
+.crumb-row .icon-btn { width: 24px; height: 24px; }
+/* 队列入口是这一排里唯一的「有状态」入口（带角标），命中区不能跟着缩：
+   盒子撑到 32×32，再用负外边距把占位还回 24，邻钮的 4px 间隙正好被吃掉，视觉不重叠。 */
+.crumb-row .q-entry { width: 32px; height: 32px; margin: 0 -4px; }
+.crumb { min-width: 48px; }
 /* 远端 / 本机：24px 分段，只占路径左边一小块 */
 .seg { display: inline-flex; flex: none; height: 24px; padding: 2px; border-radius: var(--r-sm); background: var(--fill); }
 .seg button {
@@ -883,10 +906,12 @@ h1, h2 { margin: 0; font-weight: 600; }
 }
 .p-head {
   flex: none;
+  height: 40px;
   display: flex; align-items: center; gap: 8px;
-  padding: 10px 6px 4px 14px;
+  padding: 0 8px 0 14px;
+  border-bottom: 1px solid var(--border-2);
 }
-.p-title { flex: none; font-size: 13.5px; color: var(--text); font-weight: 600; }
+.p-title { flex: none; font-size: 14px; color: var(--text); font-weight: 600; }
 .p-count { flex: 1 1 auto; font-size: 11.5px; color: var(--text-4); }
 /* 搜索框要看得见：独立的框，聚焦时描主色 */
 .p-search {
@@ -912,7 +937,7 @@ h1, h2 { margin: 0; font-weight: 600; }
 .p-item {
   position: relative;
   display: flex; align-items: center; gap: 8px;
-  height: 34px; padding: 0 8px;
+  height: 36px; padding: 0 8px;
   border-radius: var(--r-sm);
   cursor: pointer;
 }
@@ -944,8 +969,9 @@ h1, h2 { margin: 0; font-weight: 600; }
 .p-empty { padding: 20px 12px; text-align: center; color: var(--text-3); font-size: 13px; }
 .p-foot {
   flex: none;
+  height: 44px;
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  padding: 6px 8px 6px 14px;
+  padding: 0 8px 0 14px;
   border-top: 1px solid var(--border-2);
   background: var(--fill);
 }
@@ -1028,13 +1054,14 @@ h1, h2 { margin: 0; font-weight: 600; }
 .chip {
   flex: none;
   display: inline-flex; align-items: center; gap: 6px;
-  height: 24px; max-width: 240px; padding: 0 10px;
-  border: 1px solid var(--border); border-radius: var(--r-sm);
+  height: 26px; max-width: 240px; padding: 0 9px;
+  border: 1px solid var(--border); border-radius: var(--r);
   background: var(--bg-container); color: var(--text);
   font-size: 12px; cursor: pointer;
-  transition: border-color var(--motion), background var(--motion), color var(--motion);
+  transition: border-color var(--motion), color var(--motion);
 }
-.chip:hover { border-color: var(--primary-hover); background: var(--primary-bg); color: var(--primary-ink); }
+/* hover 只换描边与文字色，不换底色——换底等于「已选中」，会和真正的选中/星标混在一起 */
+.chip:hover { border-color: var(--primary-hover); color: var(--primary-ink); }
 .chip:active { border-color: var(--primary-active); }
 .chip-name { flex: none; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .chip-cmd { flex: 0 1 auto; min-width: 0; font-family: var(--mono); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1042,8 +1069,8 @@ h1, h2 { margin: 0; font-weight: 600; }
 .chip-add {
   flex: none;
   display: inline-flex; align-items: center; justify-content: center;
-  width: 24px; height: 24px; padding: 0;
-  border: 1px dashed var(--border); border-radius: var(--r-sm);
+  width: 26px; height: 26px; padding: 0;
+  border: 1px dashed var(--border); border-radius: var(--r);
   background: transparent; color: var(--text-3);
   cursor: pointer;
   transition: border-color var(--motion), color var(--motion);
