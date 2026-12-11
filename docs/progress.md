@@ -210,9 +210,9 @@ e2e 345 → **346**；`docs/site/index.html` 的版本表补到 `1.4.0-Alpha5`�
 
 - e2e 338 → **346 条全过**：新增连接前 / 连接后顶栏可见集合、分屏门槛（会话数 > 1）、队列 `Ctrl+J` 与 `Esc`、
   抽屉入口三条、`✓` 只在两栏亮、`Ctrl Shift D` 回单栏、设置段器 ↔ 抽屉那行反向联动；旧「只剩书签一项」改「只留两行」。
-- 四条门禁全 exit 0：`check_changelog.py`（{CL} 节）、`check_changelog_facts.py`（对照上一 tag 差分点名）、
-  `check_artifact_manifest.py`（{AM} 条）、`check_versions.py`（7 处一致）。
-- 重编 `cargo build --release` + 重打包 NSIS（`Portio_1.4.0-Alpha6_x64-setup.exe` {SETUP_B} 字节），静默安装后注册表
+- 四条门禁全 exit 0：`check_changelog.py`（203 节）、`check_changelog_facts.py`（对照上一 tag 差分点名）、
+  `check_artifact_manifest.py`（361 条）、`check_versions.py`（7 处一致）。
+- 重编 `cargo build --release` + 重打包 NSIS（`Portio_1.4.0-Alpha6_x64-setup.exe` 4,633,980 字节），静默安装后注册表
   `DisplayVersion=1.4.0-Alpha6`；完整 RC 发版前 / 发版后各一轮 28 项。
 - tag `v1.4.0-Alpha6` 由 CI 出四资产，逐份下载核 sha256 与 Release digest 一致；`scripts/merge_a6_artifacts.py`
   upsert 进 `docs/artifacts.json`（361 → 365）。

@@ -1,26 +1,26 @@
 {
   "note": "这一轮整跑的成绩单。逐项状态 / 耗时 / 理由都在 items 里，summary 是从 items 数出来的；docs/rc-checklist.md 首部那串数字要对得上它（门禁 A49）。",
   "version": "1.4.0-Alpha6",
-  "when": "2026-12-12T07:31:39+08:00",
-  "exit": 1,
+  "when": "2026-12-12T07:41:55+08:00",
+  "exit": 3,
   "summary": {
     "total": 28,
-    "pass": 25,
-    "fail": 1,
-    "pending": 2,
-    "seconds": 485.4
+    "pass": 27,
+    "fail": 0,
+    "pending": 1,
+    "seconds": 433.5
   },
   "items": [
     {
       "code": "A47",
       "status": "PASS",
-      "seconds": 13.0,
-      "detail": "OK C:\\Users\\Tyler Zhang\\Doubao\\chats\\2026-11-17\\new-chat\\portio\\target\\debug：1536 个 rmeta / 708 个 rlib / 0 个 .o，指纹 2323 份，没有假新鲜的可用产物，0 字节产物 319 份；没有还挂着的 rustc"
+      "seconds": 11.2,
+      "detail": "OK C:\\Users\\Tyler Zhang\\Doubao\\chats\\2026-11-17\\new-chat\\portio\\target\\debug：1548 个 rmeta / 710 个 rlib / 0 个 .o，指纹 2348 份，没有假新鲜的可用产物，0 字节产物 326 份；没有还挂着的 rustc"
     },
     {
       "code": "A1",
       "status": "PASS",
-      "seconds": 65.3,
+      "seconds": 13.4,
       "detail": "174 passed, 0 failed"
     },
     {
@@ -38,13 +38,13 @@
     {
       "code": "A6",
       "status": "PASS",
-      "seconds": 1.2,
+      "seconds": 1.1,
       "detail": "title = Portio"
     },
     {
       "code": "A7",
       "status": "PASS",
-      "seconds": 7.3,
+      "seconds": 7.2,
       "detail": "现行界面外壳 8/8 条（release 构建，同轮共 28 条）"
     },
     {
@@ -80,7 +80,7 @@
     {
       "code": "A13",
       "status": "PASS",
-      "seconds": 209.7,
+      "seconds": 222.9,
       "detail": "队列与转发真链路 54/54 条（release 构建，同轮共 346 条）"
     },
     {
@@ -91,20 +91,20 @@
     },
     {
       "code": "A31",
-      "status": "SKIP",
+      "status": "PASS",
       "seconds": 0.0,
-      "detail": "这套图是 1.4.0-Alpha5 那一版的，当前是 1.4.0-Alpha6；要重出就跑 python scripts/shots.py（不算通过，别拿旧界面当本版物料）"
+      "detail": "90 张全是 1.4.0-Alpha6 的（10.08 MiB，清单与图逐张对上）"
     },
     {
       "code": "A32",
       "status": "PASS",
-      "seconds": 15.5,
+      "seconds": 4.5,
       "detail": "fmt 干净、clippy 零警告（与 CI 那关同口径）"
     },
     {
       "code": "A33",
       "status": "PASS",
-      "seconds": 17.5,
+      "seconds": 17.4,
       "detail": "窗口标题 'Portio'，撑过 14s 没退（release 构建）"
     },
     {
@@ -116,7 +116,7 @@
     {
       "code": "A50",
       "status": "PASS",
-      "seconds": 17.5,
+      "seconds": 17.1,
       "detail": "窗口标题 'Portio'，撑过 14s 没退（安装版 1.4.0-Alpha6）"
     },
     {
@@ -134,26 +134,26 @@
     {
       "code": "A48",
       "status": "SKIP",
-      "seconds": 55.0,
+      "seconds": 53.9,
       "detail": "未验 这一版（1.4.0-Alpha6）还没有可核的那一份——没有记录，或者记录里那份不在盘上，或者 tag / Release 那一组没得核"
     },
     {
       "code": "A35",
       "status": "PASS",
-      "seconds": 59.1,
+      "seconds": 59.0,
       "detail": "626 条通过（按平台跳 1 条，清单里算未验的那几条）"
     },
     {
       "code": "A36",
       "status": "PASS",
-      "seconds": 5.6,
+      "seconds": 6.3,
       "detail": "界面已加载：标题 'Portio'、版本 1.4.0-Alpha6、DOM 52978 字节、门厅在、最近连接 2 条、标签 1 个（release 构建）"
     },
     {
       "code": "A43",
       "status": "PASS",
-      "seconds": 14.5,
-      "detail": "坏档：真后端另存出 sessions.json.broken-1797031883720，跟种下去那份逐字节一致；原文件一个字没动；提示条原话「会话清单读不懂，已另存为 sessions.json.broken-1797031883720，这次从空清单开始」；同一份坏档再拉一次没再冒新副本（报的还是 sessions.json.broken-1797031883720）；好档对照那趟一个副本都没冒；跑完按跑前状态收回、独立复量一致（release 构建）"
+      "seconds": 15.6,
+      "detail": "坏档：真后端另存出 sessions.json.broken-1797032498048，跟种下去那份逐字节一致；原文件一个字没动；提示条原话「会话清单读不懂，已另存为 sessions.json.broken-1797032498048，这次从空清单开始」；同一份坏档再拉一次没再冒新副本（报的还是 sessions.json.broken-1797032498048）；好档对照那趟一个副本都没冒；跑完按跑前状态收回、独立复量一致（release 构建）"
     },
     {
       "code": "A44",
@@ -169,15 +169,15 @@
     },
     {
       "code": "A46",
-      "status": "FAIL",
-      "seconds": 1.0,
-      "detail": "「1.4.0-Alpha6」这段更新内容跟这一版改的东西对不上： / - 更新内容里点的 `scripts/merge_a6_artifacts.py` 在仓库里不存在——路径写错了，或者这一版还没把它提交进来 / - 这一版新增了 `scripts/merge_a5_artifacts.py`，更新内容里没点名——新加的脚本得交代一句它在做什么"
+      "status": "PASS",
+      "seconds": 0.9,
+      "detail": "OK 「1.4.0-Alpha6」对得上这一版的改动（对照 v1.4.0-Alpha5：48 个文件有改动、新增 2 个；门禁 28 项都对得上分发处）"
     },
     {
       "code": "A49",
       "status": "PASS",
       "seconds": 0.1,
-      "detail": "OK 成绩单 1.4.0-Alpha6：27 项 → 24 通过 / 1 失败 / 2 未验，485.2s，退出码 1；清单首部那串数字与它一字不差"
+      "detail": "OK 成绩单 1.4.0-Alpha6：27 项 → 26 通过 / 0 失败 / 1 未验，433.3s，退出码 3；清单首部那串数字与它一字不差"
     }
   ]
 }
