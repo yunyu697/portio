@@ -35,6 +35,7 @@ import traceback
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 SHOTS = os.path.join(ROOT, "docs", "shots")
+SHOTS_NAME = os.path.basename(SHOTS)
 TAKE_SHOTS = True
 sys.path.insert(0, HERE)
 
@@ -3886,8 +3887,8 @@ def main():
             sn_rows = json.loads(app.js(
                 "JSON.stringify(__portioAlpha10.setnav.secs().map(k=>[k,"
                 "document.querySelectorAll('#setpane-'+k+' .setting-row').length]))") or "[]")
-            check("setnav 原来的行没拆没丢：外观 4 / 终端 2 / 传输 1 / 站点 2 / 更新 1 / 关于 6",
-                  dict(sn_rows) == {"look": 4, "term": 2, "move": 1, "site": 2, "upd": 1, "about": 6}, str(sn_rows))
+            check("setnav 原来的行没拆没丢：外观 5 / 终端 2 / 传输 1 / 站点 2 / 更新 1 / 关于 6",
+                  dict(sn_rows) == {"look": 5, "term": 2, "move": 1, "site": 2, "upd": 1, "about": 6}, str(sn_rows))
 
             # 切组：露出的组有高度、其余组真的不占地方
             sn_vis = {}
@@ -4488,6 +4489,127 @@ def main():
         # 1180 宽窗 + 360 抽屉下实测 143（旧版七个钮时 48）。阈值取 140 是留 3px 余量的下限，不是许愿值。
         check("Alpha11 路径拿回宽度（>= 140px，实测 143；旧版七个钮时被压到 48）",
               (st11.get("crumbW") or 0) >= 140, str(st11.get("crumbW")))
+
+        # ---------- Alpha4：文件双面板 + 双面媒体直放 ----------
+        # 单栏是默认形态。量的是「看不见的那栏真的收起」：只挂 class 不改显隐的话，
+        # 双栏的列头会在单栏里多占 28 高，路径行也会被顶掉。
+        d1 = app.js("(()=>{const d=$('drawer');const seg=$('s-fmpane');"
+                    "const opts=[...seg.querySelectorAll('button')].map(b=>({v:b.dataset.v,on:b.classList.contains('on')}));"
+                    "return {dual:d.classList.contains('dual'),lHidden:$('pane-l').hidden,rHidden:$('pane-r').hidden,"
+                    "lHead:$('pane-l-head').hidden,rHead:$('pane-r-head').hidden,"
+                    "crumbHidden:$('crumb').hidden,modeHidden:$('mode').hidden,"
+                    "w:+d.getBoundingClientRect().width.toFixed(1),opts:opts,"
+                    "hasL:!!$('files-l'),rowsR:$('files').children.length}})()") or {}
+        check("Alpha4 默认单栏：本机列与两个列头都收起、顶部路径行仍在、抽屉 360",
+              d1.get("dual") is False and d1.get("lHidden") is True and d1.get("rHidden") is False
+              and d1.get("lHead") is True and d1.get("rHead") is True
+              and d1.get("crumbHidden") is False and d1.get("modeHidden") is False
+              and d1.get("hasL") is True and d1.get("w") == 360, json.dumps(d1, ensure_ascii=False))
+        check("Alpha4 设置「外观」里有文件面板单栏 / 双栏两档，单栏为当前态",
+              [o["v"] for o in d1.get("opts") or []] == ["single", "dual"]
+              and any(o["v"] == "single" and o["on"] for o in d1.get("opts") or []),
+              str(d1.get("opts")))
+
+        d2 = app.js("(async()=>{applyDual(true,true);"
+                    # 本机那栏默认落在下载目录，测试机上可能是空的；断言要的是「有内容」，
+                    # 所以清掉本机掩码、指到 e2e 自己的证据目录（一定有几十张图），量完再交回默认目录。
+                    "msk.local=''; await lsLocal(" + json.dumps(SHOTS) + ");await new Promise(r=>setTimeout(r,400));"
+                    "const d=$('drawer');const l=$('pane-l');const r=$('pane-r');"
+                    "return {dual:d.classList.contains('dual'),w:+d.getBoundingClientRect().width.toFixed(1),"
+                    "lHidden:l.hidden,rHidden:r.hidden,lHead:$('pane-l-head').hidden,rHead:$('pane-r-head').hidden,"
+                    "crumbHidden:$('crumb').hidden,modeHidden:$('mode').hidden,"
+                    "lw:+l.getBoundingClientRect().width.toFixed(1),rw:+r.getBoundingClientRect().width.toFixed(1),"
+                    "crumbL:$('crumb-l').textContent.trim().length,crumbR:$('crumb-r').textContent.trim().length,"
+                    "rowsL:$('files-l').children.length,rowsR:$('files').children.length,"
+                    # 路径行折行：段一多时中间折成「…」，末段必须完整（原来被省略号切在末段中间）
+                    "gapL:$('crumb-l').textContent.includes('…'),"
+                    f"lastL:$('crumb-l').textContent.trim().endsWith({json.dumps(SHOTS_NAME)}),"
+                    "titleL:$('crumb-l').title,"
+                    # 末段必须整段落在路径行的可视区里（不能再被容器省略号吃掉半个字）
+                    "fitLast:(()=>{const c=$('crumb-l').getBoundingClientRect();"
+                    "const a=$('crumb-l').querySelector('a:last-of-type');"
+                    "const r=a?a.getBoundingClientRect():{right:-1};"
+                    "return r.right<=c.right+0.5})(),"
+
+                    "saved:localStorage.getItem('portio.fmpane.v1')}})()") or {}
+        check("Alpha4 双栏：抽屉 660、本机在左远端在右各占一半、两个列头与各自路径行都出现",
+              d2.get("dual") is True and d2.get("w") == 660
+              and d2.get("lHidden") is False and d2.get("rHidden") is False
+              and d2.get("lHead") is False and d2.get("rHead") is False
+              and d2.get("crumbHidden") is True and d2.get("modeHidden") is True
+              and abs((d2.get("lw") or 0) - (d2.get("rw") or 0)) <= 1.5, json.dumps(d2, ensure_ascii=False))
+        check("Alpha4 双栏两栏都有真内容（本机那列不是空壳），且形态记进本机",
+              (d2.get("rowsL") or 0) >= 2 and (d2.get("rowsR") or 0) >= 2
+              and (d2.get("crumbL") or 0) > 0 and (d2.get("crumbR") or 0) > 0
+              and d2.get("saved") == "dual", json.dumps(d2, ensure_ascii=False))
+        check("Alpha4 双栏本机路径行把中间段折成「…」、末段整段可见、悬停给全路径",
+              d2.get("gapL") is True and d2.get("lastL") is True and d2.get("fitLast") is True
+              and (d2.get("titleL") or "").endswith(SHOTS_NAME), json.dumps(d2, ensure_ascii=False))
+
+        # 队列并排的位置要跟着抽屉宽度退，不能再写死 360，否则 660 的抽屉会压住队列左半边
+        app.js("openQueue(); 'ok'")
+        time.sleep(0.4)
+        d3 = app.js("(()=>{const q=$('queue');const r=q.getBoundingClientRect();"
+                    "return {right:+r.right.toFixed(1),win:innerWidth,sit:q.classList.contains('beside-drawer')}})()") or {}
+        check("Alpha4 双栏 660 下队列并排让位 660（不是按 360 压上去）",
+              d3.get("sit") is True and abs((d3.get("win") or 0) - (d3.get("right") or 0) - 660) < 1.5,
+              json.dumps(d3, ensure_ascii=False))
+        app.js("(()=>{closeQueue();applySettings(Object.assign(readSettings(),{theme:'light'}));return 'ok'})()")
+        time.sleep(0.4)
+        app.shot("portio-light-dualpane.png")
+
+        # 主钮只有一颗：方向要看「最后动过哪一栏」，不是固定按 fmode
+        d5 = app.js("(async()=>{applyDual(true,true);msk.local='';await lsLocal(" + json.dumps(SHOTS) + ");"
+                    "const i=localRows.findIndex(r=>!r.is_dir);"
+                    "clickRow(i,{shiftKey:false,ctrlKey:false},'local');"
+                    "const a1=$('d-main').dataset.act,t1=$('d-main').textContent;"
+                    "const j=(cur.rows||[]).findIndex(r=>!r.is_dir);"
+                    "clickRow(j,{shiftKey:false,ctrlKey:false},'remote');"
+                    "const a2=$('d-main').dataset.act;"
+                    "return {a1:a1,t1:t1,a2:a2,nL:localSel.size,nR:cur.sel.size}})()") or {}
+        check("Alpha4 双栏主钮按动过的那栏定方向（本机选中→上传，远端选中→下载）",
+              d5.get("a1") == "上传" and d5.get("a2") == "下载"
+              and (d5.get("nL") or 0) == 1 and (d5.get("nR") or 0) == 1, json.dumps(d5, ensure_ascii=False))
+
+        d4 = app.js("(()=>{const rows=[{name:'a.mp4',path:'/a.mp4',size:1,modified:0,is_dir:false},"
+                    "{name:'b.zip',path:'/b.zip',size:1,modified:0,is_dir:false}];"
+                    "return {mp4:isMediaName('a.mp4'),zip:isMediaName('b.zip'),img:isMediaName('c.JPG'),"
+                    "mkv:isMediaName('x.y.mkv'),doc:isMediaName('x.docx'),"
+                    "remote:ctxItems(rows[0],'remote').map(i=>i.k),"
+                    "remoteZip:ctxItems(rows[1],'remote').map(i=>i.k),"
+                    "local:ctxItems(rows[0],'local').map(i=>i.k),hadPick:{l:localSel.size,r:cur.sel.size}}})()") or {}
+        check("Alpha4 媒体判定只认音视频与图片（mp4 / mkv / JPG 是，zip / docx 不是）",
+              d4.get("mp4") is True and d4.get("mkv") is True and d4.get("img") is True
+              and d4.get("zip") is False and d4.get("doc") is False, json.dumps(d4, ensure_ascii=False))
+        check("Alpha4 远端媒体右键第一项是「播放」、不再给「编辑」；压缩包仍走编辑",
+              (d4.get("remote") or [])[:1] == ["play"] and "edit" not in (d4.get("remote") or [])
+              and (d4.get("remoteZip") or [])[:1] == ["edit"], json.dumps(d4, ensure_ascii=False))
+        check("Alpha4 本机媒体右键也有「播放」，且「上传」还在",
+              (d4.get("local") or [])[:1] == ["play"] and "upload" in (d4.get("local") or []),
+              str(d4.get("local")))
+
+        # 远端媒体「直接播放」＝先取回到固定缓存、再从系统默认程序打开。打开那一步会弹外部播放器，
+        # e2e 不拉窗口，所以这里把前两步钉死：缓存路径稳定、下载字节与远端一致、再查同一键就是命中；
+        # 另外证明 file_open 只认绝对路径（相对路径直接拒，不会在随便一个字符串上开程序）。
+        d6 = app.js("""(async()=>{const f=(cur.rows||[]).find(r=>!r.is_dir);if(!f)return{err:'no file'};
+const a=await call('media_cache_path',{id:cur.id,remote:f.path,size:Number(f.size)||0,modified:Number(f.modified)||0});
+const bb=await call('media_cache_path',{id:cur.id,remote:f.path,size:Number(f.size)||0,modified:Number(f.modified)||0});
+const n=await call('sftp_download',{id:cur.id,job:'e2e-media-'+f.name,remote:f.path,local:a.path,bps:0});
+const c=await call('media_cache_path',{id:cur.id,remote:f.path,size:Number(f.size)||0,modified:Number(f.modified)||0});
+let relerr='';try{await call('file_open',{path:'relative.txt'})}catch(e){relerr=String(e)}
+return {path:a.path,same:a.path===bb.path,before:!!a.hit,n:n,cached:!!c.hit,size:Number(f.size)||0,relerr:relerr}})()""") or {}
+        check("Alpha4 远端媒体缓存落点稳定（同一文件两次同路径、落在 portio-media 下、绝对路径）",
+              isinstance(d6.get("path"), str) and "portio-media" in (d6.get("path") or "")
+              and d6.get("same") is True and d6.get("before") is False, json.dumps(d6, ensure_ascii=False))
+        check("Alpha4 远端媒体取回到缓存后字节与远端一致，再查同一键就是命中",
+              isinstance(d6.get("n"), int) and d6.get("n") == d6.get("size") and d6.get("cached") is True,
+              json.dumps(d6, ensure_ascii=False))
+        check("Alpha4 file_open 只认绝对路径（相对路径直接报错，不会乱开程序）",
+              "绝对路径" in (d6.get("relerr") or ""), json.dumps(d6, ensure_ascii=False))
+
+        # 回到单栏，后面的证据图与「更多」菜单都按单栏形态拍
+        app.js("(()=>{applyDual(false,true);setMode('remote');return 'ok'})()")
+        time.sleep(0.4)
 
         # 证据图：抽屉头三个钮 + 「更多」展开（灯亮）。先收掉队列浮层与提示，别让别的面板盖在这一帧上；
         # 命令栏里没有芯片时补一条，否则顶栏按下态后面挂着一条空态说明。拍完立即把主题还原。

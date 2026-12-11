@@ -1136,6 +1136,110 @@ fn apply_mask(items: Vec<FileItem>, mask: Option<&str>) -> MaskedFiles {
     MaskedFiles { items, hidden }
 }
 
+/// 播放远端媒体时用的本机落点。同名不同版（大小 / 修改时间变了）会换一个键，
+/// 所以「远端更新过」这件事能自动落到新文件上，不会放到旧缓存里。
+#[derive(Serialize)]
+pub struct MediaCache {
+    path: String,
+    hit: bool,
+}
+
+/// 缓存 72 小时后由下一次取路径时顺手清掉：临时区不能无限长大，也不能今天删掉正在播的。
+const MEDIA_CACHE_TTL: Duration = Duration::from_secs(72 * 3600);
+
+/// 给远端媒体一个本机缓存路径。只算路径，不动字节；`hit` 告诉前端要不要真的去拉。
+/// 放在系统临时区而不是下载目录：这是「看一眼」的副本，不该混进用户的文件堆。
+#[tauri::command]
+pub fn media_cache_path(
+    id: u32,
+    remote: String,
+    size: u64,
+    modified: i64,
+) -> Result<MediaCache, String> {
+    let remote_trim = remote.trim();
+    let name = remote_trim.rsplit('/').next().unwrap_or("");
+    if remote_trim.is_empty() || name.is_empty() || remote_trim.ends_with('/') {
+        return Err("这不是一个文件路径".into());
+    }
+    let root = std::env::temp_dir().join("portio-media");
+    std::fs::create_dir_all(&root).map_err(|e| format!("建播放缓存目录失败：{e}"))?;
+    prune_media_cache(&root);
+
+    let key = media_cache_key(id, remote_trim, size, modified);
+    let stem = media_cache_stem(name);
+    let ext = PathBuf::from(name)
+        .extension()
+        .map(|e| e.to_string_lossy().to_string())
+        .filter(|e| e.len() <= 8 && e.chars().all(|c| c.is_ascii_alphanumeric()));
+    let file = match ext {
+        Some(e) => format!("{stem}-{key}.{e}"),
+        None => format!("{stem}-{key}"),
+    };
+    let path = root.join(file);
+    let hit = path.is_file();
+    Ok(MediaCache {
+        path: path.to_string_lossy().to_string(),
+        hit,
+    })
+}
+
+/// FNV-1a 64 截 12 位：只为「同一条远端文件」给出稳定文件名，不当安全用途。
+fn media_cache_key(id: u32, remote: &str, size: u64, modified: i64) -> String {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in format!("{id}|{remote}|{size}|{modified}").as_bytes() {
+        h ^= u64::from(*b);
+        h = h.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    let full = format!("{h:016x}");
+    full[..12].to_string()
+}
+
+/// 文件名只留字母数字与常见分隔符，截 48 字符：中文名留着，控制字符与路径分隔符换掉。
+fn media_cache_stem(name: &str) -> String {
+    let raw = PathBuf::from(name)
+        .file_stem()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_default();
+    let cleaned: String = raw
+        .chars()
+        .take(48)
+        .map(|c| {
+            if c.is_alphanumeric() || matches!(c, '-' | '_' | ' ' | '.' | '(' | ')' | '[' | ']') {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    if cleaned.trim().is_empty() {
+        "media".into()
+    } else {
+        cleaned
+    }
+}
+
+/// 过期的缓存文件清掉；正在播的文件刚被写入，不会被这条规则碰到。
+fn prune_media_cache(root: &std::path::Path) {
+    let Ok(rd) = std::fs::read_dir(root) else {
+        return;
+    };
+    let now = SystemTime::now();
+    for entry in rd.flatten() {
+        let Ok(meta) = entry.metadata() else { continue };
+        if !meta.is_file() {
+            continue;
+        }
+        let Ok(modified) = meta.modified() else { continue };
+        if now
+            .duration_since(modified)
+            .map(|age| age > MEDIA_CACHE_TTL)
+            .unwrap_or(false)
+        {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+}
+
 /// 本地目录列举。路径为空时给用户主目录，避免一进来是空白。
 #[tauri::command]
 pub fn local_list(path: Option<String>, mask: Option<String>) -> Result<LocalFiles, String> {
@@ -3457,6 +3561,24 @@ mod tests {
     }
 
     /// 中文名 / 空格 / 特殊字符的目录，读出来后名字必须一字不差，且目录在前。
+    #[test]
+    fn media_cache_key_is_stable_and_version_sensitive() {
+        let a = media_cache_key(7, "/home/u/a.mp4", 1024, 1_700_000_000);
+        assert_eq!(a, media_cache_key(7, "/home/u/a.mp4", 1024, 1_700_000_000));
+        assert_eq!(a.len(), 12);
+        // 远端改过（大小或时间变了）就换键，绝不能放旧缓存；换台站点也不能撞
+        assert_ne!(a, media_cache_key(7, "/home/u/a.mp4", 2048, 1_700_000_000));
+        assert_ne!(a, media_cache_key(7, "/home/u/a.mp4", 1024, 1_700_000_001));
+        assert_ne!(a, media_cache_key(8, "/home/u/a.mp4", 1024, 1_700_000_000));
+    }
+
+    #[test]
+    fn media_cache_stem_keeps_chinese_and_drops_path_bits() {
+        assert_eq!(media_cache_stem("片头 01.mp4"), "片头 01");
+        assert_eq!(media_cache_stem("a/b:c*d.mp4"), "b_c_d");
+        assert_eq!(media_cache_stem("!!!.mp4"), "___");
+    }
+
     #[test]
     fn local_list_keeps_chinese_and_special_names() {
         let dir = std::env::temp_dir().join("portio_中文测试_单元");

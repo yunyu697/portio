@@ -2777,8 +2777,15 @@ const ICO_UP = `<svg viewBox="0 0 16 16"><path d="M8 12.5V3.8M4.2 7.6L8 3.8l3.8 
 const ICO_DIR = `<svg viewBox="0 0 16 16"><path d="M2 4.2h4.4l1.3 1.6H14v6.4H2z"/></svg>`;
 const ICO_FILE = `<svg viewBox="0 0 16 16"><path d="M4.2 2h4.8L12 4.9V14H4.2z"/><path d="M9 2v3h3"/></svg>`;
 
-let fmode = "remote";   // 远端 / 本机，只影响抽屉内容，不影响会话
+let fmode = "remote";   // 单栏时显示哪一栏；双栏时两栏同显，这个值只决定默认主钮方向
 let localCwd = "";
+let focusPane = "remote";  // 双栏下最后动过的那一栏：主钮按它判方向
+
+/* 双面板（Alpha4）：单栏 / 双栏是这台机器的使用习惯，记本机，不跟站点走 */
+const PANE_PREF = "portio.fmpane.v1";
+let dual = (() => {
+  try { return localStorage.getItem(PANE_PREF) === "dual"; } catch (_) { return false; }
+})();
 
 async function openFiles(path) {
   if (!cur) return;
@@ -2787,11 +2794,17 @@ async function openFiles(path) {
   qQueueSit();
   $("drawer").dataset.sid = String(cur.id);
   setMode("remote", path);
+  // 双栏：抽屉一打开，本机那栏也要有内容，不能让左半一直空着等用户点
+  if (dual && !localRows.length) lsLocal(cur.localDir || localCwd || null);
 }
 function closeFiles() { $("drawer").hidden = true; qQueueSit(); delete $("drawer").dataset.sid; paintFav(); cur?.term.focus(); }
 
-function crumb(path, isLocal) {
-  const box = $("crumb");
+/* 路径行有三个：单栏用顶部 #crumb，双栏用各自列头的 #crumb-l / #crumb-r。
+   id 固定，不让同一块路径在两个位置复用，免得改一处漂两处。 */
+function crumbEl(kind) { return dual ? (kind === "remote" ? $("crumb-r") : $("crumb-l")) : $("crumb"); }
+
+function crumb(path, isLocal, kind) {
+  const box = crumbEl(kind || (isLocal ? "local" : "remote"));
   box.textContent = "";
   const parts = String(path).split(/[\\/]/).filter(Boolean);
   const drive = isLocal && /^[A-Za-z]:$/.test(parts[0] || "");
@@ -2799,17 +2812,44 @@ function crumb(path, isLocal) {
   root.textContent = isLocal ? (drive ? parts[0] + "\\" : "\\") : "/";
   root.addEventListener("click", () => (isLocal ? lsLocal(drive ? parts[0] + "\\" : "\\") : ls("/")));
   box.append(root);
+  // 路径行只有一行的宽：段一多就把中间折成「…」，只留头一段和末两段。
+  // 原来靠省略号截断，截断点落在最后一段中间（…\cha...），恰好把用户最需要的那节切掉。
+  box.title = String(path);
   let acc = isLocal && drive ? parts[0] + "\\" : "";
+  const segs = [];
   parts.forEach((p, i) => {
     if (drive && i === 0) return;
     acc = isLocal ? acc.replace(/\\+$/, "") + "\\" + p : acc + "/" + p;
+    segs.push({ p, acc });
+  });
+  const shown = segs.length >= 5 ? segs.slice(0, 1).concat([null], segs.slice(-2)) : segs;
+  for (const s of shown) {
     const sep = document.createElement("span");
     sep.textContent = " › ";
+    if (!s) {
+      const gap = document.createElement("span");
+      gap.textContent = "…";
+      gap.className = "crumb-gap";
+      box.append(sep, gap);
+      continue;
+    }
     const a = document.createElement("a");
-    a.textContent = p;
-    a.addEventListener("click", () => (isLocal ? lsLocal(acc) : ls(acc)));
+    a.textContent = s.p;
+    a.addEventListener("click", () => (isLocal ? lsLocal(s.acc) : ls(s.acc)));
     box.append(sep, a);
-  });
+  }
+}
+
+/* 只画「该显示的那几栏」：单栏画当前 fmode 那栏，双栏两栏都画 */
+function renderPane(kind) {
+  if (!dual && fmode !== kind) return;
+  if (kind === "remote") {
+    crumb(cur?.cwd || "/", false, "remote");
+    fill(cur?.rows || [], "remote");
+  } else {
+    crumb(localCwd || "\\", true, "local");
+    fill(localRows, "local");
+  }
 }
 
 async function ls(path) {
@@ -2826,12 +2866,12 @@ async function ls(path) {
     // 现在把原因打出来，并保留上一次的列表，别让面板变成"看起来正常"的空壳。
     catch (err) {
       showAlert(String(err));
-      if (fmode === "remote") { crumb(s.cwd || path, false); fill(s.rows || []); }
+      renderPane("remote");
       return;
     }
   }
   s.cwd = path; s.sel.clear(); s.anchor = -1;
-  if (fmode === "remote") { crumb(path, false); fill(s.rows); }
+  renderPane("remote");
   addRecentRemote(path);
   paintFav();
 }
@@ -2847,71 +2887,91 @@ async function lsLocal(path) {
       dir = r.path; items = r.items; localHidden = r.hidden;
     } catch (err) { showAlert(String(err)); }
   }
-  localCwd = dir; localSel.clear(); localAnchor = -1;
-  if (fmode === "local") { crumb(dir, true); fill(items); }
+  // 本机那栏的列表必须落进 localRows：renderPane("local") 只认这个变量，
+  // 少了这一句本机栏永远只剩一行 ".."（看不出报错，像是目录本来就空）。
+  localCwd = dir; localRows = items; localSel.clear(); localAnchor = -1;
+  renderPane("local");
 }
 
-/* 一张列表，两处来源：远端走 sftp_list，本机走 local_list，行样式与选择规则完全一致 */
+/* 两张列表，两处来源：远端走 sftp_list（#files），本机走 local_list（#files-l），
+   行样式与选择规则完全一致。每个函数都收一个可选的 kind，不传就按当前单栏看哪一栏。 */
 let localRows = [];
 const localSel = new Set();
 let localAnchor = -1;
+let localHidden = 0;
 
-function selSet() { return fmode === "remote" ? (cur?.sel || new Set()) : localSel; }
-function rowsNow() { return fmode === "remote" ? (cur?.rows || []) : localRows; }
-function anchorNow() { return fmode === "remote" ? (cur?.anchor ?? -1) : localAnchor; }
-function setAnchor(i) { if (fmode === "remote") { if (cur) cur.anchor = i; } else localAnchor = i; }
+const listEl = (kind) => (kind === "remote" ? $("files") : $("files-l"));
+function selSet(kind) { return (kind || fmode) === "remote" ? (cur?.sel || new Set()) : localSel; }
+function rowsNow(kind) { return (kind || fmode) === "remote" ? (cur?.rows || []) : localRows; }
+function anchorNow(kind) { return (kind || fmode) === "remote" ? (cur?.anchor ?? -1) : localAnchor; }
+function setAnchor(i, kind) { if ((kind || fmode) === "remote") { if (cur) cur.anchor = i; } else localAnchor = i; }
 
 /* 单击选一个；Ctrl 增删；Shift 从锚点连选。目录也能选：整棵上传/下载 */
-function clickRow(idx, e) {
-  const rows = rowsNow();
-  const set = selSet();
+function clickRow(idx, e, kind) {
+  const k = kind || fmode;
+  const rows = rowsNow(k);
+  const set = selSet(k);
   if (!rows[idx]) return;
-  if (e.shiftKey && anchorNow() >= 0) {
+  focusPane = k;
+  if (e.shiftKey && anchorNow(k) >= 0) {
     if (!e.ctrlKey) set.clear();
-    const a = anchorNow(), [lo, hi] = a < idx ? [a, idx] : [idx, a];
+    const a = anchorNow(k), [lo, hi] = a < idx ? [a, idx] : [idx, a];
     for (let i = lo; i <= hi; i++) if (rows[i]) set.add(i);
   } else if (e.ctrlKey || e.metaKey) {
     if (set.has(idx)) set.delete(idx); else set.add(idx);
-    setAnchor(idx);
+    setAnchor(idx, k);
   } else {
-    set.clear(); set.add(idx); setAnchor(idx);
+    set.clear(); set.add(idx); setAnchor(idx, k);
   }
   paintSel();
 }
 
-function picked() {
-  const rows = rowsNow();
-  return [...selSet()].sort((a, b) => a - b).map((i) => rows[i]).filter(Boolean);
+function picked(kind) {
+  const k = kind || fmode;
+  const rows = rowsNow(k);
+  return [...selSet(k)].sort((a, b) => a - b).map((i) => rows[i]).filter(Boolean);
 }
 
+/* 主钮只有一颗：两侧都能选，方向按「动过的那一栏」定；两侧都空时退回单栏的语义。
+   两侧各选一批时不做「同时双向」，免得一次点击起两个方向、失败也分不清是谁的。 */
 function paintSel() {
-  const remote = fmode === "remote";
-  const set = selSet();
-  for (const li of $("files").children) {
-    const i = Number(li.dataset.idx);
-    li.classList.toggle("sel", Number.isInteger(i) && set.has(i));
+  for (const k of ["remote", "local"]) {
+    const set = selSet(k);
+    for (const li of listEl(k).children) {
+      const i = Number(li.dataset.idx);
+      li.classList.toggle("sel", Number.isInteger(i) && set.has(i));
+    }
+    const pane = k === "remote" ? $("pane-r") : $("pane-l");
+    if (pane) pane.classList.toggle("focused", dual && focusPane === k);
   }
-  const n = set.size;
+  const nR = cur ? (cur.sel ? cur.sel.size : 0) : 0;
+  const nL = localSel.size;
+  const focus = (nL && !nR) ? "local" : (nR && !nL) ? "remote" : focusPane;
+  const any = nR + nL > 0;
+  const act = any ? (focus === "local" ? "上传" : "下载") : (fmode === "remote" ? "上传" : "下载");
+  const n = any ? (focus === "local" ? nL : nR) : 0;
   const main = $("d-main");
-  const act = n > 0 ? (remote ? "下载" : "上传") : (remote ? "上传" : "下载");
   main.dataset.act = act;
   main.textContent = n > 1 ? `${act} ${n} 项` : act;
-  main.disabled = n === 0;
-  main.title = n > 0
-    ? (remote ? "把选中的远端文件下载到本机下载目录；拖出到资源管理器也行" : "把选中的本机文件上传到当前远端目录")
-    : (remote ? "先到「本机」栏选文件再上传" : "先到「远端」栏选文件再下载");
+  main.disabled = !any;
+  main.title = any
+    ? (act === "下载"
+      ? "把选中的远端文件下载到本机下载目录；拖出到资源管理器也行"
+      : "把选中的本机文件上传到当前远端目录")
+    : (fmode === "remote" ? "先到「本机」栏选文件再上传" : "先到「远端」栏选文件再下载");
 }
 
-function fill(rows) {
-  const ul = $("files");
+function fill(rows, kind) {
+  const k = kind || fmode;
+  const remote = k === "remote";
+  const ul = listEl(k);
   ul.textContent = "";
-  const remote = fmode === "remote";
   if (remote) cur.rows = rows; else localRows = rows;
 
   const up = document.createElement("li");
   up.innerHTML = `<span class="f-ico">${ICO_UP}</span><span class="f-name">..</span><span class="f-size"></span>`;
   up.addEventListener("click", () => (remote ? ls(parent(cur?.cwd || "/")) : lsLocal(parentDir(localCwd))));
-  up.addEventListener("contextmenu", (e) => { e.preventDefault(); ctxOpen(e.clientX, e.clientY, null); });
+  up.addEventListener("contextmenu", (e) => { e.preventDefault(); ctxOpen(e.clientX, e.clientY, null, k); });
   ul.append(up);
 
   rows.forEach((f, idx) => {
@@ -2919,17 +2979,18 @@ function fill(rows) {
     li.dataset.idx = idx;
     li.innerHTML = `<span class="f-ico ${f.is_dir ? "dir" : ""}">${f.is_dir ? ICO_DIR : ICO_FILE}</span>
       <span class="f-name">${esc(f.name)}</span><span class="f-size">${f.is_dir ? "" : size(f.size)}</span>`;
-    li.addEventListener("click", (e) => clickRow(idx, e));
+    li.addEventListener("click", (e) => clickRow(idx, e, k));
     li.addEventListener("dblclick", () => {
       if (f.is_dir) { remote ? ls(f.path) : lsLocal(f.path); return; }
-      // 远端文件双击＝就地编辑（WinSCP 同口径）；本地文件双击仍是上传
+      // 媒体双击＝直接播放（两侧一致）；非媒体保持原口径：远端就地编辑、本机上传
+      if (isMediaName(f.name)) { playFile(f, k); return; }
       remote ? editRemote(f) : upload(f);
     });
     // 右键菜单是文件管理器的通用手势；行尾再给一个可见的「更多」入口
     li.addEventListener("contextmenu", (e) => {
       e.preventDefault();
-      clickRow(idx, { shiftKey: false, ctrlKey: false });
-      ctxOpen(e.clientX, e.clientY, f);
+      clickRow(idx, { shiftKey: false, ctrlKey: false }, k);
+      ctxOpen(e.clientX, e.clientY, f, k);
     });
     const ops = document.createElement("button");
     ops.type = "button";
@@ -2938,28 +2999,108 @@ function fill(rows) {
     ops.innerHTML = `<svg viewBox="0 0 16 16"><path d="M8 4.4v.01M8 8v.01M8 11.6v.01"/></svg>`;
     ops.addEventListener("click", (e) => {
       e.stopPropagation();
-      clickRow(idx, { shiftKey: false, ctrlKey: false });
+      clickRow(idx, { shiftKey: false, ctrlKey: false }, k);
       const r = ops.getBoundingClientRect();
-      ctxOpen(r.right - 200, r.bottom + 4, f);
+      ctxOpen(r.right - 200, r.bottom + 4, f, k);
     });
     li.append(ops);
     armDragOut(li, f);
     ul.append(li);
   });
-  mkChip();
+  if (remote) mkChip();
   paintSel();
+}
+
+/* 媒体直放：这一列认定「双击就该放出来」的扩展名。只列真能播的音频视频与图片，
+   不认识的一律走原来的双击口径，免得双击一个 .zip 反而去拉起播放器。 */
+const MEDIA_RE = /\.(mp4|m4v|mkv|mov|avi|webm|flv|wmv|ts|mpg|mpeg|mp3|m4a|aac|flac|wav|ogg|opus|wma|png|jpg|jpeg|gif|webp|bmp)$/i;
+const isMediaName = (name) => MEDIA_RE.test(String(name || ""));
+
+/* 本机：交给系统默认程序；远端：先落到播放缓存再交给默认程序。
+   缓存键含 站点 + 路径 + 大小 + 修改时间，同一份文件重复双击直接命中，不再拉第二遍。 */
+async function playFile(f, kind) {
+  const s = cur;
+  if (!s || !f) return;
+  const k = kind || fmode;
+  if (s.demo) { note(`演示环境不落地文件：${f.name}`); return; }
+  try {
+    if (k === "local") {
+      await call("file_open", { path: f.path });
+      note(`已播放：${f.name}`);
+      return;
+    }
+    const cache = await call("media_cache_path", {
+      id: s.id,
+      remote: f.path,
+      size: Number(f.size) || 0,
+      modified: Number(f.modified) || 0,
+    });
+    if (!cache.hit) {
+      note(`正在取回 ${f.name} 到播放缓存…`);
+      await call("sftp_download", {
+        id: s.id,
+        job: `media-${s.id}-${Date.now()}`,
+        remote: f.path,
+        local: cache.path,
+        bps: null,
+      });
+    }
+    await call("file_open", { path: cache.path });
+    note(`已播放：${f.name}`);
+  } catch (err) {
+    showAlert(`打不开 ${f.name}：${err}`);
+  }
+}
+
+/* 双栏开关：两栏同显时，顶部那行只剩队列 / 更多 / 关闭，路径改由每列自己的列头承担。
+   宽度随形态走（360 / 660），队列并排的位置也跟着这个变量退，避免和抽屉压在一起。 */
+function applyDual(on, remember) {
+  dual = !!on;
+  const d = $("drawer");
+  d.classList.toggle("dual", dual);
+  document.documentElement.style.setProperty("--drawer-w", dual ? "660px" : "360px");
+  if (remember) { try { localStorage.setItem(PANE_PREF, dual ? "dual" : "single"); } catch (_) {} }
+  $("mode").hidden = dual;
+  $("crumb").hidden = dual;
+  $("pane-l-head").hidden = !dual;
+  $("pane-r-head").hidden = !dual;
+  $("pane-l").hidden = !dual && fmode !== "local";
+  $("pane-r").hidden = !dual && fmode !== "remote";
+  paintPaneSeg();
+  qQueueSit();
+  if (remember && !dual) for (const b of $("mode").children) b.classList.toggle("on", b.dataset.m === fmode);
+  if (!cur) return;
+  if (dual) {
+    ls(cur.cwd || cur.home || ".");
+    lsLocal(cur.localDir || localCwd || null);
+  } else {
+    renderPane(fmode);
+  }
+  paintSel();
+}
+
+/* 设置里那颗「文件面板」段器跟着实际状态走 */
+function paintPaneSeg() {
+  const seg = $("s-fmpane");
+  if (!seg) return;
+  for (const b of seg.children) b.classList.toggle("on", (b.dataset.v === "dual") === dual);
 }
 
 function setMode(m, path) {
   fmode = m;
+  focusPane = m;
   const remote = m === "remote";
   for (const b of $("mode").children) b.classList.toggle("on", b.dataset.m === m);
   $("foot-note").hidden = true;
+  if (!dual) {
+    $("pane-l").hidden = m !== "local";
+    $("pane-r").hidden = m !== "remote";
+  }
   paintSel();
   paintFav();
   if (!cur) return;
   if (remote) ls(path || cur.cwd || cur.home || ".");
-  // 本机栏优先落在"这台机器的下载落点"：刚下过东西，切过来就该看见那些文件
+  // 本机栏优先落在「这台机器的下载落点」：刚下过东西，切过来就该看见那些文件
   else lsLocal(cur.localDir || localCwd || null);
 }
 
@@ -3533,7 +3674,7 @@ const MK_GENERIC = "";
 const MK_SITE_MAX = 60;
 let mkBySite = {};
 const msk = { local: "", remote: "" };
-let localHidden = 0;
+// localHidden 声明在文件列表那一块（layLocal 用），这里不再重复声明
 
 function mkSiteKey() {
   // 1.2.8-Alpha9：站点键抽成 sessionSiteKey，跟「填过的值」共用同一份归一规则
@@ -3587,7 +3728,8 @@ function mkSave() {
 mkRead();
 mkPick();
 function mkChip() {
-  const n = fmode === "remote" ? (cur?.hidden || 0) : localHidden;
+  // 双栏时这颗 chip 跟工具行一样属于远端那列（掩码面板的远端输入），不跟最后点过的那栏
+  const n = (dual || fmode === "remote") ? (cur?.hidden || 0) : localHidden;
   const chip = $("ft-mask");
   if (!chip) return;
   // 列表头常显：没有隐藏项时只说「过滤」，它是入口不是状态；N>0 才把数量说进文案
@@ -4308,11 +4450,12 @@ function currentPath() {
   return fmode === "remote" ? (cur.cwd || cur.home || "/") : localCwd;
 }
 
-function nav(p) {
+function nav(p, kind) {
   if (!p) return;
+  const k = kind || fmode;
   let t = String(p).trim().replace(/^["']|["']$/g, "");
   if (!t) return;
-  if (fmode === "remote") {
+  if (k === "remote") {
     if (t === "~" || t.startsWith("~/")) t = (cur?.home || "/") + t.slice(1);
     ls(t);
   } else {
@@ -4465,6 +4608,7 @@ function armDragOut(li, f) {
 let nameRun = null;
 let confirmRun = null;
 let ctxTarget = null;
+let ctxKind = "remote";   // 右键菜单作用在哪一栏：双栏下两列同显，不能只看 fmode
 let editor = null; // { path, name, original, size }
 
 function fsDir() {
@@ -4488,22 +4632,26 @@ function badName(n) {
   return "";
 }
 
-function selectByName(name) {
-  const rows = rowsNow();
+function selectByName(name, kind) {
+  const k = kind || (dual ? focusPane : fmode);
+  const rows = rowsNow(k);
   const i = rows.findIndex((r) => r.name === name);
   if (i < 0) return;
-  const set = selSet();
-  set.clear(); set.add(i); setAnchor(i);
+  const set = selSet(k);
+  set.clear(); set.add(i); setAnchor(i, k);
   paintSel();
-  const li = $("files").querySelector(`li[data-idx="${i}"]`);
+  const li = listEl(k).querySelector(`li[data-idx="${i}"]`);
   if (li) li.scrollIntoView({ block: "nearest" });
 }
 
 async function refreshFiles(keepName) {
   if (!cur) return;
-  if (fmode === "remote") await ls(cur.cwd || cur.home || "/");
+  if (dual) {
+    await ls(cur.cwd || cur.home || "/");
+    await lsLocal(localCwd || null);
+  } else if (fmode === "remote") await ls(cur.cwd || cur.home || "/");
   else await lsLocal(localCwd);
-  if (keepName) selectByName(keepName);
+  if (keepName) selectByName(keepName, dual ? focusPane : fmode);
 }
 
 /* 改名 / 新建共用一个小输入框：WebView 里没有 window.prompt */
@@ -4708,9 +4856,10 @@ async function applyPerm() {
   }
 }
 
-/* 右键 / 行尾「更多」共用一张菜单；空白处右键只有新建与刷新 */
-function ctxItems(f) {
-  const remote = fmode === "remote";
+/* 右键 / 行尾「更多」共用一张菜单；空白处右键只有新建与刷新。
+   菜单按「这一列是哪一栏」出项：双栏下两列同时可见，不能只看 fmode。 */
+function ctxItems(f, kind) {
+  const remote = (kind || fmode) === "remote";
   const items = [];
   if (!f) {
     items.push({ k: "mkdir", label: "新建文件夹", kbd: "Ctrl+Shift+N" });
@@ -4718,12 +4867,15 @@ function ctxItems(f) {
     return items;
   }
   if (remote) {
-    items.push(f.is_dir ? { k: "open", label: "打开" } : { k: "edit", label: "编辑" });
+    if (f.is_dir) items.push({ k: "open", label: "打开" });
+    else if (isMediaName(f.name)) items.push({ k: "play", label: "播放" });
+    else items.push({ k: "edit", label: "编辑" });
     items.push({ k: "download", label: f.is_dir ? "下载整个目录" : "下载" });
     // 另存：脚部只留一颗主操作，选路径这条出路挪到行的 ⋯ 里（单文件才有意义）
     if (!f.is_dir) items.push({ k: "save", label: "另存到…" });
   } else {
     if (f.is_dir) items.push({ k: "open", label: "打开" });
+    else if (isMediaName(f.name)) items.push({ k: "play", label: "播放" });
     items.push({ k: "upload", label: f.is_dir ? "上传整个目录" : "上传" });
   }
   items.push({ sep: true });
@@ -4737,17 +4889,18 @@ function ctxItems(f) {
   return items;
 }
 
-function ctxOpen(x, y, f) {
+function ctxOpen(x, y, f, kind) {
   ctxTarget = f || null;
+  ctxKind = kind || fmode;
   if (!cur) return;
-  if (f && !selSet().has(rowsNow().indexOf(f))) {
-    const rows = rowsNow();
+  if (f && !selSet(ctxKind).has(rowsNow(ctxKind).indexOf(f))) {
+    const rows = rowsNow(ctxKind);
     const idx = rows.indexOf(f);
-    if (idx >= 0) clickRow(idx, { shiftKey: false, ctrlKey: false });
+    if (idx >= 0) clickRow(idx, { shiftKey: false, ctrlKey: false }, ctxKind);
   }
   const box = $("ctxmenu");
   box.textContent = "";
-  for (const it of ctxItems(f)) {
+  for (const it of ctxItems(f, ctxKind)) {
     if (it.sep) {
       const s = document.createElement("div");
       s.className = "menu-sep";
@@ -4773,17 +4926,19 @@ function ctxClose() { $("ctxmenu").hidden = true; ctxTarget = null; }
 
 function ctxRun(k, f) {
   if (!cur) return;
+  const kind = ctxKind;
   if (k === "mkdir") return doMkdir(f && f.is_dir ? f.path : fsDir());
   if (k === "refresh") return refreshFiles();
   if (!f) return;
-  if (k === "open") return f.is_dir ? (fmode === "remote" ? ls(f.path) : lsLocal(f.path)) : editRemote(f);
+  if (k === "open") return f.is_dir ? (kind === "remote" ? ls(f.path) : lsLocal(f.path)) : editRemote(f);
+  if (k === "play") return playFile(f, kind);
   if (k === "edit") return editRemote(f);
   if (k === "download") return download(f);
   if (k === "save") return downloadAs(f);
   if (k === "upload") return upload(f);
   if (k === "rename") return doRename(f);
-  if (k === "perm") return openPerm(picked().length ? picked() : [f]);
-  if (k === "delete") return doDelete(picked().length ? picked() : [f]);
+  if (k === "perm") return openPerm(picked(kind).length ? picked(kind) : [f]);
+  if (k === "delete") return doDelete(picked(kind).length ? picked(kind) : [f]);
   if (k === "copy") return copyPath(f);
 }
 
@@ -6744,13 +6899,28 @@ $("edit-text").addEventListener("keydown", (e) => {
 $("edit").addEventListener("click", (e) => { if (e.target === $("edit")) closeEditor(false); });
 
 $("d-main").addEventListener("click", () => {
-  const it = picked();
+  const act = $("d-main").dataset.act;
+  const it = picked(act === "上传" ? "local" : "remote");
   if (!it.length) return;
-  if ($("d-main").dataset.act === "下载") downloadMany(it); else uploadMany(it);
+  if (act === "下载") downloadMany(it); else uploadMany(it);
 });
 for (const b of $("mode").children) b.addEventListener("click", () => setMode(b.dataset.m));
+// 双栏里「最后动过哪一栏」决定主钮方向：两列都挂一次，点行、点空白都算。
+// 同时把 fmode 跟过去，改名 / 删除 / 新建这些按 fmode 判远端还是本机的动作才不会打错栏。
+for (const [id, k] of [["files", "remote"], ["files-l", "local"]]) {
+  $(id).addEventListener("pointerdown", () => {
+    if (focusPane === k) return;
+    focusPane = k;
+    if (dual) fmode = k;
+    paintSel();
+  });
+}
+// 双栏里每列自己的路径行：面包屑里的层级链接各自导航，点空白处不算数（避免误触重列）
+for (const b of $("s-fmpane").children) b.addEventListener("click", () => applyDual(b.dataset.v === "dual", true));
+applyDual(dual, false);
 $("crumb-row").addEventListener("click", (e) => {
   if (e.target.closest("a, input, .seg, .icon-btn")) return;
+  if (dual) return;  // 双栏下顶部那行不再承担路径
   editPath();
 });
 $("alert-x").addEventListener("click", hideAlert);
@@ -7267,9 +7437,9 @@ window.addEventListener("keydown", (e) => {
     const t = e.target;
     if (!(t && /^(INPUT|TEXTAREA)$/.test(t.tagName))) {
       e.preventDefault();
-      const set = selSet();
+      const set = selSet(dual ? focusPane : fmode);
       set.clear();
-      rowsNow().forEach((f, i) => { if (!f.is_dir) set.add(i); });
+      rowsNow(dual ? focusPane : fmode).forEach((f, i) => { if (!f.is_dir) set.add(i); });
       paintSel();
     }
   }
@@ -7281,22 +7451,23 @@ window.addEventListener("keydown", (e) => {
       e.preventDefault();
       doMkdir();
     } else if (!typing && !mod && e.key === "F2") {
-      const it = picked();
+      const it = picked(dual ? focusPane : fmode);
       if (it.length === 1) { e.preventDefault(); doRename(it[0]); }
     } else if (!typing && !mod && e.key === "Delete") {
-      const it = picked();
+      const it = picked(dual ? focusPane : fmode);
       if (it.length) { e.preventDefault(); doDelete(it); }
     } else if (!typing && !mod && e.key === "F5") {
       e.preventDefault();
       refreshFiles();
     } else if (!typing && !mod && (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10"))) {
-      const it = picked();
-      const first = [...selSet()][0];
-      const li = Number.isInteger(first) ? $("files").querySelector(`li[data-idx="${first}"]`) : null;
+      const k = dual ? focusPane : fmode;
+      const it = picked(k);
+      const first = [...selSet(k)][0];
+      const li = Number.isInteger(first) ? listEl(k).querySelector(`li[data-idx="${first}"]`) : null;
       if (li) {
         e.preventDefault();
         const r = li.getBoundingClientRect();
-        ctxOpen(r.left + 24, r.bottom, it[0] || null);
+        ctxOpen(r.left + 24, r.bottom, it[0] || null, k);
       }
     }
   }

@@ -411,7 +411,7 @@ h1, h2 { margin: 0; font-weight: 600; }
 
 /* ---------- 文件：右侧浮层 360，不进遮罩 ---------- */
 .drawer {
-  position: fixed; top: calc(32px + var(--alert-h, 0px)); right: 0; bottom: 0; width: 360px; max-width: 92vw;
+  position: fixed; top: calc(32px + var(--alert-h, 0px)); right: 0; bottom: 0; width: var(--drawer-w, 360px); max-width: 92vw;
   background: var(--bg-container);
   border-left: 1px solid var(--border-2);
   box-shadow: -6px 0 16px -8px rgba(0, 0, 0, .18);
@@ -460,6 +460,21 @@ h1, h2 { margin: 0; font-weight: 600; }
 .file-tools .icon-btn { width: 24px; height: 24px; }
 .file-tools .mask-chip { margin-left: auto; max-width: 60%; }
 .files { flex: 1; overflow: auto; padding: 4px 8px; }
+/* 双面板（Alpha4）：一列放一个来源，双栏时本机在左、远端在右，中间一条 1px 分隔线。
+   单栏时只显示一列，另一列 hidden；路径行在单栏里用顶部那行进，所以列头只在双栏出现。 */
+.panes { flex: 1; min-height: 0; display: flex; }
+.pane { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+.drawer.dual .pane + .pane { border-left: 1px solid var(--border-2); }
+.pane-head {
+  height: 28px; flex: none;
+  display: flex; align-items: center; gap: 6px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--border-2);
+}
+.pane-tag {
+  flex: none; font-size: 12px; color: var(--text-3);
+  padding: 1px 6px; border-radius: var(--r-sm); background: var(--fill);
+}
 .files li { height: 32px; padding: 0 6px; margin: 0; gap: 8px; }
 .files li.sel { background: var(--primary-bg); }
 .files li.sel .f-name { color: var(--primary-ink); }
@@ -1205,7 +1220,7 @@ h1, h2 { margin: 0; font-weight: 600; }
   box-shadow: -6px 0 16px -8px rgba(0, 0, 0, .18);
   z-index: 26; display: flex; flex-direction: column;
 }
-.side-panel.beside-drawer { right: 360px; }
+.side-panel.beside-drawer { right: var(--drawer-w, 360px); }
 .side-head {
   flex: none; height: 40px; display: flex; align-items: center; gap: 8px;
   padding: 0 4px 0 12px; border-bottom: 1px solid var(--border-2);

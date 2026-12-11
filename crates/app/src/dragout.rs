@@ -110,3 +110,38 @@ pub fn reveal_path(path: String) -> Result<(), String> {
     spawned.map_err(|e| format!("打开临时目录失败：{e}"))?;
     Ok(())
 }
+
+/// 用系统默认程序打开一个本地文件。媒体直放走这里：本机文件直接开，
+/// 远端文件先经 `media_cache_path` 落到缓存再开。
+///
+/// 只认绝对路径且必须存在；Windows 上 `start` 的第一个参数是窗口标题，
+/// 必须给空占位，否则带空格的路径会被当成标题、真正要打开的文件反而丢了。
+#[tauri::command]
+pub fn file_open(path: String) -> Result<(), String> {
+    let p = PathBuf::from(path.trim());
+    if !p.is_absolute() {
+        return Err("要打开的路径必须是绝对路径".into());
+    }
+    if !p.is_file() {
+        return Err(format!("文件已不存在：{}", p.display()));
+    }
+    let spawned = {
+        #[cfg(target_os = "windows")]
+        {
+            std::process::Command::new("cmd")
+                .args(["/C", "start", ""])
+                .arg(&p)
+                .spawn()
+        }
+        #[cfg(target_os = "macos")]
+        {
+            std::process::Command::new("open").arg(&p).spawn()
+        }
+        #[cfg(all(unix, not(target_os = "macos")))]
+        {
+            std::process::Command::new("xdg-open").arg(&p).spawn()
+        }
+    };
+    spawned.map_err(|e| format!("打开文件失败：{e}"))?;
+    Ok(())
+}

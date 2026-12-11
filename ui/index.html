@@ -251,7 +251,18 @@
     </button>
     <button class="mask-chip" id="ft-mask" type="button" title="掩码：只看想看的名字">过滤</button>
   </div>
-  <ul class="list files" id="files"></ul>
+  <!-- 双面板（1.4.0-Alpha4）：单栏时只有一列，双栏时本机在左、远端在右，各带自己的路径行。
+       两个列表 id 固定：#files 永远是远端日志，#files-l 永远是本机；单栏只是把没用到的那个藏起来。 -->
+  <div class="panes" id="panes">
+    <section class="pane" id="pane-l" hidden aria-label="本机">
+      <div class="pane-head" id="pane-l-head" hidden><span class="pane-tag">本机</span><nav class="crumb" id="crumb-l"></nav></div>
+      <ul class="list files" id="files-l"></ul>
+    </section>
+    <section class="pane" id="pane-r" aria-label="远端">
+      <div class="pane-head" id="pane-r-head" hidden><span class="pane-tag">远端</span><nav class="crumb" id="crumb-r"></nav></div>
+      <ul class="list files" id="files"></ul>
+    </section>
+  </div>
   <div class="drawer-foot">
     <span class="foot-note" id="foot-note" hidden></span>
     <button class="btn btn-sm btn-primary" id="d-main" disabled>上传</button>
@@ -447,6 +458,12 @@
               <button type="button" data-v="green" class="sw" style="--sw:#52c41a" title="绿"></button>
               <button type="button" data-v="orange" class="sw" style="--sw:#fa8c16" title="橙"></button>
               <button type="button" data-v="purple" class="sw" style="--sw:#722ed1" title="紫"></button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <span class="label">文件面板</span>
+            <div class="seg" id="s-fmpane">
+              <button type="button" data-v="single">单栏</button><button type="button" data-v="dual">双栏</button>
             </div>
           </div>
         </section>
