@@ -5,11 +5,11 @@
 
 一页离线使用说明在 [`docs/site/index.html`](site/index.html)，安装包拿到手先看那一页。
 
-**当前状态**：版本在 `v1.3.0-Alpha8`（由 tag 触发 CI 出 Windows / macOS / Linux 包，Release
-<https://github.com/yunyu697/portio/releases/tag/v1.3.0-Alpha8> 四资产齐：setup 4,599,294 B / dmg
-13,346,589 B / deb 8,513,706 B / AppImage 86,280,696 B，四份逐份下载核 sha256 与 Release digest 一致）；发版后
-完整 RC **28 项通过 / 0 失败 / 0 未验**（411.6 s，exit 0，`docs/rc-last-run.json`）；这一版的完整改动见仓库
-`CHANGELOG.md` 的 `[1.3.0-Alpha8]` 段。
+**当前状态**：版本在 `v1.3.0-Alpha9`（由 tag 触发 CI 出 Windows / macOS / Linux 包，Release
+<https://github.com/yunyu697/portio/releases/tag/v1.3.0-Alpha9> 四资产齐：setup 4,607,970 B / dmg
+13,347,627 B / deb 8,513,094 B / AppImage 86,284,792 B，四份逐份下载核 sha256 与 Release digest 一致）；发版后
+完整 RC **28 项通过 / 0 失败 / 0 未验**（398.2 s，exit 0，`docs/rc-last-run.json`）；这一版的完整改动见仓库
+`CHANGELOG.md` 的 `[1.3.0-Alpha9]` 段。
 
 **1.3.0-Alpha9 收的是「像拼的」。** Alpha1 到 Alpha8 每一版都往上加一块功能，界面就按相加的顺序长出来：
 标签页用一条贴着窗口顶边的下划线表示选中、顶栏里「文件」「断开」和最小化同权、终端外面再套一层圆角卡片、
