@@ -8,21 +8,21 @@
     {
       "rtt_ms": "直连",
       "chunk_kb": 128,
-      "seconds": 0.254,
+      "seconds": 0.253,
       "bytes": 4194304,
-      "mbs": 15.74
+      "mbs": 15.81
     },
     {
       "rtt_ms": "直连",
       "chunk_kb": 256,
-      "seconds": 0.254,
+      "seconds": 0.253,
       "bytes": 4194304,
       "mbs": 15.78
     },
     {
       "rtt_ms": 30,
       "chunk_kb": 128,
-      "seconds": 1.257,
+      "seconds": 1.258,
       "bytes": 4194304,
       "mbs": 3.18
     },
@@ -36,7 +36,7 @@
     {
       "rtt_ms": 50,
       "chunk_kb": 128,
-      "seconds": 2.011,
+      "seconds": 2.01,
       "bytes": 4194304,
       "mbs": 1.99
     },
@@ -50,22 +50,22 @@
     {
       "rtt_ms": 100,
       "chunk_kb": 128,
-      "seconds": 4.019,
+      "seconds": 4.022,
       "bytes": 4194304,
-      "mbs": 1.0
+      "mbs": 0.99
     },
     {
       "rtt_ms": 100,
       "chunk_kb": 256,
-      "seconds": 2.333,
+      "seconds": 2.512,
       "bytes": 4194304,
-      "mbs": 1.71
+      "mbs": 1.59
     }
   ],
   "ratios_256_over_128": {
     "30": 1.67,
     "50": 1.6,
-    "100": 1.72
+    "100": 1.6
   },
-  "baseline_direct_mbs": 15.74
+  "baseline_direct_mbs": 15.81
 }

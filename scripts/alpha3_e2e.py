@@ -4633,6 +4633,21 @@ def main():
               dm2.get("dual") is False and dm2.get("saved") == "single"
               and dm2.get("on") is False and (dm2.get("w") or 0) == 360,
               json.dumps(dm2, ensure_ascii=False))
+        # 反向：从设置里的段器切，抽屉那行与标记必须跟着变（两个入口不许各说各的）
+        dm3 = app.js("(()=>{if($('drawer').hidden)openFiles();"
+                     "for(const b of $('s-fmpane').children) if(b.dataset.v==='dual') b.click();"
+                     "const a={on:$('d-pane').classList.contains('on'),"
+                     "pressed:$('d-pane').getAttribute('aria-pressed'),"
+                     "w:+$('drawer').getBoundingClientRect().width};"
+                     "for(const b of $('s-fmpane').children) if(b.dataset.v==='single') b.click();"
+                     "return {dualOn:a.on,dualPressed:a.pressed,dualW:a.w,"
+                     "singleOn:$('d-pane').classList.contains('on'),"
+                     "singleW:+$('drawer').getBoundingClientRect().width,"
+                     "seg:$('s-fmpane').querySelector('button.on').dataset.v}})()") or {}
+        check("设置段器与抽屉那行双向联动（设成两栏→✓ 亮、抽屉 660；设回单栏→✓ 灭、360）",
+              dm3.get("dualOn") is True and dm3.get("dualPressed") == "true" and (dm3.get("dualW") or 0) == 660
+              and dm3.get("singleOn") is False and (dm3.get("singleW") or 0) == 360
+              and dm3.get("seg") == "single", json.dumps(dm3, ensure_ascii=False))
         app.js("(()=>{closeQueue();applyDual(true,true);applySettings(Object.assign(readSettings(),{theme:'light'}));return 'ok'})()")
         time.sleep(0.4)
         app.shot("portio-light-dualpane.png")

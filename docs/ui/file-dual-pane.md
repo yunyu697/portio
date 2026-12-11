@@ -52,6 +52,7 @@ Alpha3 收的是入口层，文件面板仍是「一栏 + 远端 / 本机段器�
 3. 双栏：660、两栏各半（±1.5）、列头与各自路径行出现、顶部路径行与段器让位、两栏都有行、`saved=dual`。
 4. 队列：双栏 660 下不再并排——`over-drawer` 为真、`right == win`、抽屉仍 660；回到单栏仍 `beside-drawer`、`win - right == 360`。
 4b. 抽屉入口：`#d-pane` 文案以「并排双栏」起、键位 `Ctrl Shift D`、单栏时 `✓` 空，点一下即 660 且 `saved=dual`、菜单收起；再按 `Ctrl Shift D` 回 360、`saved=single`。
+4c. 反向联动：从设置 `#s-fmpane` 点 `dual` → 抽屉那行 `✓` 亮、`aria-pressed=true`、660；点 `single` → `✓` 灭、360、段器停在 `single`。
 5. 主钮：本机选中→`上传`，远端选中→`下载`，两侧各 1。
 6. 媒体判定：mp4 / mkv / JPG 为真，zip / docx 为假；远端媒体首项 `play` 且无 `edit`；本机媒体首项 `play` 且仍有 `upload`。
 7. 缓存落点：同一文件两次拿 `media_cache_path` 同路径、落在 `portio-media` 下、是绝对路径、首次 `hit=false`。
