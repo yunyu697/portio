@@ -2784,10 +2784,11 @@ async function openFiles(path) {
   if (!cur) return;
   $("foot-note").hidden = true;
   $("drawer").hidden = false;
+  qQueueSit();
   $("drawer").dataset.sid = String(cur.id);
   setMode("remote", path);
 }
-function closeFiles() { $("drawer").hidden = true; delete $("drawer").dataset.sid; paintFav(); cur?.term.focus(); }
+function closeFiles() { $("drawer").hidden = true; qQueueSit(); delete $("drawer").dataset.sid; paintFav(); cur?.term.focus(); }
 
 function crumb(path, isLocal) {
   const box = $("crumb");
@@ -3230,9 +3231,8 @@ function qPaint() {
       : `<span class="q-act" aria-hidden="true"></span>`;
     li.innerHTML = `<span class="q-dir">${j.dir === "up" ? "↑" : "↓"}</span>
       <span class="q-main"><span class="q-name">${esc(j.name)}${j.isDir ? "/" : ""}</span>
-      <span class="q-sub">${esc(j.sname)} · ${j.total ? `${size(j.done)} / ${size(j.total)}` : (j.err ? esc(j.err) : "大小未知")}</span></span>
-      <span class="q-bar"><i style="width:${pct}%"></i></span>
-      <span class="q-pct">${pct}%</span>
+      <span class="q-sub">${esc(j.sname)} · ${j.total ? `${size(j.done)} / ${size(j.total)} · ${pct}%` : (j.err ? esc(j.err) : "大小未知")}</span>
+      <span class="q-bar"><i style="width:${pct}%"></i></span></span>
       <button class="q-capbtn${j.cap ? " on" : ""}" type="button" data-uid="${j.uid}" title="这一条的上限（上面那排是同一会话的合计，两道串联取更紧的）">${qCapLabel(j.cap)}</button>
       <span class="q-state" data-s="${j.state}">${Q_STATE[j.state] || ""}</span>
       ${act}`;
@@ -3241,9 +3241,14 @@ function qPaint() {
 }
 
 function openQueue() {
-  if ($("queue").hidden) { qPaint(); $("queue").hidden = false; }
+  const q = $("queue");
+  if (q.hidden) { qPaint(); q.hidden = false; }
+  qQueueSit();
   $("q-close").focus();
 }
+function closeQueue() { qCapClose(); $("queue").hidden = true; }
+// 队列是右侧栏：抽屉开着就挨在抽屉左边站，抽屉收起就贴右边框
+function qQueueSit() { $("queue").classList.toggle("beside-drawer", !$("drawer").hidden); }
 function closeQueue() { qCapClose(); $("queue").hidden = true; }
 
 function qSetConc(n) {
@@ -6211,18 +6216,38 @@ function updWire() {
    上次停在哪个分组记在本机，下次打开还停在那儿（1.2.10-Alpha3）。 */
 const SET_SECS = ["look", "term", "move", "site", "upd", "about"];
 const SET_SEC_PREF = "portio.setsec.v1";
+/* 站点组两个子页：别名 / 同机。页只决定「看见哪一段」，两段里的控件 id 一个字没动。 */
+const SITE_PAGES = ["alias", "twin"];
+const SITE_PAGE_PREF = "portio.sitepage.v1";
 let setSec = "look";
+let sitePage = "alias";
+function setSitePage(page, remember) {
+  const n = SITE_PAGES.includes(page) ? page : "alias";
+  sitePage = n;
+  const tabs = $("site-tabs");
+  if (tabs) for (const b of tabs.querySelectorAll(".site-tab")) {
+    const on = b.dataset.page === n;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-selected", on ? "true" : "false");
+  }
+  for (const p of document.querySelectorAll("#setpane-site .site-pane")) p.hidden = p.dataset.page !== n;
+  if (remember !== false) { try { localStorage.setItem(SITE_PAGE_PREF, n); } catch (_) {} }
+  return n;
+}
+try { const sp = localStorage.getItem(SITE_PAGE_PREF); if (SITE_PAGES.includes(sp)) sitePage = sp; } catch (_) {}
+
 function setSecGo(name, remember) {
   const n = SET_SECS.includes(name) ? name : "look";
   setSec = n;
   const nav = $("set-nav");
-  if (nav) for (const b of nav.children) {
+  if (nav) for (const b of nav.querySelectorAll(".set-nav-item")) {
     const on = b.dataset.sec === n;
     b.classList.toggle("on", on);
     b.setAttribute("aria-selected", on ? "true" : "false");
   }
   const panes = $("set-panes");
   if (panes) for (const p of panes.querySelectorAll(".set-pane")) p.hidden = p.dataset.sec !== n;
+  if (n === "site") setSitePage(sitePage, false);
   if (remember !== false) { try { localStorage.setItem(SET_SEC_PREF, n); } catch (_) {} }
   if (n === "about") aboutPaint().catch(() => {});
   return n;
@@ -6234,7 +6259,7 @@ try { const saved = localStorage.getItem(SET_SEC_PREF); if (SET_SECS.includes(sa
    明确不带密码（在后端凭据库）、已知主机、命令库正文、历史/书签/草稿、上次填过的占位值——
    那些要么是别人的机器也能用的凭据，要么是体积很大的内容，混进来就不再是「设置」了。 */
 const PREF_KEYS = [
-  SETTINGS_KEY, SET_SEC_PREF, ALIAS_PREF, TWIN_OFF_KEY, SCHEME_KEY, MK_PREF, Q_PREF, LIB_HERE_KEY,
+  SETTINGS_KEY, SET_SEC_PREF, SITE_PAGE_PREF, ALIAS_PREF, TWIN_OFF_KEY, SCHEME_KEY, MK_PREF, Q_PREF, LIB_HERE_KEY,
   UPD_K.channel, UPD_K.freq, UPD_K.skip, UPD_K.muted,
 ];
 let aboutInfo = null;
@@ -6457,7 +6482,8 @@ document.addEventListener("click", (e) => {
 });
 
 // 设置
-for (const b of $("set-nav").children) b.addEventListener("click", () => setSecGo(b.dataset.sec));
+for (const b of $("set-nav").querySelectorAll(".set-nav-item")) b.addEventListener("click", () => setSecGo(b.dataset.sec));
+for (const b of $("site-tabs").querySelectorAll(".site-tab")) b.addEventListener("click", () => setSitePage(b.dataset.page));
 for (const [id, k] of [["s-theme", "theme"], ["s-font", "uiSize"], ["s-density", "density"], ["s-term-font", "termFont"]]) {
   for (const b of $(id).children) b.addEventListener("click", () => saveSettings({ [k]: b.dataset.v }));
 }
@@ -6579,7 +6605,6 @@ $("d-queue").addEventListener("click", openQueue);
 
 // 传输队列面板
 $("q-close").addEventListener("click", closeQueue);
-$("queue").addEventListener("click", (e) => { if (e.target === $("queue")) closeQueue(); });
 for (const b of $("q-conc").children) b.addEventListener("click", () => qSetConc(Number(b.dataset.v)));
 for (const b of $("q-rate").children) b.addEventListener("click", () => {
   q.rate = Number(b.dataset.v);
@@ -7073,6 +7098,12 @@ window.__portioAlpha10 = {
     pick: (n) => setSecGo(n),
     shown: () => [...document.querySelectorAll("#set-panes .set-pane")].filter((p) => !p.hidden).map((p) => p.dataset.sec),
     saved: () => localStorage.getItem(SET_SEC_PREF),
+    // 1.4.0-Alpha3 站点两子页：页名 / 当前页 / 切页 / 露出来的那一段
+    pages: () => SITE_PAGES.slice(),
+    page: () => sitePage,
+    pageGo: (p) => setSitePage(p),
+    pageShown: () => [...document.querySelectorAll("#setpane-site .site-pane")].filter((p) => !p.hidden).map((p) => p.dataset.page),
+    pageSaved: () => localStorage.getItem(SITE_PAGE_PREF),
   },
   // 1.2.10-Alpha4 关于：现取的后端信息 / 偏好快照 / 按快照灌回去（e2e 不点文件对话框）
   about: {

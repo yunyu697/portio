@@ -739,6 +739,11 @@ def main():
         checks.append((name, bool(ok), detail, group))
         print(("PASS " if ok else "FAIL ") + name + (f" · {detail}" if detail else ""))
 
+    def site_page(p):
+        """站点组两个子页：截图 / 读可见高度之前先切到要的那一页（切页本身也是断言的一部分）。"""
+        app.js("(()=>{setSitePage('%s'); return 'ok'})()" % p)
+        time.sleep(0.25)
+
     def jobs():
         return app.js("q.jobs.map(j=>({name:j.name,state:j.state,done:j.done,total:j.total,dir:j.dir,err:j.err}))") or []
 
@@ -3244,6 +3249,7 @@ def main():
                    % json.dumps(json.dumps({"web-01": home, "web-01.local": home,
                                             "10.0.0.5": home})))
             time.sleep(0.7)
+            site_page("alias")
             app.shot("portio-light-aliaslist.png")
             app.js("$('settings').hidden = true; 'ok'")
 
@@ -3548,6 +3554,7 @@ def main():
                   and to5.get("clear") is False and to5.get("empty") is False, str(to5)[:200])
             app.js("saveSettings(Object.assign(readSettings(),{theme:'light'})); $('toast').hidden=true; 'ok'")
             time.sleep(0.6)
+            site_page("twin")
             app.shot("portio-light-twinoff.png")
 
             # 5) 全部恢复：芯片清空、按钮灰、提示重新回来
@@ -3600,6 +3607,7 @@ def main():
                   str(tn1)[:200])
             app.js("$('toast').hidden=true; 'ok'")
             time.sleep(0.4)
+            site_page("twin")
             app.shot("portio-light-twinone.png")
 
             app.js("(()=>{const c=[...document.querySelectorAll('#twin-off-list .twin-off-chip')]"
@@ -3667,12 +3675,14 @@ def main():
                   and (tf0.get("shown") or {}).get("full") is True, str(tf0)[:240])
             app.js("$('toast').hidden=true; 'ok'")
             time.sleep(0.4)
+            site_page("twin")
             app.shot("portio-light-twinfull.png")
             # 40 对芯片把计数行挤到面板底下去了：单独滚到那一行，把提醒色与文案拍下来
             app.js("(()=>{const c=$('twin-off-count'); if(c) c.scrollIntoView({block:'center'}); return 'ok'})()")
             time.sleep(0.4)
             app.js("$('toast').hidden=true; 'ok'")
             time.sleep(0.3)
+            site_page("twin")
             app.shot("portio-light-twinfullcount.png")
             app.js("(()=>{const l=$('twin-off-list'); if(l) l.scrollIntoView({block:'start'}); return 'ok'})()")
             time.sleep(0.3)
@@ -3689,6 +3699,7 @@ def main():
                   str(tf1)[:240])
             app.js("$('toast').hidden=true; 'ok'")
             time.sleep(0.4)
+            site_page("twin")
             app.shot("portio-light-twinpick.png")
 
             # 点第 4 条让它退场：不挤最早的那条，新对记上，条数还是 40
@@ -3756,12 +3767,14 @@ def main():
                   str(af0)[:240])
             app.js("$('toast').hidden=true; 'ok'")
             time.sleep(0.4)
+            site_page("alias")
             app.shot("portio-light-aliasfull.png")
             # 40 条芯片把计数行挤到面板底下去了：单独滚到那一行，把提醒色与文案拍下来
             app.js("(()=>{const c=$('alias-count'); if(c) c.scrollIntoView({block:'center'}); return 'ok'})()")
             time.sleep(0.4)
             app.js("$('toast').hidden=true; 'ok'")
             time.sleep(0.3)
+            site_page("alias")
             app.shot("portio-light-aliascount.png")
             app.js("(()=>{const l=$('alias-list'); if(l) l.scrollIntoView({block:'start'}); return 'ok'})()")
             time.sleep(0.3)
@@ -3784,6 +3797,7 @@ def main():
                   str(af1)[:280])
             app.js("$('toast').hidden=true; 'ok'")
             time.sleep(0.4)
+            site_page("alias")
             app.shot("portio-light-aliaspick.png")
 
             # 挑第 5 条退场：不挤最早那条，新写法记上，条数还是 40
@@ -3862,6 +3876,12 @@ def main():
             check("setnav 导航项是可点的 tab、行高够 32（DPP 可点行硬要求）",
                   sn1.get("role") == "tab" and int(sn1.get("h") or 0) >= 32, str(sn1)[:120])
 
+            sn_g = json.loads(app.js(
+                "JSON.stringify({groups:[...document.querySelectorAll('#set-nav .set-nav-group')].map(g=>g.textContent.trim()),"
+                "items:[...document.querySelectorAll('#set-nav .set-nav-item')].length})") or "{}")
+            check("Alpha3 左栏三组标签：界面 / 终端与传输 / 站点与程序，六项仍各自可点",
+                  sn_g.get("groups") == ["界面", "终端与传输", "站点与程序"] and sn_g.get("items") == 6, str(sn_g))
+
             # 每组里的行都在原位：四/二/一/一/一，组只决定看得见哪几行
             sn_rows = json.loads(app.js(
                 "JSON.stringify(__portioAlpha10.setnav.secs().map(k=>[k,"
@@ -3883,6 +3903,32 @@ def main():
             check("setnav 切到哪一组就只露那一组，别组不留空白",
                   all(v.get("shown") == [k] and int(v.get("h") or 0) > 0 and v.get("hid") for k, v in sn_vis.items()),
                   str(sn_vis)[:260])
+
+            # Alpha3 站点子页：两个 32 高页签，切页只露一段（别段 0 高），页名落本机
+            app.js("__portioAlpha10.setnav.pick('site'); __portioAlpha10.setnav.pageGo('alias'); 'ok'")
+            time.sleep(0.35)
+            sp1 = json.loads(app.js(
+                "JSON.stringify({pages:__portioAlpha10.setnav.pages(),page:__portioAlpha10.setnav.page(),"
+                "shown:__portioAlpha10.setnav.pageShown(),"
+                "tabs:[...document.querySelectorAll('#site-tabs .site-tab')].map(b=>b.textContent.trim()),"
+                "tabH:(document.querySelector('#site-tabs .site-tab')||{offsetHeight:0}).offsetHeight})") or "{}")
+            check("Alpha3 站点组两个页签（别名 / 同机），默认只露别名那段、同机段 0 高",
+                  sp1.get("pages") == ["alias", "twin"] and sp1.get("shown") == ["alias"]
+                  and sp1.get("tabs") == ["别名", "同机"] and int(sp1.get("tabH") or 0) >= 32
+                  and bool(app.js("document.querySelector('#site-pane-twin').offsetHeight === 0")),
+                  str(sp1)[:220])
+            app.js("__portioAlpha10.setnav.pageGo('twin'); 'ok'")
+            time.sleep(0.35)
+            sp2 = json.loads(app.js(
+                "JSON.stringify({page:__portioAlpha10.setnav.page(),shown:__portioAlpha10.setnav.pageShown(),"
+                "saved:__portioAlpha10.setnav.pageSaved(),"
+                "aliasH:document.querySelector('#site-pane-alias').offsetHeight,"
+                "twinH:document.querySelector('#site-pane-twin').offsetHeight})") or "{}")
+            check("Alpha3 切到「同机」：只露同机段、别名段 0 高、页名落本机",
+                  sp2.get("page") == "twin" and sp2.get("shown") == ["twin"] and sp2.get("saved") == "twin"
+                  and int(sp2.get("aliasH") or 0) == 0 and int(sp2.get("twinH") or 0) > 0, str(sp2)[:220])
+            app.js("__portioAlpha10.setnav.pageGo('alias'); 'ok'")
+            time.sleep(0.25)
 
             # 原有控件仍然能干活：在「站点」组里加一条别名，列表当场多一行
             app.js("__portioAlpha10.setnav.pick('site'); 'ok'")
@@ -4014,7 +4060,7 @@ def main():
         group = "about"
         print("Alpha14 关于：版本与两个路径现取，设置能导出去也能按白名单灌回来")
         ab_keys = [
-            "portio.settings.v1", "portio.setsec.v1", "portio.sitalias.v1", "portio.termScheme",
+            "portio.settings.v1", "portio.setsec.v1", "portio.sitepage.v1", "portio.sitalias.v1", "portio.termScheme",
             "portio.mask.v1", "portio.queue.pref.v1", "portio.lib.here.v1",
             "portio.update.channel", "portio.update.frequency",
             "portio.update.skipVersion", "portio.update.muted", "portio.update.lastAttempt",
@@ -4385,6 +4431,31 @@ def main():
         # 队列行是两行字（名 14 + 进度 12，行高 1.25），内容 33，所以 36 装得下、也不该再高。
         check("队列行高 36（与其它列表行同一档，不压 P0）", dims["row"] == 36 or dims["row"] == 0, str(dims["row"]))
         check("抽屉 crumb 行仍是 32", dims["crumb"] <= 32.5, str(dims["crumb"]))
+
+        # Alpha3：队列从弹窗改成右侧栏。量的是形态：aside 语义、抽屉开着就并排让位、
+        # 头 40 高只留一颗关闭，弹窗那套 modal-body / modal-foot 不再出现。
+        q1 = app.js("(()=>{const q=$('queue');const r=q.getBoundingClientRect();"
+                    "const h=q.querySelector('.side-head');const c=$('q-close').getBoundingClientRect();"
+                    "return {tag:q.tagName,sit:q.classList.contains('beside-drawer'),"
+                    "right:+r.right.toFixed(1),win:innerWidth,w:+r.width.toFixed(1),"
+                    "head:h?+h.getBoundingClientRect().height.toFixed(1):0,"
+                    "close:[+c.width.toFixed(1),+c.height.toFixed(1)],"
+                    "modal:!!q.querySelector('.modal-body'),foot:!!q.querySelector('.modal-foot')}})()")
+        check("Alpha3 队列是右侧栏（aside），抽屉开着时并排让出 360",
+              q1["tag"] == "ASIDE" and q1["sit"] and abs(q1["win"] - q1["right"] - 360) < 1.5 and q1["w"] == 420,
+              json.dumps(q1, ensure_ascii=False))
+        check("Alpha3 队列头 40 高、只有 32 的关闭，没有弹窗身与脚",
+              q1["head"] == 40 and q1["close"] == [32, 32] and q1["modal"] is False and q1["foot"] is False,
+              json.dumps(q1, ensure_ascii=False))
+        app.js("closeFiles(); 'ok'")
+        time.sleep(0.3)
+        q2 = app.js("(()=>{const q=$('queue');const r=q.getBoundingClientRect();"
+                    "return {right:+r.right.toFixed(1),win:innerWidth,sit:q.classList.contains('beside-drawer')}})()")
+        check("Alpha3 抽屉收起后队列贴右边框（不再留 360 空档）",
+              abs(q2["win"] - q2["right"]) < 1.5 and not q2["sit"], json.dumps(q2, ensure_ascii=False))
+        app.js("(async()=>{await openFiles(); return 'ok'})()")
+        wait_for(lambda: app.js("$('drawer').hidden?0:1"), 15, "抽屉重新打开")
+        time.sleep(0.3)
 
         # Alpha11：这一排只留三个钮（队列 / 更多 / 关闭），其余五个收进「更多」菜单。
         # 断言量的是「用户能走到的形态」：菜单要能点开、五行都在、行高与列表行同档、不越出窗口。

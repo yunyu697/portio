@@ -22,7 +22,7 @@
       <svg viewBox="0 0 16 16"><rect x="2.2" y="3.2" width="11.6" height="9.6" rx="1"/><path d="M8 3.2v9.6"/></svg>
     </button>
     <button class="btn btn-text bar-cmd" id="btn-cmdbar" hidden title="命令栏：常用命令一键发（Ctrl+Shift+K）" aria-pressed="false">命令栏</button>
-    <button class="btn btn-text" id="btn-files" hidden>文件</button>
+    <button class="btn btn-text" id="btn-files" hidden title="文件面板 · Ctrl+K">文件</button>
     <button class="btn btn-text danger" id="btn-disc" hidden>断开</button>
     <button class="icon-btn" id="btn-more" title="更多" aria-haspopup="menu" aria-expanded="false">
       <svg viewBox="0 0 16 16"><path d="M3.4 8h.01M8 8h.01M12.6 8h.01" stroke-width="2"/></svg>
@@ -409,9 +409,12 @@
     <div class="modal-head"><h2 id="set-title">设置</h2></div>
     <div class="modal-body set-body">
       <nav class="set-nav" id="set-nav" role="tablist" aria-label="设置分组">
+        <p class="set-nav-group">界面</p>
         <button type="button" class="set-nav-item" role="tab" data-sec="look" id="setnav-look" aria-controls="setpane-look" aria-selected="true">外观</button>
+        <p class="set-nav-group">终端与传输</p>
         <button type="button" class="set-nav-item" role="tab" data-sec="term" id="setnav-term" aria-controls="setpane-term" aria-selected="false">终端</button>
         <button type="button" class="set-nav-item" role="tab" data-sec="move" id="setnav-move" aria-controls="setpane-move" aria-selected="false">传输</button>
+        <p class="set-nav-group">站点与程序</p>
         <button type="button" class="set-nav-item" role="tab" data-sec="site" id="setnav-site" aria-controls="setpane-site" aria-selected="false">站点</button>
         <button type="button" class="set-nav-item" role="tab" data-sec="upd" id="setnav-upd" aria-controls="setpane-upd" aria-selected="false">更新</button>
         <button type="button" class="set-nav-item" role="tab" data-sec="about" id="setnav-about" aria-controls="setpane-about" aria-selected="false">关于</button>
@@ -481,6 +484,11 @@
           </div>
         </section>
         <section class="set-pane" id="setpane-site" data-sec="site" role="tabpanel" aria-labelledby="setnav-site">
+          <div class="site-tabs" id="site-tabs" role="tablist" aria-label="站点分组">
+            <button type="button" class="site-tab on" data-page="alias" id="site-tab-alias" role="tab" aria-selected="true" aria-controls="site-pane-alias">别名</button>
+            <button type="button" class="site-tab" data-page="twin" id="site-tab-twin" role="tab" aria-selected="false" aria-controls="site-pane-twin">同机</button>
+          </div>
+          <div class="site-pane" id="site-pane-alias" data-page="alias" role="tabpanel" aria-labelledby="site-tab-alias">
           <div class="setting-row alias-row">
             <span class="label">站点别名</span>
             <div class="alias-box">
@@ -495,6 +503,8 @@
               <p class="small muted">一个站点键可以挂多种写法：左边用逗号或空格隔开一次加几个。掩码、「上次填过的值」、命令库「只看本站」都按站点认；记满 40 条时会先让你挑挤掉哪一条。</p>
             </div>
           </div>
+          </div>
+          <div class="site-pane" id="site-pane-twin" data-page="twin" role="tabpanel" aria-labelledby="site-tab-twin" hidden>
           <div class="setting-row twin-off-row">
             <span class="label">同机提示</span>
             <div class="alias-box">
@@ -505,6 +515,7 @@
               <p class="small muted twin-off-count" id="twin-off-count"></p>
               <p class="small muted">同指纹的两种写法会被提示「同机」。同镜像、克隆盘其实是两台时，在命令面板那行点「×」就记到这里，之后这两个写法之间不再提示；要撤掉其中一对，点这一对后面的 ×。记满 40 对时会先让你挑挤掉哪一条，不替你做主。</p>
             </div>
+          </div>
           </div>
         </section>
         <section class="set-pane" id="setpane-upd" data-sec="upd" role="tabpanel" aria-labelledby="setnav-upd">
@@ -539,7 +550,6 @@
               <button class="btn btn-text upd-page" id="u-page" type="button">打开项目主页</button>
             </div>
           </div>
-        </section>
         </section>
         <section class="set-pane" id="setpane-about" data-sec="about" role="tabpanel" aria-labelledby="setnav-about" hidden>
           <div class="setting-row about-row">
@@ -721,37 +731,35 @@
   </div>
 </div>
 
-<!-- 传输队列：并发 / 总限速 / 暂停队列 / 取消剩余，逐条进度都在这里 -->
-<div class="modal-wrap" id="queue" hidden>
-  <div class="modal modal-queue" role="dialog" aria-modal="true" aria-labelledby="q-title">
-    <div class="modal-head">
-      <h2 id="q-title">传输队列</h2>
-      <span class="q-sum" id="q-sum"></span>
-    </div>
-    <div class="modal-body">
-      <div class="q-tools">
+<!-- 传输队列：右侧栏（挨着文件抽屉站），并发 / 总限速 / 暂停 / 取消剩余 + 逐条进度 -->
+<aside class="side-panel" id="queue" hidden aria-label="传输队列">
+  <div class="side-head">
+    <h2 id="q-title">传输队列</h2>
+    <span class="q-sum" id="q-sum"></span>
+    <button class="icon-btn side-close" id="q-close" type="button" title="关闭 · Esc" aria-label="关闭队列">×</button>
+  </div>
+  <div class="side-body">
+    <div class="q-tools">
+      <div class="q-line">
         <span class="label">同时</span>
         <div class="seg seg-sm" id="q-conc" title="同时进行的任务数">
           <button type="button" data-v="1">1</button><button type="button" data-v="2" class="on">2</button><button type="button" data-v="4">4</button>
         </div>
         <span class="label q-gap">限速</span>
         <div class="seg seg-sm" id="q-rate" title="这条会话上所有传输的合计上限">
-          <button type="button" data-v="0" class="on">不限</button><button type="button" data-v="1048576">1 MB/s</button><button type="button" data-v="5242880">5 MB/s</button><button type="button" data-v="10485760">10 MB/s</button>
+          <button type="button" data-v="0" class="on">不限</button><button type="button" data-v="1048576">1M</button><button type="button" data-v="5242880">5M</button><button type="button" data-v="10485760">10M</button>
         </div>
-        <span class="q-spacer"></span>
+      </div>
+      <div class="q-line">
         <button class="btn btn-sm" id="q-pause" type="button">暂停</button>
         <button class="btn btn-sm btn-text" id="q-cancel" type="button">取消剩余</button>
         <button class="btn btn-sm btn-text" id="q-clear" type="button">清空已完成</button>
       </div>
-      <ul class="q-list" id="q-list"></ul>
-      <p class="small muted" id="q-note">队列暂停只停新任务；要冻住正在传的这一条，用行尾「暂停」——SFTP 会在 32 KB 分片边界停住。行内「跟随 / ≤1M」管这一条：上面那排是同一会话的合计，两道串联，实际速度取更紧的那条。</p>
     </div>
-    <div class="modal-foot">
-      <span class="foot-hint">Ctrl+J 打开 · Esc 关闭</span>
-      <button class="btn btn-primary" id="q-close" type="button">关闭</button>
-    </div>
+    <ul class="q-list" id="q-list"></ul>
+    <p class="small muted" id="q-note">队列暂停只停新任务；要冻住正在传的这一条，用行尾「暂停」——SFTP 会在 32 KB 分片边界停住。行内「跟随 / ≤1M」管这一条：上面那排是同一会话的合计，两道串联，实际速度取更紧的那条。</p>
   </div>
-</div>
+</aside>
 
 <!-- 同步：先扫描出计划，再动手；守护上传只管「开之后新改的」，首次全量仍走开始同步 -->
 <div class="modal-wrap" id="syncbox" hidden>

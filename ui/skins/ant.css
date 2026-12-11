@@ -617,6 +617,22 @@ h1, h2 { margin: 0; font-weight: 600; }
 .set-nav-item:hover { background: var(--fill); color: var(--text); }
 .set-nav-item.on { background: var(--primary-bg); color: var(--primary-ink); font-weight: 500; }
 .set-nav-item:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.set-nav-group {
+  flex: none; margin: 10px 0 2px; padding: 0 8px;
+  font-size: 12px; line-height: 16px; color: var(--text-3);
+}
+.set-nav-group:first-child { margin-top: 2px; }
+/* 站点组两个子页：页签 32 高、下边框 2 做选中，页内控件本身不动 */
+.site-tabs { display: flex; gap: 4px; margin: 0 0 8px; border-bottom: 1px solid var(--border-2); }
+.site-tab {
+  height: 32px; padding: 0 10px; margin-bottom: -1px;
+  border: 0; border-bottom: 2px solid transparent; background: transparent;
+  color: var(--text-2); font: inherit; font-size: 14px; cursor: pointer;
+}
+.site-tab:hover { color: var(--text); }
+.site-tab.on { color: var(--primary-ink); border-bottom-color: var(--primary); font-weight: 500; }
+.site-tab:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.site-pane[hidden] { display: none; }
 .set-panes { padding: 12px 16px 0; max-height: calc(100vh - 200px); overflow: auto; min-width: 0; }
 .set-pane[hidden] { display: none; }
 .set-note { margin: 4px 0 14px; }
@@ -1181,19 +1197,37 @@ h1, h2 { margin: 0; font-weight: 600; }
 }
 .q-entry[data-active="1"] { color: var(--primary-ink); }
 
-/* 队列面板 */
-.modal-queue { width: 640px; max-width: calc(100vw - 32px); }
-.q-sum { flex: 1 1 auto; text-align: right; font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
-.q-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+/* 队列侧栏：贴右边；文件抽屉开着就往左让一档，两个面板并排站 */
+.side-panel {
+  position: fixed; top: calc(32px + var(--alert-h, 0px)); right: 0; bottom: 0;
+  width: 420px; max-width: 92vw;
+  background: var(--bg-container); border-left: 1px solid var(--border-2);
+  box-shadow: -6px 0 16px -8px rgba(0, 0, 0, .18);
+  z-index: 26; display: flex; flex-direction: column;
+}
+.side-panel.beside-drawer { right: 360px; }
+.side-head {
+  flex: none; height: 40px; display: flex; align-items: center; gap: 8px;
+  padding: 0 4px 0 12px; border-bottom: 1px solid var(--border-2);
+}
+.side-head h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.side-close { flex: none; width: 32px; height: 32px; font-size: 16px; line-height: 1; }
+.side-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 8px 12px 12px; }
+
+.q-sum { flex: 1 1 auto; text-align: right; font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.q-tools { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+.q-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .q-tools .label { font-size: 12px; color: var(--text-3); }
-.q-gap { margin-left: 6px; }
+.q-gap { margin-left: 4px; }
+/* 队列自己的工具行不用它了，但同步 / 掩码等面板还在用 */
 .q-spacer { flex: 1 1 auto; }
 .seg-sm button { height: 24px; min-width: 32px; padding: 0 8px; font-size: 12px; }
 
 .q-list {
-  list-style: none; margin: 0; padding: 2px 8px 8px;
-  max-height: min(40vh, 300px); overflow: auto;
+  list-style: none; margin: 0; padding: 2px 0 8px;
+  flex: 1 1 auto; min-height: 0; overflow: auto;
 }
+#q-note { flex: none; margin: 8px 0 0; }
 .q-list:empty { display: none; }
 /* 队列行与 p-list 同一行语法：36 高、内距 8、无分隔线、hover 用 --fill（不再自成一圈描边）。
    行里有两行字（名 + 进度），所以按 tight 行高排：14×1.25 + 12×1.25 ≈ 33，36 装得下。 */
@@ -1204,12 +1238,11 @@ h1, h2 { margin: 0; font-weight: 600; }
 }
 .q-row:hover { background: var(--fill); }
 .q-dir { flex: none; width: 14px; font-size: 12px; color: var(--text-3); text-align: center; }
-.q-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.q-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; position: relative; padding-bottom: 3px; }
 .q-name { font-size: 14px; line-height: 1.25; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .q-sub { font-size: 12px; line-height: 1.25; color: var(--text-3); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.q-bar { flex: none; width: 96px; height: 4px; border-radius: 2px; background: var(--fill); overflow: hidden; }
+.q-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; border-radius: 1px; background: var(--fill); overflow: hidden; }
 .q-bar i { display: block; height: 100%; width: 0; background: var(--primary); transition: width .16s linear; }
-.q-pct { flex: none; width: 38px; text-align: right; font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .q-state { flex: none; width: 52px; text-align: right; font-size: 12px; color: var(--text-3); }
 .q-state[data-s="done"] { color: var(--success); }
 .q-state[data-s="fail"], .q-state[data-s="cancel"] { color: var(--error); }
