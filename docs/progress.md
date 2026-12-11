@@ -5,7 +5,7 @@
 `docs/ui/parity-alpha11.md`（抽屉头与「更多」）、`docs/ui/parity-alpha12.md`（四个入口面板）、`docs/ui/feature-audit-a2.md`（功能 · 入口 · 展示 · 步数自查），
 这里只留结论与口径。
 
-- 当前版本：**1.4.0-Alpha5**
+- 当前版本：**1.4.0-Alpha6**
 - 远端：<https://github.com/yunyu697/portio>　分支 `main`
 - 真链路门禁：`scripts/alpha3_e2e.py` 整份 **346 条**（起 SSH/SFTP 服务端、开真窗口、走 CDP 断言）
 - 安装包：NSIS x64（`Portio_<version>_x64-setup.exe`）+ AppImage / deb / dmg，tag 触发 CI 出四资产
@@ -195,15 +195,43 @@ upsert 进 `docs/artifacts.json`（357 → 361）。发版后完整 RC 28 项全
 收口补 3（2026-12-12）：补一条反向联动断言（在设置里切形态，抽屉那行的 `✓`、`aria-pressed`、抽屉宽度都跟着走），
 e2e 345 → **346**；`docs/site/index.html` 的版本表补到 `1.4.0-Alpha5`（原来停在 `1.3.0-Alpha9`），页脚版本号同步。
 
+## 1.4.0-Alpha6 入口收口（2026-12-12，已发版）
+
+不碰传输引擎的一版：只收入口层与对外口径。三笔「收口补」并成一个正式版本，不再是三个零散提交。
+
+**做了什么**
+
+- 抽屉「更多」第一行新增 `并排双栏`（右侧键位 `Ctrl Shift D`，行尾 `✓` 只在两栏亮）。以前只能进「设置 · 外观 → 文件面板」改。
+- 三个入口（菜单 / 抽屉内键位 / 设置 `#s-fmpane` 段器）都只调 `applyDual(on, remember)`，各自回读实际形态；`paintPaneBtn()` 在 `applyDual` 末尾与 `openDrawerMenu()` 里维护 `.on` / `aria-pressed` / title。
+- 标记不跟书签抢：书签仍是 `★`，`#d-pane.on` 单独改成 `✓`。
+- 对外口径补到当前：站点版本表补 `1.3.0-Alpha10`、`1.4.0-Alpha1 / Alpha2 / Alpha4 / Alpha5` 五行与 `1.4.0-Alpha6` 一行，页脚版本号同步。
+
+**怎么验的**
+
+- e2e 338 → **346 条全过**：新增连接前 / 连接后顶栏可见集合、分屏门槛（会话数 > 1）、队列 `Ctrl+J` 与 `Esc`、
+  抽屉入口三条、`✓` 只在两栏亮、`Ctrl Shift D` 回单栏、设置段器 ↔ 抽屉那行反向联动；旧「只剩书签一项」改「只留两行」。
+- 四条门禁全 exit 0：`check_changelog.py`（{CL} 节）、`check_changelog_facts.py`（对照上一 tag 差分点名）、
+  `check_artifact_manifest.py`（{AM} 条）、`check_versions.py`（7 处一致）。
+- 重编 `cargo build --release` + 重打包 NSIS（`Portio_1.4.0-Alpha6_x64-setup.exe` {SETUP_B} 字节），静默安装后注册表
+  `DisplayVersion=1.4.0-Alpha6`；完整 RC 发版前 / 发版后各一轮 28 项。
+- tag `v1.4.0-Alpha6` 由 CI 出四资产，逐份下载核 sha256 与 Release digest 一致；`scripts/merge_a6_artifacts.py`
+  upsert 进 `docs/artifacts.json`（361 → 365）。
+
+**结论与下一步**
+
+1. 形态类开关现在「抽屉里就能改」，设置那条路径降级成低频入口——不再需要为了切一下形态钻进设置。
+2. 设置段器上还没有 `Ctrl Shift D` 键位提示（入口一致性最后一处不对称），可以顺手补。
+3. 对外站点版本表这次补上了，但**没有门禁**盯着它（DT-785）——下次发版仍可能停更，值得加一条检查。
+
 ## 版本流水（近五版）
 
 | 版本 | 主题 | 真链路 |
 |---|---|---|
+| 1.4.0-Alpha6 | 入口收口：抽屉「更多」切单 / 双栏，三入口一个状态；顶栏可见集合、队列键位、联动进 e2e；站点版本表补齐 | 346 |
 | 1.4.0-Alpha5 | 取消取回改任务级：只掐那一条，同会话其它传输照跑到完；抽屉「更多」可切单 / 双栏 | 346 |
 | 1.4.0-Alpha4 | 文件双面板（单/双栏）+ 两侧媒体直放（远端先取回，给进度与取消）+ 双栏队列改盖抽屉 | 336 |
 | 1.4.0-Alpha2 | 四个入口面板并语法：表格（头 32 行 32 不画线）/ 表单（标签 14 输入 32）/ 弹窗一头一脚 | 312 |
 | 1.4.0-Alpha1 | 抽屉头收成三钮（队列 / 更多 / 关闭），五个动作进菜单，命令栏入口上顶栏 | 301 |
-| 1.3.0-Alpha10 | 面板内部收口：列表行 36 / 表头 40-32 / 字号并到 12-14 / 三处容器内距归一 | 295 |
 
 更早的版本看 `CHANGELOG.md`；每一版的「已知限制」写在 `docs/release-notes.md` 对应段落里，不删。
 

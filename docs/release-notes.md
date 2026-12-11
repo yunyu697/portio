@@ -5,12 +5,26 @@
 
 一页离线使用说明在 [`docs/site/index.html`](site/index.html)，安装包拿到手先看那一页。
 
-**当前状态**：版本在 `v1.4.0-Alpha5`（tag 触发 CI 出 Windows / macOS / Linux 包，Release
-<https://github.com/yunyu697/portio/releases/tag/v1.4.0-Alpha5>）四资产齐：setup 4,615,055 B / dmg 13,385,187 B /
-deb 8,535,992 B / AppImage 86,292,984 B，四份逐份下载核 sha256 与 Release digest 一致（`docs/artifacts.json` 357 → 361）；
-发版后完整 RC 28 项全过。这一版的完整改动见仓库 `CHANGELOG.md` 的 `[1.4.0-Alpha5]` 段。
+**当前状态**：版本在 `v1.4.0-Alpha6`（tag 触发 CI 出 Windows / macOS / Linux 包，Release
+<https://github.com/yunyu697/portio/releases/tag/v1.4.0-Alpha6>）四资产齐：setup {SETUP} / dmg {DMG} /
+deb {DEB} / AppImage {APPIMAGE}，四份逐份下载核 sha256 与 Release digest 一致（`docs/artifacts.json` 361 → 365）；
+发版后完整 RC 28 项全过。这一版的完整改动见仓库 `CHANGELOG.md` 的 `[1.4.0-Alpha6]` 段。
 
-**1.4.0-Alpha5 收的是「取消一次取回，会把同会话正在传的别的东西一起停掉」。** 上一版把远端媒体取回做成
+**1.4.0-Alpha6 不碰传输引擎，收的是「入口与口径」。** 单 / 双栏这个形态以前只能进「设置 · 外观 → 文件面板」改，
+三个入口（菜单、键位、设置段器）各说各话的风险一直存在；对外站点页的版本表也从 `1.3.0-Alpha9` 停更了三个月。
+这一版的改动：
+
+- **抽屉「更多」第一行就能切**：`并排双栏` 行右缘写给键位 `Ctrl Shift D`，行尾 `✓` 只在两栏时亮；点一下
+  立即切形态并记进本机（`portio.fmpane.v1`），菜单随即收起，`toast` 报「已并排：本机在左、远端在右」。
+- **三个入口只认一个状态**：菜单、抽屉内 `Ctrl Shift D`、设置 `#s-fmpane` 段器都只调 `applyDual(on, remember)`，
+  各自回读实际形态——不存在「一个入口改了、另一个还显示旧态」。抽屉关着时键位不抢。
+- **标记不跟书签抢**：书签那行的 `.mark` 仍是 `★`，双栏这行单独改成 `✓`，`aria-pressed` 跟着形态走。
+- **对外口径补到当前**：站点页版本表补 `1.3.0-Alpha10`、`1.4.0-Alpha1 / Alpha2 / Alpha4 / Alpha5` 五行，
+  页脚版本号与仓库对齐；e2e 从 338 涨到 346，新增八条入口 / 联动断言。
+
+**一句话（1.4.0-Alpha6）**：单 / 双栏在抽屉「更多」里就能切，三个入口一个状态，站点版本表补到当前。
+
+**上一版 1.4.0-Alpha5 收的是「取消一次取回，会把同会话正在传的别的东西一起停掉」。** 它把远端媒体取回做成
 「先下到临时目录再交系统播放器」，浮条上的取消走的是会话级 `sftp_cancel`——一按，同一条 SSH 连接上并发的
 上传、取回全部停在当前文件边界。而最常见的用法恰好是「一边传大目录，一边双击试听」，这一刀切正好砍在
 用户手上。这一版不动传输引擎，只把取消闸从会话级降到任务级：
@@ -22,7 +36,7 @@ deb 8,535,992 B / AppImage 86,292,984 B，四份逐份下载核 sha256 与 Relea
   未知 / 空令牌返回 `false`，不会误掐整台会话。
 - **整台一刀切还在**：会话级 `sftp_cancel` 保留原语义，顶栏单传输条与同步动作仍走它——要清整台时不用逐条点。
 
-**一句话（1.4.0-Alpha5）**：取消取回只停那一条，同会话并发的其它传输照跑到完，取消手感还是分片边界停。
+**一句话（1.4.0-Alpha5，上一版）**：取消取回只停那一条，同会话并发的其它传输照跑到完，取消手感还是分片边界停。
 
 **上一版**：`v1.4.0-Alpha4`（tag 触发 CI 出 Windows / macOS / Linux 包，Release
 <https://github.com/yunyu697/portio/releases/tag/v1.4.0-Alpha4>）四资产齐：setup 4,615,431 B / dmg 13,386,222 B /

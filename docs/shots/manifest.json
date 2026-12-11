@@ -1,6 +1,6 @@
 {
-  "version": "1.4.0-Alpha5",
-  "generated": "2026-12-12T02:40:44+08:00",
+  "version": "1.4.0-Alpha6",
+  "generated": "2026-12-12T07:32:45+08:00",
   "window": [
     1180,
     690
@@ -14,7 +14,7 @@
       "label": "门厅：地址栏 + 最近连接",
       "width": 2360,
       "height": 1380,
-      "bytes": 73091
+      "bytes": 73341
     },
     {
       "file": "portio-light-form.png",
@@ -32,7 +32,7 @@
       "label": "更多菜单：只剩设置、已知主机、关于（导入已移进会话面板）",
       "width": 2360,
       "height": 1380,
-      "bytes": 84829
+      "bytes": 85078
     },
     {
       "file": "portio-light-hosts.png",
@@ -41,7 +41,7 @@
       "label": "已知主机：known_hosts 路径与空态",
       "width": 2360,
       "height": 1380,
-      "bytes": 78622
+      "bytes": 78871
     },
     {
       "file": "portio-light-settings.png",
@@ -59,7 +59,7 @@
       "label": "会话面板：已打开 / 已保存 + 脚部「导入」",
       "width": 2360,
       "height": 1380,
-      "bytes": 91761
+      "bytes": 91992
     },
     {
       "file": "portio-dark-main.png",
@@ -68,7 +68,7 @@
       "label": "门厅：地址栏 + 最近连接",
       "width": 2360,
       "height": 1380,
-      "bytes": 72815
+      "bytes": 73041
     },
     {
       "file": "portio-dark-form.png",
@@ -86,7 +86,7 @@
       "label": "更多菜单：只剩设置、已知主机、关于（导入已移进会话面板）",
       "width": 2360,
       "height": 1380,
-      "bytes": 80007
+      "bytes": 80236
     },
     {
       "file": "portio-dark-hosts.png",
@@ -95,7 +95,7 @@
       "label": "已知主机：known_hosts 路径与空态",
       "width": 2360,
       "height": 1380,
-      "bytes": 73697
+      "bytes": 73939
     },
     {
       "file": "portio-dark-settings.png",
@@ -113,7 +113,7 @@
       "label": "会话面板：已打开 / 已保存 + 脚部「导入」",
       "width": 2360,
       "height": 1380,
-      "bytes": 80782
+      "bytes": 81002
     },
     {
       "file": "portio-light-queue.png",
