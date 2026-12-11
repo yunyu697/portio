@@ -4510,8 +4510,8 @@ def main():
         check("Alpha3 列表头工具行高 32、四项按比较 / 同步 / 新建 / 过滤排",
               st11.get("toolsH") == 32
               and st11.get("tools") == ["ft-compare", "ft-sync", "ft-mkdir", "ft-mask"], str(st11.get("tools")))
-        check("Alpha3 「更多」只剩书签一项、行高 32、右缘不越出窗口",
-              st11.get("open") is True and st11.get("rows") == 1
+        check("Alpha3 「更多」只留两行（并排双栏 / 书签与最近目录）、行高 32、右缘不越出窗口",
+              st11.get("open") is True and st11.get("rows") == 2
               and st11.get("rowH") == 32 and (st11.get("right") or 0) <= (st11.get("win") or 0) - 8,
               f"rows={st11.get('rows')} rowH={st11.get('rowH')} right={st11.get('right')} win={st11.get('win')}")
         check("Alpha3 过滤 chip 常显（没隐藏项时只说「过滤」）",
@@ -4600,6 +4600,39 @@ def main():
               d3b.get("sit") is True and d3b.get("over") is False
               and abs((d3b.get("win") or 0) - (d3b.get("right") or 0) - 360) < 1.5,
               json.dumps(d3b, ensure_ascii=False))
+        # 入口层收口：抽屉「更多」里就能切单/双栏，不用再进设置；状态跟着实际形态走
+        dm = app.js("(()=>{applyDual(false,true);if($('drawer').hidden)openFiles();openDrawerMenu();const b=$('d-pane');"
+                    "const mk=b.querySelector('.mark');const before={"
+                    "text:b.textContent.replace(/\\s+/g,''),"
+                    "kbd:((b.querySelector('.kbd')||{}).textContent||''),"
+                    "on:b.classList.contains('on'),pressed:b.getAttribute('aria-pressed'),"
+                    "mark:getComputedStyle(mk,'::before').content,"
+                    "saved:localStorage.getItem(PANE_PREF),dual:dual};"
+                    "b.click();return Object.assign(before,{"
+                    "afterDual:dual,afterSaved:localStorage.getItem(PANE_PREF),"
+                    "afterOn:$('d-pane').classList.contains('on'),"
+                    "afterMark:getComputedStyle($('d-pane').querySelector('.mark'),'::before').content,"
+                    "menuHidden:$('dmenu').hidden,drawerW:+$('drawer').getBoundingClientRect().width})})()") or {}
+        check("入口层「更多」菜单里就有并排双栏开关（带键位提示，点了即切并记住）",
+              (dm.get("text") or "").startswith("并排双栏") and dm.get("kbd") == "Ctrl Shift D"
+              and dm.get("on") is False and dm.get("pressed") == "false"
+              and dm.get("saved") == "single" and dm.get("dual") is False
+              and dm.get("afterDual") is True and dm.get("afterSaved") == "dual"
+              and dm.get("afterOn") is True and dm.get("menuHidden") is True
+              and (dm.get("drawerW") or 0) == 660, json.dumps(dm, ensure_ascii=False))
+        check("入口层双栏开关的状态标记只在该行点亮（单栏空、两栏 ✓，不跟书签抢 ★）",
+              dm.get("mark") == '""' and dm.get("afterMark") == '"✓"',
+              json.dumps(dm, ensure_ascii=False))
+        dm2 = app.js("(()=>{if($('drawer').hidden)openFiles();"
+                     "document.dispatchEvent(new KeyboardEvent('keydown',{key:'D',code:'KeyD',"
+                     "ctrlKey:true,shiftKey:true,bubbles:true}));"
+                     "return {dual:dual,saved:localStorage.getItem(PANE_PREF),"
+                     "on:$('d-pane').classList.contains('on'),"
+                     "w:+$('drawer').getBoundingClientRect().width}})()") or {}
+        check("Ctrl+Shift+D 在抽屉里也能切回单栏（跟菜单同一个动作）",
+              dm2.get("dual") is False and dm2.get("saved") == "single"
+              and dm2.get("on") is False and (dm2.get("w") or 0) == 360,
+              json.dumps(dm2, ensure_ascii=False))
         app.js("(()=>{closeQueue();applyDual(true,true);applySettings(Object.assign(readSettings(),{theme:'light'}));return 'ok'})()")
         time.sleep(0.4)
         app.shot("portio-light-dualpane.png")

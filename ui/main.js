@@ -3120,6 +3120,7 @@ function applyDual(on, remember) {
   $("pane-l").hidden = !dual && fmode !== "local";
   $("pane-r").hidden = !dual && fmode !== "remote";
   paintPaneSeg();
+  paintPaneBtn();
   qQueueSit();
   if (remember && !dual) for (const b of $("mode").children) b.classList.toggle("on", b.dataset.m === fmode);
   if (!cur) return;
@@ -3130,6 +3131,15 @@ function applyDual(on, remember) {
     renderPane(fmode);
   }
   paintSel();
+}
+
+/* 抽屉「更多」里那行并排双栏跟着实际形态走：点亮 = 现在是两栏 */
+function paintPaneBtn() {
+  const btn = $("d-pane");
+  if (!btn) return;
+  btn.classList.toggle("on", dual);
+  btn.setAttribute("aria-pressed", dual ? "true" : "false");
+  btn.title = dual ? "现在是两栏 · 点了回到单栏" : "现在是单栏 · 点了并排看本机与远端";
 }
 
 /* 设置里那颗「文件面板」段器跟着实际状态走 */
@@ -5889,6 +5899,8 @@ function placeUnder(panel, btn) {
 }
 function openDrawerMenu() {
   placeUnder($("dmenu"), $("d-more"));
+  paintPaneBtn();
+  paintFav();
   $("d-more").setAttribute("aria-expanded", "true");
 }
 function closeDrawerMenu() {
@@ -7059,6 +7071,12 @@ $("hist-clear").addEventListener("click", () => {
 
 // 书签 / 最近目录
 $("d-fav").addEventListener("click", () => { closeDrawerMenu(); if ($("favs").hidden) openFavs(); else closeFavs(); });
+// 并排双栏：抽屉里就能切，不用再进设置；同一件事两个入口都指向 applyDual，状态各自跟着实际形态走
+$("d-pane").addEventListener("click", () => {
+  closeDrawerMenu();
+  applyDual(!dual, true);
+  toast(dual ? "已并排：本机在左、远端在右" : "已回到单栏");
+});
 $("favs-close").addEventListener("click", closeFavs);
 $("favs").addEventListener("click", (e) => { if (e.target === $("favs")) closeFavs(); });
 $("fav-add").addEventListener("click", toggleFavCurrent);
@@ -7508,6 +7526,12 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
     if ($("drawer").hidden) openFiles();
     editPath();
+  }
+  // Ctrl+Shift+D：文件抽屉 单栏 ⇄ 双栏（抽屉开着才管，跟设置里那颗段器同一个动作）
+  if (mod && e.shiftKey && k === "d" && !$("drawer").hidden) {
+    e.preventDefault();
+    applyDual(!dual, true);
+    toast(dual ? "已并排：本机在左、远端在右" : "已回到单栏");
   }
   if (mod && !e.shiftKey && k === "v" && cur && !$("drawer").hidden) {
     const t = e.target;

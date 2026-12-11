@@ -1,5 +1,5 @@
 {
-  "version": "1.4.0-Alpha2",
+  "version": "1.4.0-Alpha5",
   "file": "r4.bin",
   "bytes": 4194304,
   "default_chunk_kb": 256,
@@ -8,21 +8,21 @@
     {
       "rtt_ms": "直连",
       "chunk_kb": 128,
-      "seconds": 0.253,
+      "seconds": 0.254,
       "bytes": 4194304,
-      "mbs": 15.83
+      "mbs": 15.74
     },
     {
       "rtt_ms": "直连",
       "chunk_kb": 256,
       "seconds": 0.254,
       "bytes": 4194304,
-      "mbs": 15.75
+      "mbs": 15.78
     },
     {
       "rtt_ms": 30,
       "chunk_kb": 128,
-      "seconds": 1.256,
+      "seconds": 1.257,
       "bytes": 4194304,
       "mbs": 3.18
     },
@@ -36,7 +36,7 @@
     {
       "rtt_ms": 50,
       "chunk_kb": 128,
-      "seconds": 2.009,
+      "seconds": 2.011,
       "bytes": 4194304,
       "mbs": 1.99
     },
@@ -50,22 +50,22 @@
     {
       "rtt_ms": 100,
       "chunk_kb": 128,
-      "seconds": 4.016,
+      "seconds": 4.019,
       "bytes": 4194304,
       "mbs": 1.0
     },
     {
       "rtt_ms": 100,
       "chunk_kb": 256,
-      "seconds": 2.511,
+      "seconds": 2.333,
       "bytes": 4194304,
-      "mbs": 1.59
+      "mbs": 1.71
     }
   ],
   "ratios_256_over_128": {
     "30": 1.67,
     "50": 1.6,
-    "100": 1.6
+    "100": 1.72
   },
-  "baseline_direct_mbs": 15.83
+  "baseline_direct_mbs": 15.74
 }

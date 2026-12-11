@@ -618,6 +618,8 @@ h1, h2 { margin: 0; font-weight: 600; }
 .menu .mark { color: var(--primary-ink); font-size: 12px; }
 .menu .mark::before { content: ""; }
 .menu button.on .mark::before { content: "★"; }
+/* 并排双栏那一行是开关，不是收藏：点亮给 ✓，别跟书签抢同一颗星 */
+#d-pane.on .mark::before { content: "✓"; }
 
 /* 宽弹窗：连接表单与设置 */
 .modal-wide { width: 520px; }
