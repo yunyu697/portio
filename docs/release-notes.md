@@ -6,9 +6,9 @@
 一页离线使用说明在 [`docs/site/index.html`](site/index.html)，安装包拿到手先看那一页。
 
 **当前状态**：版本在 `v1.4.0-Alpha1`（tag 触发 CI 出 Windows / macOS / Linux 包，Release
-<https://github.com/yunyu697/portio/releases/tag/v1.4.0-Alpha1> 四资产齐：setup @SETUP@ B / dmg
-@DMG@ B / deb @DEB@ B / AppImage @APPIMAGE@ B，四份逐份下载核 sha256 与 Release digest 一致，
-`docs/artifacts.json` 345 → @ARTN@ 条）。这一版的完整改动见仓库 `CHANGELOG.md` 的 `[1.4.0-Alpha1]` 段。
+<https://github.com/yunyu697/portio/releases/tag/v1.4.0-Alpha1> 四资产齐：setup 4,600,145 B / dmg
+13,347,755 B / deb 8,513,486 B / AppImage 86,284,792 B，四份逐份下载核 sha256 与 Release digest 一致，
+`docs/artifacts.json` 345 → 349 条）。这一版的完整改动见仓库 `CHANGELOG.md` 的 `[1.4.0-Alpha1]` 段。
 
 **1.4.0-Alpha1 收的是「最后一块可见的拼」：文件抽屉顶上那一排七个图标。** 每个图标占 24 宽，
 加上远端/本机分段器与间距，1180 宽窗里路径只剩 48——不是样式难看，是位置真不够；更要紧的是
