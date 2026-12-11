@@ -2242,6 +2242,25 @@ def main():
         esc_ok = app.js("(()=>{document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));"
                         "return $('mask').hidden})()")
         check("alpha4 Esc 先关掩码面板", esc_ok is True, str(esc_ok))
+        # Alpha12：掩码收成表单形态——两条输入并排（560 宽不该只占一列）、标签 14、输入 32，
+        # 脚部只留会改变状态的两个动作，关闭交给头部那颗（同一个动作不留两个表达位）。
+        app.js("__dact('d-mask'); 'ok'")
+        g12 = app.js("(()=>{const g=document.querySelector('.modal-mask .mask-grid');"
+                     "const st=getComputedStyle(g);"
+                     "const f=[...g.querySelectorAll('.field')];"
+                     "const btns=[...document.querySelectorAll('.modal-mask .modal-foot button')].map(b=>b.textContent.trim());"
+                     "const h=document.querySelector('.modal-mask .modal-head');"
+                     "return {cols:st.gridTemplateColumns.split(' ').length,"
+                     "f0:+f[0].getBoundingClientRect().width.toFixed(1),f1:+f[1].getBoundingClientRect().width.toFixed(1),"
+                     "inp:+$('mask-local').getBoundingClientRect().height.toFixed(1),"
+                     "lab:getComputedStyle($('mask-local').closest('.field').querySelector('.label')).fontSize,"
+                     "btns:btns,head:h.children.length}})()") or {}
+        check("Alpha12 掩码两条输入并排（同一行两列、等宽），输入 32、字段标签 14",
+              g12.get("cols") == 2 and g12.get("f0") == g12.get("f1")
+              and g12.get("inp") == 32 and g12.get("lab") == "14px", str(g12)[:160])
+        check("Alpha12 掩码脚部只留「两侧都清空 / 应用」，关闭只留头部那一颗",
+              g12.get("btns") == ["两侧都清空", "应用"] and g12.get("head") == 3, str(g12)[:160])
+        app.js("try{closeMask()}catch(_){}; 'ok'")
         # 两套主题各拍一张：先真应用一份（芯片才亮），再折回来拍面板本身
         app.js("try{closeConn()}catch(_){}; 'ok'")
         app.js("__dact('d-mask'); $('mask-local').value='*.log;*.txt|debug*';"
@@ -4265,6 +4284,20 @@ def main():
         check("cmpact 传完自动重扫：up.txt 翻成相同、按钮消失（时间对齐了才不会翻成「下载」）",
               m1.get("up.txt") == ("same", "", None), json.dumps(m1.get("up.txt"), ensure_ascii=False))
 
+        # Alpha12：比较表的行与其它表格同一套。原来行带 4px 圆角、内距 12 而表头 12、字段标签 12、输入 24，
+        # 与同步面板（标签 14 / 输入 32）分裂成两套值——这一版全部并到壳层那档。
+        c12 = app.js("(()=>{const h=document.querySelector('.modal-cmp .cmp-head');"
+                     "const r=[...$('cmp-list').children][0];const cs=el=>getComputedStyle(el);"
+                     "return {head:+h.getBoundingClientRect().height.toFixed(1),"
+                     "row:+r.getBoundingClientRect().height.toFixed(1),"
+                     "radius:cs(r).borderTopLeftRadius,rowPad:cs(r).paddingLeft,headPad:cs(h).paddingLeft,"
+                     "lab:cs(document.querySelector('.cmp-paths .field .label')).fontSize,"
+                     "inH:+$('cmp-local').getBoundingClientRect().height.toFixed(1)}})()") or {}
+        check("Alpha12 比较表：行 32 方角、行与表头内距同为 12、字段标签 14、输入 32",
+              c12.get("head") == 32 and c12.get("row") == 32 and c12.get("radius") == "0px"
+              and c12.get("rowPad") == "12px" and c12.get("headPad") == "12px"
+              and c12.get("lab") == "14px" and c12.get("inH") == 32, str(c12))
+
         # 下载：落点必须是面板自己那一侧（不是会话默认下载目录）
         app.js("[...$('cmp-list').children].find(li=>li.title==='down.txt')"
                ".querySelector('.cmp-act').click(); 'ok'")
@@ -4396,6 +4429,97 @@ def main():
               c11.get("b0") in ("true", "false") and c11.get("b1") != c11.get("b0") and c11.get("b2") == c11.get("b0"),
               f"{c11.get('b0')} -> {c11.get('b1')} -> {c11.get('b2')}")
         app.js(f"applySettings({saved_set}); 'ok'")
+
+        # ---------- Alpha12 四个入口面板 ----------
+        # 同步的「计划清单」本来是表格（列头：徽标 / 路径 / 大小 / 动作），却按「卡片 + 表格」两套值长：
+        # 容器套描边 + 圆角、表头铺底色高 34、行 30 且逐行画分隔线。这一版按表格语法收：头 32 只有下边框、
+        # 行 32、内距 12、方角、行间不画线；守护上传从第二张卡改成一条分区线。
+        group = "alpha12"
+        print("Alpha12 四个入口面板内部：同步（表格）/ 比较（方角行）/ 掩码（两列）/ 新建文件夹（定宽）")
+        app.js("(async()=>{await openFiles(); return 'ok'})()")
+        s12 = app.js("(()=>{$('d-more').click(); $('d-sync').click();"
+                     "const m=$('syncbox');const h=m.querySelector('.modal-head');"
+                     "const ph=m.querySelector('.sy-plan-head');const plan=m.querySelector('.sy-plan');"
+                     "const wc=$('sy-watch-card');const cs=el=>getComputedStyle(el);"
+                     "const btns=[...m.querySelectorAll('.modal-foot button')].filter(b=>!b.hidden)"
+                     "  .map(b=>b.textContent.trim());"
+                     "return {open:!m.hidden,head:h.children.length,"
+                     "ph:+ph.getBoundingClientRect().height.toFixed(1),"
+                     "phBorder:cs(ph).borderBottomWidth,phBg:cs(ph).backgroundColor,"
+                     "planBorder:cs(plan).borderTopWidth,planRadius:cs(plan).borderTopLeftRadius,"
+                     "watchBorder:cs(wc).borderTopWidth,watchBg:cs(wc).backgroundColor,btns:btns,"
+                     "who:$('sy-who').textContent.trim()}})()") or {}
+        check("Alpha12 同步面板头是「标题 + 说明 + 关闭」三件，说明串在头里（原来在正文里单占一段）",
+              s12.get("open") is True and s12.get("head") == 3 and bool(s12.get("who")), str(s12)[:200])
+        check("Alpha12 同步计划表头 32、只有下边框、不铺底色；容器不套描边与圆角",
+              s12.get("ph") == 32 and s12.get("phBorder") == "1px"
+              and s12.get("phBg") == "rgba(0, 0, 0, 0)"
+              and s12.get("planBorder") == "0px" and s12.get("planRadius") == "0px", str(s12)[:220])
+        check("Alpha12 同步脚部不再挂第二个「关闭」，只剩会改状态的两个动作",
+              s12.get("btns") == ["扫描", "开始同步"], str(s12.get("btns")))
+        check("Alpha12 守护上传是一条分区线 + 设置行，不是第二张卡片",
+              s12.get("watchBorder") == "1px" and s12.get("watchBg") == "rgba(0, 0, 0, 0)", str(s12)[:160])
+
+        # 真扫描一遍：计划行要真的出来，量的是有行之后的形态（空态量不到行高）
+        plan_local = os.path.join(ldir, "alpha12plan")
+        if not os.path.isdir(plan_local):
+            os.makedirs(plan_local)
+        for n in ("p1.txt", "p2.txt"):
+            with open(os.path.join(plan_local, n), "wb") as f:
+                f.write(b"x" * 16)
+        app.js("$('sy-local').value=%s; $('sy-remote').value='/'; 'ok'"
+               % json.dumps(plan_local))
+        app.js("$('sy-scan').click(); 'ok'")
+        wait_for(lambda: (app.js("document.querySelectorAll('.sy-item').length") or 0) >= 2, 25,
+                 "同步扫描出计划行")
+        r12 = app.js("(()=>{const it=document.querySelector('.sy-item');"
+                     "const bg=document.querySelector('.sy-badge');const cs=el=>getComputedStyle(el);"
+                     "return {h:+it.getBoundingClientRect().height.toFixed(1),"
+                     "border:cs(it).borderTopWidth,radius:cs(it).borderTopLeftRadius,"
+                     "badge:+bg.getBoundingClientRect().height.toFixed(1),"
+                     "badgeFont:cs(bg).fontSize,rows:document.querySelectorAll('.sy-item').length}})()") or {}
+        check("Alpha12 同步计划行 32 / 行间不画线 / 方角 / 徽标 20 高 12 号（原来行 30、逐行一条线、徽标 18/11/2）",
+              r12.get("h") == 32 and r12.get("border") == "0px" and r12.get("radius") == "0px"
+              and r12.get("badge") == 20 and r12.get("badgeFont") == "12px", str(r12))
+
+        # 证据图：同步计划（浅色）。拍完立刻关面板，别让计划表挂在会话上等下一组重新扫。
+        theme12 = app.js("readSettings().theme")
+        app.js("applySettings(Object.assign(readSettings(),{theme:'light'})); 'ok'")
+        time.sleep(0.4)
+        app.shot("portio-light-sync-plan.png")
+        app.js("closeSync(); 'ok'")
+
+        # 新建文件夹：三个弹窗本来有三种头、三种脚。这一页 420 定宽、头三件、脚只剩「确定」。
+        # 上一轮跑剩的目录先清掉，否则「关闭钮不建目录」验的是别人留下的目录。
+        if os.path.isdir(os.path.join(root, "alpha12-dir")):
+            os.rmdir(os.path.join(root, "alpha12-dir"))
+        app.js("$('d-more').click(); $('d-mkdir').click(); 'ok'")
+        n12 = app.js("(()=>{const m=$('namebox').querySelector('.modal');const h=m.querySelector('.modal-head');"
+                     "const cs=el=>getComputedStyle(el);"
+                     "return {open:!$('namebox').hidden,w:+m.getBoundingClientRect().width.toFixed(1),"
+                     "head:h.children.length,bodyP:m.querySelectorAll('.modal-body p').length,"
+                     "btns:[...m.querySelectorAll('.modal-foot button')].map(b=>b.textContent.trim()),"
+                     "lab:cs(m.querySelector('.field .label')).fontSize}})()") or {}
+        check("Alpha12 新建文件夹 420 定宽、头三件、正文只剩一个字段、脚部只剩「创建」、标签 14",
+              n12.get("open") is True and n12.get("w") == 420 and n12.get("head") == 3
+              and n12.get("bodyP") == 0 and n12.get("btns") == ["创建"]
+              and n12.get("lab") == "14px", str(n12)[:200])
+        app.js("$('name-input').value='alpha12-dir'; 'ok'")
+        time.sleep(0.3)
+        app.shot("portio-light-namebox.png")
+        # 头那颗关闭就是取消：按它不该建东西、也不该留在界面上
+        app.js("$('name-x').click(); 'ok'")
+        x12 = app.js("$('namebox').hidden")
+        check("Alpha12 头部关闭钮就是取消（关了面板、不建目录）",
+              x12 is True and not os.path.isdir(os.path.join(root, "alpha12-dir")), str(x12))
+        # 再走一遍真的建：按钮只剩「确定」，那它就必须真的建成
+        app.js("$('d-more').click(); $('d-mkdir').click();"
+               "$('name-input').value='alpha12-dir'; $('name-ok').click(); 'ok'")
+        wait_for(lambda: os.path.isdir(os.path.join(root, "alpha12-dir")), 12, "新建文件夹真的在远端建出来")
+        check("Alpha12 脚部只剩「确定」也照样建得出来（减法没有把动作剪掉）",
+              os.path.isdir(os.path.join(root, "alpha12-dir")), "dir exists")
+        os.rmdir(os.path.join(root, "alpha12-dir"))
+        app.js(f"applySettings(Object.assign(readSettings(),{{theme:{json.dumps(theme12)}}})); 'ok'")
 
         group = "scp"
         print("SCP 回退：服务端没有 sftp 子系统时，两道闸照样管用")

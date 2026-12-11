@@ -1,6 +1,6 @@
 {
-  "version": "1.4.0-Alpha1",
-  "generated": "2026-12-11T15:54:33+08:00",
+  "version": "1.4.0-Alpha2",
+  "generated": "2026-12-11T17:16:13+08:00",
   "window": [
     1180,
     690
@@ -140,7 +140,7 @@
       "label": "端口转发：本地与动态两条规则，高级绑定默认关闭",
       "width": 2360,
       "height": 1380,
-      "bytes": 143736
+      "bytes": 143537
     },
     {
       "file": "portio-dark-forward.png",
@@ -149,7 +149,7 @@
       "label": "端口转发（深色）",
       "width": 2360,
       "height": 1380,
-      "bytes": 129985
+      "bytes": 129781
     },
     {
       "file": "portio-light-forward-lan.png",
@@ -176,7 +176,7 @@
       "label": "远端权限：3×3 rwx 勾选 + 三位八进制",
       "width": 2360,
       "height": 1380,
-      "bytes": 148335
+      "bytes": 149004
     },
     {
       "file": "portio-dark-perm.png",
@@ -185,7 +185,7 @@
       "label": "远端权限（深色）",
       "width": 2360,
       "height": 1380,
-      "bytes": 143776
+      "bytes": 144442
     },
     {
       "file": "portio-light-find.png",
@@ -455,7 +455,7 @@
       "label": "目录比较：本机 ⇄ 远端，八种状态、三档口径、只看差异",
       "width": 2360,
       "height": 1380,
-      "bytes": 159300
+      "bytes": 160809
     },
     {
       "file": "portio-dark-compare.png",
@@ -464,7 +464,7 @@
       "label": "目录比较：本机 ⇄ 远端，八种状态、三档口径、只看差异",
       "width": 2360,
       "height": 1380,
-      "bytes": 158546
+      "bytes": 159860
     },
     {
       "file": "portio-light-mask.png",
@@ -473,7 +473,7 @@
       "label": "掩码：本机 / 远端各一条，照 WinSCP 的 file mask；抽屉脚「已按掩码隐藏 4 项」",
       "width": 2360,
       "height": 1380,
-      "bytes": 137390
+      "bytes": 136358
     },
     {
       "file": "portio-dark-mask.png",
@@ -482,7 +482,7 @@
       "label": "掩码（深色）：两侧掩码与隐藏计数同框",
       "width": 2360,
       "height": 1380,
-      "bytes": 131420
+      "bytes": 130530
     },
     {
       "file": "portio-light-cmds.png",
@@ -518,7 +518,7 @@
       "label": "比较面板第五列「操作」：本机较新 / 仅本机的行给「上传」，远端较新 / 仅远端的给「下载」，大小不同 / 类型冲突 / 目录不给按钮",
       "width": 2360,
       "height": 1380,
-      "bytes": 171259
+      "bytes": 172775
     },
     {
       "file": "portio-dark-cmpact-confirm.png",
@@ -527,7 +527,7 @@
       "label": "差异行一键的二次确认（深色）：标题带文件名，正文给两边全路径与大小，按钮字写明「下载」",
       "width": 2360,
       "height": 1380,
-      "bytes": 186842
+      "bytes": 188320
     },
     {
       "file": "portio-light-cmdscope.png",
@@ -563,7 +563,7 @@
       "label": "掩码面板（深色）：本站那份（本机 *.log、远端 *.txt）与通用那份分开记，面板写明「按 127.0.0.1 记」",
       "width": 2360,
       "height": 1380,
-      "bytes": 118385
+      "bytes": 116985
     },
     {
       "file": "portio-light-libsearch.png",
@@ -662,7 +662,7 @@
       "label": "设置·关于（暗色）：版本 / 安装位置 / 数据目录 / 运行日志（可一键打开）/ 上次检查更新 / 设置迁移",
       "width": 2360,
       "height": 1380,
-      "bytes": 152984
+      "bytes": 154201
     },
     {
       "file": "portio-light-about.png",
@@ -671,7 +671,7 @@
       "label": "设置·关于（浅色）：版本 / 安装位置 / 数据目录 / 运行日志（可一键打开）/ 上次检查更新 / 设置迁移",
       "width": 2360,
       "height": 1380,
-      "bytes": 156191
+      "bytes": 157434
     },
     {
       "file": "portio-dark-aliaslist.png",

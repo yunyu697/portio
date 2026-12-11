@@ -69,7 +69,7 @@
         </span>
       </div>
       <ul class="list" id="recent"></ul>
-      <p class="verline"><span class="ver">1.4.0-Alpha1</span></p>
+      <p class="verline"><span class="ver">1.4.0-Alpha2</span></p>
     </div>
   </section>
 
@@ -664,17 +664,19 @@
 
 <!-- 改名 / 新建文件夹：WebView 里没有 window.prompt，自己给一个 -->
 <div class="modal-wrap" id="namebox" hidden>
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="name-title">
-    <div class="modal-head"><h2 id="name-title">新建文件夹</h2></div>
+  <div class="modal modal-name" role="dialog" aria-modal="true" aria-labelledby="name-title">
+    <div class="modal-head">
+      <h2 id="name-title">新建文件夹</h2>
+      <span class="p-count mono" id="name-where"></span>
+      <button class="icon-btn" id="name-x" title="关闭（Esc）"><svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></button>
+    </div>
     <form id="name-form" autocomplete="off">
       <div class="modal-body">
         <label class="field"><span class="label" id="name-label">名字</span>
           <input id="name-input" spellcheck="false">
         </label>
-        <p class="small muted mono" id="name-where"></p>
       </div>
       <div class="modal-foot">
-        <button type="button" class="btn" id="name-cancel">取消</button>
         <button type="submit" class="btn btn-primary" id="name-ok">确定</button>
       </div>
     </form>
@@ -750,9 +752,10 @@
   <div class="modal modal-sync" role="dialog" aria-modal="true" aria-labelledby="sy-title">
     <div class="modal-head">
       <h2 id="sy-title">同步</h2>
+      <span class="p-count mono" id="sy-who"></span>
+      <button class="icon-btn" id="sy-x" title="关闭（Esc）"><svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></button>
     </div>
     <div class="modal-body">
-      <p class="small muted mono sy-who" id="sy-who"></p>
       <div class="setting-row sy-row">
         <span class="label">方向</span>
         <div class="seg" id="sy-dir">
@@ -785,7 +788,6 @@
     </div>
     <div class="modal-foot">
       <span class="foot-hint">扫描只出计划，不动文件</span>
-      <button type="button" class="btn btn-text" id="sy-close">关闭</button>
       <button type="button" class="btn" id="sy-cancel" hidden>取消同步</button>
       <button type="button" class="btn" id="sy-scan">扫描</button>
       <button type="button" class="btn btn-primary" id="sy-apply" disabled>开始同步</button>
@@ -846,7 +848,6 @@
     <div class="modal-foot">
       <span class="foot-hint">掩码只管看得见什么，不动任何文件</span>
       <button type="button" class="btn btn-text" id="mask-clear">两侧都清空</button>
-      <button type="button" class="btn btn-text" id="mask-close2">关闭</button>
       <button type="button" class="btn btn-primary" id="mask-apply">应用</button>
     </div>
   </div>

@@ -512,6 +512,8 @@ h1, h2 { margin: 0; font-weight: 600; }
 .modal-head h2 { flex: none; font-size: 15px; line-height: 1.5; }
 /* 标题行里的关闭钮别跟着 h2 走：固定命中区，靠右侧（Alpha3 起标题与关闭钮叠成了一列） */
 .modal-head .icon-btn { flex: none; width: var(--h-sm); height: var(--h-sm); margin-left: auto; }
+/* 头里的说明串（user@host、目标路径）再长也不许把标题和关闭钮挤走 */
+.modal-head .p-count { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .modal-body { padding: 6px 20px 0; }
 .modal-body > p { margin: 0 0 14px; }
 .field { display: block; margin-bottom: 14px; }
@@ -1223,42 +1225,38 @@ button.q-act:focus-visible { outline: 2px solid var(--primary); outline-offset: 
 .q-empty { padding: 24px 12px; text-align: center; font-size: 14px; color: var(--text-3); }
 .q-note { margin: 8px 0 0; }
 
-/* 同步面板：一行方向 + 两条路径 + 计划清单 + 守护上传，纵向四段 */
+/* 同步面板：一行方向 + 两条路径 + 计划清单 + 守护上传，纵向四段。
+   计划清单是**表格**（列头 + 四列），所以照比较表的表语法走：头 32（边框给分隔，不再铺底色）、
+   行 32、方角、hover 与列表行同色、行间不画线；外层容器只给间距，不套描边 + 底色。
+   守护上传是一段设置行，不是第二张卡片：用一条分区线把它和上面的计划隔开。 */
 .modal-sync { width: 620px; max-width: calc(100vw - 32px); }
-.sy-who { margin: 0 0 10px; }
-.sy-row { gap: 10px; }
+.sy-row { gap: 12px; }
 .sy-dir-hint { font-size: 12px; color: var(--text-3); }
-.sy-paths .field input { font-family: var(--mono); font-size: 12px; }
-.sy-plan {
-  margin-top: 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-sm);
-  overflow: hidden;
-  background: var(--bg-container);
-}
+.sy-paths .field input { font-family: var(--mono); }
+.sy-plan { margin-top: 12px; }
 .sy-plan-head {
   display: flex; align-items: center; gap: 8px;
-  min-height: 34px; padding: 0 10px;
-  background: var(--fill);
-  font-size: 12px; color: var(--text-2);
+  height: 32px; padding: 0 12px;
+  border-bottom: 1px solid var(--border-2);
+  font-size: 12px; color: var(--text-4);
   font-variant-numeric: tabular-nums;
 }
-.sy-count { color: var(--text-3); flex: none; }
+.sy-count { color: var(--text-4); flex: none; }
 .sy-bar { height: 2px; background: var(--fill-2); }
 .sy-bar i { display: block; height: 100%; width: 0; background: var(--primary); transition: width .16s linear; }
-.sy-list { list-style: none; margin: 0; padding: 0; max-height: min(30vh, 232px); overflow: auto; }
+.sy-list { list-style: none; margin: 0; padding: 0 0 8px; max-height: min(30vh, 232px); overflow: auto; }
 .sy-list:empty { display: none; }
 .sy-item {
   display: flex; align-items: center; gap: 8px;
-  height: 30px; padding: 0 10px;
-  border-top: 1px solid var(--border-2);
+  height: 32px; padding: 0 12px;
   font-size: 12px;
 }
-.sy-item:hover { background: var(--bg-spot); }
+.sy-item:hover { background: var(--fill); }
+/* 徽标跟菜单/芯片同一档：高 20、字号 12、圆角 --r-sm（原来 18 / 11 / 2 是三套值） */
 .sy-badge {
-  flex: none; min-width: 46px; height: 18px; padding: 0 5px;
-  border-radius: 2px; background: var(--fill-2); color: var(--text-2);
-  font-size: 11px; line-height: 18px; text-align: center;
+  flex: none; min-width: 44px; height: 20px; padding: 0 6px;
+  border-radius: var(--r-sm); background: var(--fill); color: var(--text-2);
+  font-size: 12px; line-height: 20px; text-align: center;
 }
 .sy-item.new .sy-badge, .sy-item.mkdir .sy-badge { background: var(--primary-bg); color: var(--primary-ink); }
 .sy-item.conflict .sy-badge, .sy-item.type-conflict .sy-badge {
@@ -1268,13 +1266,8 @@ button.q-act:focus-visible { outline: 2px solid var(--primary); outline-offset: 
 .sy-size { flex: none; font-family: var(--mono); color: var(--text-3); }
 .sy-act { flex: none; width: 12px; text-align: center; color: var(--primary-ink); }
 .sy-more { color: var(--text-3); justify-content: center; }
-.sy-watch {
-  margin-top: 12px; padding: 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-sm);
-  background: var(--bg-spot);
-}
-.sy-watch.on { border-color: var(--primary); background: var(--bg-container); }
+/* 守护上传：分区线 + 设置行，不再是一张带描边和底色的卡（开启态只用主色文字表示，不改底色） */
+.sy-watch { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border-2); }
 .sy-watch-head { display: flex; align-items: center; gap: 8px; }
 .sy-watch-state {
   min-width: 0; flex: 1 1 auto;
@@ -1359,19 +1352,20 @@ button.q-act:focus-visible { outline: 2px solid var(--primary); outline-offset: 
 #perm-hint { margin: 8px 0 0; }
 #p-sess > .p-list, #p-fwd > .p-list { min-height: 0; }
 
+/* 改名 / 新建文件夹：单字段弹窗，按 420 定宽（默认 416 是给凭据那种两字段表单的）；
+   头部与另外三个弹窗同形——标题 + 右侧说明 + 关闭钮，脚部只剩「确定」 */
+.modal-name { width: 420px; max-width: calc(100vw - 32px); }
+
 /* 目录比较：一行四列（名称 / 本机 / 远端 / 状态），状态只用文字与左侧 2px 色条区分，
-   不靠底色——暗色下底色一铺就看不清时间列。 */
+   不靠底色——暗色下底色一铺就看不清时间列。
+   表格语法与同步的计划表同一套：表头 32、行 32、内距 12、方角、hover --fill、行间不画线。
+   表单元素与其它弹窗同档：字段标签 14、输入 32、勾选 14——这里原先各写了 12 / 24 / 13 一套。 */
 .modal-cmp { width: 720px; max-width: calc(100vw - 32px); }
-.cmp-paths { display: flex; align-items: flex-end; gap: 8px; margin-bottom: 10px; }
+.cmp-paths { display: flex; align-items: flex-end; gap: 8px; margin-bottom: 12px; }
 .cmp-paths .field { margin: 0; }
 .cmp-paths .field:first-of-type { flex: 1 1 auto; min-width: 0; }
 .cmp-paths .field:last-of-type { flex: 1 1 auto; min-width: 0; }
-.cmp-paths .field .label { font-size: 12px; }
-.cmp-paths input { height: var(--h-sm); font-size: 12px; }
-.cmp-paths .btn { flex: none; height: var(--h-sm); }
-.cmp-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
-.cmp-bar .check { font-size: 12px; white-space: nowrap; }
-.cmp-bar .check input { width: 13px; height: 13px; }
+.cmp-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
 .cmp-head, .cmp-row {
   display: grid; grid-template-columns: minmax(0, 1fr) 132px 132px 92px 52px;
   align-items: center; gap: 10px;
@@ -1382,9 +1376,9 @@ button.q-act:focus-visible { outline: 2px solid var(--primary); outline-offset: 
 }
 .cmp-head span:last-child { text-align: right; }
 /* p-list 自带 6px 横向内边距，这里去掉，表头与行才对得齐 */
-.cmp-list { max-height: min(52vh, 460px); min-height: 120px; padding: 0 0 6px; }
+.cmp-list { max-height: min(52vh, 460px); min-height: 120px; padding: 0 0 8px; }
 .cmp-row {
-  height: 32px; padding: 0 12px; border-radius: var(--r-sm);
+  height: 32px; padding: 0 12px;
   border-left: 2px solid transparent;
   transition: background var(--motion);
 }
@@ -1409,7 +1403,7 @@ button.q-act:focus-visible { outline: 2px solid var(--primary); outline-offset: 
 }
 .cmp-act:hover:not(:disabled) { border-color: var(--primary); color: var(--primary-ink); }
 .cmp-act:disabled { color: var(--text-4); cursor: default; }
-.cmp-foot { margin: 6px 2px 0; font-size: 12px; line-height: 1.5; }
+.cmp-foot { margin: 8px 2px 0; font-size: 12px; line-height: 1.5; }
 .cmp-empty { padding: 28px 12px; text-align: center; font-size: 12px; color: var(--text-4); }
 .cmp-row.st-same { border-left-color: transparent; }
 .cmp-row.st-same .cmp-name { color: var(--text-2); }
@@ -1440,12 +1434,16 @@ button.q-act:focus-visible { outline: 2px solid var(--primary); outline-offset: 
 }
 .mask-chip:hover { color: var(--primary-ink); border-color: var(--primary); }
 .modal-mask { width: 560px; max-width: calc(100vw - 32px); }
-.mask-hint { line-height: 1.6; margin-bottom: 2px; }
+/* 掩码面板：语法说明是一段注（12 / 1.5），两条输入并排（与同步的两条路径同形），
+   字段标签 14、输入 32——与其它弹窗同一档，不再为这一页单独写 12 / 24。
+   注的间距写在 `.modal-body > .mask-hint`：`.modal-body > p` 的 0 0 14 特异性比单个类高，
+   只写 `.mask-hint` 会被它盖掉（同一个错误在 Alpha11 的 `.crumb` 上已经犯过一次）。 */
+.modal-body > .mask-hint { margin: 0 0 12px; line-height: 1.5; }
 .mask-hint b { color: var(--text); font-weight: 600; font-family: var(--mono); }
-.mask-grid { display: grid; gap: 10px; margin: 10px 0 8px; }
+.mask-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; margin: 0 0 4px; }
 .mask-grid .field { margin: 0; }
-.mask-grid .field .label { font-size: 12px; }
-.mask-grid input { height: var(--h-sm); font-size: 12px; }
+.modal-body > .mask-sum { margin: 0 0 2px; line-height: 1.5; }
+.modal-body > .mask-scope { margin: 0 0 12px; line-height: 1.5; }
 
 /* ============ 自定义命令（1.2.7-Alpha5） ============
    数值沿用 antd 5 token：控件 24 / 26 / 38、圆角 4、间距 6 / 8 / 10 / 12、

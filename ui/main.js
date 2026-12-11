@@ -6508,7 +6508,6 @@ $("d-compare").addEventListener("click", openCompare);
 $("d-mask").addEventListener("click", openMask);
 $("mask-chip").addEventListener("click", openMask);
 $("mask-close").addEventListener("click", closeMask);
-$("mask-close2").addEventListener("click", closeMask);
 $("mask-apply").addEventListener("click", applyMask);
 $("mask-clear").addEventListener("click", () => { $("mask-local").value = ""; $("mask-remote").value = ""; });
 $("mask").addEventListener("click", (e) => { if (e.target === $("mask")) closeMask(); });
@@ -6596,7 +6595,7 @@ $("sy-scan").addEventListener("click", syScan);
 $("sy-apply").addEventListener("click", syApply);
 $("sy-cancel").addEventListener("click", syCancelRun);
 $("sy-watch-btn").addEventListener("click", syWatchToggle);
-$("sy-close").addEventListener("click", closeSync);
+$("sy-x").addEventListener("click", closeSync);
 $("syncbox").addEventListener("click", (e) => { if (e.target === $("syncbox")) closeSync(); });
 
 // 权限弹窗：勾选与三位八进制互相换算$("perm-grid").addEventListener("change", () => permPaint(permReadGrid()));
@@ -6653,7 +6652,8 @@ $("name-form").addEventListener("submit", async (e) => {
   if (err) { toast(String(err)); $("name-input").focus(); return; }
   closeName();
 });
-$("name-cancel").addEventListener("click", closeName);
+// 头部 icon-btn 就是「取消」：脚部只留会改变状态的动作，同一个关闭动作不留两个表达位
+$("name-x").addEventListener("click", closeName);
 $("namebox").addEventListener("click", (e) => { if (e.target === $("namebox")) closeName(); });
 $("cf-cancel").addEventListener("click", closeConfirm);
 $("cf-ok").addEventListener("click", async () => {

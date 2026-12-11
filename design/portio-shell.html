@@ -2,13 +2,13 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>Portio 壳层稿 1.3.0-Alpha9</title>
+<title>Portio 壳层稿 1.4.0-Alpha2</title>
 <style>
 /* Portio 壳层定稿稿 · 取值 = antd 5 seed/map token，与 ui/skins/ant.css 同名同值。
    这一份只定义壳层与通用骨架：顶栏一行、命令栏一行（P1）、pane 通栏、面板骨架、门厅。
    每个 frame 固定 1180×690（应用默认视口），2x 渲染出图。 */
 :root {
-  --primary: #1677ff; --primary-ink: #1677ff; --primary-hover: #4096ff;
+  --primary: #1677ff; --primary-ink: #1677ff; --primary-hover: #4096ff; --primary-bg: #e6f4ff;
   --success: #52c41a; --error: #ff4d4f; --warning: #faad14;
   --bg-layout: #f5f5f5; --bg-container: #fff; --bg-spot: #fafafa;
   --fill: rgba(0,0,0,.04); --fill-2: rgba(0,0,0,.06);
@@ -25,9 +25,10 @@
   --fill: rgba(255,255,255,.08); --fill-2: rgba(255,255,255,.12);
   --text: rgba(255,255,255,.88); --text-2: rgba(255,255,255,.65); --text-3: rgba(255,255,255,.45); --text-4: rgba(255,255,255,.25);
   --border: #424242; --border-2: #303030;
-  --primary-ink: #4096ff;
+  --primary-ink: #4096ff; --primary-bg: #111a2c;
 }
 * { box-sizing: border-box; }
+.mono { font-family: var(--mono); }
 body { margin: 0; background: #e9e9ea; font: 14px/1.5714 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; color: var(--text); }
 .frame {
   width: 1180px; height: 690px; margin: 20px auto; position: relative;
@@ -138,13 +139,18 @@ h1 { margin: 8px 0 0; font-size: 20px; line-height: 1.4; font-weight: 600; }
 .fwd-tag { flex: none; min-width: 34px; height: 20px; padding: 0 6px; border-radius: var(--r-sm); background: var(--primary-bg); color: var(--primary-ink); font-size: 12px; line-height: 20px; text-align: center; }
 .fwd-route { flex: 1 1 auto; min-width: 0; font-family: var(--mono); font-size: 12px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fwd-route b { color: var(--text); font-weight: 600; }
-.cmp-list { list-style: none; margin: 0; padding: 0 0 6px; overflow: auto; }
+.cmp-list { list-style: none; margin: 0; padding: 0 0 8px; overflow: auto; }
 .cmp-head, .cmp-row { display: grid; grid-template-columns: minmax(0, 1fr) 132px 132px 92px 52px; align-items: center; gap: 10px; }
-.cmp-head { height: 32px; padding: 0 12px; font-size: 12px; color: var(--text-3); border-bottom: 1px solid var(--border-2); }
-.cmp-row { height: 32px; padding: 0 12px; border-left: 2px solid transparent; border-radius: var(--r-sm); }
-.cmp-row.dir { border-left-color: var(--primary); }
-.cmp-row.remote { border-left-color: var(--warning); }
+.cmp-head { height: 32px; padding: 0 12px; font-size: 12px; color: var(--text-4); border-bottom: 1px solid var(--border-2); }
+.cmp-head span:last-child, .cmp-act-h { text-align: right; }
+.cmp-row { height: 32px; padding: 0 12px; border-left: 2px solid transparent; }
+.cmp-row.st-local-only { border-left-color: var(--primary); }
+.cmp-row.st-remote-only { border-left-color: var(--warning); }
+.cmp-row.st-local-only .cmp-tag { color: var(--primary-ink); }
+.cmp-row.st-remote-only .cmp-tag { color: #ad6800; }
+.cmp-row.st-same .cmp-name, .cmp-row.st-same .cmp-tag { color: var(--text-2); }
 .cmp-row:hover { background: var(--fill); }
+.cmp-foot { margin: 8px 2px 12px; font-size: 12px; line-height: 1.5; color: var(--text-3); }
 .cmp-name { min-width: 0; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cmp-side { font-family: var(--mono); font-size: 12px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cmp-tag { justify-self: end; font-size: 12px; }
@@ -182,13 +188,55 @@ h1 { margin: 8px 0 0; font-size: 20px; line-height: 1.4; font-weight: 600; }
 /* 顶栏「命令栏」开关：按下态与图标钮 .on 同一套（主色底 + 主色字） */
 .bar-btn.pressed { background: var(--primary-bg); color: var(--primary-ink); }
 
+/* ---------------- 弹窗（Alpha12）：一个头、一个脚 ----------------
+   头一律「标题 15 + 说明 12 + 关闭 24」（说明省略号收窄不换行），脚只留会改变状态的动作。
+   表格（计划 / 比较）：头 32 只有下边框、行 32、内距 12、方角、行间不画线。
+   表单：字段标签 14、输入 32、勾选 14、字段间距 14。 */
+.modal { width: 416px; max-width: calc(100vw - 32px); display: flex; flex-direction: column; background: var(--bg-container);
+  color: var(--text); border-radius: var(--r-lg); box-shadow: 0 6px 16px rgba(0,0,0,.12), 0 9px 28px rgba(0,0,0,.08); }
+.modal-sync { width: 620px; } .modal-cmp { width: 720px; } .modal-mask { width: 560px; } .modal-name { width: 420px; }
+.modal-head { display: flex; align-items: center; gap: 8px; padding: 14px 20px 4px; }
+.modal-head h2 { flex: none; margin: 0; font-size: 15px; line-height: 1.5; font-weight: 600; }
+.modal-head .p-count { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.modal-head .icon-btn { flex: none; margin-left: auto; }
+.modal-body { padding: 6px 20px 0; }
+.modal-body > p { margin: 0 0 14px; font-size: 12px; line-height: 1.6; color: var(--text-3); }
+.modal-body > .mask-hint { margin: 0 0 12px; line-height: 1.5; }
+.modal-body > .mask-sum { margin: 0 0 2px; line-height: 1.5; font-size: 12px; }
+.modal-body > .mask-scope { margin: 0 0 12px; line-height: 1.5; }
+.modal-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px 16px; }
+.modal .btn, .modal .btn-primary { height: var(--h); padding: 0 14px; border-radius: var(--r); font-size: 14px; }
+.field { display: block; margin-bottom: 14px; }
+.field .label { display: block; margin-bottom: 4px; font-size: 14px; color: var(--text-2); }
+.field input { width: 100%; height: var(--h); padding: 0 10px; border: 1px solid var(--border); border-radius: var(--r);
+  background: var(--bg-container); font: 14px var(--mono); color: var(--text); outline: none; }
+.check { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-2); }
+.check input { accent-color: var(--primary); width: 14px; height: 14px; }
+.sy-paths, .mask-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.sy-row { display: flex; align-items: center; gap: 12px; }
+.sy-plan { margin-top: 12px; }
+.sy-plan-head { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px;
+  border-bottom: 1px solid var(--border-2); font-size: 12px; color: var(--text-4); font-variant-numeric: tabular-nums; }
+.sy-list { list-style: none; margin: 0; padding: 0 0 8px; }
+.sy-item { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; font-size: 12px; }
+.sy-item:hover { background: var(--fill); }
+.sy-badge { flex: none; min-width: 44px; height: 20px; padding: 0 6px; border-radius: var(--r-sm);
+  background: var(--fill); color: var(--text-2); font-size: 12px; line-height: 20px; text-align: center; }
+.sy-badge.new { background: var(--primary-bg); color: var(--primary-ink); }
+.sy-rel { flex: 1 1 auto; min-width: 0; font-family: var(--mono); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sy-size { flex: none; font-family: var(--mono); color: var(--text-3); }
+.sy-act { flex: none; width: 12px; text-align: center; color: var(--primary-ink); }
+.sy-watch { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border-2); }
+.sy-watch-head { display: flex; align-items: center; gap: 8px; }
+.sy-watch-state { flex: 1 1 auto; min-width: 0; font-size: 12px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 .caption { width: 1180px; margin: 18px auto 0; font: 12px/1.6 -apple-system, "Microsoft YaHei", sans-serif; color: #555; }
 .caption b { color: #111; }
 </style>
 </head>
 <body>
 
-<p class="caption"><b>Portio 壳层 + 面板内部稿 · 1.3.0-Alpha11</b> · 1180×690 · 亮/暗 · 取值 = antd 5 seed/map token · 行 36 / 表格行 32 / 头 40 / 内距 8 · 抽屉 360 只留三个钮，其余进「更多」· 命令栏入口在顶栏</p>
+<p class="caption"><b>Portio 壳层 + 面板内部稿 · 1.4.0-Alpha2</b> · 1180×690 · 亮/暗 · 取值 = antd 5 seed/map token · 列表行 36 / 表格行 32 / 面板头 40 / 内距 8 · 弹窗一个头（标题 15 + 说明 12 + 关闭 24）一个脚，脚只留改状态的动作 · 抽屉 360 只留三个钮，其余进「更多」· 同步与比较是表格（头 32 只有下边框、行间不画线），掩码与同步的两条输入并排（标签 14 / 输入 32）</p>
 
 <!-- A 门厅（亮） -->
 <div class="frame" data-theme="light">
@@ -224,7 +272,7 @@ h1 { margin: 8px 0 0; font-size: 20px; line-height: 1.4; font-weight: 600; }
         <li><span class="ava">R</span><span class="mono">root@10.0.0.9</span><span class="when">7 天前</span></li>
         <li><span class="ava">U</span><span class="mono">ubuntu@192.168.1.44:2222</span><span class="when">7 天前</span></li>
       </ul>
-      <div class="foot">1.3.0-Alpha9</div>
+      <div class="foot">1.4.0-Alpha2</div>
     </div>
   </div>
 </div>
@@ -420,23 +468,32 @@ h1 { margin: 8px 0 0; font-size: 20px; line-height: 1.4; font-weight: 600; }
       </ul>
       <div class="p-foot"><span class="p-note">绑定地址默认只给本机</span><button class="bar-btn">全部停止</button></div>
     </div>
-    <div class="drawer" style="width:720px">
-      <div class="p-head"><h2 class="p-title">比较目录</h2><span class="p-count">本机 ↔ 远端</span>
+    <div class="modal modal-cmp">
+      <div class="modal-head">
+        <h2>比较目录</h2><span class="p-count">demo@127.0.0.1 · 只比一层</span>
         <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
       </div>
-      <div style="padding:8px 12px 0;display:flex;gap:8px;align-items:flex-end">
-        <span class="mono" style="font-size:12px;color:var(--text-3);flex:1">~/project</span>
-        <span style="font-size:12px;color:var(--text-3)">↔</span>
-        <span class="mono" style="font-size:12px;color:var(--text-3);flex:1">/srv/project</span>
-        <button class="bar-btn">比较</button>
+      <div class="modal-body">
+        <div class="cmp-paths" style="display:flex;align-items:flex-end;gap:8px;margin-bottom:12px">
+          <label class="field" style="flex:1;min-width:0;margin:0"><span class="label">本机</span><input value="~/project" spellcheck="false"></label>
+          <button class="btn" style="flex:none">选…</button>
+          <label class="field" style="flex:1;min-width:0;margin:0"><span class="label">远端</span><input value="/srv/project" spellcheck="false"></label>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
+          <div class="seg"><button class="on">大小 + 时间</button><button>只比大小</button><button>只比时间</button></div>
+          <label class="check"><input type="checkbox"><span>只看差异</span></label>
+          <span style="flex:1"></span>
+          <button class="btn">重新比较</button>
+        </div>
+        <p style="margin:0 0 8px;font-size:12px;color:var(--text-3)">3 项：1 只在本机 · 1 只在远端 · 1 一致</p>
+        <div class="cmp-head"><span>名称</span><span>本机</span><span>远端</span><span>状态</span><span class="cmp-act-h">操作</span></div>
+        <ul class="cmp-list">
+          <li class="cmp-row st-local-only"><span class="cmp-name">deploy.sh</span><span class="cmp-side">12:04 · 1.2 KB</span><span class="cmp-side">—</span><span class="cmp-tag">只在本机</span><span class="cmp-act" style="justify-self:end">上传</span></li>
+          <li class="cmp-row st-remote-only"><span class="cmp-name">app.log</span><span class="cmp-side">—</span><span class="cmp-side">11:58 · 8.4 MB</span><span class="cmp-tag">只在远端</span><span class="cmp-act" style="justify-self:end">下载</span></li>
+          <li class="cmp-row st-same"><span class="cmp-name">README.md</span><span class="cmp-side">12:01 · 2.1 KB</span><span class="cmp-side">12:01 · 2.1 KB</span><span class="cmp-tag">一致</span><span class="cmp-act" style="justify-self:end" disabled>—</span></li>
+        </ul>
+        <p class="cmp-foot">大小不同 / 类型冲突不给一键：这两类方向判不出来，按哪边新都可能是错的；整棵树要比就用「同步」。</p>
       </div>
-      <div class="cmp-head"><span>名称</span><span>本机</span><span>远端</span><span>状态</span><span>动作</span></div>
-      <ul class="cmp-list">
-        <li class="cmp-row dir"><span class="cmp-name">deploy.sh</span><span class="cmp-side">12:04 · 1.2 KB</span><span class="cmp-side">—</span><span class="cmp-tag">只在本机</span><span class="cmp-act" style="justify-self:end">上传</span></li>
-        <li class="cmp-row remote"><span class="cmp-name">app.log</span><span class="cmp-side">—</span><span class="cmp-side">11:58 · 8.4 MB</span><span class="cmp-tag">只在远端</span><span class="cmp-act" style="justify-self:end">下载</span></li>
-        <li class="cmp-row"><span class="cmp-name">README.md</span><span class="cmp-side">12:01 · 2.1 KB</span><span class="cmp-side">12:01 · 2.1 KB</span><span class="cmp-tag" style="color:var(--text-3)">一致</span><span class="cmp-act" style="justify-self:end" disabled>—</span></li>
-      </ul>
-      <div class="p-foot"><span class="p-note">行内按钮 24（行 32 − 上下各 4）· 方向色只给左缘 2px</span><button class="bar-btn">全部同步</button></div>
     </div>
   </div>
 </div>
@@ -497,6 +554,142 @@ h1 { margin: 8px 0 0; font-size: 20px; line-height: 1.4; font-weight: 600; }
       <li><span class="mono" style="flex:none;width:14px;color:var(--text-3)">▤</span><span style="flex:1">deploy.sh</span><span class="when">昨天 · 1.2 KB</span></li>
     </ul>
     <div class="p-foot"><span class="p-note">抽屉 360 · 三钮 24（队列命中区 32）· 路径 ≥ 140（实测 143）</span><button class="bar-btn">下载</button></div>
+  </div>
+</div>
+
+<!-- H 同步（亮）：计划清单是表格（头 32 只有下边框、行 32、行间不画线），守护上传是一条分区线 -->
+<div class="frame" data-theme="light">
+  <div class="bar">
+    <button class="icon-btn" title="新建连接"><svg viewBox="0 0 16 16"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg></button>
+    <div class="tabs"><button class="tab active"><i class="dot on"></i><span class="name">demo@127.0.0.1</span></button></div>
+    <div class="bar-actions">
+      <button class="bar-btn"><svg viewBox="0 0 16 16"><path d="M2.6 5.4A1.4 1.4 0 0114 5.4v5.2A1.4 1.4 0 012.6 5.4zM5.6 5.4h8.8v5.2H5.6z"/></svg>文件</button>
+      <button class="bar-btn danger">断开</button>
+      <div class="win">
+        <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M3.5 8h9"/></svg></button>
+        <button class="icon-btn"><svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg></button>
+        <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
+      </div>
+    </div>
+  </div>
+  <div class="panes">
+    <div class="pane"><div class="term"><div><span class="ps1">demo@127.0.0.1</span><span class="dim">:~$</span> rsync -av --dry-run</div></div></div>
+  </div>
+  <div class="sheet">
+    <div class="modal modal-sync">
+      <div class="modal-head">
+        <h2>同步</h2><span class="p-count mono">demo@127.0.0.1 · 上传 · 3 项待传</span>
+        <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
+      </div>
+      <div class="modal-body">
+        <div class="sy-row" style="display:flex;align-items:center;gap:12px;margin-bottom:14px">
+          <span class="label" style="flex:none">方向</span>
+          <div class="seg"><button class="on">上传</button><button>下载</button><button>双向合并</button></div>
+          <span class="sy-dir-hint" style="font-size:12px;color:var(--text-3)">本机 → 远端</span>
+        </div>
+        <div class="sy-paths">
+          <label class="field"><span class="label">本机目录</span><input value="~/project" spellcheck="false"></label>
+          <label class="field"><span class="label">远端目录</span><input value="/srv/project" spellcheck="false"></label>
+        </div>
+        <label class="check" style="margin-bottom:14px"><input type="checkbox"><span>目标端较新也覆盖（默认不碰，列进冲突）</span></label>
+        <div class="sy-plan">
+          <div class="sy-plan-head"><span>扫描完成：3 项待传 · 1 冲突</span><span style="flex:1"></span><span>2.4 MB</span></div>
+          <ul class="sy-list">
+            <li class="sy-item"><span class="sy-badge new">新增</span><span class="sy-rel">deploy.sh</span><span class="sy-size">1.2 KB</span><span class="sy-act">↑</span></li>
+            <li class="sy-item"><span class="sy-badge new">新增</span><span class="sy-rel">assets/logo.svg</span><span class="sy-size">640 KB</span><span class="sy-act">↑</span></li>
+            <li class="sy-item"><span class="sy-badge">冲突</span><span class="sy-rel">README.md</span><span class="sy-size">2.1 KB</span><span class="sy-act">↑</span></li>
+          </ul>
+        </div>
+        <div class="sy-watch">
+          <div class="sy-watch-head">
+            <span class="label" style="flex:none">守护上传</span>
+            <span class="sy-watch-state">未开启</span>
+            <button class="btn" style="height:var(--h-sm);padding:0 7px;font-size:14px;border-radius:var(--r-sm)">开启</button>
+          </div>
+          <p style="margin:6px 0 0;font-size:12px;line-height:1.5;color:var(--text-3)">开启后每 1.5 秒比一次本机目录：开之后新改的文件自动传到远端。删除不同步，远端改动不覆盖；首次全量仍点下面的「开始同步」。</p>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <span style="flex:1;min-width:0;font-size:12px;color:var(--text-4);padding-right:4px">扫描只出计划，不动文件</span>
+        <button class="btn">扫描</button><button class="btn btn-primary">开始同步</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- I 掩码（暗）：说明是一段注（12 / 1.5），两条输入并排，标签 14 / 输入 32，脚只留改状态的两个动作 -->
+<div class="frame" data-theme="dark">
+  <div class="bar">
+    <button class="icon-btn" title="新建连接"><svg viewBox="0 0 16 16"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg></button>
+    <div class="tabs"><button class="tab active"><i class="dot on"></i><span class="name">demo@127.0.0.1</span></button></div>
+    <div class="bar-actions">
+      <button class="bar-btn"><svg viewBox="0 0 16 16"><path d="M2.6 5.4A1.4 1.4 0 0114 5.4v5.2A1.4 1.4 0 012.6 5.4zM5.6 5.4h8.8v5.2H5.6z"/></svg>文件</button>
+      <button class="bar-btn danger">断开</button>
+      <div class="win">
+        <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M3.5 8h9"/></svg></button>
+        <button class="icon-btn"><svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg></button>
+        <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
+      </div>
+    </div>
+  </div>
+  <div class="panes">
+    <div class="pane"><div class="term"><div class="dim">debug1: remote mask *.log;*.txt</div></div></div>
+  </div>
+  <div class="sheet">
+    <div class="modal modal-mask">
+      <div class="modal-head">
+        <h2>掩码</h2><span class="p-count mono">demo@127.0.0.1 · 只看想看的名字</span>
+        <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
+      </div>
+      <div class="modal-body">
+        <p class="mask-hint">语法照 WinSCP：<span class="mono">*</span> 任意、<span class="mono">?</span> 一个字符、<span class="mono">[abc]</span> 与 <span class="mono">[a-z]</span> 取字符集；<span class="mono">;</span> 或 <span class="mono">,</span> 分隔多条，竖线前是包含、竖线后是排除。</p>
+        <p class="mask-sum mono">本机 *.log · 远端 *|*.txt;*.md</p>
+        <p class="mask-scope">两侧各存一份，跟着这台主机走；留空即不过滤。</p>
+        <div class="mask-grid">
+          <label class="field"><span class="label">本机掩码</span><input value="*.log" spellcheck="false"></label>
+          <label class="field"><span class="label">远端掩码</span><input value="*|*.txt;*.md" spellcheck="false"></label>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <span style="flex:1;min-width:0;font-size:12px;color:var(--text-4);padding-right:4px">远端隐藏 128 个</span>
+        <button class="btn">两侧都清空</button><button class="btn btn-primary">应用</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- J 新建文件夹（亮）：420 定宽，头三件，正文只有一个字段，脚只有一个「确定」 -->
+<div class="frame" data-theme="light">
+  <div class="bar">
+    <button class="icon-btn" title="新建连接"><svg viewBox="0 0 16 16"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg></button>
+    <div class="tabs"><button class="tab active"><i class="dot on"></i><span class="name">demo@127.0.0.1</span></button></div>
+    <div class="bar-actions">
+      <button class="bar-btn"><svg viewBox="0 0 16 16"><path d="M2.6 5.4A1.4 1.4 0 0114 5.4v5.2A1.4 1.4 0 012.6 5.4zM5.6 5.4h8.8v5.2H5.6z"/></svg>文件</button>
+      <button class="bar-btn danger">断开</button>
+      <div class="win">
+        <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M3.5 8h9"/></svg></button>
+        <button class="icon-btn"><svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg></button>
+        <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
+      </div>
+    </div>
+  </div>
+  <div class="panes">
+    <div class="pane"><div class="term"><div><span class="ps1">demo@127.0.0.1</span><span class="dim">:~$</span> mkdir -p /srv/app/logs/release</div></div></div>
+  </div>
+  <div class="sheet">
+    <div class="modal modal-name">
+      <div class="modal-head">
+        <h2>新建文件夹</h2><span class="p-count mono">在 /srv/app/logs 下</span>
+        <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
+      </div>
+      <div class="modal-body">
+        <label class="field" style="margin-bottom:8px"><span class="label">名称</span><input value="release" spellcheck="false"></label>
+      </div>
+      <div class="modal-foot">
+        <span style="flex:1;min-width:0;font-size:12px;color:var(--text-4);padding-right:4px">重名会直接报错，不覆盖</span>
+        <button class="btn btn-primary">确定</button>
+      </div>
+    </div>
   </div>
 </div>
 </body>
