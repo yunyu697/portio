@@ -58,10 +58,10 @@ def appdata_dir():
 SCENES = [
     ("main", "门厅：地址栏 + 最近连接", "recent"),
     ("form", "新建连接：名称 / 地址 / 端口 / 用户 / 口令或私钥 / 跳板机", "form"),
-    ("menu", "更多菜单：会话、新建、设置、已知主机与三种导入来源", "menu"),
+    ("menu", "更多菜单：只剩设置、已知主机、关于（导入已移进会话面板）", "menu"),
     ("hosts", "已知主机：known_hosts 路径与空态", "hosts"),
     ("settings", "设置：主题、界面字号、密度、强调色、终端", "settings"),
-    ("palette", "会话面板：已打开 / 已保存", "palette"),
+    ("palette", "会话面板：已打开 / 已保存 + 脚部「导入」", "palette"),
 ]
 
 
@@ -171,7 +171,7 @@ def set_theme(cdp, theme):
 def open_scene(cdp, kind):
     cdp.esc(4)
     if kind == "form":
-        cdp.click("#btn-new-inline")
+        cdp.click("#btn-new")
     elif kind == "menu":
         cdp.click("#btn-more")
     elif kind == "settings":

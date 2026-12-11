@@ -347,7 +347,7 @@ def main():
         print("A 口令 + 记住口令（新建表单）")
         server = SshServer(k1, events, allowed_key=cli_key, sftp_root=tmp)
         app = App()
-        app.cdp.click("#btn-new-inline")
+        app.cdp.click("#btn-new")
         wait_for(lambda: app.cdp.eval("!document.querySelector('#conn').hidden"), 4, "新建连接表单")
         app.cdp.eval("document.querySelector('#c-name').value='e2e-pw'")
         app.cdp.eval("document.querySelector('#c-user').value='demo'")
@@ -391,7 +391,7 @@ def main():
 
         # ---------- C：私钥记录 ----------
         print("C 私钥认证（auth=key + 私钥文件）")
-        app.cdp.click("#btn-new-inline")
+        app.cdp.click("#btn-new")
         wait_for(lambda: app.cdp.eval("!document.querySelector('#conn').hidden"), 4, "新建连接表单")
         app.cdp.eval("document.querySelector('#c-name').value='e2e-key'")
         app.cdp.eval("document.querySelector('#c-user').value='demo'")

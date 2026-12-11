@@ -1800,10 +1800,16 @@ function buildPaneChrome(s) {
   bar.className = "cmdbar";
   bar.hidden = true;
   bar.innerHTML = `<div class="cmdbar-scroll"></div>`
+    + `<button class="icon-btn cmdbar-more" type="button" title="终端：历史 / 撰写 / 规则 / 日志 / 查找" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 16 16"><path d="M3.4 8h.01M8 8h.01M12.6 8h.01" stroke-width="2"/></svg></button>`
     + `<button class="chip-add" type="button" title="编辑命令栏"><svg viewBox="0 0 16 16"><path d="M8 3.4v9.2M3.4 8h9.2"/></svg></button>`;
   s.view.insertBefore(bar, s.holder);
   s.cmdbarEl = bar;
   s.cmdbarScroll = bar.querySelector(".cmdbar-scroll");
+  bar.querySelector(".cmdbar-more").addEventListener("click", (e) => {
+    e.stopPropagation();
+    const btn = bar.querySelector(".cmdbar-more");
+    if ($("tml").hidden) openTml(btn); else closeTml();
+  });
   bar.querySelector(".chip-add").addEventListener("click", openQuick);
 
   const box = document.createElement("div");
@@ -2885,11 +2891,14 @@ function paintSel() {
     li.classList.toggle("sel", Number.isInteger(i) && set.has(i));
   }
   const n = set.size;
-  $("d-down").disabled = !(remote && n > 0);
-  $("d-save").disabled = !(remote && n === 1);
-  $("d-up").disabled = !(!remote && n > 0);
-  $("d-down").textContent = remote && n > 1 ? `下载 ${n} 项` : "下载";
-  $("d-up").textContent = !remote && n > 1 ? `上传 ${n} 项` : "上传";
+  const main = $("d-main");
+  const act = n > 0 ? (remote ? "下载" : "上传") : (remote ? "上传" : "下载");
+  main.dataset.act = act;
+  main.textContent = n > 1 ? `${act} ${n} 项` : act;
+  main.disabled = n === 0;
+  main.title = n > 0
+    ? (remote ? "把选中的远端文件下载到本机下载目录；拖出到资源管理器也行" : "把选中的本机文件上传到当前远端目录")
+    : (remote ? "先到「本机」栏选文件再上传" : "先到「远端」栏选文件再下载");
 }
 
 function fill(rows) {
@@ -2942,12 +2951,10 @@ function fill(rows) {
 
 function setMode(m, path) {
   fmode = m;
-  for (const b of $("mode").children) b.classList.toggle("on", b.dataset.m === m);
   const remote = m === "remote";
-  $("d-save").hidden = !remote;
-  $("d-down").hidden = !remote;
-  $("d-up").hidden = remote;
+  for (const b of $("mode").children) b.classList.toggle("on", b.dataset.m === m);
   $("foot-note").hidden = true;
+  paintSel();
   paintFav();
   if (!cur) return;
   if (remote) ls(path || cur.cwd || cur.home || ".");
@@ -3576,10 +3583,11 @@ mkRead();
 mkPick();
 function mkChip() {
   const n = fmode === "remote" ? (cur?.hidden || 0) : localHidden;
-  const chip = $("mask-chip");
-  if (!n) { chip.hidden = true; return; }
-  chip.hidden = false;
-  chip.textContent = `已按掩码隐藏 ${n} 项`;
+  const chip = $("ft-mask");
+  if (!chip) return;
+  // 列表头常显：没有隐藏项时只说「过滤」，它是入口不是状态；N>0 才把数量说进文案
+  chip.textContent = n ? `过滤 · 隐藏 ${n}` : "过滤";
+  chip.title = n ? `已按掩码隐藏 ${n} 项，点开改规则` : "掩码：只看想看的名字";
 }
 
 function mkSum() {
@@ -4037,7 +4045,7 @@ function paintWatch(s) {
     }
     state.title = state.textContent;
   }
-  const entry = $("d-sync");
+  const entry = $("ft-sync");
   if (entry && s && s === cur) {
     entry.classList.toggle("on", on);
     entry.title = on
@@ -4707,6 +4715,8 @@ function ctxItems(f) {
   if (remote) {
     items.push(f.is_dir ? { k: "open", label: "打开" } : { k: "edit", label: "编辑" });
     items.push({ k: "download", label: f.is_dir ? "下载整个目录" : "下载" });
+    // 另存：脚部只留一颗主操作，选路径这条出路挪到行的 ⋯ 里（单文件才有意义）
+    if (!f.is_dir) items.push({ k: "save", label: "另存到…" });
   } else {
     if (f.is_dir) items.push({ k: "open", label: "打开" });
     items.push({ k: "upload", label: f.is_dir ? "上传整个目录" : "上传" });
@@ -4764,6 +4774,7 @@ function ctxRun(k, f) {
   if (k === "open") return f.is_dir ? (fmode === "remote" ? ls(f.path) : lsLocal(f.path)) : editRemote(f);
   if (k === "edit") return editRemote(f);
   if (k === "download") return download(f);
+  if (k === "save") return downloadAs(f);
   if (k === "upload") return upload(f);
   if (k === "rename") return doRename(f);
   if (k === "perm") return openPerm(picked().length ? picked() : [f]);
@@ -5617,7 +5628,6 @@ async function openRecord(r) {
 /* ---------- 更多菜单 / 导入 ---------- */
 
 function openMenu() {
-  $("menu-sync").disabled = !cur;
   $("menu").hidden = false;
   $("btn-more").setAttribute("aria-expanded", "true");
 }
@@ -5645,6 +5655,29 @@ function openDrawerMenu() {
 function closeDrawerMenu() {
   $("dmenu").hidden = true;
   $("d-more").setAttribute("aria-expanded", "false");
+}
+
+/* 终端条 ⋯：菜单是全局一份，位置贴当前会话那颗按钮；动作仍走 cur，所以只在这条会话里出现。 */
+let tmlBtn = null;
+function openTml(btn) {
+  tmlBtn = btn;
+  placeUnder($("tml"), btn);
+  btn.setAttribute("aria-expanded", "true");
+}
+function closeTml() {
+  $("tml").hidden = true;
+  if (tmlBtn) tmlBtn.setAttribute("aria-expanded", "false");
+  tmlBtn = null;
+}
+
+/* 会话面板脚的「导入」：菜单贴按钮，选完就收起面板去跑导入。 */
+function openImportMenu() {
+  placeUnder($("p-import-menu"), $("p-import"));
+  $("p-import").setAttribute("aria-expanded", "true");
+}
+function closeImportMenu() {
+  $("p-import-menu").hidden = true;
+  $("p-import").setAttribute("aria-expanded", "false");
 }
 
 async function runImport(kind) {
@@ -6361,7 +6394,6 @@ $("aliaspick").addEventListener("click", (e) => { if (e.target === $("aliaspick"
 
 // 新建 / 编辑连接
 $("btn-new").addEventListener("click", () => openConn(null));
-$("btn-new-inline").addEventListener("click", () => openConn(null));
 $("conn-form").addEventListener("submit", saveConn);
 $("c-cancel").addEventListener("click", closeConn);
 $("conn").addEventListener("click", (e) => { if (e.target === $("conn")) closeConn(); });
@@ -6388,24 +6420,38 @@ $("menu").addEventListener("click", (e) => {
   const act = e.target.closest("[data-act]")?.dataset.act;
   if (!act) return;
   closeMenu();
-  if (act === "sessions") openSessions();
-  else if (act === "history") openHistory();
-  else if (act === "bookmarks") openFavs();
-  else if (act === "sessionlog") openSessionLog();
-  else if (act === "cmdlib") openQuick();
-  else if (act === "compose") toggleCompose();
-  else if (act === "rules") openRules();
-  else if (act === "new") openConn(null);
-  else if (act === "settings") openSettings();
+  if (act === "settings") openSettings();
   else if (act === "hosts") openHosts();
-  else if (act === "sync") openSync();
-  else if (act === "import-ssh") runImport("ssh");
-  else if (act === "import-xshell") runImport("xshell");
-  else if (act === "import-winscp") runImport("winscp");
+  else if (act === "about") { openSettings(); setSecGo("about"); }
+});
+// 终端条 ⋯：五项都回到终端对象里，快捷键只是捷径
+$("tml").addEventListener("click", (e) => {
+  const id = e.target.closest("[role=menuitem]")?.id;
+  if (!id) return;
+  closeTml();
+  if (id === "tml-history") openHistory();
+  else if (id === "tml-compose") toggleCompose(true);
+  else if (id === "tml-rules") openRules();
+  else if (id === "tml-log") openSessionLog();
+  else if (id === "tml-find") openFind();
+});
+// 会话面板脚「导入」
+$("p-import").addEventListener("click", (e) => {
+  e.stopPropagation();
+  if ($("p-import-menu").hidden) openImportMenu(); else closeImportMenu();
+});
+$("p-import-menu").addEventListener("click", (e) => {
+  const kind = e.target.closest("[data-import]")?.dataset.import;
+  if (!kind) return;
+  closeImportMenu();
+  closeSessions();
+  runImport(kind);
 });
 document.addEventListener("click", (e) => {
   if (!$("menu").hidden && !e.target.closest("#menu, #btn-more")) closeMenu();
   if (!$("dmenu").hidden && !e.target.closest("#dmenu, #d-more")) closeDrawerMenu();
+  if (!$("tml").hidden && !e.target.closest("#tml, .cmdbar-more")) closeTml();
+  if (!$("p-import-menu").hidden && !e.target.closest("#p-import-menu, #p-import")) closeImportMenu();
   if (!$("ctxmenu").hidden && !e.target.closest("#ctxmenu")) ctxClose();
   if (!$("q-capmenu").hidden && !e.target.closest("#q-capmenu, .q-capbtn")) qCapClose();
 });
@@ -6503,10 +6549,9 @@ $("btn-files").addEventListener("click", () => ($("drawer").hidden ? openFiles()
 $("btn-split").addEventListener("click", toggleSplit);
 $("btn-disc").addEventListener("click", () => closeSession(cur));
 $("d-close").addEventListener("click", closeFiles);
-$("d-sync").addEventListener("click", openSync);
-$("d-compare").addEventListener("click", openCompare);
-$("d-mask").addEventListener("click", openMask);
-$("mask-chip").addEventListener("click", openMask);
+$("ft-sync").addEventListener("click", openSync);
+$("ft-compare").addEventListener("click", openCompare);
+$("ft-mask").addEventListener("click", openMask);
 $("mask-close").addEventListener("click", closeMask);
 $("mask-apply").addEventListener("click", applyMask);
 $("mask-clear").addEventListener("click", () => { $("mask-local").value = ""; $("mask-remote").value = ""; });
@@ -6529,7 +6574,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !$("mask").hidden) { e.preventDefault(); closeMask(); return; }
   if (e.key === "Escape" && !$("cmp").hidden) { e.preventDefault(); closeCompare(); }
 });
-$("d-mkdir").addEventListener("click", () => doMkdir());
+$("ft-mkdir").addEventListener("click", () => doMkdir());
 $("d-queue").addEventListener("click", openQueue);
 
 // 传输队列面板
@@ -6673,9 +6718,11 @@ $("edit-text").addEventListener("keydown", (e) => {
 });
 $("edit").addEventListener("click", (e) => { if (e.target === $("edit")) closeEditor(false); });
 
-$("d-down").addEventListener("click", () => downloadMany(picked()));
-$("d-save").addEventListener("click", () => { const it = picked(); if (it.length === 1) downloadAs(it[0]); });
-$("d-up").addEventListener("click", () => uploadMany(picked()));
+$("d-main").addEventListener("click", () => {
+  const it = picked();
+  if (!it.length) return;
+  if ($("d-main").dataset.act === "下载") downloadMany(it); else uploadMany(it);
+});
 for (const b of $("mode").children) b.addEventListener("click", () => setMode(b.dataset.m));
 $("crumb-row").addEventListener("click", (e) => {
   if (e.target.closest("a, input, .seg, .icon-btn")) return;
@@ -6701,7 +6748,6 @@ $("btn-sessions").addEventListener("click", (e) => {
   if ($("palette").hidden) openSessions(); else closeSessions();
 });
 $("p-close").addEventListener("click", closeSessions);
-$("p-new").addEventListener("click", () => { closeSessions(); openConn(null); });
 $("p-q").addEventListener("input", () => { palIdx = -1; renderSessions($("p-q").value); });
 $("p-q").addEventListener("keydown", (e) => {
   e.stopPropagation();

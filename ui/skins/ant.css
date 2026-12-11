@@ -449,6 +449,16 @@ h1, h2 { margin: 0; font-weight: 600; }
 .crumb a { color: var(--text-3); text-decoration: none; cursor: pointer; }
 .crumb a:hover { color: var(--primary-ink); }
 .crumb b { color: var(--text); font-weight: 400; }
+/* 列表头工具行（1.4.0-Alpha3）：高 32 与列表行同档；左三钮 24、右侧过滤 chip 常显。
+   动作与状态分开：队列角标留在面包屑行（状态），比较 / 同步 / 新建 / 过滤在这行（动作）。 */
+.file-tools {
+  height: 32px; flex: none;
+  display: flex; align-items: center; gap: 4px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--border-2);
+}
+.file-tools .icon-btn { width: 24px; height: 24px; }
+.file-tools .mask-chip { margin-left: auto; max-width: 60%; }
 .files { flex: 1; overflow: auto; padding: 4px 8px; }
 .files li { height: 32px; padding: 0 6px; margin: 0; gap: 8px; }
 .files li.sel { background: var(--primary-bg); }
@@ -579,6 +589,8 @@ h1, h2 { margin: 0; font-weight: 600; }
 /* 文件栏「更多」（Alpha11）：同一个 .menu 骨架，位置由 JS 按按钮矩形贴出来，所以右缘交给 left 管。
    书签那一行末尾的 mark 只在「当前目录已收藏」时点亮（★），行本身不变成伪选中。 */
 .menu.menu-drawer { right: auto; }
+/* 1.4.0-Alpha3：终端条 ⋯ 与会话面板「导入」都按按钮矩形贴位，右缘交给 left */
+.menu.menu-pop { right: auto; }
 .menu .mark { color: var(--primary-ink); font-size: 12px; }
 .menu .mark::before { content: ""; }
 .menu button.on .mark::before { content: "★"; }
@@ -1062,6 +1074,8 @@ h1, h2 { margin: 0; font-weight: 600; }
   overflow-x: auto; overflow-y: hidden;
   scrollbar-width: none;
 }
+/* 条右端的 ⋯：24 命中区，和条内 26 高的芯片不抢宽；它是终端动作的唯一入口 */
+.cmdbar-more { flex: none; width: 24px; height: 24px; }
 .cmdbar-scroll::-webkit-scrollbar { height: 0; }
 .chip {
   flex: none;

@@ -115,7 +115,7 @@ def main():
             checks.append({"name": name, "ok": bool(ok), "detail": detail, "group": group})
 
         # 0) 命中测试：门厅三件套必须点得着（RC9 就是这儿全被 .views 吃掉）
-        for sel, label in (("#go", "门厅输入框"), ("#btn-connect", "连接按钮"), ("#btn-new-inline", "新建连接")):
+        for sel, label in (("#go", "门厅输入框"), ("#btn-connect", "连接按钮"), ("#btn-new", "新建连接")):
             check(f"{label}能接到鼠标", cdp.hit_ok(sel))
 
         # 1) 最近连接：真实清单非空时应列出，且同一地址不重复印两遍
@@ -130,7 +130,7 @@ def main():
             check("最近连接为空时不铺假机器", cdp.eval("!!document.querySelector('#recent li.empty')"), "空态")
 
         # 2) 新建表单：能开、字段齐、能填、能取消
-        cdp.click("#btn-new-inline")
+        cdp.click("#btn-new")
         shown = cdp.eval("!document.getElementById('conn').hidden")
         fields = cdp.eval(
             "['c-name','c-host','c-port','c-user','c-pass','c-key','c-jump-host','c-keep-pass']"
@@ -191,8 +191,9 @@ def main():
         cdp.eval("document.getElementById('h-close').click()")
 
         # 5) 导入有反馈（没有 ssh config 时应给出失败原因，而不是沉默）
-        cdp.eval("document.getElementById('btn-more').click()")
-        cdp.eval("document.querySelector('#menu [data-act=import-ssh]').click()")
+        # 导入在会话面板脚（1.4.0-Alpha3 起）：走用户路径，打开面板 → 点「导入」→ 选 ssh
+        cdp.eval("(()=>{openSessions(); $('p-import').click();"
+                 "$('p-import-menu').querySelector('[data-import=ssh]').click(); return 'ok'})()")
         time.sleep(1.2)
         toast = cdp.eval("(()=>{const t=document.getElementById('toast');return t.hidden?'':t.textContent;})()")
         check("导入会给出结果提示", bool(toast), toast)
