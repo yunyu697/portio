@@ -165,6 +165,9 @@ h1, h2 { margin: 0; font-weight: 600; }
   background: transparent; color: var(--text-2);
 }
 .bar .btn:hover { background: var(--fill); color: var(--text); }
+/* 命令栏开关（Alpha11）：常驻一条的开关，按下态与图标钮的 .on 同一套（主色底 + 主色字），
+   不是新配色，只是把「已开启」这件事用同一个词表达。 */
+.bar .btn[aria-pressed="true"] { background: var(--primary-bg); color: var(--primary-ink); }
 .bar .btn.danger { color: #cf1322; }
 .bar .btn.danger:hover { background: color-mix(in srgb, #cf1322 8%, transparent); color: #cf1322; }
 
@@ -421,13 +424,13 @@ h1, h2 { margin: 0; font-weight: 600; }
   padding: 0 4px 0 8px;
   border-bottom: 1px solid var(--border-2);
 }
-/* 抽屉只有 360：这一行要放段器 + 路径 + 七个动作，图标钮必须收成 24，
-   否则整排溢出到窗口外，最后两个钮被裁掉（Alpha9 实测 1180 宽即溢出）。 */
+/* 抽屉只有 360：这一行现在只放段器 + 路径 + 三个钮（队列 / 更多 / 关闭）。
+   Alpha9 时七个图标全摊在这一排，1180 宽下最后两个被窗口右缘裁掉；Alpha11 收进「更多」菜单，
+   路径因此拿回约 100px。图标钮仍收 24，命中区由 .q-entry 单独撑到 32。 */
 .crumb-row .icon-btn { width: 24px; height: 24px; }
 /* 队列入口是这一排里唯一的「有状态」入口（带角标），命中区不能跟着缩：
    盒子撑到 32×32，再用负外边距把占位还回 24，邻钮的 4px 间隙正好被吃掉，视觉不重叠。 */
 .crumb-row .q-entry { width: 32px; height: 32px; margin: 0 -4px; }
-.crumb { min-width: 48px; }
 /* 远端 / 本机：24px 分段，只占路径左边一小块 */
 .seg { display: inline-flex; flex: none; height: 24px; padding: 2px; border-radius: var(--r-sm); background: var(--fill); }
 .seg button {
@@ -439,7 +442,7 @@ h1, h2 { margin: 0; font-weight: 600; }
 }
 .seg button.on { background: var(--bg-container); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, .06); }
 .crumb {
-  flex: 1; min-width: 0;
+  flex: 1; min-width: 48px;
   font-family: var(--mono); font-size: 12px; color: var(--text-3);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
@@ -571,6 +574,12 @@ h1, h2 { margin: 0; font-weight: 600; }
 .menu button:disabled { color: var(--text-4); background: transparent; cursor: not-allowed; }
 .menu .kbd { font-size: 12px; color: var(--text-4); font-family: var(--mono); }
 .menu-sep { height: 1px; margin: 4px 6px; background: var(--border-2); }
+/* 文件栏「更多」（Alpha11）：同一个 .menu 骨架，位置由 JS 按按钮矩形贴出来，所以右缘交给 left 管。
+   书签那一行末尾的 mark 只在「当前目录已收藏」时点亮（★），行本身不变成伪选中。 */
+.menu.menu-drawer { right: auto; }
+.menu .mark { color: var(--primary-ink); font-size: 12px; }
+.menu .mark::before { content: ""; }
+.menu button.on .mark::before { content: "★"; }
 
 /* 宽弹窗：连接表单与设置 */
 .modal-wide { width: 520px; }

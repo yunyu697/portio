@@ -5,7 +5,30 @@
 
 一页离线使用说明在 [`docs/site/index.html`](site/index.html)，安装包拿到手先看那一页。
 
-**当前状态**：版本在 `v1.3.0-Alpha10`（由 tag 触发 CI 出 Windows / macOS / Linux 包，Release
+**当前状态**：版本在 `v1.4.0-Alpha1`（tag 触发 CI 出 Windows / macOS / Linux 包，Release
+<https://github.com/yunyu697/portio/releases/tag/v1.4.0-Alpha1> 四资产齐：setup @SETUP@ B / dmg
+@DMG@ B / deb @DEB@ B / AppImage @APPIMAGE@ B，四份逐份下载核 sha256 与 Release digest 一致，
+`docs/artifacts.json` 345 → @ARTN@ 条）。这一版的完整改动见仓库 `CHANGELOG.md` 的 `[1.4.0-Alpha1]` 段。
+
+**1.4.0-Alpha1 收的是「最后一块可见的拼」：文件抽屉顶上那一排七个图标。** 每个图标占 24 宽，
+加上远端/本机分段器与间距，1180 宽窗里路径只剩 48——不是样式难看，是位置真不够；更要紧的是
+七样东西混在一层：书签、同步、比较、掩码、新建文件夹是**动作**，队列带角标是**状态**，关闭是**常规**。
+这一版不加功能，只把这一排重排：
+
+- **七钮 → 三钮**：队列（带未完成角标）、更多（⋯）、关闭。队列留排上是因为角标说「有没有传输在跑」，
+  收进菜单等于把状态藏起来；关闭放菜单里不合常规。
+- **五个动作进「更多」**：书签与最近目录、同步本机⇄远端、比较两侧目录、掩码、新建文件夹，菜单行 32、宽 208；
+  当前目录已收藏时行尾点亮 ★（行本身不做伪选中）。
+- **路径 48 → 143**（1180 宽窗 + 360 抽屉实测），真链路断言阈值取 ≥140。
+- **菜单贴按钮不贴坐标**：`.menu.menu-drawer` 只交左侧，`placeUnder()` 按按钮矩形右缘对齐，越界夹到窗口内 8px。
+- **命令栏入口上顶栏**：`#btn-cmdbar` 文字钮带按下态，有会话才显示；顶栏「⋯」菜单里那条同时删掉——
+  同一件事只留一个入口。
+- **版本线进位**：1.3.0 的 Alpha 计数已到 10（解析器上限），按 SemVer 进到 1.4.0-Alpha1，仍是界面收口，不是新功能线。
+
+**一句话（1.4.0-Alpha1）**：抽屉头只留「有状态的、有下一层的、要收的」三样，五个动作并进一个「更多」，
+命令栏回到顶栏——路径从 48 拿回 143。
+
+**上一版**：`v1.3.0-Alpha10`（由 tag 触发 CI 出 Windows / macOS / Linux 包，Release
 <https://github.com/yunyu697/portio/releases/tag/v1.3.0-Alpha10> 四资产齐：setup 4,601,029 B / dmg
 13,346,933 B / deb 8,514,036 B / AppImage 86,280,696 B，四份逐份下载核 sha256 与 Release digest 一致，
 `docs/artifacts.json` 341 → 345 条）；这一版的完整改动见仓库 `CHANGELOG.md` 的 `[1.3.0-Alpha10]` 段。

@@ -754,6 +754,9 @@ def main():
         app.js(f"connect({{host:'127.0.0.1',port:{PORT},user:'demo'}},'',{json.dumps(ck)},false)")
         wait_for(lambda: app.js("(typeof S!=='undefined')?[...S.values()].filter(s=>s.id&&s.state!=='closed').length:0"), 30, "会话打开")
         app.js("(async()=>{ await openFiles(); await ls('/'); return cur.rows.length })()")
+        # 抽屉七个动作在 Alpha11 收进「更多」菜单：点这些钮之前得先把菜单打开，
+        # 否则测的是「隐藏菜单里的按钮能被 JS 点」——那不是用户能走到的路径。
+        app.js("window.__dact = (id) => { if ($('dmenu').hidden) $('d-more').click(); $(id).click(); return 1 }; 'ok'")
         wait_for(lambda: app.js("(cur&&cur.rows)?cur.rows.length:0"), 10, "远端列表")
         app.js("document.documentElement.dataset.theme='light'")
 
@@ -2027,10 +2030,10 @@ def main():
 
         # UI 层：按钮开面板、自动跑一次、口径切换与「只看差异」都会重算
         ui_cmp = app.js("(()=>{const b=$('d-compare'),pan=$('cmp');"
-                        "b.click();return {btn:!!b,open:!pan.hidden,"
+                        "if($('dmenu').hidden)$('d-more').click(); b.click();return {btn:!!b,open:!pan.hidden,"
                         "local:$('cmp-local').value,remote:$('cmp-remote').value,sum:$('cmp-sum').textContent}})()") or {}
         # 本机栏没开过时不知道本地路径，面板就只给提示、不瞎猜一个目录
-        check("alpha3 抽屉里有比较钮，点开就是面板并带出远端路径",
+        check("alpha3 抽屉「更多」里有比较入口，点开就是面板并带出远端路径",
               ui_cmp.get("btn") is True and ui_cmp.get("open") is True
               and bool(ui_cmp.get("remote"))
               and (bool(ui_cmp.get("local")) or "先选个目录" in (ui_cmp.get("sum") or "")),
@@ -2070,7 +2073,7 @@ def main():
         time.sleep(0.5)
         app.shot("portio-dark-compare.png")
         # 比过一次就记住本机那一侧，下次打开不用再填
-        app.js("closeCompare(); $('d-compare').click(); 'ok'")
+        app.js("closeCompare(); __dact('d-compare'); 'ok'")
         wait_for(lambda: app.js("!cmp.busy"), 12, "再次打开")
         again = app.js("$('cmp-local').value") or ""
         check("alpha3 再次打开时本机路径沿用上次比较的那一侧",
@@ -2190,7 +2193,7 @@ def main():
         ui_mk = app.js("(()=>{const b=$('d-mask'); b.click(); return {btn:!!b, open:!$('mask').hidden,"
                        "l:$('mask-local').value, r:$('mask-remote').value,"
                        "chip:$('mask-chip').hidden}})()") or {}
-        check("alpha4 抽屉里有掩码钮，点开就是面板、初始两侧为空",
+        check("alpha4 抽屉「更多」里有掩码入口，点开就是面板、初始两侧为空",
               ui_mk.get("btn") is True and ui_mk.get("open") is True
               and not ui_mk.get("l") and not ui_mk.get("r"), str(ui_mk))
         app.js("$('mask-remote').value='*.txt'; $('mask-apply').click(); 'ok'")
@@ -2205,7 +2208,7 @@ def main():
               and m1.get("hidden") == base_n - len(n1) and m1.get("hidden", 0) >= 3
               and "隐藏" in (m1.get("chip") or "") and m1.get("chipHidden") is False
               and m1.get("saved") == "*.txt", str(m1)[:200])
-        app.js("$('d-mask').click(); $('mask-remote').value='*|*.txt'; $('mask-apply').click(); 'ok'")
+        app.js("__dact('d-mask'); $('mask-remote').value='*|*.txt'; $('mask-apply').click(); 'ok'")
         # 别看芯片（上一轮掩码还在，芯片本来就亮着），要看列表真的换了
         wait_for(lambda: not app.js("(cur.rows||[]).some(r=>String(r.name).endsWith('.txt'))"),
                  10, "排除式应用真的重列")
@@ -2215,7 +2218,7 @@ def main():
               bool(n2) and not any(x.endswith(".txt") for x in n2)
               and len(n2) == base_n - (m2.get("hidden") or 0), str(m2)[:160])
         # 非法写法：不弹错、不炸，只按字面收（唯一含 [ 的名字才可能命中）
-        app.js("$('d-mask').click(); $('mask-remote').value='weird[1*'; $('mask-apply').click(); 'ok'")
+        app.js("__dact('d-mask'); $('mask-remote').value='weird[1*'; $('mask-apply').click(); 'ok'")
         time.sleep(0.8)
         m3 = app.js("(()=>({rows:(cur.rows||[]).length,alert:!$('alert').hidden,"
                     "chip:$('mask-chip').textContent}))()") or {}
@@ -2223,10 +2226,10 @@ def main():
               m3.get("rows") == 0 and m3.get("alert") is False
               and "隐藏" in (m3.get("chip") or ""), str(m3))
         # 两侧各存一份：本机留 *.log、远端清空
-        app.js("$('d-mask').click(); $('mask-local').value='*.log';"
+        app.js("__dact('d-mask'); $('mask-local').value='*.log';"
                " $('mask-remote').value=''; $('mask-apply').click(); 'ok'")
         wait_for(lambda: app.js("$('mask')" + ".hidden && $('mask-chip').hidden"), 8, "清空远端后芯片收起")
-        app.js("$('d-mask').click(); 'ok'")
+        app.js("__dact('d-mask'); 'ok'")
         m4 = app.js("(()=>({sum:$('mask-sum').textContent,l:$('mask-local').value,"
                     "r:$('mask-remote').value,saved:localStorage.getItem('portio.mask.v1')}))()") or {}
         saved4 = json.loads(m4.get("saved") or "{}")
@@ -2241,11 +2244,11 @@ def main():
         check("alpha4 Esc 先关掩码面板", esc_ok is True, str(esc_ok))
         # 两套主题各拍一张：先真应用一份（芯片才亮），再折回来拍面板本身
         app.js("try{closeConn()}catch(_){}; 'ok'")
-        app.js("$('d-mask').click(); $('mask-local').value='*.log;*.txt|debug*';"
+        app.js("__dact('d-mask'); $('mask-local').value='*.log;*.txt|debug*';"
                "$('mask-remote').value='*|*.txt;*.md'; mkSum(); 'ok'")
         app.js("$('mask-apply').click(); 'ok'")
         wait_for(lambda: app.js("!$('mask-chip').hidden && !$('mask').hidden === false"), 8, "芯片与重列就位")
-        app.js("$('d-mask').click(); $('toast').hidden = true; 'ok'")
+        app.js("__dact('d-mask'); $('toast').hidden = true; 'ok'")
         app.js("applySettings(Object.assign(readSettings(),{theme:'light'})); 'ok'")
         time.sleep(0.5)
         app.shot("portio-light-mask.png")
@@ -2662,7 +2665,7 @@ def main():
             home_key = json.loads(app.js("JSON.stringify(__portioAlpha10.mask.key())") or '""') or ""
             full_n = app.js("(()=>{ls(cur.cwd||cur.home||'/'); return (cur.rows||[]).length})()") or 0
             # 本站设远端 *.txt：落进本站自己的桶
-            app.js("$('d-mask').click(); $('mask-remote').value='*.txt'; $('mask-apply').click(); 'ok'")
+            app.js("__dact('d-mask'); $('mask-remote').value='*.txt'; $('mask-apply').click(); 'ok'")
             wait_for(lambda: app.js("!$('mask-chip').hidden || (cur.hidden||0) > 0"), 8, "本站掩码生效")
             time.sleep(0.6)
             b1 = json.loads(app.js("JSON.stringify(__portioAlpha10.mask.buckets())") or "{}")
@@ -2693,7 +2696,7 @@ def main():
             check("masksite 面板写明按哪台记", new_key.lower() in scope2.lower(), scope2[:100])
 
             # 在这台设 *.md：两桶各存各的
-            app.js("$('d-mask').click(); $('mask-remote').value='*.md'; $('mask-apply').click(); 'ok'")
+            app.js("__dact('d-mask'); $('mask-remote').value='*.md'; $('mask-apply').click(); 'ok'")
             time.sleep(0.6)
             b3 = json.loads(app.js("JSON.stringify(__portioAlpha10.mask.buckets())") or "{}")
             check("masksite 两台各存一份、互不覆盖",
@@ -2723,7 +2726,7 @@ def main():
                   and mig.get("eff", {}).get("remote") == "*.md", str(mig)[:160])
 
             # 本站清空：本站那份整份摘掉 → 当场回落通用（不是留一个空桶）
-            app.js("$('d-mask').click(); $('mask-clear').click(); $('mask-apply').click(); 'ok'")
+            app.js("__dact('d-mask'); $('mask-clear').click(); $('mask-apply').click(); 'ok'")
             time.sleep(0.6)
             clr = json.loads(app.js("JSON.stringify({b:__portioAlpha10.mask.buckets(),"
                                     "eff:__portioAlpha10.mask.eff(),scope:__portioAlpha10.mask.scope()})") or "{}")
@@ -2733,7 +2736,7 @@ def main():
 
             # 证据图：暗色，面板写明「按 127.0.0.1 记」，本站一份 + 通用一份都在
             app.js("(()=>{localStorage.setItem('portio.mask.v1', %s); __portioAlpha10.mask.reload();"
-                   "$('d-mask').click(); $('mask-local').value='*.log'; $('mask-remote').value='*.txt';"
+                   "__dact('d-mask'); $('mask-local').value='*.log'; $('mask-remote').value='*.txt';"
                    "mkSum(); $('toast').hidden = true;"
                    "applySettings(Object.assign(readSettings(),{theme:'dark'})); return 'ok'})()"
                    % json.dumps(json.dumps({home_key.lower(): {"local": "*.log", "remote": "*.txt"},
@@ -4342,6 +4345,56 @@ def main():
         # 队列行是两行字（名 14 + 进度 12，行高 1.25），内容 33，所以 36 装得下、也不该再高。
         check("队列行高 36（与其它列表行同一档，不压 P0）", dims["row"] == 36 or dims["row"] == 0, str(dims["row"]))
         check("抽屉 crumb 行仍是 32", dims["crumb"] <= 32.5, str(dims["crumb"]))
+
+        # Alpha11：这一排只留三个钮（队列 / 更多 / 关闭），其余五个收进「更多」菜单。
+        # 断言量的是「用户能走到的形态」：菜单要能点开、五行都在、行高与列表行同档、不越出窗口。
+        st11 = app.js("(()=>{const row=$('crumb-row');const bs=[...row.querySelectorAll('button')].filter(b=>b.id);"
+                      "const menu=$('dmenu');const more=$('d-more');"
+                      "const crumbW=+$('crumb').getBoundingClientRect().width.toFixed(1);"
+                      "more.click();const mr=menu.getBoundingClientRect();"
+                      "const rows=[...menu.querySelectorAll('[role=menuitem]')];"
+                      "const rh=rows.length?+rows[0].getBoundingClientRect().height.toFixed(1):0;"
+                      "const out={btns:bs.length,ids:bs.map(b=>b.id),open:!menu.hidden,rows:rows.length,rowH:rh,"
+                      "right:+mr.right.toFixed(1),win:innerWidth,crumbW:crumbW,"
+                      "titles:rows.map(b=>b.textContent.trim().slice(0,6))};"
+                      "menu.click();out.closed=$('dmenu').hidden;return out})()") or {}
+        check("Alpha11 抽屉这一排只有三个钮（队列 / 更多 / 关闭）",
+              st11.get("btns") == 3 and st11.get("ids") == ["d-queue", "d-more", "d-close"], str(st11.get("ids")))
+        check("Alpha11 「更多」点开是五行菜单、行高 32、右缘不越出窗口",
+              st11.get("open") is True and st11.get("rows") == 5
+              and st11.get("rowH") == 32 and (st11.get("right") or 0) <= (st11.get("win") or 0) - 8,
+              f"rows={st11.get('rows')} rowH={st11.get('rowH')} right={st11.get('right')} win={st11.get('win')}")
+        check("Alpha11 点一行就收菜单（不是点完还挂在那里）",
+              st11.get("closed") is True, str(st11.get("closed")))
+        # 1180 宽窗 + 360 抽屉下实测 143（旧版七个钮时 48）。阈值取 140 是留 3px 余量的下限，不是许愿值。
+        check("Alpha11 路径拿回宽度（>= 140px，实测 143；旧版七个钮时被压到 48）",
+              (st11.get("crumbW") or 0) >= 140, str(st11.get("crumbW")))
+
+        # 证据图：抽屉头三个钮 + 「更多」展开（灯亮）。先收掉队列浮层与提示，别让别的面板盖在这一帧上；
+        # 命令栏里没有芯片时补一条，否则顶栏按下态后面挂着一条空态说明。拍完立即把主题还原。
+        theme_now = app.js("readSettings().theme")
+        app.js("(()=>{closeQueue(); if($('toast'))$('toast').hidden=true;"
+               "if(!__portioAlpha10.cmdbar.chips())__portioAlpha10.cmdbar.add('看负载','uptime');"
+               "applySettings(Object.assign(readSettings(),{theme:'light'}));"
+               "if($('dmenu').hidden)$('d-more').click();return 'ok'})()")
+        time.sleep(0.4)
+        app.shot("portio-light-drawer-more.png")
+        app.js(f"applySettings(Object.assign(readSettings(),{{theme:{json.dumps(theme_now)}}}));"
+               "closeDrawerMenu(); 'ok'")
+
+        # 命令栏入口上顶栏：顶栏那一个在，菜单里那一条必须没有——两个入口等于同一事实两个 P0 表达位
+        c11 = app.js("(()=>{const acts=[...$('menu').querySelectorAll('[data-act]')].map(b=>b.dataset.act);"
+                     "const top=$('btn-cmdbar');const b0=top.getAttribute('aria-pressed');"
+                     "top.click();const b1=top.getAttribute('aria-pressed');"
+                     "top.click();const b2=top.getAttribute('aria-pressed');"
+                     "return {acts:acts,hasMenuCmdbar:acts.includes('cmdbar'),topHidden:top.hidden,"
+                     "b0:b0,b1:b1,b2:b2,label:top.textContent.trim()}})()") or {}
+        check("Alpha11 命令栏入口在顶栏、菜单里那一条已撤",
+              c11.get("topHidden") is False and c11.get("hasMenuCmdbar") is False
+              and c11.get("label") == "命令栏", str(c11))
+        check("Alpha11 顶栏命令栏是开关：按下态来回切换，点两次回原位",
+              c11.get("b0") in ("true", "false") and c11.get("b1") != c11.get("b0") and c11.get("b2") == c11.get("b0"),
+              f"{c11.get('b0')} -> {c11.get('b1')} -> {c11.get('b2')}")
         app.js(f"applySettings({saved_set}); 'ok'")
 
         group = "scp"

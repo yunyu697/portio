@@ -21,6 +21,7 @@
     <button class="icon-btn" id="btn-split" hidden title="分屏：两台会话并排（Ctrl+\）" aria-pressed="false">
       <svg viewBox="0 0 16 16"><rect x="2.2" y="3.2" width="11.6" height="9.6" rx="1"/><path d="M8 3.2v9.6"/></svg>
     </button>
+    <button class="btn btn-text bar-cmd" id="btn-cmdbar" hidden title="命令栏：常用命令一键发（Ctrl+Shift+K）" aria-pressed="false">命令栏</button>
     <button class="btn btn-text" id="btn-files" hidden>文件</button>
     <button class="btn btn-text danger" id="btn-disc" hidden>断开</button>
     <button class="icon-btn" id="btn-more" title="更多" aria-haspopup="menu" aria-expanded="false">
@@ -68,7 +69,7 @@
         </span>
       </div>
       <ul class="list" id="recent"></ul>
-      <p class="verline"><span class="ver">1.3.0-Alpha10</span></p>
+      <p class="verline"><span class="ver">1.4.0-Alpha1</span></p>
     </div>
   </section>
 
@@ -233,22 +234,12 @@
       <button type="button" data-m="remote" class="on">远端</button><button type="button" data-m="local">本机</button>
     </div>
     <nav class="crumb" id="crumb"></nav>
-    <button class="icon-btn" id="d-fav" title="书签与最近目录" aria-haspopup="dialog">
-      <svg viewBox="0 0 16 16"><path d="M8 2.4l1.7 3.4 3.8.5-2.8 2.7.7 3.8L8 11.1l-3.4 1.7.7-3.8L2.5 6.3l3.8-.5z"/></svg>
-    </button>
-    <button class="icon-btn" id="d-sync" title="同步：本机 ⇄ 远端" aria-haspopup="dialog">
-      <svg viewBox="0 0 16 16"><path d="M2.6 5.6h8.2M8.6 3.4l2.2 2.2-2.2 2.2"/><path d="M13.4 10.4H5.2M7.4 8.2L5.2 10.4l2.2 2.2"/></svg>
-    </button>
-    <button class="icon-btn" id="d-compare" title="比较两侧目录（本机 vs 远端）" aria-haspopup="dialog">
-      <svg viewBox="0 0 16 16"><path d="M3 2.6h4.4v10.8H3zM8.6 2.6H13v10.8H8.6z"/><path d="M4.4 6.2h1.6M4.4 8.4h1.6M10 6.2h1.6M10 8.4h1.6"/></svg>
-    </button>
-    <button class="icon-btn" id="d-mask" title="掩码：只看想看的名字" aria-haspopup="dialog">
-      <svg viewBox="0 0 16 16"><path d="M2.4 3.3h11.2l-4.4 5v3.9l-2.4 1.2V8.3z"/></svg>
-    </button>
-    <button class="icon-btn" id="d-mkdir" title="新建文件夹（Ctrl+Shift+N）"><svg viewBox="0 0 16 16"><path d="M2 4.2h4.4l1.3 1.6H14v6.4H2z"/><path d="M8 8.4v3.2M6.4 10h3.2"/></svg></button>
     <button class="icon-btn q-entry" id="d-queue" title="传输队列（Ctrl+J）" aria-haspopup="dialog">
       <svg viewBox="0 0 16 16"><path d="M5.6 4.4h7M5.6 8h7M5.6 11.6h7"/><path d="M3 4.4h.01M3 8h.01M3 11.6h.01" stroke-width="2"/></svg>
       <span class="q-badge" id="q-badge" hidden></span>
+    </button>
+    <button class="icon-btn" id="d-more" title="更多：书签、同步、比较、掩码、新建文件夹" aria-haspopup="menu" aria-expanded="false">
+      <svg viewBox="0 0 16 16"><path d="M3.4 8h.01M8 8h.01M12.6 8h.01" stroke-width="2"/></svg>
     </button>
     <button class="icon-btn" id="d-close" title="关闭"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
   </div>
@@ -262,6 +253,15 @@
   </div>
 </aside>
 
+<!-- 文件栏「更多」：360 宽里放不下七个动作，收成一条菜单；行高 32、内距 8 与所有列表行同档 -->
+<div class="menu menu-drawer" id="dmenu" hidden role="menu" aria-label="文件栏更多">
+  <button role="menuitem" id="d-fav">书签与最近目录<span class="mark" aria-hidden="true"></span></button>
+  <button role="menuitem" id="d-sync">同步：本机 ⇄ 远端</button>
+  <button role="menuitem" id="d-compare">比较两侧目录</button>
+  <button role="menuitem" id="d-mask">掩码：只看想看的名字</button>
+  <button role="menuitem" id="d-mkdir">新建文件夹<span class="kbd">Ctrl Shift N</span></button>
+</div>
+
 <div class="drop" id="drop" hidden>
   <div class="drop-card"><b id="drop-to"></b><span id="drop-what">松手即上传到当前目录</span></div>
 </div>
@@ -272,7 +272,6 @@
   <button role="menuitem" data-act="history">命令历史<span class="kbd">Ctrl R</span></button>
   <button role="menuitem" data-act="bookmarks">书签与最近目录</button>
   <button role="menuitem" data-act="sessionlog" id="menu-sessionlog">会话日志…</button>
-  <button role="menuitem" data-act="cmdbar" id="menu-cmdbar">命令栏<span class="kbd">Ctrl Shift K</span></button>
   <button role="menuitem" data-act="cmdlib" id="menu-cmdlib">自定义命令…</button>
   <button role="menuitem" data-act="compose" id="menu-compose">撰写窗格<span class="kbd">Ctrl Shift E</span></button>
   <button role="menuitem" data-act="rules" id="menu-rules">触发规则…</button>

@@ -388,12 +388,21 @@ function applyPaneUi(s) {
   if (s.composeEl) { s.composeEl.hidden = !ui.compose; paintCompose(s); }
   if (s.view && s.view.offsetParent !== null) requestAnimationFrame(() => { try { s.fit.fit(); } catch (_) {} });
 }
+/* 命令栏入口在顶栏（Alpha11）：它是「一直亮着的一条」的开关，和「文件」同排；
+   有会话才出现，按下态用 aria-pressed 表达，颜色由 .bar-cmd[aria-pressed=true] 接管。 */
+function paintCmdbarBtn() {
+  const b = $("btn-cmdbar");
+  if (!b) return;
+  b.hidden = !cur;
+  b.setAttribute("aria-pressed", cur && readUi().cmdbar ? "true" : "false");
+}
 function toggleCmdbar(force) {
   if (!cur) { toast("先连一台机器，命令栏才有可发的地方"); return; }
   const on = force === undefined ? !readUi().cmdbar : !!force;
   saveUi({ cmdbar: on });
   for (const s of S.values()) applyPaneUi(s);
   if (on) renderCmdbar(cur);
+  paintCmdbarBtn();
 }
 
 /* ---- 命令库：分组 + 命令 + 星标 ---- */
@@ -2447,6 +2456,7 @@ function renderBar() {
   $("gate").hidden = S.size > 0;
   $("btn-files").hidden = !cur;
   $("btn-disc").hidden = !cur;
+  paintCmdbarBtn();
   const canSplit = S.size > 1;
   $("btn-split").hidden = !canSplit;
   $("btn-split").classList.toggle("on", splitLive());
@@ -5616,6 +5626,27 @@ function closeMenu() {
   $("btn-more").setAttribute("aria-expanded", "false");
 }
 
+/* 文件栏「更多」：360 宽里七个图标会把路径挤到 48 以下、最后两个被窗口右缘裁掉，
+   所以只留「队列（带角标，状态位）+ 更多 + 关闭」三个钮，其余收进这条菜单。
+   菜单贴按钮下方、右缘对齐按钮右缘；越界时夹到窗口内 8px。 */
+function placeUnder(panel, btn) {
+  const r = btn.getBoundingClientRect();
+  panel.hidden = false;
+  panel.style.top = `${Math.round(r.bottom + 2)}px`;
+  const w = panel.offsetWidth || 208;
+  let left = r.right - w;
+  left = Math.max(8, Math.min(left, window.innerWidth - w - 8));
+  panel.style.left = `${Math.round(left)}px`;
+}
+function openDrawerMenu() {
+  placeUnder($("dmenu"), $("d-more"));
+  $("d-more").setAttribute("aria-expanded", "true");
+}
+function closeDrawerMenu() {
+  $("dmenu").hidden = true;
+  $("d-more").setAttribute("aria-expanded", "false");
+}
+
 async function runImport(kind) {
   closeMenu();
   const cmd = { ssh: "sessions_import_ssh_config", xshell: "sessions_import_xshell", winscp: "sessions_import_winscp" }[kind];
@@ -6347,6 +6378,12 @@ $("btn-more").addEventListener("click", (e) => {
   e.stopPropagation();
   if ($("menu").hidden) openMenu(); else closeMenu();
 });
+$("btn-cmdbar").addEventListener("click", () => toggleCmdbar());
+$("d-more").addEventListener("click", (e) => {
+  e.stopPropagation();
+  if ($("dmenu").hidden) openDrawerMenu(); else closeDrawerMenu();
+});
+$("dmenu").addEventListener("click", () => closeDrawerMenu());
 $("menu").addEventListener("click", (e) => {
   const act = e.target.closest("[data-act]")?.dataset.act;
   if (!act) return;
@@ -6355,7 +6392,6 @@ $("menu").addEventListener("click", (e) => {
   else if (act === "history") openHistory();
   else if (act === "bookmarks") openFavs();
   else if (act === "sessionlog") openSessionLog();
-  else if (act === "cmdbar") toggleCmdbar();
   else if (act === "cmdlib") openQuick();
   else if (act === "compose") toggleCompose();
   else if (act === "rules") openRules();
@@ -6369,6 +6405,7 @@ $("menu").addEventListener("click", (e) => {
 });
 document.addEventListener("click", (e) => {
   if (!$("menu").hidden && !e.target.closest("#menu, #btn-more")) closeMenu();
+  if (!$("dmenu").hidden && !e.target.closest("#dmenu, #d-more")) closeDrawerMenu();
   if (!$("ctxmenu").hidden && !e.target.closest("#ctxmenu")) ctxClose();
   if (!$("q-capmenu").hidden && !e.target.closest("#q-capmenu, .q-capbtn")) qCapClose();
 });
@@ -6700,7 +6737,7 @@ $("hist-clear").addEventListener("click", () => {
 });
 
 // 书签 / 最近目录
-$("d-fav").addEventListener("click", (e) => { e.stopPropagation(); if ($("favs").hidden) openFavs(); else closeFavs(); });
+$("d-fav").addEventListener("click", () => { closeDrawerMenu(); if ($("favs").hidden) openFavs(); else closeFavs(); });
 $("favs-close").addEventListener("click", closeFavs);
 $("favs").addEventListener("click", (e) => { if (e.target === $("favs")) closeFavs(); });
 $("fav-add").addEventListener("click", toggleFavCurrent);
@@ -7202,6 +7239,7 @@ window.addEventListener("keydown", (e) => {
     else if (!$("history").hidden) closeHistory();
     else if (!$("favs").hidden) closeFavs();
     else if (!$("palette").hidden) closeSessions();
+    else if (!$("dmenu").hidden) closeDrawerMenu();
     else if (!$("menu").hidden) closeMenu();
     else if (!$("conn").hidden) closeConn();
     else if (!$("settings").hidden) $("settings").hidden = true;
