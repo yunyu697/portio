@@ -48,7 +48,12 @@ B/C 按下态、D/E/F 普通态、A 门厅不给），重出 `design/render/draf
   顺带把 11 处「直接点隐藏菜单里的按钮」改成经 `__dact()` 先开菜单再点——原来测的是「JS 能点到」，不是「用户能走到」。
 - `cargo fmt --check`、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo test --workspace`（171 通过 / 1 忽略）、
   `scripts/test_*.py` 626 条、`scripts/check_changelog.py` 198 节。
-- 发版前完整 RC 与发版后完整 RC 的结论写在 `docs/rc-last-run.json` 与 `docs/rc-checklist.md` 首部。
+- 发版前完整 RC：28 项 **26 通过 / 0 失败 / 2 未验**（399.5 s，exit 3）；发版后完整 RC：28 项 **28 通过 / 0 失败 / 0 未验**
+  （397.9 s，exit 0），写在 `docs/rc-last-run.json` 与 `docs/rc-checklist.md` 首部。
+- 发版后首跑其实是红的（26/2），两条都是真问题、已修：① **A48** 资产记录里 `platform` 写成 `windows-nsis` /
+  `macos-dmg`，不在枚举（`windows-x64` / `macos-universal` / `linux-deb` / `linux-appimage`）——入账脚本手写的字符串，
+  改回枚举后复跑 4 份记录与盘上那份逐份对上；② **A46** `CHANGELOG` 的 1.4.0-Alpha1 段没点名两个新增脚本，
+  补两行「它在做什么」后复跑 OK。改完重跑整轮才拿到 exit 0，不是把红灯记成绿。
 
 **结论与下一步**
 
@@ -94,5 +99,8 @@ B/C 按下态、D/E/F 普通态、A 门厅不给），重出 `design/render/draf
 - e2e 点菜单里的动作要走「先开菜单再点」（`__dact()` / 显式 `$('d-more').click()`），直接点隐藏元素测的是 JS 不是用户路径。
 - 发版后那一轮 RC 要核 Release，子进程 PATH 得带 `gh`（`WinGet\Links`）与 `WindowsPowerShell\v1.0`，
   并给 `HTTPS_PROXY`；缺了任一项只会「未验」，别拿「0 失败」当成已核。
+- **入账脚本的字段值从校验器里取，不手写**：`docs/artifacts.json` 的 `platform` 是枚举，`check_artifact_manifest.py`
+  只认 `windows-x64 / macos-universal / linux-deb / linux-appimage`；新脚本照产物类型起名（`windows-nsis`、`macos-dmg`）
+  会被 A48 判红（DP-109 同一个坑，Alpha11 的入账脚本又踩了一次）。
 - 删除不可逆（`[IO.File]::Delete` / `[IO.Directory]::Delete`），不进回收站。
 - 交付的图先上传取 URL、回核字节与 sha256 再发，不用本地路径。

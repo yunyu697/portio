@@ -26,6 +26,10 @@
 - 同一事实只留一个 P0 表达位：顶栏「⋯」菜单里原 `data-act="cmdbar"` 那条删除，分发里对应分支同步删掉。
 - 稿侧：`design/portio-shell.html` 加第 7 帧 G（文件抽屉 + 更多菜单），顶栏六帧按「该帧有没有命令栏」补按钮
   （B/C 按下态、D/E/F 普通态、A 门厅不给）；数值出处登记在 `docs/ui/parity-alpha11.md`。
+- 新增 `scripts/merge_alpha11_shots.py`：按文件名把 `docs/shots/` 里的图 upsert 进 `docs/shots/manifest.json`，
+  版本串取 `package.json`，全表按盘上字节刷新（88 张）。
+- 新增 `scripts/merge_alpha11_artifacts.py`：先把 Release digest 与盘上那份逐份对过，再 upsert 进
+  `docs/artifacts.json`（345 → 349），对不上直接退出，不把不是这一版的包写进记录。
 
 ### Fixed
 

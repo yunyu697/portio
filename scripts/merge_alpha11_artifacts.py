@@ -15,10 +15,12 @@ TAG = "v1.4.0-Alpha1"
 VER = "1.4.0-Alpha1"
 
 # (asset 文件名, 平台名, size, sha256)——size/sha256 均取自 Release 自己给的 digest，再与盘上那份逐份对
+# 平台名只许用 check_artifact_manifest.py 的枚举：windows-x64 / macos-universal / linux-deb / linux-appimage
+# （写 windows-nsis、macos-dmg 这类「按产物类型起的名」会被 A48 判红，见 DP-109）
 ASSETS = [
-    ("Portio_1.4.0-Alpha1_x64-setup.exe", "windows-nsis", 4600145,
+    ("Portio_1.4.0-Alpha1_x64-setup.exe", "windows-x64", 4600145,
      "aaba8652c4b63ccb6f67bd91cf169100a01a6af0d51fe1f35002f12b7d8ed496"),
-    ("Portio_1.4.0-Alpha1_universal.dmg", "macos-dmg", 13347755,
+    ("Portio_1.4.0-Alpha1_universal.dmg", "macos-universal", 13347755,
      "3af2582eec42244347faafe0c3c23a34413af08fbe4714ee02a80d6cdfab7979"),
     ("Portio_1.4.0-Alpha1_amd64.deb", "linux-deb", 8513486,
      "d964d70080c895eeb31dd4f924de9ee934bedf8b8f91f6a790ce45de7f8a6d62"),

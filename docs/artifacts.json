@@ -3799,7 +3799,7 @@
     },
     {
       "version": "1.4.0-Alpha1",
-      "platform": "windows-nsis",
+      "platform": "windows-x64",
       "source": "ci",
       "tag": "v1.4.0-Alpha1",
       "asset": "Portio_1.4.0-Alpha1_x64-setup.exe",
@@ -3810,7 +3810,7 @@
     },
     {
       "version": "1.4.0-Alpha1",
-      "platform": "macos-dmg",
+      "platform": "macos-universal",
       "source": "ci",
       "tag": "v1.4.0-Alpha1",
       "asset": "Portio_1.4.0-Alpha1_universal.dmg",
