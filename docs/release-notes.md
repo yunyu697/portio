@@ -6,9 +6,10 @@
 一页离线使用说明在 [`docs/site/index.html`](site/index.html)，安装包拿到手先看那一页。
 
 **当前状态**：版本在 `v1.4.0-Alpha4`（tag 触发 CI 出 Windows / macOS / Linux 包，Release
-<https://github.com/yunyu697/portio/releases/tag/v1.4.0-Alpha4>）。这一版的完整改动见仓库 `CHANGELOG.md` 的
-`[1.4.0-Alpha4]` 段；入口层的两批（顶栏「更多」14→3、抽屉工具行 + 单主钮、队列改右侧栏、设置三组）记在
-`[1.4.0-Alpha3]` 段——Alpha3 当时没进位版本号，这次一并补进 CHANGELOG。
+<https://github.com/yunyu697/portio/releases/tag/v1.4.0-Alpha4>）四资产齐：setup 4,615,431 B / dmg 13,386,222 B /
+deb 8,535,860 B / AppImage 86,292,984 B，四份逐份下载核 sha256 与 Release digest 一致（`docs/artifacts.json` 353 → 357）。
+这一版的完整改动见仓库 `CHANGELOG.md` 的 `[1.4.0-Alpha4]` 段；入口层的两批（顶栏「更多」14→3、抽屉工具行 + 单主钮、
+队列改右侧栏、设置三组）记在 `[1.4.0-Alpha3]` 段——Alpha3 当时没进位版本号，这次一并补进 CHANGELOG。
 
 **1.4.0-Alpha4 收的是「文件抽屉只有一栏，媒体文件反而打不开」。** 一栏里塞着「远端 / 本机」段器，
 切过去就丢掉另一边的选择；两侧的 mp4、mp3、图片双击不是播放，而是「就地编辑」或「上传」——要听一段音频，

@@ -48,9 +48,11 @@
 
 ### Notes
 
-- 新入库一个入账脚本：`scripts/merge_alpha4_pane_shots.py`。它按文件名把 e2e 拍的双栏与取回浮条两张证据图
-  upsert 进 `docs/shots/manifest.json`（缺的补、有的按盘上字节刷新），版本串跟 `package.json` 走；不整份重写清单，
-  以免吞掉 e2e 自己记账的历史证据。
+- 新入库两个入账脚本：`scripts/merge_alpha4_pane_shots.py` 按文件名把 e2e 拍的双栏与取回浮条两张证据图
+  upsert 进 `docs/shots/manifest.json`（缺的补、有的按盘上字节刷新），版本串跟 `package.json` 走；
+  `scripts/merge_a4_artifacts.py` 把 Release 四资产的 size / sha256 与盘上那份逐份对过，再 upsert 进
+  `docs/artifacts.json`（`platform` 只用 `check_artifact_manifest.py` 认的枚举）。两个脚本都不整份重写账本，
+  以免吞掉 e2e 与历史记录。
 - 明确不做：两栏同时双向传输、跨栏拖拽上传、远端边下边播——都要动传输引擎，留给后续版本。
 - 取消取回走会话级 `sftp_cancel`，`download()` 每读一块都 `checkpoint()`，所以能在当前分片传完后停下；
   副作用是同会话上正在传的其它任务也会停在文件边界，按钮 title 与取消后的 toast 都写明了这一点。
