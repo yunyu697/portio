@@ -42,6 +42,8 @@
 
 - 上一版发版收口留下的入账脚本 `scripts/merge_a4_artifacts.py`（Release 四资产的 size / sha256 逐份对过再 upsert 进
   `docs/artifacts.json`）随这次提交一并进主线，行为未改，这里补上交代。
+- 发版收口的入账脚本 `scripts/merge_a5_artifacts.py`：把 Release 四份资产的 size / sha256 逐份对过再 upsert 进
+  `docs/artifacts.json`（357 → 361 条）。四份实际字节：setup 4,615,055 / dmg 13,385,187 / deb 8,535,992 / AppImage 86,292,984。
 - 易被忽略：job 闸和暂停门一样「只改已经开跑那条，不在命令里补建」——补建会留下永不回收的死标记。
 - SCP 路径没有分片 checkpoint，任务级取消在 SCP 上仍等效于「文件边界停」；SCP 是降级路径，不额外改。
 
