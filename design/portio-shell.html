@@ -43,7 +43,7 @@ body { margin: 0; background: #e9e9ea; font: 14px/1.5714 -apple-system, "Segoe U
 .icon-btn:hover { background: var(--fill); color: var(--text); }
 .tabs { display: flex; align-items: center; gap: 2px; min-width: 0; overflow: hidden; }
 .tab { height: 26px; display: flex; align-items: center; gap: 6px; padding: 0 10px; max-width: 240px;
-  border: 0; border-radius: var(--r); background: none; font-size: 13px; color: var(--text-2); cursor: pointer; }
+  border: 0; border-radius: var(--r); background: none; font-size: 14px; color: var(--text-2); cursor: pointer; }
 .tab:hover { background: var(--fill); color: var(--text); }
 .tab.active { background: var(--fill); color: var(--text); font-weight: 500; }
 .tab .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -51,7 +51,7 @@ body { margin: 0; background: #e9e9ea; font: 14px/1.5714 -apple-system, "Segoe U
 .dot.on { background: var(--success); }
 .bar-actions { margin-left: auto; display: flex; align-items: center; gap: 2px; }
 .bar-btn { height: 24px; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; border: 1px solid transparent;
-  border-radius: var(--r-sm); background: none; font-size: 12.5px; color: var(--text-2); cursor: pointer; }
+  border-radius: var(--r-sm); background: none; font-size: 12px; color: var(--text-2); cursor: pointer; }
 .bar-btn:hover { background: var(--fill); color: var(--text); }
 .bar-btn.danger { color: #cf1322; }
 .bar-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; }
@@ -67,7 +67,7 @@ body { margin: 0; background: #e9e9ea; font: 14px/1.5714 -apple-system, "Segoe U
 .chip .ico { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; color: var(--text-3); }
 .chip:hover .ico { color: inherit; }
 .chip .nm { flex: none; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chip .cmd { flex: 0 1 auto; min-width: 0; font-family: var(--mono); font-size: 11.5px; color: var(--text-3);
+.chip .cmd { flex: 0 1 auto; min-width: 0; font-family: var(--mono); font-size: 12px; color: var(--text-3);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip:hover .cmd { color: inherit; }
 .chip.add { width: 26px; justify-content: center; padding: 0; border-style: dashed; color: var(--text-3); }
@@ -86,18 +86,18 @@ body { margin: 0; background: #e9e9ea; font: 14px/1.5714 -apple-system, "Segoe U
 h1 { margin: 8px 0 0; font-size: 20px; line-height: 1.4; font-weight: 600; }
 .lede { margin: 4px 0 20px; font-size: 14px; color: var(--text-2); }
 .input-group { display: flex; height: var(--h-lg); border: 1px solid var(--border); border-radius: var(--r); overflow: hidden; background: var(--bg-container); }
-.addon { display: grid; place-items: center; padding: 0 12px; font-family: var(--mono); font-size: 13px; color: var(--text-3); background: var(--fill); border-right: 1px solid var(--border-2); }
+.addon { display: grid; place-items: center; padding: 0 12px; font-family: var(--mono); font-size: 14px; color: var(--text-3); background: var(--fill); border-right: 1px solid var(--border-2); }
 .input-group input { flex: 1; min-width: 0; border: 0; padding: 0 12px; font: 13px var(--mono); color: var(--text); background: none; outline: none; }
 .btn-primary { height: var(--h-lg); padding: 0 20px; border: 0; border-radius: 0; background: var(--primary); color: #fff; font-size: 14px; cursor: pointer; }
 .hint { margin: 8px 0 0; font-size: 12px; color: var(--text-3); }
-.list-head { margin: 28px 0 4px; display: flex; align-items: baseline; justify-content: space-between; font-size: 12.5px; color: var(--text-3); }
+.list-head { margin: 28px 0 4px; display: flex; align-items: baseline; justify-content: space-between; font-size: 12px; color: var(--text-3); }
 .list { margin: 0; padding: 0; list-style: none; }
-.list li { height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 8px; margin: 0 -8px; border-radius: var(--r); font-size: 13px; cursor: pointer; }
+.list li { height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 8px; margin: 0 -8px; border-radius: var(--r); font-size: 14px; cursor: pointer; }
 .list li:hover { background: var(--fill); }
 .ava { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: var(--fill); color: var(--text-2); font-size: 11px; flex: none; }
 .list .mono { font-family: var(--mono); }
 .list .when { margin-left: auto; font-size: 12px; color: var(--text-3); }
-.foot { margin-top: 20px; display: flex; justify-content: flex-end; font-size: 11.5px; color: var(--text-4); }
+.foot { margin-top: 20px; display: flex; justify-content: flex-end; font-size: 12px; color: var(--text-4); }
 /* ---------------- 面板骨架（P1） ---------------- */
 .sheet { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.45); z-index: 9; }
 .palette { width: 560px; max-height: 460px; display: flex; flex-direction: column; background: var(--bg-container);
@@ -107,15 +107,56 @@ h1 { margin: 8px 0 0; font-size: 20px; line-height: 1.4; font-weight: 600; }
 .p-count { font-size: 12px; color: var(--text-3); }
 .p-head .icon-btn { margin-left: auto; }
 .p-search { margin: 10px 14px 4px; height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--r); }
-.p-search input { flex: 1; border: 0; background: none; outline: none; font-size: 13px; color: var(--text); }
-.p-list { margin: 0; padding: 4px 8px 8px; list-style: none; overflow: auto; flex: 1; }
-.p-list li { height: 36px; display: flex; align-items: center; gap: 10px; padding: 0 8px; border-radius: var(--r-sm); font-size: 13px; cursor: pointer; }
+.p-search input { flex: 1; border: 0; background: none; outline: none; font-size: 14px; color: var(--text); }
+.p-list { margin: 0; padding: 2px 8px 8px; list-style: none; overflow: auto; flex: 1; }
+.p-list li { height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-radius: var(--r-sm); font-size: 14px; cursor: pointer; }
 .p-list li:hover { background: var(--fill); }
-.p-list .mono { font-family: var(--mono); font-size: 12.5px; color: var(--text-2); }
+.p-list .mono { font-family: var(--mono); font-size: 12px; color: var(--text-2); }
 .p-list .when { margin-left: auto; font-size: 12px; color: var(--text-3); }
-.p-foot { height: 44px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-top: 1px solid var(--border-2); }
+.p-foot { height: 44px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 14px; border-top: 1px solid var(--border-2); }
 .p-note { font-size: 12px; color: var(--text-3); }
 .p-foot .btn { margin-left: auto; }
+
+/* ---------------- 面板内部（生产：队列 / 转发 / 比较 / 设置） ----------------
+   四条共用规则：头 40 + 下分隔线、行 36（表格行 32）、内距 8、hover 只换底色不换边框。
+   字号只用 antd 两档：行主名 14（fontSize）、次要与表头 12（fontSizeSM）；半像素一律并入整数档。 */
+.drawer { width: 420px; max-height: 560px; display: flex; flex-direction: column; background: var(--bg-container);
+  border-radius: var(--r-lg); box-shadow: 0 6px 16px rgba(0,0,0,.12), 0 9px 28px rgba(0,0,0,.08); overflow: hidden; }
+.q-row { height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-radius: var(--r-sm); }
+.q-row:hover { background: var(--fill); }
+.q-dir { width: 14px; text-align: center; font-size: 12px; color: var(--text-3); flex: none; }
+.q-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.q-name { font-size: 14px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.q-sub { font-size: 12px; line-height: 1.25; color: var(--text-3); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.q-bar { flex: none; width: 96px; height: 4px; border-radius: 2px; background: var(--fill); overflow: hidden; }
+.q-bar i { display: block; height: 100%; width: 46%; background: var(--primary); }
+.q-pct { flex: none; width: 38px; text-align: right; font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.q-state { flex: none; width: 52px; text-align: right; font-size: 12px; color: var(--text-3); }
+.fwd-head { height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 14px; border-bottom: 1px solid var(--border-2); }
+.fwd-item { height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-radius: var(--r-sm); }
+.fwd-item:hover { background: var(--fill); }
+.fwd-tag { flex: none; min-width: 34px; height: 20px; padding: 0 6px; border-radius: var(--r-sm); background: var(--primary-bg); color: var(--primary-ink); font-size: 12px; line-height: 20px; text-align: center; }
+.fwd-route { flex: 1 1 auto; min-width: 0; font-family: var(--mono); font-size: 12px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fwd-route b { color: var(--text); font-weight: 600; }
+.cmp-list { list-style: none; margin: 0; padding: 0 0 6px; overflow: auto; }
+.cmp-head, .cmp-row { display: grid; grid-template-columns: minmax(0, 1fr) 132px 132px 92px 52px; align-items: center; gap: 10px; }
+.cmp-head { height: 32px; padding: 0 12px; font-size: 12px; color: var(--text-3); border-bottom: 1px solid var(--border-2); }
+.cmp-row { height: 32px; padding: 0 12px; border-left: 2px solid transparent; border-radius: var(--r-sm); }
+.cmp-row.dir { border-left-color: var(--primary); }
+.cmp-row.remote { border-left-color: var(--warning); }
+.cmp-row:hover { background: var(--fill); }
+.cmp-name { min-width: 0; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmp-side { font-family: var(--mono); font-size: 12px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmp-tag { justify-self: end; font-size: 12px; }
+.cmp-act { height: 24px; padding: 0 8px; font-size: 12px; line-height: 1; border: 1px solid var(--border-2); border-radius: var(--r-sm); background: none; color: var(--text-2); }
+.set-body { display: grid; grid-template-columns: 132px minmax(0, 1fr); height: 100%; }
+.set-nav { display: flex; flex-direction: column; gap: 2px; padding: 8px; background: var(--bg-spot); border-right: 1px solid var(--border-2); }
+.set-nav-item { height: 32px; display: flex; align-items: center; padding: 0 8px; border-radius: var(--r-sm); font-size: 14px; color: var(--text-2); }
+.set-nav-item.on { background: var(--primary-bg); color: var(--primary-ink); font-weight: 500; }
+.set-panes { padding: 12px 16px 0; }
+.setting-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; margin-bottom: 12px; font-size: 14px; }
+.setting-row .label { color: var(--text-2); }
+.setting-row .hint { margin: 0; }
 
 .caption { width: 1180px; margin: 18px auto 0; font: 12px/1.6 -apple-system, "Microsoft YaHei", sans-serif; color: #555; }
 .caption b { color: #111; }
@@ -123,7 +164,7 @@ h1 { margin: 8px 0 0; font-size: 20px; line-height: 1.4; font-weight: 600; }
 </head>
 <body>
 
-<p class="caption"><b>Portio 壳层稿 · 1.3.0-Alpha9</b> · 1180×690 · 亮/暗 · 取值 = antd 5 seed/map token · 主色只给主操作与焦点</p>
+<p class="caption"><b>Portio 壳层 + 面板内部稿 · 1.3.0-Alpha10</b> · 1180×690 · 亮/暗 · 取值 = antd 5 seed/map token · 行 36 / 表格行 32 / 头 40 / 内距 8 · 主色只给主操作与焦点</p>
 
 <!-- A 门厅（亮） -->
 <div class="frame" data-theme="light">
@@ -273,6 +314,105 @@ h1 { margin: 8px 0 0; font-size: 20px; line-height: 1.4; font-weight: 600; }
         <li><span class="mono">df -h</span><span class="when">昨天 21:30</span></li>
       </ul>
       <div class="p-foot"><span class="p-note">Enter 发送 · 单击只填入 · 只记本机</span><button class="bar-btn">清空</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- E 面板内部·队列 + 设置（亮）：行 36、表格/设置行 32、头 40、内距 8 -->
+<div class="frame" data-theme="light">
+  <div class="bar">
+    <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg></button>
+    <div class="tabs"><button class="tab active"><i class="dot on"></i><span class="name">demo@127.0.0.1</span></button></div>
+    <div class="bar-actions">
+      <button class="bar-btn">文件</button><button class="bar-btn danger">断开</button>
+      <div class="win">
+        <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M3.5 8h9"/></svg></button>
+        <button class="icon-btn"><svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg></button>
+        <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
+      </div>
+    </div>
+  </div>
+  <div class="panes">
+    <div class="pane focus"><div class="term"><div><span class="ps1">demo@127.0.0.1</span><span class="dim">:~$</span> scp -r ./logs .</div></div></div>
+  </div>
+  <div class="sheet" style="gap:16px">
+    <div class="drawer">
+      <div class="p-head">
+        <h2 class="p-title">传输队列</h2><span class="p-count">3 条 · 1 跑着</span>
+        <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
+      </div>
+      <ul class="p-list">
+        <li class="q-row"><span class="q-dir">↓</span><span class="q-main"><span class="q-name">backup-2026-12-11.tar.gz</span><span class="q-sub">18.4 MB / 41.2 MB · 1.8 MB/s</span></span><span class="q-bar"><i></i></span><span class="q-pct">46%</span><span class="q-state" style="color:var(--primary-ink)">跑着</span></li>
+        <li class="q-row"><span class="q-dir">↑</span><span class="q-main"><span class="q-name">nginx.conf</span><span class="q-sub">8 KB · 等待</span></span><span class="q-bar"></span><span class="q-pct">—</span><span class="q-state">排队</span></li>
+        <li class="q-row"><span class="q-dir">↓</span><span class="q-main"><span class="q-name">site.tar.gz</span><span class="q-sub">64.1 MB · 完成</span></span><span class="q-bar"><i style="width:100%"></i></span><span class="q-pct">100%</span><span class="q-state" style="color:var(--success)">完成</span></li>
+      </ul>
+      <div class="p-foot"><span class="p-note">同一时间只跑一条 · 断点续传可恢复</span><button class="bar-btn">清空已完成</button></div>
+    </div>
+    <div class="drawer" style="width:600px">
+      <div class="p-head"><h2 class="p-title">设置</h2><button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button></div>
+      <div class="set-body" style="flex:1;min-height:0">
+        <div class="set-nav">
+          <div class="set-nav-item on">外观</div>
+          <div class="set-nav-item">终端</div>
+          <div class="set-nav-item">传输</div>
+          <div class="set-nav-item">站点</div>
+          <div class="set-nav-item">更新</div>
+        </div>
+        <div class="set-panes">
+          <div class="setting-row"><span class="label">主题</span><span class="hint">跟随系统 · 亮 / 暗 / 跟随</span></div>
+          <div class="setting-row"><span class="label">界面字号</span><span class="hint">默认 14 · 小 13 · 大 16</span></div>
+          <div class="setting-row"><span class="label">密度</span><span class="hint">紧凑 / 默认 / 宽松</span></div>
+          <div class="setting-row"><span class="label">图标钮命中区</span><span class="hint">24 显示 · 32 命中（不缩）</span></div>
+        </div>
+      </div>
+      <div class="p-foot"><span class="p-note">改完立即生效，不用重启</span><button class="bar-btn">恢复默认</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- F 面板内部·转发 + 目录比较（暗）：头 40、行 36；表格头 32 / 行 32 / 行内按钮 24 -->
+<div class="frame" data-theme="dark">
+  <div class="bar">
+    <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg></button>
+    <div class="tabs"><button class="tab active"><i class="dot on"></i><span class="name">root@10.0.0.9</span></button></div>
+    <div class="bar-actions">
+      <button class="bar-btn">文件</button><button class="bar-btn danger">断开</button>
+      <div class="win">
+        <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M3.5 8h9"/></svg></button>
+        <button class="icon-btn"><svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg></button>
+        <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
+      </div>
+    </div>
+  </div>
+  <div class="panes">
+    <div class="pane"><div class="term"><div class="dim">debug1: Local forwarding listening on 127.0.0.1:8080</div></div></div>
+  </div>
+  <div class="sheet" style="gap:16px;align-items:flex-start;padding-top:40px">
+    <div class="drawer" style="width:420px">
+      <div class="fwd-head"><h2 class="p-title" style="margin:0">端口转发</h2><span class="p-count">2 条</span><button class="bar-btn" style="margin-left:auto">新建</button></div>
+      <ul class="p-list">
+        <li class="fwd-item"><span class="fwd-tag">本地</span><span class="fwd-route"><b>127.0.0.1:8080</b> → 10.0.0.9:80</span><span class="q-state">运行</span></li>
+        <li class="fwd-item"><span class="fwd-tag">本地</span><span class="fwd-route"><b>127.0.0.1:5432</b> → 10.0.0.9:5432</span><span class="q-state">运行</span></li>
+      </ul>
+      <div class="p-foot"><span class="p-note">绑定地址默认只给本机</span><button class="bar-btn">全部停止</button></div>
+    </div>
+    <div class="drawer" style="width:720px">
+      <div class="p-head"><h2 class="p-title">比较目录</h2><span class="p-count">本机 ↔ 远端</span>
+        <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
+      </div>
+      <div style="padding:8px 12px 0;display:flex;gap:8px;align-items:flex-end">
+        <span class="mono" style="font-size:12px;color:var(--text-3);flex:1">~/project</span>
+        <span style="font-size:12px;color:var(--text-3)">↔</span>
+        <span class="mono" style="font-size:12px;color:var(--text-3);flex:1">/srv/project</span>
+        <button class="bar-btn">比较</button>
+      </div>
+      <div class="cmp-head"><span>名称</span><span>本机</span><span>远端</span><span>状态</span><span>动作</span></div>
+      <ul class="cmp-list">
+        <li class="cmp-row dir"><span class="cmp-name">deploy.sh</span><span class="cmp-side">12:04 · 1.2 KB</span><span class="cmp-side">—</span><span class="cmp-tag">只在本机</span><span class="cmp-act" style="justify-self:end">上传</span></li>
+        <li class="cmp-row remote"><span class="cmp-name">app.log</span><span class="cmp-side">—</span><span class="cmp-side">11:58 · 8.4 MB</span><span class="cmp-tag">只在远端</span><span class="cmp-act" style="justify-self:end">下载</span></li>
+        <li class="cmp-row"><span class="cmp-name">README.md</span><span class="cmp-side">12:01 · 2.1 KB</span><span class="cmp-side">12:01 · 2.1 KB</span><span class="cmp-tag" style="color:var(--text-3)">一致</span><span class="cmp-act" style="justify-self:end" disabled>—</span></li>
+      </ul>
+      <div class="p-foot"><span class="p-note">行内按钮 24（行 32 − 上下各 4）· 方向色只给左缘 2px</span><button class="bar-btn">全部同步</button></div>
     </div>
   </div>
 </div>

@@ -4338,7 +4338,9 @@ def main():
                   "crumb-row:", app.js("!!document.getElementById('crumb-row')"),
                   "queue.hidden:", app.js("document.getElementById('queue').hidden"))
         check("§7.4 SP5 队列入口命中区 >= 32", dims["q"][0] >= 32 and dims["q"][1] >= 32, str(dims))
-        check("队列行高 40（P1 列表，不压 P0）", dims["row"] == 40 or dims["row"] == 0, str(dims["row"]))
+        # Alpha10 把队列行与其它列表行归到同一档 36（原来是 40，与 .p-item 的 36 分裂）。
+        # 队列行是两行字（名 14 + 进度 12，行高 1.25），内容 33，所以 36 装得下、也不该再高。
+        check("队列行高 36（与其它列表行同一档，不压 P0）", dims["row"] == 36 or dims["row"] == 0, str(dims["row"]))
         check("抽屉 crumb 行仍是 32", dims["crumb"] <= 32.5, str(dims["crumb"]))
         app.js(f"applySettings({saved_set}); 'ok'")
 
