@@ -44,6 +44,13 @@ import vdesktop  # noqa: E402
 from files_e2e import FsHandle, FsIface  # noqa: E402
 
 
+E2E_ONLY_LABELS = {
+    "termmenu": "终端 ⋯ 菜单（五行键位写全）",
+    "sync-plan": "同步预览：树形勾选与计划说明",
+    "namebox": "新建文件夹名框（列表内就地输入）",
+}
+
+
 def sync_manifest_bytes(name, size=None):
     """重拍一张图就把清单里那条的字节数跟上。
 
@@ -70,6 +77,17 @@ def sync_manifest_bytes(name, size=None):
                 with open(path, "w", encoding="utf-8") as f:
                     json.dump(doc, f, ensure_ascii=False, indent=2)
             return
+    # 清单里没有这张（e2e 独有的场景，shots.py 拍不到：终端 ⋯ 要已连接会话）——
+    # 盘上有图就必须有账，否则 A31 反过来会报「盘上的图不在清单」。照文件名拆场景与主题。
+    theme = "dark" if name.startswith("portio-dark-") else "light"
+    scene = name[len("portio-"):].rsplit(".", 1)[0]
+    scene = scene[len("dark-"):] if scene.startswith("dark-") else scene[len("light-"):]
+    rows.append({"file": name, "scene": scene, "theme": theme,
+                 "label": E2E_ONLY_LABELS.get(scene, ""),
+                 "width": 2360, "height": 1380, "bytes": size})
+    doc["shots"] = rows
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(doc, f, ensure_ascii=False, indent=2)
 from ssh_e2e import free_port, wait_for  # noqa: E402
 from ux_smoke import Cdp, wait_target  # noqa: E402
 
@@ -1517,6 +1535,15 @@ def main():
             app.js("document.documentElement.dataset.theme='dark'")
             app.shot("portio-dark-history.png")
             app.js("closeHistory(); document.documentElement.dataset.theme='light'; 'ok'")
+            # 终端 ⋯ 五行的键位（收口补 7 补的 Ctrl Shift R 与 Ctrl R / H）得有一张机侧图，
+            # 光有 DOM 断言看不出「菜单窄不窄、键位会不会被挤到下一行」。
+            app.js("openTml(document.querySelector('.cmdbar-more')); 'ok'")
+            time.sleep(0.3)
+            app.shot("portio-light-termmenu.png")
+            app.js("document.documentElement.dataset.theme='dark'; 'ok'")
+            time.sleep(0.2)
+            app.shot("portio-dark-termmenu.png")
+            app.js("closeTml(); document.documentElement.dataset.theme='light'; 'ok'")
 
             # 书签 / 最近目录：按当前站点分桶，收藏当前目录后星标点亮
             site = app.js("bookmarkSite()")
@@ -4503,6 +4530,14 @@ def main():
                       "right:+mr.right.toFixed(1),win:innerWidth,crumbW:crumbW,"
                       "toolsH:+tools.getBoundingClientRect().height.toFixed(1),tools:tb,"
                       "chip:$('ft-mask').textContent,"
+                      "note:(()=>{const n=menu.querySelector('.menu-note');if(!n)return {has:false};"
+                      "const nr=n.getBoundingClientRect();"
+                      "return {has:true,kb:[...n.querySelectorAll('.kbd')].map(k=>k.textContent.trim()),"
+                      "txt:n.textContent.replace(/\\s+/g,' ').trim(),fs:getComputedStyle(n).fontSize,"
+                      "last:menu.lastElementChild===n,w:+nr.width.toFixed(1),"
+                      "its:n.querySelectorAll('.it').length,"
+                      "nowrap:[...n.querySelectorAll('.it')].every(i=>getComputedStyle(i).whiteSpace==='nowrap'),"                      "fit:nr.right<=mr.right-2&&nr.left>=mr.left+1,"
+                      "menuW:+mr.width.toFixed(1),h:+nr.height.toFixed(1)}})(),"
                       "titles:rows.map(b=>b.textContent.trim().slice(0,6))};"
                       "menu.click();out.closed=$('dmenu').hidden;return out})()") or {}
         check("Alpha3 抽屉面包屑这一排仍是三个钮（队列 / 更多 / 关闭）",
@@ -4514,8 +4549,18 @@ def main():
               st11.get("open") is True and st11.get("rows") == 2
               and st11.get("rowH") == 32 and (st11.get("right") or 0) <= (st11.get("win") or 0) - 8,
               f"rows={st11.get('rows')} rowH={st11.get('rowH')} right={st11.get('right')} win={st11.get('win')}")
-        check("Alpha3 过滤 chip 常显（没隐藏项时只说「过滤」）",
-              st11.get("chip") == "过滤", str(st11.get("chip")))
+        # 收口补 8：抽屉里那 5 个键盘动作（粘贴 / 全选 / 改名 / 删除 / 刷新）收进脚注一行。
+        # 量在菜单开着的同一段里：关着量宽高会是 0，那种「0 >= 0」的断言什么也没证明。
+        nn = st11.get("note") or {}
+        check("抽屉「更多」脚注写出 5 个抽屉内键位（Ctrl V / Ctrl A / F2 / Delete / F5）",
+              nn.get("has") is True and nn.get("kb") == ["Ctrl V", "Ctrl A", "F2", "Delete", "F5"]
+              and nn.get("fs") == "12px" and nn.get("last") is True
+              and nn.get("its") == 5 and nn.get("nowrap") is True
+              and nn.get("fit") is True and (nn.get("w") or 0) > 0
+              and 208 <= (nn.get("menuW") or 0) <= 260
+              and all(k in (nn.get("txt") or "") for k in ("粘贴", "全选", "改名", "删除", "刷新")),
+              json.dumps(nn, ensure_ascii=False))
+        check("Alpha3 过滤 chip 常显（没隐藏项时只说「过滤」）",              st11.get("chip") == "过滤", str(st11.get("chip")))
         check("Alpha11 点一行就收菜单（不是点完还挂在那里）",
               st11.get("closed") is True, str(st11.get("closed")))
         # 1180 宽窗 + 360 抽屉下实测 143（旧版七个钮时 48）。阈值取 140 是留 3px 余量的下限，不是许愿值。

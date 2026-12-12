@@ -1,6 +1,6 @@
 {
   "version": "1.4.0-Alpha6",
-  "generated": "2026-12-12T10:58:17+08:00",
+  "generated": "2026-12-13T04:34:50+08:00",
   "window": [
     1180,
     690
@@ -140,7 +140,7 @@
       "label": "端口转发：本地与动态两条规则，高级绑定默认关闭",
       "width": 2360,
       "height": 1380,
-      "bytes": 157559
+      "bytes": 158127
     },
     {
       "file": "portio-dark-forward.png",
@@ -149,7 +149,7 @@
       "label": "端口转发（深色）",
       "width": 2360,
       "height": 1380,
-      "bytes": 144568
+      "bytes": 145249
     },
     {
       "file": "portio-light-forward-lan.png",
@@ -176,7 +176,7 @@
       "label": "远端权限：3×3 rwx 勾选 + 三位八进制",
       "width": 2360,
       "height": 1380,
-      "bytes": 149416
+      "bytes": 149254
     },
     {
       "file": "portio-dark-perm.png",
@@ -185,7 +185,7 @@
       "label": "远端权限（深色）",
       "width": 2360,
       "height": 1380,
-      "bytes": 144604
+      "bytes": 144364
     },
     {
       "file": "portio-light-find.png",
@@ -401,7 +401,7 @@
       "label": "触发规则：文本/正则匹配，标色 · 提示 · 发送",
       "width": 2360,
       "height": 1380,
-      "bytes": 156033
+      "bytes": 156042
     },
     {
       "file": "portio-dark-rules.png",
@@ -527,7 +527,7 @@
       "label": "差异行一键的二次确认（深色）：标题带文件名，正文给两边全路径与大小，按钮字写明「下载」",
       "width": 2360,
       "height": 1380,
-      "bytes": 188325
+      "bytes": 188272
     },
     {
       "file": "portio-light-cmdscope.png",
@@ -662,7 +662,7 @@
       "label": "设置·关于（暗色）：版本 / 安装位置 / 数据目录 / 运行日志（可一键打开）/ 上次检查更新 / 设置迁移",
       "width": 2360,
       "height": 1380,
-      "bytes": 162148
+      "bytes": 163930
     },
     {
       "file": "portio-light-about.png",
@@ -671,7 +671,7 @@
       "label": "设置·关于（浅色）：版本 / 安装位置 / 数据目录 / 运行日志（可一键打开）/ 上次检查更新 / 设置迁移",
       "width": 2360,
       "height": 1380,
-      "bytes": 165465
+      "bytes": 167350
     },
     {
       "file": "portio-dark-aliaslist.png",
@@ -794,10 +794,10 @@
       "file": "portio-light-drawer-more.png",
       "scene": "drawer-more",
       "theme": "light",
-      "label": "文件抽屉头：队列 / 更多 / 关闭三个钮，「更多」五行 · 命令栏在顶栏",
+      "label": "文件抽屉「更多」：两行 + 键位脚注（背景是设置 · 键位页，一处读全）",
       "width": 2360,
       "height": 1380,
-      "bytes": 217720
+      "bytes": 225738
     },
     {
       "file": "portio-light-dualpane.png",
@@ -852,6 +852,42 @@
       "width": 2360,
       "height": 1380,
       "bytes": 163343
+    },
+    {
+      "file": "portio-light-termmenu.png",
+      "scene": "termmenu",
+      "theme": "light",
+      "label": "终端 ⋯ 菜单（五行键位写全）",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 60064
+    },
+    {
+      "file": "portio-dark-termmenu.png",
+      "scene": "termmenu",
+      "theme": "dark",
+      "label": "终端 ⋯ 菜单（五行键位写全）",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 59413
+    },
+    {
+      "file": "portio-light-sync-plan.png",
+      "scene": "sync-plan",
+      "theme": "light",
+      "label": "同步预览：树形勾选与计划说明",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 154232
+    },
+    {
+      "file": "portio-light-namebox.png",
+      "scene": "namebox",
+      "theme": "light",
+      "label": "新建文件夹名框（列表内就地输入）",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 175768
     }
   ]
 }

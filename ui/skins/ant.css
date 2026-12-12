@@ -613,6 +613,19 @@ h1, h2 { margin: 0; font-weight: 600; }
 /* 文件栏「更多」（Alpha11）：同一个 .menu 骨架，位置由 JS 按按钮矩形贴出来，所以右缘交给 left 管。
    书签那一行末尾的 mark 只在「当前目录已收藏」时点亮（★），行本身不变成伪选中。 */
 .menu.menu-drawer { right: auto; }
+/* 抽屉脚注（收口补 8）：抽屉里那 7 个动作有一半靠键盘，菜单太窄放不下行尾，就把键位统一收到脚注一行。
+   它只读不可点，所以不用 .menu button 的 hover 底色。 */
+.menu .menu-note {
+  margin: 4px 2px 2px; padding: 6px 6px 2px;
+  /* 脚注不能把菜单撑宽：菜单是 208 起（内宽 196），脚注按这个宽度自己折行。
+     第一版没限宽，菜单被这张长注撑到 392，抽屉里半屏都被它盖住。 */
+  width: 196px; box-sizing: border-box;
+  border-top: 1px solid var(--border-2);
+  font-size: 12px; line-height: 18px; color: var(--text-3);
+}
+.menu .menu-note .kbd { font-size: 12px; color: var(--text-2); font-family: var(--mono); }
+/* 折行只许发生在条目之间：不裹这一层的话「全选 Ctrl A」会被拆成「全选 Ctrl」/「A」。 */
+.menu .menu-note .it { display: inline-block; white-space: nowrap; }
 /* 1.4.0-Alpha3：终端条 ⋯ 与会话面板「导入」都按按钮矩形贴位，右缘交给 left */
 .menu.menu-pop { right: auto; }
 .menu .mark { color: var(--primary-ink); font-size: 12px; }
