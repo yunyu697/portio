@@ -3902,9 +3902,9 @@ def main():
                 "h:(document.querySelector('#set-nav .set-nav-item')||{offsetHeight:0}).offsetHeight,"
                 "role:(document.querySelector('#set-nav .set-nav-item')||{getAttribute:()=>''}).getAttribute('role'),"
                 "w:(document.querySelector('#settings .modal')||{offsetWidth:0}).offsetWidth})") or "{}")
-            check("setnav 左栏六组命名齐全，打开时只露一组（外观）",
-                  sn1.get("secs") == ["look", "term", "move", "site", "upd", "about"]
-                  and sn1.get("shown") == ["look"] and sn1.get("items") == 6
+            check("setnav 左栏七项命名齐全，打开时只露一组（外观）",
+                  sn1.get("secs") == ["look", "keys", "term", "move", "site", "upd", "about"]
+                  and sn1.get("shown") == ["look"] and sn1.get("items") == 7
                   and sn1.get("cur") == "look", str(sn1)[:220])
             check("setnav 导航项是可点的 tab、行高够 32（DPP 可点行硬要求）",
                   sn1.get("role") == "tab" and int(sn1.get("h") or 0) >= 32, str(sn1)[:120])
@@ -3912,15 +3912,15 @@ def main():
             sn_g = json.loads(app.js(
                 "JSON.stringify({groups:[...document.querySelectorAll('#set-nav .set-nav-group')].map(g=>g.textContent.trim()),"
                 "items:[...document.querySelectorAll('#set-nav .set-nav-item')].length})") or "{}")
-            check("Alpha3 左栏三组标签：界面 / 终端与传输 / 站点与程序，六项仍各自可点",
-                  sn_g.get("groups") == ["界面", "终端与传输", "站点与程序"] and sn_g.get("items") == 6, str(sn_g))
+            check("Alpha3 左栏三组标签：界面 / 终端与传输 / 站点与程序，七项仍各自可点",
+                  sn_g.get("groups") == ["界面", "终端与传输", "站点与程序"] and sn_g.get("items") == 7, str(sn_g))
 
             # 每组里的行都在原位：四/二/一/一/一，组只决定看得见哪几行
             sn_rows = json.loads(app.js(
                 "JSON.stringify(__portioAlpha10.setnav.secs().map(k=>[k,"
                 "document.querySelectorAll('#setpane-'+k+' .setting-row').length]))") or "[]")
-            check("setnav 原来的行没拆没丢：外观 5 / 终端 2 / 传输 1 / 站点 2 / 更新 1 / 关于 6",
-                  dict(sn_rows) == {"look": 5, "term": 2, "move": 1, "site": 2, "upd": 1, "about": 6}, str(sn_rows))
+            check("setnav 原来的行没拆没丢：外观 5 / 键位 0（网格不是设置行）/ 终端 2 / 传输 1 / 站点 2 / 更新 1 / 关于 6",
+                  dict(sn_rows) == {"look": 5, "keys": 0, "term": 2, "move": 1, "site": 2, "upd": 1, "about": 6}, str(sn_rows))
 
             # 切组：露出的组有高度、其余组真的不占地方
             sn_vis = {}
@@ -4666,6 +4666,32 @@ def main():
               and (dm4.get("noteW") or 0) >= 300
               and abs((dm4.get("segR") or 0) - (dm4.get("rowR") or 0)) < 1,
               json.dumps(dm4, ensure_ascii=False))
+        # 设置 · 键位（收口补 6）：侧栏多一项，独立一页把全应用键位按三组列出来
+        k = app.js("(()=>{__portioAlpha10.setnav.pick('keys'); openSettings();"
+                   "const nav=[...document.querySelectorAll('#set-nav .set-nav-item')];"
+                   "const pane=$('setpane-keys');"
+                   "const items=[...pane.querySelectorAll('.sk-item')];"
+                   "const groups=[...pane.querySelectorAll('.sk-group')].map(g=>g.textContent.trim());"
+                   "const grid=pane.querySelector('.sk-grid');"
+                   "const cols=grid?getComputedStyle(grid).gridTemplateColumns.split(' ').length:0;"
+                   "const rowOf=t=>{const r=items.find(i=>i.textContent.indexOf(t)===0);"
+                   "return r?{kbd:r.querySelector('.kbd').textContent.trim(),fs:getComputedStyle(r).fontSize}:null};"
+                   "const panes=document.getElementById('set-panes');"
+                   "return {nav:nav.length,hasKeys:nav.some(b=>b.dataset.sec==='keys'),"
+                   "paneHidden:pane.hidden,items:items.length,groups:groups.join('|'),cols:cols,"
+                   "first:rowOf('新建连接'),pane2:rowOf('单栏'),hist:rowOf('命令历史'),"
+                   "fit:panes?panes.clientHeight-panes.scrollHeight:0}})()") or {}
+        check("设置「键位」页：侧栏 7 项、独立一页 27 条分三组，两列密排（Ctrl N / Ctrl Shift D / Ctrl R / H 对得上）",
+              k.get("nav") == 7 and k.get("hasKeys") is True and k.get("paneHidden") is False
+              and k.get("items") == 27 and k.get("groups") == "全局|文件抽屉里|面板里"
+              and k.get("cols") == 2
+              and (k.get("first") or {}).get("kbd") == "Ctrl N" and (k.get("first") or {}).get("fs") == "12px"
+              and (k.get("pane2") or {}).get("kbd") == "Ctrl Shift D"
+              and (k.get("hist") or {}).get("kbd") == "Ctrl R / H",
+              json.dumps(k, ensure_ascii=False))
+        # 27 条要在一屏里放得下：设置内容区不许出现滚动条（差 0 或正余量都算过）
+        check("设置「键位」页 27 条在一屏内放得下（设置内容区不出滚动条）",
+              (k.get("fit") or 0) >= 0, json.dumps({"fit": k.get("fit")}, ensure_ascii=False))
         app.js("(()=>{closeQueue();applyDual(true,true);applySettings(Object.assign(readSettings(),{theme:'light'}));return 'ok'})()")
         time.sleep(0.4)
         app.shot("portio-light-dualpane.png")

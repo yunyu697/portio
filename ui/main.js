@@ -6460,7 +6460,7 @@ function updWire() {
 // 而不是只活在启动的那一秒里。
 /* 设置分组：左栏只决定「现在看见哪几行」，每行控件的 id、取值与存盘一个字没动。
    上次停在哪个分组记在本机，下次打开还停在那儿（1.2.10-Alpha3）。 */
-const SET_SECS = ["look", "term", "move", "site", "upd", "about"];
+const SET_SECS = ["look", "keys", "term", "move", "site", "upd", "about"];
 const SET_SEC_PREF = "portio.setsec.v1";
 /* 站点组两个子页：别名 / 同机。页只决定「看见哪一段」，两段里的控件 id 一个字没动。 */
 const SITE_PAGES = ["alias", "twin"];

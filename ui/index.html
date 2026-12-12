@@ -423,6 +423,7 @@
       <nav class="set-nav" id="set-nav" role="tablist" aria-label="设置分组">
         <p class="set-nav-group">界面</p>
         <button type="button" class="set-nav-item" role="tab" data-sec="look" id="setnav-look" aria-controls="setpane-look" aria-selected="true">外观</button>
+        <button type="button" class="set-nav-item" role="tab" data-sec="keys" id="setnav-keys" aria-controls="setpane-keys" aria-selected="false">键位</button>
         <p class="set-nav-group">终端与传输</p>
         <button type="button" class="set-nav-item" role="tab" data-sec="term" id="setnav-term" aria-controls="setpane-term" aria-selected="false">终端</button>
         <button type="button" class="set-nav-item" role="tab" data-sec="move" id="setnav-move" aria-controls="setpane-move" aria-selected="false">传输</button>
@@ -614,6 +615,42 @@
               </div>
               <p class="small muted" id="pref-note">只带本机偏好：主题、字号、密度、强调色、终端、续传、更新通道、站点别名。不含密码、已知主机、命令库与历史。</p>
             </div>
+          </div>
+          <!-- 键位一览（数据源 docs/ui/shortcuts.md）：单开一页，长列表不挤在「关于」里滚。 -->
+        </section>
+        <section class="set-pane" id="setpane-keys" data-sec="keys" role="tabpanel" aria-labelledby="setnav-keys" hidden>
+          <p class="small muted set-note">抽屉里与面板里的键只在对应对象打开时才算；全局键任何一屏都生效。</p>
+          <div class="sk-grid" id="sk-grid">
+            <p class="sk-group">全局</p>
+            <div class="sk-item">新建连接<span class="kbd">Ctrl N</span></div>
+            <div class="sk-item">会话面板<span class="kbd">Ctrl P</span></div>
+            <div class="sk-item">文件面板<span class="kbd">Ctrl K</span></div>
+            <div class="sk-item">单栏 ⇄ 并排双栏<span class="kbd">Ctrl Shift D</span></div>
+            <div class="sk-item">编辑路径<span class="kbd">Ctrl L</span></div>
+            <div class="sk-item">传输队列<span class="kbd">Ctrl J</span></div>
+            <div class="sk-item">查找<span class="kbd">Ctrl F</span></div>
+            <div class="sk-item">命令历史<span class="kbd">Ctrl R / H</span></div>
+            <div class="sk-item">命令栏<span class="kbd">Ctrl Shift K</span></div>
+            <div class="sk-item">撰写窗格<span class="kbd">Ctrl Shift E</span></div>
+            <div class="sk-item">触发规则<span class="kbd">Ctrl Shift R</span></div>
+            <div class="sk-item">分屏 / 退分屏<span class="kbd">Ctrl \</span></div>
+            <div class="sk-item">设置<span class="kbd">Ctrl ,</span></div>
+            <p class="sk-group">文件抽屉里</p>
+            <div class="sk-item">粘贴路径<span class="kbd">Ctrl V</span></div>
+            <div class="sk-item">全选文件<span class="kbd">Ctrl A</span></div>
+            <div class="sk-item">新建文件夹<span class="kbd">Ctrl Shift N</span></div>
+            <div class="sk-item">改名<span class="kbd">F2</span></div>
+            <div class="sk-item">删除<span class="kbd">Delete</span></div>
+            <div class="sk-item">刷新<span class="kbd">F5</span></div>
+            <div class="sk-item">右键菜单<span class="kbd">Shift F10</span></div>
+            <p class="sk-group">面板里</p>
+            <div class="sk-item wide">查找：下一个 / 上一个<span class="kbd">Enter / Shift Enter</span></div>
+            <div class="sk-item">掩码、权限：应用<span class="kbd">Enter</span></div>
+            <div class="sk-item">编辑器：保存<span class="kbd">Ctrl S</span></div>
+            <div class="sk-item wide">会话面板、命令历史：上下选<span class="kbd">↑ ↓</span></div>
+            <div class="sk-item">撰写窗格：发送<span class="kbd">Ctrl Enter</span></div>
+            <div class="sk-item">命令栏：发送<span class="kbd">Enter</span></div>
+            <div class="sk-item">关掉当前面板<span class="kbd">Esc</span></div>
           </div>
         </section>
         <p class="small muted set-note">设置只存本机；换机器用「关于 · 导出设置」带走。</p>
