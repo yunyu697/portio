@@ -6,8 +6,8 @@
 一页离线使用说明在 [`docs/site/index.html`](site/index.html)，安装包拿到手先看那一页。
 
 **当前状态**：版本在 `v1.4.0-Alpha6`（tag 触发 CI 出 Windows / macOS / Linux 包，Release
-<https://github.com/yunyu697/portio/releases/tag/v1.4.0-Alpha6>）四资产齐：setup {SETUP} / dmg {DMG} /
-deb {DEB} / AppImage {APPIMAGE}，四份逐份下载核 sha256 与 Release digest 一致（`docs/artifacts.json` 361 → 365）；
+<https://github.com/yunyu697/portio/releases/tag/v1.4.0-Alpha6>）四资产齐：setup 4,611,266 B / dmg 13,386,049 B /
+deb 8,540,474 B / AppImage 86,305,272 B，四份逐份下载核 sha256 与 Release digest 一致（`docs/artifacts.json` 361 → 365）；
 发版后完整 RC 28 项全过。这一版的完整改动见仓库 `CHANGELOG.md` 的 `[1.4.0-Alpha6]` 段。
 
 **1.4.0-Alpha6 不碰传输引擎，收的是「入口与口径」。** 单 / 双栏这个形态以前只能进「设置 · 外观 → 文件面板」改，

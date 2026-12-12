@@ -213,8 +213,10 @@ e2e 345 → **346**；`docs/site/index.html` 的版本表补到 `1.4.0-Alpha5`�
 - 四条门禁全 exit 0：`check_changelog.py`（203 节）、`check_changelog_facts.py`（对照上一 tag 差分点名）、
   `check_artifact_manifest.py`（361 条）、`check_versions.py`（7 处一致）。
 - 重编 `cargo build --release` + 重打包 NSIS（`Portio_1.4.0-Alpha6_x64-setup.exe` 4,633,980 字节），静默安装后注册表
-  `DisplayVersion=1.4.0-Alpha6`；完整 RC 发版前 / 发版后各一轮 28 项。
-- tag `v1.4.0-Alpha6` 由 CI 出四资产，逐份下载核 sha256 与 Release digest 一致；`scripts/merge_a6_artifacts.py`
+  `DisplayVersion=1.4.0-Alpha6`；完整 RC 发版前 28 项 27 过 / 0 失败 / 1 未验（A48 待 Release，433.3s，exit 3），
+  发版后 28/28 / 0 未验（433.6s，exit 0）。
+- tag `v1.4.0-Alpha6` 由 CI 出四资产（Release workflow 12m52s success）：setup 4,611,266 / dmg 13,386,049 /
+  deb 8,540,474 / AppImage 86,305,272 字节，逐份下载核 sha256 与 Release digest 一致；`scripts/merge_a6_artifacts.py`
   upsert 进 `docs/artifacts.json`（361 → 365）。
 
 **结论与下一步**
