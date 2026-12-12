@@ -17,7 +17,7 @@
       "chunk_kb": 256,
       "seconds": 0.253,
       "bytes": 4194304,
-      "mbs": 15.78
+      "mbs": 15.79
     },
     {
       "rtt_ms": 30,
@@ -31,7 +31,7 @@
       "chunk_kb": 256,
       "seconds": 0.754,
       "bytes": 4194304,
-      "mbs": 5.3
+      "mbs": 5.31
     },
     {
       "rtt_ms": 50,
@@ -43,7 +43,7 @@
     {
       "rtt_ms": 50,
       "chunk_kb": 256,
-      "seconds": 1.256,
+      "seconds": 1.257,
       "bytes": 4194304,
       "mbs": 3.18
     },
@@ -57,7 +57,7 @@
     {
       "rtt_ms": 100,
       "chunk_kb": 256,
-      "seconds": 2.513,
+      "seconds": 2.512,
       "bytes": 4194304,
       "mbs": 1.59
     }

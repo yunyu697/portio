@@ -3939,8 +3939,8 @@ def main():
             sn_g = json.loads(app.js(
                 "JSON.stringify({groups:[...document.querySelectorAll('#set-nav .set-nav-group')].map(g=>g.textContent.trim()),"
                 "items:[...document.querySelectorAll('#set-nav .set-nav-item')].length})") or "{}")
-            check("Alpha3 左栏三组标签：界面 / 终端与传输 / 站点与程序，七项仍各自可点",
-                  sn_g.get("groups") == ["界面", "终端与传输", "站点与程序"] and sn_g.get("items") == 7, str(sn_g))
+            check("Alpha3 左栏四组标签：界面 / 终端与传输 / 站点 / 应用，七项仍各自可点",
+                  sn_g.get("groups") == ["界面", "终端与传输", "站点", "应用"] and sn_g.get("items") == 7, str(sn_g))
 
             # 每组里的行都在原位：四/二/一/一/一，组只决定看得见哪几行
             sn_rows = json.loads(app.js(
