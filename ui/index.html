@@ -82,7 +82,7 @@
 <div class="palette-wrap" id="history" hidden>
   <div class="palette" role="dialog" aria-modal="true" aria-labelledby="hist-title">
     <div class="p-head">
-      <h2 id="hist-title" class="p-title">命令历史</h2>
+      <h2 id="hist-title" class="p-title">命令历史<span class="kbd">Ctrl R / H</span></h2>
       <span class="p-count" id="hist-count"></span>
       <button class="icon-btn" id="hist-close" title="关闭（Esc）"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
     </div>
@@ -282,9 +282,9 @@
 <!-- 终端条 ⋯（1.4.0-Alpha3）：终端自己的动作（历史 / 撰写 / 规则 / 日志 / 查找）挂在命令栏条右端，
      不再散进顶栏「更多」；命令库仍走条内那颗 +（它编辑的是条里的芯片）。 -->
 <div class="menu menu-pop" id="tml" hidden role="menu" aria-label="终端">
-  <button role="menuitem" id="tml-history">命令历史<span class="kbd">Ctrl R</span></button>
+  <button role="menuitem" id="tml-history">命令历史<span class="kbd">Ctrl R / H</span></button>
   <button role="menuitem" id="tml-compose">撰写窗格<span class="kbd">Ctrl Shift E</span></button>
-  <button role="menuitem" id="tml-rules">触发规则</button>
+  <button role="menuitem" id="tml-rules">触发规则<span class="kbd">Ctrl Shift R</span></button>
   <button role="menuitem" id="tml-log">会话日志</button>
   <button role="menuitem" id="tml-find">查找<span class="kbd">Ctrl F</span></button>
 </div>

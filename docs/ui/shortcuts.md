@@ -16,11 +16,11 @@
 | 分屏 / 退分屏 | `Ctrl \` | `#btn-split`（title「分屏：两台会话并排（Ctrl+\）」） | main.js:7491 | 顶栏 tooltip |
 | 设置 | `Ctrl ,` | `#menu-settings`（`.kbd`「Ctrl ,」） | main.js:7495 | 菜单行尾 |
 | 查找 | `Ctrl F` | `#tml-find`（`.kbd`「Ctrl F」） | main.js:7499 | 终端 ⋯ 菜单行尾 |
-| 命令历史 | `Ctrl R` / `Ctrl H` | `#tml-history`（`.kbd`「Ctrl R」） | main.js:7504 | 终端 ⋯ 菜单行尾（只写 R；H 是同义键，没写） |
+| 命令历史 | `Ctrl R` / `Ctrl H` | `#tml-history`（`.kbd`「Ctrl R / H」）+ `#hist-title`（`.kbd`「Ctrl R / H」） | main.js:7504 | 菜单行尾与面板标题都写全 |
 | 文件面板 | `Ctrl K` | `#btn-files`（title「文件面板 · Ctrl+K」） | main.js:7508 | 顶栏 tooltip |
 | 命令栏 | `Ctrl Shift K` | `#btn-cmdbar`（title 含「Ctrl+Shift+K」） | main.js:7513 | 顶栏 tooltip |
 | 撰写窗格 | `Ctrl Shift E` | `#tml-compose`（`.kbd`「Ctrl Shift E」） | main.js:7517 | 终端 ⋯ 菜单行尾 |
-| 触发规则 | `Ctrl Shift R` | `#tml-rules`（**无 `.kbd`**） | main.js:7521 | **没写** |
+| 触发规则 | `Ctrl Shift R` | `#tml-rules`（`.kbd`「Ctrl Shift R」） | main.js:7521 | 菜单行尾 |
 | 编辑路径 | `Ctrl L` | `#crumb-row`（title「点空白处或 Ctrl+L 直接输路径」） | main.js:7525 | 面包屑 tooltip |
 | 单栏 ⇄ 并排双栏 | `Ctrl Shift D` | `#d-pane`（`.kbd`「Ctrl Shift D」）、设置行 `#s-fmpane` 下 `.fp-note` | main.js:7531 | 抽屉菜单行尾 + 设置行注释（Alpha6 收口补 4 补的） |
 
@@ -51,13 +51,14 @@
 
 ## 不对称清单（键存在但界面上找不到）——下一版要做的事
 
-1. `Ctrl Shift R`（触发规则）：菜单有那一项，但行尾没 `.kbd`，跟同组三项不一致。
-2. `Ctrl H`（命令历史同义键）：代码接管了，菜单只写 `Ctrl R`。
+1. ~~`Ctrl Shift R`（触发规则）：行尾没 `.kbd`~~ —— **已补**（收口补 7）。
+2. ~~`Ctrl H`（命令历史同义键）：菜单只写 `Ctrl R`~~ —— **已补**，菜单与面板标题都写 `Ctrl R / H`（收口补 7）。
 3. 文件抽屉 `Ctrl V` / `Ctrl A`：两个都是高频动作，任何一处都没写。
 4. `F2` / `Delete` / `F5`：只在右键菜单里能猜到，键位从未写出来。
 
 **已落地**：设置左栏新增「键位」一页（`#setnav-keys` → `#setpane-keys`），把下面三张表按「全局 / 文件抽屉里 / 面板里」
 两列密排列出来，共 27 条；e2e 断言项数、分组题头与几处键位文本。
 
-**结论**：全局 13 个键里有 **2 个**（`Ctrl Shift R`、`Ctrl H`）在同组入口里没有写出，抽屉 7 个动作里有 **5 个**没有任何可见提示。
-这三类缺口靠散落 tooltip 补不完，正解是「设置 · 关于」里加一页键位一览，数据直接取本文件。
+**结论**：全局 13 个键已全部在同组入口或面板标题里写出（`Ctrl Shift R`、`Ctrl H` 收口补 7 补齐）；
+抽屉里 7 个动作仍有 **5 个**没有任何可见提示（`Ctrl V` / `Ctrl A` / `F2` / `Delete` / `F5`），
+这一组不动界面、由「设置 · 键位」页兜住。散落 tooltip 补不完，正解仍是单一页键位一览，数据直接取本文件。

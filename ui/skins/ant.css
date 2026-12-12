@@ -1005,6 +1005,8 @@ h1, h2 { margin: 0; font-weight: 600; }
   border-bottom: 1px solid var(--border-2);
 }
 .p-title { flex: none; font-size: 14px; color: var(--text); font-weight: 600; }
+/* 标题里跟着的一个键位：字号比标题小一档、等宽字形，跟 p-title 一起当「这是什么面板 + 怎么再开一次」 */
+.p-title .kbd { margin-left: 6px; font-size: 11px; color: var(--text-4); font-family: var(--mono); font-weight: 400; }
 .p-count { flex: 1 1 auto; font-size: 12px; color: var(--text-4); }
 /* 搜索框要看得见：独立的框，聚焦时描主色 */
 .p-search {

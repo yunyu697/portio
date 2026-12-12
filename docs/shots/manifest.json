@@ -1,6 +1,6 @@
 {
   "version": "1.4.0-Alpha6",
-  "generated": "2026-12-12T10:23:55+08:00",
+  "generated": "2026-12-12T10:58:17+08:00",
   "window": [
     1180,
     690
@@ -140,7 +140,7 @@
       "label": "端口转发：本地与动态两条规则，高级绑定默认关闭",
       "width": 2360,
       "height": 1380,
-      "bytes": 157914
+      "bytes": 157559
     },
     {
       "file": "portio-dark-forward.png",
@@ -149,7 +149,7 @@
       "label": "端口转发（深色）",
       "width": 2360,
       "height": 1380,
-      "bytes": 144974
+      "bytes": 144568
     },
     {
       "file": "portio-light-forward-lan.png",
@@ -176,7 +176,7 @@
       "label": "远端权限：3×3 rwx 勾选 + 三位八进制",
       "width": 2360,
       "height": 1380,
-      "bytes": 149344
+      "bytes": 149416
     },
     {
       "file": "portio-dark-perm.png",
@@ -185,7 +185,7 @@
       "label": "远端权限（深色）",
       "width": 2360,
       "height": 1380,
-      "bytes": 144484
+      "bytes": 144604
     },
     {
       "file": "portio-light-find.png",
@@ -230,7 +230,7 @@
       "label": "命令历史：过滤命中 docker compose ps，Enter 发送 / 单击只填入",
       "width": 2360,
       "height": 1380,
-      "bytes": 99214
+      "bytes": 100065
     },
     {
       "file": "portio-dark-history.png",
@@ -239,7 +239,7 @@
       "label": "命令历史（深色）",
       "width": 2360,
       "height": 1380,
-      "bytes": 96301
+      "bytes": 97221
     },
     {
       "file": "portio-light-favs.png",
@@ -527,7 +527,7 @@
       "label": "差异行一键的二次确认（深色）：标题带文件名，正文给两边全路径与大小，按钮字写明「下载」",
       "width": 2360,
       "height": 1380,
-      "bytes": 188532
+      "bytes": 188325
     },
     {
       "file": "portio-light-cmdscope.png",
@@ -662,7 +662,7 @@
       "label": "设置·关于（暗色）：版本 / 安装位置 / 数据目录 / 运行日志（可一键打开）/ 上次检查更新 / 设置迁移",
       "width": 2360,
       "height": 1380,
-      "bytes": 162849
+      "bytes": 162148
     },
     {
       "file": "portio-light-about.png",
@@ -671,7 +671,7 @@
       "label": "设置·关于（浅色）：版本 / 安装位置 / 数据目录 / 运行日志（可一键打开）/ 上次检查更新 / 设置迁移",
       "width": 2360,
       "height": 1380,
-      "bytes": 166185
+      "bytes": 165465
     },
     {
       "file": "portio-dark-aliaslist.png",

@@ -4692,6 +4692,21 @@ def main():
         # 27 条要在一屏里放得下：设置内容区不许出现滚动条（差 0 或正余量都算过）
         check("设置「键位」页 27 条在一屏内放得下（设置内容区不出滚动条）",
               (k.get("fit") or 0) >= 0, json.dumps({"fit": k.get("fit")}, ensure_ascii=False))
+        # 终端 ⋯ 与命令历史标题：键位页宣称「单源」，界面上的两处缺口这一轮补齐
+        hm = app.js("(()=>{const rows={};"
+                   "['tml-history','tml-compose','tml-rules','tml-find','tml-log'].forEach(id=>{"
+                   "const b=document.getElementById(id);const kb=b&&b.querySelector('.kbd');"
+                   "rows[id]=kb?kb.textContent.trim():null});"
+                   "const t=document.getElementById('hist-title');const tk=t&&t.querySelector('.kbd');"
+                   "return {rows:rows,hist:tk?tk.textContent.trim():null,"
+                   "fs:tk?getComputedStyle(tk).fontSize:null}})()") or {}
+        hrows = hm.get("rows") or {}
+        check("终端 ⋯ 菜单键位写全：命令历史 Ctrl R / H、触发规则补 Ctrl Shift R；命令历史面板标题也标键位",
+              hrows.get("tml-history") == "Ctrl R / H" and hrows.get("tml-rules") == "Ctrl Shift R"
+              and hrows.get("tml-compose") == "Ctrl Shift E" and hrows.get("tml-find") == "Ctrl F"
+              and hrows.get("tml-log") is None
+              and hm.get("hist") == "Ctrl R / H" and hm.get("fs") == "11px",
+              json.dumps(hm, ensure_ascii=False))
         app.js("(()=>{closeQueue();applyDual(true,true);applySettings(Object.assign(readSettings(),{theme:'light'}));return 'ok'})()")
         time.sleep(0.4)
         app.shot("portio-light-dualpane.png")
