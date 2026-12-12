@@ -4648,6 +4648,24 @@ def main():
               dm3.get("dualOn") is True and dm3.get("dualPressed") == "true" and (dm3.get("dualW") or 0) == 660
               and dm3.get("singleOn") is False and (dm3.get("singleW") or 0) == 360
               and dm3.get("seg") == "single", json.dumps(dm3, ensure_ascii=False))
+        # 设置这一行的说明必须把键位写出来（三个入口口径一致，缺一句就是不对称）
+        dm4 = app.js("(()=>{__portioAlpha10.setnav.pick('look'); openSettings();"
+                    "const r=$('s-fmpane').closest('.fp-row');"
+                    "const n=r&&r.querySelector('.fp-note');"
+                    "const s=$('s-fmpane').getBoundingClientRect();"
+                    "return {hasRow:!!r,hasNote:!!n,txt:n?n.textContent.replace(/\\s+/g,' ').trim():'',"
+                    "kbd:n&&n.querySelector('.kbd')?n.querySelector('.kbd').textContent.trim():'',"
+                    "fs:n?getComputedStyle(n).fontSize:'',"
+                    "noteW:n?+n.getBoundingClientRect().width:0,segR:+s.right,"
+                    "rowR:+r.getBoundingClientRect().right}})()") or {}
+        check("设置「文件面板」行写出键位提示（Ctrl Shift D，说明另起一行、段器仍靠右）",
+              dm4.get("hasRow") is True and dm4.get("hasNote") is True
+              and dm4.get("kbd") == "Ctrl Shift D"
+              and "Ctrl Shift D" in (dm4.get("txt") or "") and "抽屉" in (dm4.get("txt") or "")
+              and dm4.get("fs") == "12px"
+              and (dm4.get("noteW") or 0) >= 300
+              and abs((dm4.get("segR") or 0) - (dm4.get("rowR") or 0)) < 1,
+              json.dumps(dm4, ensure_ascii=False))
         app.js("(()=>{closeQueue();applyDual(true,true);applySettings(Object.assign(readSettings(),{theme:'light'}));return 'ok'})()")
         time.sleep(0.4)
         app.shot("portio-light-dualpane.png")

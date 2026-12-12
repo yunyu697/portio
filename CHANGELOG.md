@@ -1,11 +1,21 @@
-# Changelog
+﻿# Changelog
 
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
 ## [Unreleased]
 
-下一版在整理中；已发布的改动见下方 [1.4.0-Alpha6]。
+下一版在整理中；已发布的改动见下方 `[1.4.0-Alpha6]`。
+
+### Added
+
+- 设置「文件面板」行补键位提示：段器下面一行 12px 注——`按 Ctrl Shift D 也能切；抽屉「更多」第一行同样是这件事`，
+  `Ctrl Shift D` 走等宽字形。三个入口（菜单 / 键位 / 设置段器）的口径至此完全对称，设置不再是那个「不告诉你还有别的路」的入口。
+
+### 验证方式
+
+- e2e 346 → **347**：新增一条「设置「文件面板」行写出键位提示」——行内换行（`.setting-row.fp-row` + `.fp-note` 独占一整行）、
+  注释在且字号 12px、`.kbd` 文本是 `Ctrl Shift D`、整句里点到「抽屉」，同时量宽：注释铺满 ≥300、段器右缘仍贴齐行右缘。重编 + 重打包后整跑。
 
 ## [1.4.0-Alpha6] - 2026-12-12
 

@@ -12,7 +12,8 @@ Alpha3 收的是入口层，文件面板仍是「一栏 + 远端 / 本机段器�
 
 - 抽屉「更多」（`#dmenu`）第一行就是这件事：`并排双栏`，右侧带键位提示 `Ctrl Shift D`，行尾 `✓` 只在
   两栏时亮（跟书签那行的 `★` 分开，两者不共用同一颗标记）；点了立即切并写进本机。
-  设置里的 `#s-fmpane` 段器仍是同一件事的另一个入口，两处都只调 `applyDual(on, remember)`，状态各自回读实际形态。
+  设置里的 `#s-fmpane` 段器仍是同一件事的另一个入口（它下面那行 12px 注把 `Ctrl Shift D` 与抽屉那行都写出来），
+三处都只调 `applyDual(on, remember)`，状态各自回读实际形态。
 
 - 形态记在本机：`portio.fmpane.v1` = `single` / `dual`，与站点无关。
 - 抽屉宽度由 `--drawer-w` 统一（360 / 660）；队列并排位置读同一个变量，
@@ -53,6 +54,8 @@ Alpha3 收的是入口层，文件面板仍是「一栏 + 远端 / 本机段器�
 4. 队列：双栏 660 下不再并排——`over-drawer` 为真、`right == win`、抽屉仍 660；回到单栏仍 `beside-drawer`、`win - right == 360`。
 4b. 抽屉入口：`#d-pane` 文案以「并排双栏」起、键位 `Ctrl Shift D`、单栏时 `✓` 空，点一下即 660 且 `saved=dual`、菜单收起；再按 `Ctrl Shift D` 回 360、`saved=single`。
 4c. 反向联动：从设置 `#s-fmpane` 点 `dual` → 抽屉那行 `✓` 亮、`aria-pressed=true`、660；点 `single` → `✓` 灭、360、段器停在 `single`。
+4d. 设置行的键位提示：`.fp-row` 里 `.fp-note` 在、字号 12px、`.kbd` 文本 `Ctrl Shift D`、整句点到「抽屉」，
+   且注释铺满一行（宽 ≥300）而段器右缘仍贴齐行的右缘。
 5. 主钮：本机选中→`上传`，远端选中→`下载`，两侧各 1。
 6. 媒体判定：mp4 / mkv / JPG 为真，zip / docx 为假；远端媒体首项 `play` 且无 `edit`；本机媒体首项 `play` 且仍有 `upload`。
 7. 缓存落点：同一文件两次拿 `media_cache_path` 同路径、落在 `portio-media` 下、是绝对路径、首次 `hit=false`。

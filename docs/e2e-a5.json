@@ -1,6 +1,6 @@
 {
-  "passed": 346,
-  "total": 346,
+  "passed": 347,
+  "total": 347,
   "checks": [
     {
       "name": "Alpha3 入口层：连接前顶栏只露 新建 / 会话 / 更多（分屏 · 命令栏 · 文件 · 断开都在藏）",
@@ -149,13 +149,13 @@
     {
       "name": "G4-4 单条 1 MB/s 把 4 MB 拖慢到 3–12.5s",
       "ok": true,
-      "detail": "c1=4.043447256088257（0.99 MB/s，最长停顿 0.10s，采样 41 次）",
+      "detail": "c1=4.044811248779297（0.99 MB/s，最长停顿 0.10s，采样 41 次）",
       "group": "queue"
     },
     {
       "name": "G4-4 同会话跟随那条明显更快",
       "ok": true,
-      "detail": "c1=4.043447256088257 c2=0.10182666778564453",
+      "detail": "c1=4.044811248779297 c2=0.10225057601928711",
       "group": "queue"
     },
     {
@@ -167,13 +167,13 @@
     {
       "name": "G4-4 两道闸同开不比单道慢",
       "ok": true,
-      "detail": "双闸=4.27s 参照=4.043447256088257",
+      "detail": "双闸=4.05s 参照=4.044811248779297",
       "group": "queue"
     },
     {
       "name": "G4-4 在跑改档立即生效",
       "ok": true,
-      "detail": "改档后剩余 0.5s",
+      "detail": "改档后剩余 0.3s",
       "group": "queue"
     },
     {
@@ -185,25 +185,25 @@
     {
       "name": "G4-5 改过的档写进了 portio.queue.pref.v1 的 caps 字段",
       "ok": true,
-      "detail": "{'up|127.0.0.1:2225:demo||C:\\\\Users\\\\TYLERZ~1\\\\AppData\\\\Local\\\\Temp\\\\portio-a3-b0l47vp4\\\\local\\\\c1.bin|c1.bin|f|': 1048576}",
+      "detail": "{'up|127.0.0.1:2225:demo||C:\\\\Users\\\\TYLERZ~1\\\\AppData\\\\Local\\\\Temp\\\\portio-a3-d4rgeui2\\\\local\\\\c1.bin|c1.bin|f|': 1048576}",
       "group": "queue"
     },
     {
       "name": "G4-5 记忆键按方向 + 站点 + 路径，不是 sid/uid（跨重启对得上）",
       "ok": true,
-      "detail": "up|127.0.0.1:2225:demo||C:\\Users\\TYLERZ~1\\AppData\\Local\\Temp\\portio-a3-b0l47vp4\\local\\c1.bin|c1.bin|f|",
+      "detail": "up|127.0.0.1:2225:demo||C:\\Users\\TYLERZ~1\\AppData\\Local\\Temp\\portio-a3-d4rgeui2\\local\\c1.bin|c1.bin|f|",
       "group": "queue"
     },
     {
       "name": "G4-5 重启后从存储重建，档位与条数原样回来",
       "ok": true,
-      "detail": "{'caps': 1} / [{'key': 'up|127.0.0.1:2225:demo||C:\\\\Users\\\\TYLERZ~1\\\\AppData\\\\Local\\\\Temp\\\\portio-a3-b0l47vp4\\\\local\\\\c1.bin|c1.bin|f|', 'cap': 1048576}]",
+      "detail": "{'caps': 1} / [{'key': 'up|127.0.0.1:2225:demo||C:\\\\Users\\\\TYLERZ~1\\\\AppData\\\\Local\\\\Temp\\\\portio-a3-d4rgeui2\\\\local\\\\c1.bin|c1.bin|f|', 'cap': 1048576}]",
       "group": "queue"
     },
     {
       "name": "G4-5 同一份重新排队，档位自动带回 ≤1M",
       "ok": true,
-      "detail": "{'cap': 1048576, 'label': '≤1M', 'key': 'up|127.0.0.1:2225:demo||C:\\\\Users\\\\TYLERZ~1\\\\AppData\\\\Local\\\\Temp\\\\portio-a3-b0l47vp4\\\\local\\\\c1.bin|c1.bin|f|'}",
+      "detail": "{'cap': 1048576, 'label': '≤1M', 'key': 'up|127.0.0.1:2225:demo||C:\\\\Users\\\\TYLERZ~1\\\\AppData\\\\Local\\\\Temp\\\\portio-a3-d4rgeui2\\\\local\\\\c1.bin|c1.bin|f|'}",
       "group": "queue"
     },
     {
@@ -233,7 +233,7 @@
     {
       "name": "G4-6 30 ms：256 KB 不崩（≥0.75×）",
       "ok": true,
-      "detail": "128K=3.18 MB/s  256K=5.30 MB/s  比值=1.66",
+      "detail": "128K=3.17 MB/s  256K=3.96 MB/s  比值=1.25",
       "group": "queue"
     },
     {
@@ -245,19 +245,19 @@
     {
       "name": "G4-6 100 ms：256 KB 更快（≥1.40×）",
       "ok": true,
-      "detail": "128K=1.00 MB/s  256K=1.59 MB/s  比值=1.60",
+      "detail": "128K=1.00 MB/s  256K=1.76 MB/s  比值=1.77",
       "group": "queue"
     },
     {
       "name": "G4-6 RTT 越高越慢（128 KB：30 ms ≥ 1.4× 100 ms）",
       "ok": true,
-      "detail": "30ms=3.18 MB/s  100ms=1.00 MB/s  比值=3.20",
+      "detail": "30ms=3.17 MB/s  100ms=1.00 MB/s  比值=3.19",
       "group": "queue"
     },
     {
       "name": "G4-6 垫片没压带宽（直连基线 ≥ 3× 最慢一格）",
       "ok": true,
-      "detail": "直连=15.81 MB/s  最慢=1.59 MB/s",
+      "detail": "直连=15.71 MB/s  最慢=1.76 MB/s",
       "group": "queue"
     },
     {
@@ -281,13 +281,13 @@
     {
       "name": "G5 勾选后按 0.0.0.0 建转发",
       "ok": true,
-      "detail": "{'id': 1, 'session_id': 1, 'kind': 'local', 'bind_host': '0.0.0.0', 'bind_port': 54897, 'target_host': '127.0.0.1', 'target_port': 2226}",
+      "detail": "{'id': 1, 'session_id': 1, 'kind': 'local', 'bind_host': '0.0.0.0', 'bind_port': 55412, 'target_host': '127.0.0.1', 'target_port': 2226}",
       "group": "forward"
     },
     {
       "name": "G5 系统里真有 0.0.0.0 监听",
       "ok": true,
-      "detail": "port=54897",
+      "detail": "port=55412",
       "group": "forward"
     },
     {
@@ -305,13 +305,13 @@
     {
       "name": "G5 本地转发拿到系统分配端口",
       "ok": true,
-      "detail": "{'id': 2, 'session_id': 1, 'kind': 'local', 'bind_host': '127.0.0.1', 'bind_port': 54900, 'target_host': '127.0.0.1', 'target_port': 2226}",
+      "detail": "{'id': 2, 'session_id': 1, 'kind': 'local', 'bind_host': '127.0.0.1', 'bind_port': 55415, 'target_host': '127.0.0.1', 'target_port': 2226}",
       "group": "forward"
     },
     {
       "name": "G5 默认本地转发只绑 127.0.0.1",
       "ok": true,
-      "detail": "{'id': 2, 'session_id': 1, 'kind': 'local', 'bind_host': '127.0.0.1', 'bind_port': 54900, 'target_host': '127.0.0.1', 'target_port': 2226}",
+      "detail": "{'id': 2, 'session_id': 1, 'kind': 'local', 'bind_host': '127.0.0.1', 'bind_port': 55415, 'target_host': '127.0.0.1', 'target_port': 2226}",
       "group": "forward"
     },
     {
@@ -323,7 +323,7 @@
     {
       "name": "G5 动态转发返回真实端口",
       "ok": true,
-      "detail": "[{'id': 3, 'session_id': 1, 'kind': 'dynamic', 'bind_host': '127.0.0.1', 'bind_port': 54903, 'target_host': '', 'target_port': 0}]",
+      "detail": "[{'id': 3, 'session_id': 1, 'kind': 'dynamic', 'bind_host': '127.0.0.1', 'bind_port': 55419, 'target_host': '', 'target_port': 0}]",
       "group": "forward"
     },
     {
@@ -341,7 +341,7 @@
     {
       "name": "G5 停止后监听真的关掉",
       "ok": true,
-      "detail": "port=54900",
+      "detail": "port=55415",
       "group": "forward"
     },
     {
@@ -527,7 +527,7 @@
     {
       "name": "alpha1 日志按模板命名并落在指定目录",
       "ok": true,
-      "detail": "C:\\Users\\TYLERZ~1\\AppData\\Local\\Temp\\portio-a3-b0l47vp4\\logs\\alpha1-20261212.log",
+      "detail": "C:\\Users\\TYLERZ~1\\AppData\\Local\\Temp\\portio-a3-d4rgeui2\\logs\\alpha1-20261212.log",
       "group": "alpha1"
     },
     {
@@ -557,13 +557,13 @@
     {
       "name": "alpha1 模板展开 user/host/port/date",
       "ok": true,
-      "detail": "C:\\Users\\TYLERZ~1\\AppData\\Local\\Temp\\portio-a3-b0l47vp4\\logs\\demo-127.0.0.1-2225-20261212.log",
+      "detail": "C:\\Users\\TYLERZ~1\\AppData\\Local\\Temp\\portio-a3-d4rgeui2\\logs\\demo-127.0.0.1-2225-20261212.log",
       "group": "alpha1"
     },
     {
       "name": "alpha1 同名新建另起序号不串写",
       "ok": true,
-      "detail": "C:\\Users\\TYLERZ~1\\AppData\\Local\\Temp\\portio-a3-b0l47vp4\\logs\\alpha1-20261212-2.log",
+      "detail": "C:\\Users\\TYLERZ~1\\AppData\\Local\\Temp\\portio-a3-d4rgeui2\\logs\\alpha1-20261212-2.log",
       "group": "alpha1"
     },
     {
@@ -737,13 +737,13 @@
     {
       "name": "alpha3 再次打开时本机路径沿用上次比较的那一侧",
       "ok": true,
-      "detail": "C:\\Users\\TYLERZ~1\\AppData\\Local\\Temp\\portio-a3-b0l47vp4\\a3cmp-local",
+      "detail": "C:\\Users\\TYLERZ~1\\AppData\\Local\\Temp\\portio-a3-d4rgeui2\\a3cmp-local",
       "group": "alpha3"
     },
     {
       "name": "alpha3 「连接前询问」随连接存进清单",
       "ok": true,
-      "detail": "{\"host\": \"10.9.9.8\", \"port\": 22, \"user\": \"u\", \"auth\": \"password\", \"keyfile\": null, \"name\": \"a3-ask\", \"last_used\": 1797028500309, \"remember\":",
+      "detail": "{\"host\": \"10.9.9.8\", \"port\": 22, \"user\": \"u\", \"auth\": \"password\", \"keyfile\": null, \"name\": \"a3-ask\", \"last_used\": 1797038095623, \"remember\":",
       "group": "alpha3"
     },
     {
@@ -755,7 +755,7 @@
     {
       "name": "alpha3 挑到的整条路径压过目录 + 模板",
       "ok": true,
-      "detail": "C:\\Users\\TYLERZ~1\\AppData\\Local\\Temp\\portio-a3-b0l47vp4\\a3-picked.log",
+      "detail": "C:\\Users\\TYLERZ~1\\AppData\\Local\\Temp\\portio-a3-d4rgeui2\\a3-picked.log",
       "group": "alpha3"
     },
     {
@@ -857,13 +857,13 @@
     {
       "name": "cmds 新建分组后命令落进该分组",
       "ok": true,
-      "detail": "{\"ok\":true,\"group\":{\"id\":\"g-dn3oiqg\",\"name\":\"部署\"}} in_group=1",
+      "detail": "{\"ok\":true,\"group\":{\"id\":\"g-3ay35sl\",\"name\":\"部署\"}} in_group=1",
       "group": "cmds"
     },
     {
       "name": "cmds 删分组把命令挪回默认分组",
       "ok": true,
-      "detail": "{\"ok\":true,\"moved\":1,\"to\":\"默认\"} lib={'groups': [{'id': 'g-default', 'name': '默认', 'site': ''}], 'cmds': [{'id': 'c-dn3pizg', 'group': 'g-default', 'name': '重启 nginx', 'cmd': 'docker restart {{name}}', 'star': False}, {'id': 'c-dn3mjx8', 'group': 'g-default', 'name': '重启服务', 'cmd': 'systemctl restart {{svc}}', 'star': False}]}",
+      "detail": "{\"ok\":true,\"moved\":1,\"to\":\"默认\"} lib={'groups': [{'id': 'g-default', 'name': '默认', 'site': ''}], 'cmds': [{'id': 'c-3ay4c0n', 'group': 'g-default', 'name': '重启 nginx', 'cmd': 'docker restart {{name}}', 'star': False}, {'id': 'c-3ay1x11', 'group': 'g-default', 'name': '重启服务', 'cmd': 'systemctl restart {{svc}}', 'star': False}]}",
       "group": "cmds"
     },
     {
@@ -923,25 +923,25 @@
     {
       "name": "cmds 旧命令栏整批迁进库且都带星标",
       "ok": true,
-      "detail": "{'groups': [{'id': 'g-default', 'name': '默认', 'site': ''}], 'cmds': [{'id': 'c-do4ndbt', 'group': 'g-default', 'name': '旧芯片', 'cmd': 'uptime', 'star': True}, {'",
+      "detail": "{'groups': [{'id': 'g-default', 'name': '默认', 'site': ''}], 'cmds': [{'id': 'c-3bxi2gg', 'group': 'g-default', 'name': '旧芯片', 'cmd': 'uptime', 'star': True}, {'",
       "group": "cmds"
     },
     {
       "name": "cmdscope 分组可以标站点",
       "ok": true,
-      "detail": "{'ok': True, 'group': '部署', 'site': '127.0.0.1'} group={'id': 'g-dtj33w2', 'name': '部署', 'site': '127.0.0.1', 'here': True}",
+      "detail": "{'ok': True, 'group': '部署', 'site': '127.0.0.1'} group={'id': 'g-3hbawrg', 'name': '部署', 'site': '127.0.0.1', 'here': True}",
       "group": "cmdscope"
     },
     {
       "name": "cmdscope 标了当前这台算本站、不灰",
       "ok": true,
-      "detail": "{'id': 'g-dtj33w2', 'name': '部署', 'site': '127.0.0.1', 'here': True} cls=p-item lib-group on",
+      "detail": "{'id': 'g-3hbawrg', 'name': '部署', 'site': '127.0.0.1', 'here': True} cls=p-item lib-group on",
       "group": "cmdscope"
     },
     {
       "name": "cmdscope 标了别台的分组灰着显示",
       "ok": true,
-      "detail": "{'id': 'g-dtj33w2', 'name': '部署', 'site': 'web-02', 'here': False} cls=p-item lib-group on offsite badge=web-02",
+      "detail": "{'id': 'g-3hbawrg', 'name': '部署', 'site': 'web-02', 'here': False} cls=p-item lib-group on offsite badge=web-02",
       "group": "cmdscope"
     },
     {
@@ -959,7 +959,7 @@
     {
       "name": "cmdscope 留空退回通用分组",
       "ok": true,
-      "detail": "{'id': 'g-dtj33w2', 'name': '部署', 'site': '', 'here': None} cls=p-item lib-group on",
+      "detail": "{'id': 'g-3hbawrg', 'name': '部署', 'site': '', 'here': None} cls=p-item lib-group on",
       "group": "cmdscope"
     },
     {
@@ -1031,19 +1031,19 @@
     {
       "name": "libhere 开了只列通用 + 本站，别站那组收起来",
       "ok": true,
-      "detail": "[{'id': 'g-default', 'name': '默认', 'site': '', 'here': None}, {'id': 'g-dxeza16', 'name': '通用组', 'site': '', 'here': None}, {'id': 'g-dxf0aj3', 'name': '本站组', 'site': '127.0.0.1', 'here': True}]",
+      "detail": "[{'id': 'g-default', 'name': '默认', 'site': '', 'here': None}, {'id': 'g-3l6wjjw', 'name': '通用组', 'site': '', 'here': None}, {'id': 'g-3l6xa5t', 'name': '本站组', 'site': '127.0.0.1', 'here': True}]",
       "group": "libhere"
     },
     {
       "name": "libhere 收起的数量写在分组头、开关状态落本机",
       "ok": true,
-      "detail": "{'on': True, 'shown': [{'id': 'g-default', 'name': '默认', 'site': '', 'here': None}, {'id': 'g-dxeza16', 'name': '通用组', 'site': '', 'here': None}, {'id': 'g-dxf0",
+      "detail": "{'on': True, 'shown': [{'id': 'g-default', 'name': '默认', 'site': '', 'here': None}, {'id': 'g-3l6wjjw', 'name': '通用组', 'site': '', 'here': None}, {'id': 'g-3l6x",
       "group": "libhere"
     },
     {
       "name": "libhere 选中的组被藏时自动换到可见组",
       "ok": true,
-      "detail": "{'grp': 'g-default', 'shown': ['g-default', 'g-dxeza16', 'g-dxf0aj3'], 'title': '默认'}",
+      "detail": "{'grp': 'g-default', 'shown': ['g-default', 'g-3l6wjjw', 'g-3l6xa5t'], 'title': '默认'}",
       "group": "libhere"
     },
     {
@@ -1097,7 +1097,7 @@
     {
       "name": "libsearch 搜索查全库：被「只看本站」收起的别站命令也能搜到",
       "ok": true,
-      "detail": "{'q': '重启', 'hits': [{'id': 'c-e5kn1cv', 'name': '重启别站', 'cmd': 'systemctl restart nginx', 'where': '别站组 · web-02'}, {'id': 'c-e5klchv', 'name': '重启本站', 'cmd': 'systemctl restart {{svc=api}}', 'where'",
+      "detail": "{'q': '重启', 'hits': [{'id': 'c-3tdcj7m', 'name': '重启别站', 'cmd': 'systemctl restart nginx', 'where': '别站组 · web-02'}, {'id': 'c-3tdauk1', 'name': '重启本站', 'cmd': 'systemctl restart {{svc=api}}', 'where'",
       "group": "libsearch"
     },
     {
@@ -1109,13 +1109,13 @@
     {
       "name": "libsearch 通用分组的命中标「通用」",
       "ok": true,
-      "detail": "{'hits': [{'id': 'c-e5kj0ee', 'name': '看负载', 'cmd': 'uptime', 'where': '通用组 · 通用'}]}",
+      "detail": "{'hits': [{'id': 'c-3td8sde', 'name': '看负载', 'cmd': 'uptime', 'where': '通用组 · 通用'}]}",
       "group": "libsearch"
     },
     {
       "name": "libsearch site:站点 只留这台站点的命令、标题写明站点",
       "ok": true,
-      "detail": "{'hits': [{'id': 'c-e5klchv', 'name': '重启本站', 'cmd': 'systemctl restart {{svc=api}}', 'where': '本站组 · 127.0.0.1'}], 'title': '站点 127.0.0.1 · 全库浏览', 'n': '1 条 · 搜全库'}",
+      "detail": "{'hits': [{'id': 'c-3tdauk1', 'name': '重启本站', 'cmd': 'systemctl restart {{svc=api}}', 'where': '本站组 · 127.0.0.1'}], 'title': '站点 127.0.0.1 · 全库浏览', 'n': '1 条 · 搜全库'}",
       "group": "libsearch"
     },
     {
@@ -1127,7 +1127,7 @@
     {
       "name": "libsearch site: 认别名写法（解析到同一站点）",
       "ok": true,
-      "detail": "{'hits': [{'id': 'c-e5klchv', 'name': '重启本站', 'cmd': 'systemctl restart {{svc=api}}', 'where': '本站组 · 127.0.0.1'}]}",
+      "detail": "{'hits': [{'id': 'c-3tdauk1', 'name': '重启本站', 'cmd': 'systemctl restart {{svc=api}}', 'where': '本站组 · 127.0.0.1'}]}",
       "group": "libsearch"
     },
     {
@@ -1139,19 +1139,19 @@
     {
       "name": "libmulti 两个 site: 一起用：两台的命令都出来、标题并列两个站点",
       "ok": true,
-      "detail": "{'hits': [{'id': 'c-e5kn1cv', 'name': '重启别站', 'cmd': 'systemctl restart nginx', 'where': '别站组 · web-02'}, {'id': 'c-e5klchv', 'name': '重启本站', 'cmd': 'systemctl restart {{svc=api}}', 'where': '本站组 · 127.0.0.1'}], 'title':",
+      "detail": "{'hits': [{'id': 'c-3tdcj7m', 'name': '重启别站', 'cmd': 'systemctl restart nginx', 'where': '别站组 · web-02'}, {'id': 'c-3tdauk1', 'name': '重启本站', 'cmd': 'systemctl restart {{svc=api}}', 'where': '本站组 · 127.0.0.1'}], 'title':",
       "group": "libsearch"
     },
     {
       "name": "libmulti 站点 + 分组是「与」：凑得到就只留那组、凑不到就空并说明",
       "ok": true,
-      "detail": "g={'hits': [{'id': 'c-e5klchv', 'name': '重启本站', 'cmd': 'systemctl restart {{svc=api}}', 'where': '本站组 · 127.0.0.1'}], 'tit h={'hits': [], 'empty': '这个范围里没有匹配的命令：换个 group: 分组名，或去掉 group: 再搜'}",
+      "detail": "g={'hits': [{'id': 'c-3tdauk1', 'name': '重启本站', 'cmd': 'systemctl restart {{svc=api}}', 'where': '本站组 · 127.0.0.1'}], 'tit h={'hits': [], 'empty': '这个范围里没有匹配的命令：换个 group: 分组名，或去掉 group: 再搜'}",
       "group": "libsearch"
     },
     {
       "name": "libmulti 只给 group: 也能收窄（按分组名，不用记 id）",
       "ok": true,
-      "detail": "{'hits': [{'id': 'c-e5kn1cv', 'name': '重启别站', 'cmd': 'systemctl restart nginx', 'where': '别站组 · web-02'}], 'title': '分组 别站 · 全库浏览'}",
+      "detail": "{'hits': [{'id': 'c-3tdcj7m', 'name': '重启别站', 'cmd': 'systemctl restart nginx', 'where': '别站组 · web-02'}], 'title': '分组 别站 · 全库浏览'}",
       "group": "libsearch"
     },
     {
@@ -1271,7 +1271,7 @@
     {
       "name": "sitalias 命令库把标成别名写法的分组认成本站",
       "ok": true,
-      "detail": "[{'id': 'g-efirpxz', 'name': '别名组', 'site': 'web-01', 'here': True}]",
+      "detail": "[{'id': 'g-43dm5i9', 'name': '别名组', 'site': 'web-01', 'here': True}]",
       "group": "sitalias"
     },
     {
@@ -1283,7 +1283,7 @@
     {
       "name": "sitalias 删掉别名后不再认那种写法，已并过去的值与掩码留在原站点",
       "ok": true,
-      "detail": "{'list': [], 'sites': [{'id': 'g-default', 'name': '默认', 'site': '', 'here': None}, {'id': 'g-efirpxz', 'name': '别名组', 'site': 'web-01', 'here': False}], 'vb': {'127.0.0.1': {'svc': 'api'}}, 'mask': {",
+      "detail": "{'list': [], 'sites': [{'id': 'g-default', 'name': '默认', 'site': '', 'here': None}, {'id': 'g-43dm5i9', 'name': '别名组', 'site': 'web-01', 'here': False}], 'vb': {'127.0.0.1': {'svc': 'api'}}, 'mask': {",
       "group": "sitalias"
     },
     {
@@ -1343,7 +1343,7 @@
     {
       "name": "sitetwin known_hosts 里两种写法指纹相同，才谈得上同机",
       "ok": true,
-      "detail": "[{'host': '127.0.0.1', 'port': 2225, 'fingerprint': 'SHA256:XYdFBw9k5kXmYBjx06w3XG9d3IIDqB3ILgoj0kzwUr8'}, {'host': '127.0.0.1', 'port': 2228, 'fingerprint': 'SHA256:XYdFBw9k5kXmYBjx06w3XG9d3IIDqB3ILg",
+      "detail": "[{'host': '127.0.0.1', 'port': 2225, 'fingerprint': 'SHA256:TJ8KTi4aCd/PybIsK0MuL6Uq5Bv0lffc/n8AeKxvUpk'}, {'host': '127.0.0.1', 'port': 2228, 'fingerprint': 'SHA256:TJ8KTi4aCd/PybIsK0MuL6Uq5Bv0lffc/n",
       "group": "sitetwin"
     },
     {
@@ -1601,25 +1601,25 @@
     {
       "name": "about 版本与门厅那串是同一个（都来自打包时写进包信息的那份）",
       "ok": true,
-      "detail": "{'ver': 'v1.4.0-Alpha5', 'kind': '开发构建', 'exe': 'C:\\\\Users\\\\Tyler Zhang\\\\Doubao\\\\chats\\\\2026-11-17\\\\new-chat\\\\portio\\\\target\\\\release\\\\portio-app.exe', 'data': 'C:\\\\Users\\\\Tyler Zh",
+      "detail": "{'ver': 'v1.4.0-Alpha6', 'kind': '开发构建', 'exe': 'C:\\\\Users\\\\Tyler Zhang\\\\Doubao\\\\chats\\\\2026-11-17\\\\new-chat\\\\portio\\\\target\\\\release\\\\portio-app.exe', 'data': 'C:\\\\Users\\\\Tyler Zh",
       "group": "about"
     },
     {
       "name": "about 安装位与数据目录都是现取的真路径，不是前端拼的占位",
       "ok": true,
-      "detail": "{'ver': 'v1.4.0-Alpha5', 'kind': '开发构建', 'exe': 'C:\\\\Users\\\\Tyler Zhang\\\\Doubao\\\\chats\\\\2026-11-17\\\\new-chat\\\\portio\\\\target\\\\release\\\\portio-app.exe', 'data': 'C:\\\\Users\\\\Tyler Zhang\\\\AppData\\\\Roaming\\\\io.portio.desktop",
+      "detail": "{'ver': 'v1.4.0-Alpha6', 'kind': '开发构建', 'exe': 'C:\\\\Users\\\\Tyler Zhang\\\\Doubao\\\\chats\\\\2026-11-17\\\\new-chat\\\\portio\\\\target\\\\release\\\\portio-app.exe', 'data': 'C:\\\\Users\\\\Tyler Zhang\\\\AppData\\\\Roaming\\\\io.portio.desktop",
       "group": "about"
     },
     {
       "name": "about 六行齐（版本 / 安装位置 / 数据目录 / 运行日志 / 检查更新 / 设置迁移），路径一行高 22、打开钮 24 起",
       "ok": true,
-      "detail": "{'ver': 'v1.4.0-Alpha5', 'kind': '开发构建', 'exe': 'C:\\\\Users\\\\Tyler Zhang\\\\Doubao\\\\chats\\\\2026-11-17\\\\new-chat\\\\portio\\\\target\\\\release\\\\portio-app.exe', 'data': 'C:\\\\Users\\\\Tyler Zhang\\\\AppData\\\\Roaming\\\\io.portio.desktop",
+      "detail": "{'ver': 'v1.4.0-Alpha6', 'kind': '开发构建', 'exe': 'C:\\\\Users\\\\Tyler Zhang\\\\Doubao\\\\chats\\\\2026-11-17\\\\new-chat\\\\portio\\\\target\\\\release\\\\portio-app.exe', 'data': 'C:\\\\Users\\\\Tyler Zhang\\\\AppData\\\\Roaming\\\\io.portio.desktop",
       "group": "about"
     },
     {
       "name": "about 拉长路径也不把弹窗撑宽（600 宽、不横向溢出）",
       "ok": true,
-      "detail": "{'ver': 'v1.4.0-Alpha5', 'kind': '开发构建', 'exe': 'C:\\\\Users\\\\Tyler Zhang\\\\Doubao\\\\chats\\\\2026-11-17\\\\new-chat\\\\portio\\\\target\\\\release\\\\portio-app.exe', 'data': ",
+      "detail": "{'ver': 'v1.4.0-Alpha6', 'kind': '开发构建', 'exe': 'C:\\\\Users\\\\Tyler Zhang\\\\Doubao\\\\chats\\\\2026-11-17\\\\new-chat\\\\portio\\\\target\\\\release\\\\portio-app.exe', 'data': ",
       "group": "about"
     },
     {
@@ -1637,7 +1637,7 @@
     {
       "name": "about 上次检查更新：没有记录就说「还没查过」，有记录就显示到分钟",
       "ok": true,
-      "detail": "{'empty': '还没查过', 'now': '2026-12-12 06:37（本机时间）'}",
+      "detail": "{'empty': '还没查过', 'now': '2026-12-12 09:16（本机时间）'}",
       "group": "about"
     },
     {
@@ -1691,7 +1691,7 @@
     {
       "name": "cmpact 传之前先确认：标题给文件名、正文给两边全路径与大小、按钮字写明覆盖",
       "ok": true,
-      "detail": "{'open': True, 'title': '下载 ronly.txt', 'msg': '/a6act/ronly.txt（10 B） → C:\\\\Users\\\\TYLERZ~1\\\\AppData\\\\Local\\\\Temp\\\\portio-a3-b0l47vp4\\\\a6act-local\\\\ronly.txt', 'note': '目标那一侧还没有这个名字；传完自动重新比较。按取消，两边都不动。', 'ok': '下载'}",
+      "detail": "{'open': True, 'title': '下载 ronly.txt', 'msg': '/a6act/ronly.txt（10 B） → C:\\\\Users\\\\TYLERZ~1\\\\AppData\\\\Local\\\\Temp\\\\portio-a3-d4rgeui2\\\\a6act-local\\\\ronly.txt', 'note': '目标那一侧还没有这个名字；传完自动重新比较。按取消，两边都不动。', 'ok': '下载'}",
       "group": "cmpact"
     },
     {
@@ -1715,7 +1715,7 @@
     {
       "name": "cmpact 覆盖已有同名文件时确认框写「覆盖并上传」、提示整份会被覆盖",
       "ok": true,
-      "detail": "{'title': '上传 up.txt', 'msg': 'C:\\\\Users\\\\TYLERZ~1\\\\AppData\\\\Local\\\\Temp\\\\portio-a3-b0l47vp4\\\\a6act-local\\\\up.txt（10 B） → /a6act/up.txt', 'note': '目标那一侧已有同名文件，整份会被覆盖；传完自动重新比较。按取消，两边都不动。', 'ok': '覆盖并上传",
+      "detail": "{'title': '上传 up.txt', 'msg': 'C:\\\\Users\\\\TYLERZ~1\\\\AppData\\\\Local\\\\Temp\\\\portio-a3-d4rgeui2\\\\a6act-local\\\\up.txt（10 B） → /a6act/up.txt', 'note': '目标那一侧已有同名文件，整份会被覆盖；传完自动重新比较。按取消，两边都不动。', 'ok': '覆盖并上传",
       "group": "cmpact"
     },
     {
@@ -1739,7 +1739,7 @@
     {
       "name": "cmpact 下载方向的确认框按钮字是「覆盖并下载」、目标是面板本机目录",
       "ok": true,
-      "detail": "{'ok': '覆盖并下载', 'msg': '/a6act/down.txt（10 B） → C:\\\\Users\\\\TYLERZ~1\\\\AppData\\\\Local\\\\Temp\\\\portio-a3-b0l47vp4\\\\a6act-local\\\\down.txt'}",
+      "detail": "{'ok': '覆盖并下载', 'msg': '/a6act/down.txt（10 B） → C:\\\\Users\\\\TYLERZ~1\\\\AppData\\\\Local\\\\Temp\\\\portio-a3-d4rgeui2\\\\a6act-local\\\\down.txt'}",
       "group": "cmpact"
     },
     {
@@ -1757,7 +1757,7 @@
     {
       "name": "cmpact 目录行的确认框写明整目录含子目录、远端会出现同名目录",
       "ok": true,
-      "detail": "{'ok': '上传', 'msg': 'C:\\\\Users\\\\TYLERZ~1\\\\AppData\\\\Local\\\\Temp\\\\portio-a3-b0l47vp4\\\\a6act-local\\\\lonlydir（整目录，含子目录） → /a6act/lonlydir'}",
+      "detail": "{'ok': '上传', 'msg': 'C:\\\\Users\\\\TYLERZ~1\\\\AppData\\\\Local\\\\Temp\\\\portio-a3-d4rgeui2\\\\a6act-local\\\\lonlydir（整目录，含子目录） → /a6act/lonlydir'}",
       "group": "cmpact"
     },
     {
@@ -1859,19 +1859,19 @@
     {
       "name": "Alpha4 双栏：抽屉 660、本机在左远端在右各占一半、两个列头与各自路径行都出现",
       "ok": true,
-      "detail": "{\"dual\": true, \"w\": 660, \"lHidden\": false, \"rHidden\": false, \"lHead\": false, \"rHead\": false, \"crumbHidden\": true, \"modeHidden\": true, \"lw\": 329, \"rw\": 330, \"crumbL\": 30, \"crumbR\": 1, \"rowsL\": 186, \"rowsR\": 19, \"gapL\": true, \"lastL\": true, \"titleL\": \"C:\\\\Users\\\\Tyler Zhang\\\\Doubao\\\\chats\\\\2026-11-17\\\\new-chat\\\\portio\\\\docs\\\\shots\", \"fitLast\": true, \"saved\": \"dual\"}",
+      "detail": "{\"dual\": true, \"w\": 660, \"lHidden\": false, \"rHidden\": false, \"lHead\": false, \"rHead\": false, \"crumbHidden\": true, \"modeHidden\": true, \"lw\": 329, \"rw\": 330, \"crumbL\": 30, \"crumbR\": 1, \"rowsL\": 188, \"rowsR\": 19, \"gapL\": true, \"lastL\": true, \"titleL\": \"C:\\\\Users\\\\Tyler Zhang\\\\Doubao\\\\chats\\\\2026-11-17\\\\new-chat\\\\portio\\\\docs\\\\shots\", \"fitLast\": true, \"saved\": \"dual\"}",
       "group": "layout"
     },
     {
       "name": "Alpha4 双栏两栏都有真内容（本机那列不是空壳），且形态记进本机",
       "ok": true,
-      "detail": "{\"dual\": true, \"w\": 660, \"lHidden\": false, \"rHidden\": false, \"lHead\": false, \"rHead\": false, \"crumbHidden\": true, \"modeHidden\": true, \"lw\": 329, \"rw\": 330, \"crumbL\": 30, \"crumbR\": 1, \"rowsL\": 186, \"rowsR\": 19, \"gapL\": true, \"lastL\": true, \"titleL\": \"C:\\\\Users\\\\Tyler Zhang\\\\Doubao\\\\chats\\\\2026-11-17\\\\new-chat\\\\portio\\\\docs\\\\shots\", \"fitLast\": true, \"saved\": \"dual\"}",
+      "detail": "{\"dual\": true, \"w\": 660, \"lHidden\": false, \"rHidden\": false, \"lHead\": false, \"rHead\": false, \"crumbHidden\": true, \"modeHidden\": true, \"lw\": 329, \"rw\": 330, \"crumbL\": 30, \"crumbR\": 1, \"rowsL\": 188, \"rowsR\": 19, \"gapL\": true, \"lastL\": true, \"titleL\": \"C:\\\\Users\\\\Tyler Zhang\\\\Doubao\\\\chats\\\\2026-11-17\\\\new-chat\\\\portio\\\\docs\\\\shots\", \"fitLast\": true, \"saved\": \"dual\"}",
       "group": "layout"
     },
     {
       "name": "Alpha4 双栏本机路径行把中间段折成「…」、末段整段可见、悬停给全路径",
       "ok": true,
-      "detail": "{\"dual\": true, \"w\": 660, \"lHidden\": false, \"rHidden\": false, \"lHead\": false, \"rHead\": false, \"crumbHidden\": true, \"modeHidden\": true, \"lw\": 329, \"rw\": 330, \"crumbL\": 30, \"crumbR\": 1, \"rowsL\": 186, \"rowsR\": 19, \"gapL\": true, \"lastL\": true, \"titleL\": \"C:\\\\Users\\\\Tyler Zhang\\\\Doubao\\\\chats\\\\2026-11-17\\\\new-chat\\\\portio\\\\docs\\\\shots\", \"fitLast\": true, \"saved\": \"dual\"}",
+      "detail": "{\"dual\": true, \"w\": 660, \"lHidden\": false, \"rHidden\": false, \"lHead\": false, \"rHead\": false, \"crumbHidden\": true, \"modeHidden\": true, \"lw\": 329, \"rw\": 330, \"crumbL\": 30, \"crumbR\": 1, \"rowsL\": 188, \"rowsR\": 19, \"gapL\": true, \"lastL\": true, \"titleL\": \"C:\\\\Users\\\\Tyler Zhang\\\\Doubao\\\\chats\\\\2026-11-17\\\\new-chat\\\\portio\\\\docs\\\\shots\", \"fitLast\": true, \"saved\": \"dual\"}",
       "group": "layout"
     },
     {
@@ -1911,6 +1911,12 @@
       "group": "layout"
     },
     {
+      "name": "设置「文件面板」行写出键位提示（Ctrl Shift D，说明另起一行、段器仍靠右）",
+      "ok": true,
+      "detail": "{\"hasRow\": true, \"hasNote\": true, \"txt\": \"按 Ctrl Shift D 也能切；抽屉「更多」第一行同样是这件事\", \"kbd\": \"Ctrl Shift D\", \"fs\": \"12px\", \"noteW\": 436, \"segR\": 874, \"rowR\": 874}",
+      "group": "layout"
+    },
+    {
       "name": "Alpha4 双栏主钮按动过的那栏定方向（本机选中→上传，远端选中→下载）",
       "ok": true,
       "detail": "{\"a1\": \"上传\", \"t1\": \"上传\", \"a2\": \"下载\", \"nL\": 1, \"nR\": 1}",
@@ -1937,19 +1943,19 @@
     {
       "name": "Alpha4 远端媒体缓存落点稳定（同一文件两次同路径、落在 portio-media 下、绝对路径）",
       "ok": true,
-      "detail": "{\"path\": \"C:\\\\Users\\\\TYLERZ~1\\\\AppData\\\\Local\\\\Temp\\\\portio-media\\\\a-33e000af035b.txt\", \"same\": true, \"before\": false, \"n\": 14, \"cached\": true, \"size\": 14, \"relerr\": \"要打开的路径必须是绝对路径\"}",
+      "detail": "{\"path\": \"C:\\\\Users\\\\TYLERZ~1\\\\AppData\\\\Local\\\\Temp\\\\portio-media\\\\a-b6ef3146127b.txt\", \"same\": true, \"before\": false, \"n\": 14, \"cached\": true, \"size\": 14, \"relerr\": \"要打开的路径必须是绝对路径\"}",
       "group": "layout"
     },
     {
       "name": "Alpha4 远端媒体取回到缓存后字节与远端一致，再查同一键就是命中",
       "ok": true,
-      "detail": "{\"path\": \"C:\\\\Users\\\\TYLERZ~1\\\\AppData\\\\Local\\\\Temp\\\\portio-media\\\\a-33e000af035b.txt\", \"same\": true, \"before\": false, \"n\": 14, \"cached\": true, \"size\": 14, \"relerr\": \"要打开的路径必须是绝对路径\"}",
+      "detail": "{\"path\": \"C:\\\\Users\\\\TYLERZ~1\\\\AppData\\\\Local\\\\Temp\\\\portio-media\\\\a-b6ef3146127b.txt\", \"same\": true, \"before\": false, \"n\": 14, \"cached\": true, \"size\": 14, \"relerr\": \"要打开的路径必须是绝对路径\"}",
       "group": "layout"
     },
     {
       "name": "Alpha4 file_open 只认绝对路径（相对路径直接报错，不会乱开程序）",
       "ok": true,
-      "detail": "{\"path\": \"C:\\\\Users\\\\TYLERZ~1\\\\AppData\\\\Local\\\\Temp\\\\portio-media\\\\a-33e000af035b.txt\", \"same\": true, \"before\": false, \"n\": 14, \"cached\": true, \"size\": 14, \"relerr\": \"要打开的路径必须是绝对路径\"}",
+      "detail": "{\"path\": \"C:\\\\Users\\\\TYLERZ~1\\\\AppData\\\\Local\\\\Temp\\\\portio-media\\\\a-b6ef3146127b.txt\", \"same\": true, \"before\": false, \"n\": 14, \"cached\": true, \"size\": 14, \"relerr\": \"要打开的路径必须是绝对路径\"}",
       "group": "layout"
     },
     {
@@ -2051,7 +2057,7 @@
     {
       "name": "SCP 会话合计闸：单条跟随，4 MB 仍被压到 3–12.5s",
       "ok": true,
-      "detail": "4.24s ok:4194304",
+      "detail": "4.23s ok:4194304",
       "group": "scp"
     },
     {
@@ -2063,7 +2069,7 @@
     {
       "name": "SCP 单条闸：1 MB/s 把 4 MB 下载压到 3–12.5s",
       "ok": true,
-      "detail": "4.01s ok:4194304",
+      "detail": "4.02s ok:4194304",
       "group": "scp"
     },
     {
@@ -2075,7 +2081,7 @@
     {
       "name": "SCP 对照：全放开后同样的 4 MB 明显更快",
       "ok": true,
-      "detail": "限速=4.24s 放开=0.62s",
+      "detail": "限速=4.23s 放开=0.62s",
       "group": "scp"
     }
   ]

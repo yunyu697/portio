@@ -61,6 +61,7 @@ SCENES = [
     ("menu", "更多菜单：只剩设置、已知主机、关于（导入已移进会话面板）", "menu"),
     ("hosts", "已知主机：known_hosts 路径与空态", "hosts"),
     ("settings", "设置：主题、界面字号、密度、强调色、终端", "settings"),
+    ("fmpane", "设置 · 外观：文件面板行（单 / 双栏段器 + Ctrl Shift D 提示）", "fmpane"),
     ("palette", "会话面板：已打开 / 已保存 + 脚部「导入」", "palette"),
 ]
 
@@ -178,6 +179,12 @@ def open_scene(cdp, kind):
         cdp.click("#btn-more")
         time.sleep(0.15)
         cdp.eval("document.querySelector('#menu [data-act=settings]').click()")
+    elif kind == "fmpane":
+        cdp.click("#btn-more")
+        time.sleep(0.15)
+        cdp.eval("document.querySelector('#menu [data-act=settings]').click()")
+        time.sleep(0.25)
+        cdp.eval("document.getElementById('setnav-look').click()")
     elif kind == "hosts":
         cdp.click("#btn-more")
         time.sleep(0.15)
