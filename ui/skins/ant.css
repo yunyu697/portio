@@ -1416,6 +1416,15 @@ h1, h2 { margin: 0; font-weight: 600; }
 .q-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; border-radius: 1px; background: var(--fill); overflow: hidden; }
 .q-bar i { display: block; height: 100%; width: 0; background: var(--primary); transition: width .16s linear; }
 .q-state { flex: none; width: 52px; text-align: right; font-size: 12px; color: var(--text-3); }
+/* 速率右栏：两行（速率 11 / 剩余时间 10），右对齐、等宽数字。
+   它必须自成一块——挂到进度句尾巴上时，抽屉这个宽度到「12%」就被省略号吃掉。 */
+.q-spd {
+  flex: none; width: 72px; min-height: 26px;
+  display: flex; flex-direction: column; align-items: flex-end; justify-content: center;
+  line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.q-spd b { font-size: 11px; font-weight: 500; color: var(--text-2); }
+.q-spd i { font-style: normal; font-size: 10px; color: var(--text-3); }
 .q-state[data-s="done"] { color: var(--success); }
 .q-state[data-s="fail"], .q-state[data-s="cancel"] { color: var(--error); }
 .q-state[data-s="paused"] { color: var(--warning); }

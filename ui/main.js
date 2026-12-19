@@ -3268,6 +3268,8 @@ function qAdd(spec) {
     to: spec.to || "", then: spec.then || null,
     size: Number(spec.size) || 0, done: 0, total: Number(spec.size) || 0,
     state: "queue", err: "", group: spec.group || 0, started: 0, pausedRun: false,
+    // 速率样本：[时刻, 已传字节]，只留最近 2 秒那几段（见 qTick）
+    rate: 0, avg: 0, samples: [],
     // cap = 这一条的上限（0 = 跟随，只受会话合计约束）；排队时只记着，开跑时随 bps 带给后端
     // 调用方没显式给 cap 时，先查这张表里记过的「同一条」——关应用再传同一份还记得
     cap: 0,
@@ -3286,17 +3288,39 @@ function qAdd(spec) {
   return j.uid;
 }
 
+// 挑下一条：默认按加入顺序，但只要「一个方向一条都没在跑、另一个方向在跑」，就先给空着的方向
+// 挑它最前面的那条。上传与下载各保底一条通道，否则两条上传排在前头，下载就得等它们都跑完；
+// 同一 SSH 连接本来挂得下多条 SFTP 子系统通道（见 sessions.rs 每条传输单开通道），同时跑不互相等。
+// 暂停规则不变：排队时按的暂停仍挡在自己那个位置，轮到它时不启动、后面也不越过它。
+function qNext() {
+  const head = q.jobs.find((x) => x.state === "queue" || (x.state === "paused" && !x.pausedRun));
+  if (!head || head.state !== "queue") return null;
+  const run = qOccupied();
+  if (run.length) {
+    const ups = run.filter((x) => x.dir === "up").length;
+    const idle = head.dir === "up" ? run.length - ups === 0 : ups === 0;
+    if (idle) {
+      const peer = q.jobs.find((x) => x.state === "queue" && x.dir !== head.dir);
+      if (peer) return peer;
+    }
+  }
+  return head;
+}
+
 function qPump() {
   if (q.paused || q.stopAll) return;
   while (qOccupied().length < q.conc) {
-    // 队列按加入顺序走：排在最前面的若被按了暂停，后面的不能插队
-    const j = q.jobs.find((x) => x.state === "queue" || (x.state === "paused" && !x.pausedRun));
-    if (!j || j.state !== "queue") break;
+    const j = qNext();
+    if (!j) break;
     qRun(j);
   }
 }
 
 async function qRun(j) {
+  // 重入闸：qPump 里 qRun 是异步起的，开跑前若还要 await（比如现取下载落点），
+  // 状态还停在 queue，下一圈可能把同一条再起一遍 —— 同一份文件两条通道同时写，进度与落盘都会乱。
+  if (j.busy) return;
+  j.busy = true;
   const s = S.get(j.sid);
   // 早退分支也要走收尾钩子：比较行靠它摘掉「正在传」的置灰，否则一行失败后按钮永远点不动
   const doneHook = async () => { if (j.then) { try { await j.then(j); } catch (_) {} } };
@@ -3304,6 +3328,7 @@ async function qRun(j) {
     j.state = "fail"; j.err = "会话已断开";
     qPaint(); qSyncProg(); qAfter(j); qPump();
     await doneHook();
+    j.busy = false;
     return;
   }
   if (j.dir === "down" && !j.to && !s.demo && !s.localDir) {
@@ -3312,6 +3337,7 @@ async function qRun(j) {
       j.state = "fail"; j.err = "没有下载落点";
       qPaint(); qSyncProg(); qAfter(j); qPump();
       await doneHook();
+      j.busy = false;
       return;
     }
   }
@@ -3347,6 +3373,14 @@ async function qRun(j) {
   qPaint(); qSyncProg(); qAfter(j); qPump();
   // 调用方的收尾钩子（比较面板用它重扫、摘掉「正在传」的置灰）
   await doneHook();
+  // 完成行留一个「均速」：队列关掉再看，实时速率已经没有意义，平均才是这条的结论
+  if (j.state === "done" && j.started && j.done) {
+    const sec = (Date.now() - j.started) / 1000;
+    if (sec >= 0.2) j.avg = j.done / sec;
+  }
+  j.rate = 0;
+  j.busy = false;
+  qPaint();
 }
 
 // 一组跑完才说话：中途每份都弹一句会把脚注刷成流水账
@@ -3403,17 +3437,88 @@ function qPct(j) {
 
 const Q_STATE = { queue: "等待", run: "传输中", paused: "已暂停", done: "完成", fail: "失败", cancel: "取消" };
 
+// 速率只从传输事件推：后端 64 KB 一条事件，慢链路上相邻两条能隔好几秒。
+// 拿相邻两帧相除会一会儿掉到 0、一会儿又爆表，所以取最近 2 秒窗口的两端来算；
+// 窗口里样本太少（刚开跑或链路极慢）就沿用上一次估值，不清零。
+// 光拉长窗口还不够：事件会成串到达（一次 flush 连着几条），窗口两端跨过的
+// 数据量跟时间不是线性的，单次估值能冲到真实值的两三倍，所以再叠一层平滑。
+function qTick(j, done) {
+  const now = performance.now();
+  const s = j.samples;
+  s.push([now, done]);
+  while (s.length > 3 && now - s[0][0] > 2000) s.shift();
+  const [t0, d0] = s[0];
+  const dt = (now - t0) / 1000;
+  if (dt >= 0.8 && done > d0) {
+    const r = (done - d0) / dt;
+    j.rate = j.rate > 0 ? j.rate + (r - j.rate) * 0.55 : r;
+  }
+}
+
+function qEta(sec) {
+  const r = Math.max(1, Math.round(sec));
+  if (r < 60) return `${r} 秒`;
+  const m = Math.floor(r / 60);
+  if (m < 60) return r % 60 ? `${m} 分 ${r % 60} 秒` : `${m} 分`;
+  return `${Math.floor(m / 60)} 小时 ${m % 60} 分`;
+}
+
+// 速率单独占右栏（宽度 72），不再挂在进度那句尾巴上：
+// 抽屉里进度那句本来就挤（站点 · 已传/总共 · 百分比），再往后接速率，
+// 到 12% 就被 ellipsis 吃掉了——功能做了但看不见，等于没做。
+function qRateCell(j) {
+  if (j.state === "run" && j.rate > 0) {
+    const eta = j.total > j.done ? `剩 ${qEta((j.total - j.done) / j.rate)}` : "";
+    return `<b>${size(j.rate)}/s</b>${eta ? `<i>${eta}</i>` : ""}`;
+  }
+  if (j.state === "done" && j.avg > 0) return `<i>均 ${size(j.avg)}/s</i>`;
+  return "";
+}
+const qRateNow = () => qRunning().reduce((a, j) => a + (j.rate || 0), 0);
+
+// 头部那行字：几条同时跑时，单看行内速率读不出「这台机器一共吃了多少带宽」
+function qHeadPaint() {
+  const act = qActive().length;
+  const run = qRunning().length, queued = q.jobs.filter((j) => j.state === "queue").length;
+  const paused = q.jobs.filter((j) => j.state === "paused").length;
+  const rsum = qRateNow();
+  $("q-sum").textContent = act
+    ? (q.paused ? `队列暂停 · 剩 ${act} 项` : `${run} 进行 / ${paused} 暂停 / ${queued} 等待${rsum > 0 ? ` · 合计 ${size(rsum)}/s` : ""}`)
+    : "空闲";
+}
+
+// 速率只随事件变，不随状态变：不动一下，行内与头部的数字就停在最后一次状态变化那一刻
+// （截图里就出现过「头部只有 2 进行 / 0 暂停 / 0 等待、行内却已经 512K/s」的错位）。
+// 每 500 ms 只改这两处文本，不重建行——重建会打断焦点、把正开着的小菜单关掉。
+let qLive = 0;
+function qLiveArm() {
+  const need = qRunning().length > 0;
+  if (need && !qLive) {
+    qLive = setInterval(() => {
+      if (!qRunning().length) { clearInterval(qLive); qLive = 0; qHeadPaint(); return; }
+      qLivePaint();
+    }, 500);
+  } else if (!need && qLive) {
+    clearInterval(qLive); qLive = 0;
+  }
+}
+function qLivePaint() {
+  const byUid = new Map(q.jobs.map((j) => [String(j.uid), j]));
+  for (const li of $("q-list").children) {
+    const j = byUid.get(li.dataset.uid);
+    const cell = li.querySelector(".q-spd");
+    if (j && cell) cell.innerHTML = qRateCell(j);
+  }
+  qHeadPaint();
+}
+
 function qPaint() {
   const act = qActive().length;
   const badge = $("q-badge");
   badge.hidden = !act;
   badge.textContent = act > 99 ? "99+" : String(act);
   $("d-queue").dataset.active = act ? "1" : "0";
-  const run = qRunning().length, queued = q.jobs.filter((j) => j.state === "queue").length;
-  const paused = q.jobs.filter((j) => j.state === "paused").length;
-  $("q-sum").textContent = act
-    ? (q.paused ? `队列暂停 · 剩 ${act} 项` : `${run} 进行 / ${paused} 暂停 / ${queued} 等待`)
-    : "空闲";
+  qHeadPaint();
   $("q-pause").textContent = q.paused ? "继续" : "暂停";
   $("q-pause").disabled = !act && !q.paused;
   $("q-cancel").disabled = !act;
@@ -3428,6 +3533,7 @@ function qPaint() {
     li.className = "q-empty";
     li.textContent = "队列是空的：下载或上传会排在这里。";
     ul.append(li);
+    qLiveArm();
     return;
   }
   for (const j of q.jobs.slice().reverse()) {
@@ -3435,7 +3541,9 @@ function qPaint() {
     li.className = "q-row";
     li.dataset.s = j.state;
     li.dataset.uid = String(j.uid);
-    if (j.err) li.title = j.err;
+    // 站点名不进副行：抽屉这个宽度（约 590）里副行只放得下「已传 / 总共 · 百分比」，
+    // 站点名一挤，进度整段就被省略号吃掉（上一版就是这样）。站点名挂 title，鼠标停就知道。
+    li.title = j.err ? `${j.sname} · ${j.err}` : j.sname;
     const pct = qPct(j);
     const active = j.state === "queue" || j.state === "run" || j.state === "paused";
     const act = active
@@ -3443,13 +3551,15 @@ function qPaint() {
       : `<span class="q-act" aria-hidden="true"></span>`;
     li.innerHTML = `<span class="q-dir">${j.dir === "up" ? "↑" : "↓"}</span>
       <span class="q-main"><span class="q-name">${esc(j.name)}${j.isDir ? "/" : ""}</span>
-      <span class="q-sub">${esc(j.sname)} · ${j.total ? `${size(j.done)} / ${size(j.total)} · ${pct}%` : (j.err ? esc(j.err) : "大小未知")}</span>
+      <span class="q-sub">${j.total ? `${size(j.done)} / ${size(j.total)} · ${pct}%` : (j.err ? esc(j.err) : "大小未知")}</span>
       <span class="q-bar"><i style="width:${pct}%"></i></span></span>
+      <span class="q-spd">${qRateCell(j)}</span>
       <button class="q-capbtn${j.cap ? " on" : ""}" type="button" data-uid="${j.uid}" title="这一条的上限（头部「限速」那行是同一会话的合计，两道串联取更紧的）">${qCapLabel(j.cap)}</button>
       <span class="q-state" data-s="${j.state}">${Q_STATE[j.state] || ""}</span>
       ${act}`;
     ul.append(li);
   }
+  qLiveArm();
 }
 
 function openQueue() {
@@ -3565,6 +3675,7 @@ async function qToggleJob(j) {
       j.state = "queue";
       qPump();
     }
+    j.samples = []; j.rate = 0;
     j.pausedRun = false;
     qPaint();
     return;
@@ -3572,6 +3683,8 @@ async function qToggleJob(j) {
   const wasRun = j.state === "run";
   j.state = "paused";
   j.pausedRun = wasRun;
+  // 冻住的那一刻把速率样本清掉：恢复后第一帧是两个相隔很久的点，拿它算会得出「0 KB/s」这种假读数
+  j.samples = []; j.rate = 0;
   qPaint();
   if (!wasRun) return;
   let ok = false;
@@ -4517,6 +4630,7 @@ if (bus) {
     if (job) {
       if (total) { job.total = total; job.done = Math.min(done, total); }
       else if (done) { job.done = done; }
+      qTick(job, job.done);
       qPaint(); qSyncProg();
       return;
     }

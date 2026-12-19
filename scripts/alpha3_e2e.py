@@ -874,6 +874,99 @@ def main():
         check("G4 关掉限速后同样的量更快", fast < elapsed * 0.6,
               f"limited={elapsed:.1f}s unlimited={fast:.1f}s（{tries} 次取最快）")
 
+        # ---------- G4-1b 队列行速率 ----------
+        # 速率不是后端的字段，是前端拿 transfer 事件（64 KB 一条）按 1.2 秒窗口算的；
+        # 所以既要看行内文本真的出现「/s」，也要看这个估值贴着限速（不能是拿总时间除出来的假数）。
+        print("G4-1b 队列行速率：1 MB/s 下载 4 MB，行内要有 KB/M 每秒，且贴着限速")
+        app.js("qClearDone(); q.paused=false; q.stopAll=false; qSetConc(1);"
+               " q.rate=1048576; qApplyRate(); qPaint(); 'ok'")
+        time.sleep(0.3)
+        dloc = os.path.join(ldir, "dl-rate")
+        os.makedirs(dloc, exist_ok=True)
+        dp = os.path.join(dloc, "r4.bin")
+        if os.path.isfile(dp):
+            os.remove(dp)
+        app.js("cur.localDir=%s; 'ok'" % json.dumps(dloc))
+        app.js("downloadMany([{name:'r4.bin',path:'/r4.bin',size:%d,is_dir:false}]); 'ok'" % (4 * MB))
+        seen_txt, rates, sums, fits = "", [], [], []
+        end = time.time() + 30
+        while time.time() < end:
+            if app.js("qActive().length") == 0:
+                break
+            rows = app.js("[...document.querySelectorAll('#q-list .q-spd')].map(e=>e.textContent)") or []
+            if rows:
+                seen_txt = rows[0]
+            r = app.js("(qRunning()[0]||{}).rate||0") or 0
+            if r > 0:
+                rates.append(r)
+            fits.append(app.js("(()=>{const e=document.querySelector('#q-list .q-spd');"
+                               " const s=document.querySelector('#q-list .q-sub');"
+                               " const ok=(x)=>!x||x.scrollWidth<=x.clientWidth+1;"
+                               " return ok(e)&&ok(s)})()"))
+            st = app.js("$('q-sum').textContent") or ""
+            if st:
+                sums.append(st)
+            time.sleep(0.15)
+        wait_for(lambda: app.js("qActive().length") == 0, 40, "速率组下载跑完")
+        peak = max(rates) if rates else 0
+        check("G4-1b 行内显示实时速率（…/s）", "/s" in seen_txt, f"row={seen_txt!r}")
+        # 这条是上一版翻车的点：速率挂在进度句尾巴上，抽屉里到「12%」就被省略号吃掉，
+        # 断言只看 textContent 会全绿，眼睛却看不见。所以量一次「速率栏与进度句都没被裁」。
+        check("G4-1b 速率右栏与进度句都不被裁（scrollWidth ≤ clientWidth，速率带剩余时间）",
+              all(fits) and "剩" in seen_txt,
+              f"fit={sorted(set(fits))} row={seen_txt!r}")
+        check("G4-1b 速率估值贴着 1 MB/s 限速（0.6–1.6 MB/s）",
+              0.6 * MB <= peak <= 1.6 * MB,
+              f"peak={peak / MB:.2f} MB/s，采到 {len(rates)} 个样本")
+        fin = app.js("(()=>{const j=q.jobs.find(x=>x.name==='r4.bin'&&x.state==='done');"
+                     " const t=(document.querySelector('#q-list .q-row[data-s=done] .q-spd')||{}).textContent||'';"
+                     " return {avg:j?j.avg:0, txt:t}})()") or {}
+        check("G4-1b 完成后行内改显示平均速率",
+              (fin.get("avg") or 0) > 0 and "均" in (fin.get("txt") or ""),
+              f"avg={fin.get('avg')} txt={fin.get('txt')!r}")
+        check("G4-1b 队列头挂合计速率（几条同时跑时读得出总带宽）",
+              any("合计" in s for s in sums),
+              f"采样 {len(sums)} 条，例：{sums[len(sums) // 2] if sums else '（无）'}")
+
+        # ---------- G4-1c 上传下载各保底一条 ----------
+        # 两条上传排在前面、下载排后面，并发位只有 1 个：第一条上传跑起来后放开到 2 个位，
+        # 旧实现按加入顺序会拉起第二条上传，下载得等两条上传都传完；新实现先给空着的方向。
+        print("G4-1c 上传下载互不挤占：放开第二个并发位时，等着的下载先上")
+        app.js("qClearDone(); q.paused=false; q.stopAll=false; q.rate=1048576;"
+               " qApplyRate(); qSetConc(1); qPaint(); 'ok'")
+        time.sleep(0.2)
+        for n in ("c1.bin", "c2.bin"):
+            p = os.path.join(root, n)
+            if os.path.isfile(p):
+                os.remove(p)
+        enqueue(["c1.bin", "c2.bin"], 41)
+        wait_for(lambda: app.js("qRunning().length") == 1, 10, "第一条上传跑起来")
+        app.js("downloadMany([{name:'r4.bin',path:'/r4.bin',size:%d,is_dir:false}]); 'ok'" % (4 * MB))
+        time.sleep(0.3)
+        app.js("qSetConc(2); 'ok'")
+        saw_pair = False
+        sum_both = ""
+        end = time.time() + 12
+        while time.time() < end:
+            d = app.js("qRunning().map(j=>j.dir).sort().join(',')") or ""
+            st = app.js("$('q-sum').textContent") or ""
+            if d == "down,up":
+                saw_pair = True
+                if "合计" in st:
+                    sum_both = st
+                    break
+            if not d and saw_pair:
+                break
+            time.sleep(0.15)
+        detail = app.js("qRunning().map(j=>j.name+':'+j.dir).join(' ')") or ""
+        check("G4-1c 放开并发位后上传与下载同时在跑（双向各一条）", saw_pair, f"running={detail}")
+        check("G4-1c 两条同时跑时队列头写合计速率", "合计" in sum_both, f"sum={sum_both!r}")
+        wait_for(lambda: app.js("qActive().length") == 0, 80, "双向组跑完")
+        up_ok = os.path.isfile(os.path.join(root, "c1.bin")) and os.path.isfile(os.path.join(root, "c2.bin"))
+        down_ok = os.path.isfile(os.path.join(dloc, "r4.bin"))
+        check("G4-1c 三份都落盘（两条上传 + 一条下载）", up_ok and down_ok,
+              f"up={up_ok} down={down_ok}")
+
         # ---------- G4-2 单任务暂停 ----------
         print("G4 单任务暂停：只冻住这一条，排队的不插队")
         app.js("q.rate=1048576; qApplyRate(); qSetConc(1); qClearDone(); qPaint(); 'ok'")
