@@ -1,6 +1,6 @@
 {
   "version": "1.4.0-Alpha7",
-  "generated": "2026-12-19T11:18:02+08:00",
+  "generated": "2026-12-19T12:08:20+08:00",
   "window": [
     1180,
     690
@@ -14,7 +14,7 @@
       "label": "门厅：地址栏 + 最近连接",
       "width": 2360,
       "height": 1380,
-      "bytes": 73348
+      "bytes": 68997
     },
     {
       "file": "portio-light-form.png",
@@ -32,7 +32,7 @@
       "label": "更多菜单：只剩设置、已知主机、关于（导入已移进会话面板）",
       "width": 2360,
       "height": 1380,
-      "bytes": 85102
+      "bytes": 81639
     },
     {
       "file": "portio-light-hosts.png",
@@ -41,16 +41,16 @@
       "label": "已知主机：known_hosts 路径与空态",
       "width": 2360,
       "height": 1380,
-      "bytes": 78677
+      "bytes": 77177
     },
     {
       "file": "portio-light-settings.png",
       "scene": "settings",
       "theme": "light",
-      "label": "设置：主题、界面字号、密度、强调色、终端",
+      "label": "设置 · 外观：主题、界面字号、界面密度、强调色、文件面板（默认页）",
       "width": 2360,
       "height": 1380,
-      "bytes": 104422
+      "bytes": 105658
     },
     {
       "file": "portio-light-palette.png",
@@ -59,7 +59,7 @@
       "label": "会话面板：已打开 / 已保存 + 脚部「导入」",
       "width": 2360,
       "height": 1380,
-      "bytes": 92121
+      "bytes": 92259
     },
     {
       "file": "portio-dark-main.png",
@@ -68,7 +68,7 @@
       "label": "门厅：地址栏 + 最近连接",
       "width": 2360,
       "height": 1380,
-      "bytes": 73081
+      "bytes": 68645
     },
     {
       "file": "portio-dark-form.png",
@@ -86,7 +86,7 @@
       "label": "更多菜单：只剩设置、已知主机、关于（导入已移进会话面板）",
       "width": 2360,
       "height": 1380,
-      "bytes": 80292
+      "bytes": 76447
     },
     {
       "file": "portio-dark-hosts.png",
@@ -95,16 +95,16 @@
       "label": "已知主机：known_hosts 路径与空态",
       "width": 2360,
       "height": 1380,
-      "bytes": 73741
+      "bytes": 72208
     },
     {
       "file": "portio-dark-settings.png",
       "scene": "settings",
       "theme": "dark",
-      "label": "设置：主题、界面字号、密度、强调色、终端",
+      "label": "设置 · 外观：主题、界面字号、界面密度、强调色、文件面板（默认页）",
       "width": 2360,
       "height": 1380,
-      "bytes": 98722
+      "bytes": 100077
     },
     {
       "file": "portio-dark-palette.png",
@@ -113,7 +113,7 @@
       "label": "会话面板：已打开 / 已保存 + 脚部「导入」",
       "width": 2360,
       "height": 1380,
-      "bytes": 81074
+      "bytes": 81880
     },
     {
       "file": "portio-light-queue.png",
@@ -818,40 +818,22 @@
       "bytes": 227815
     },
     {
-      "file": "portio-light-fmpane.png",
-      "scene": "fmpane",
-      "theme": "light",
-      "label": "设置 · 外观：文件面板行（单 / 双栏段器 + Ctrl Shift D 提示）",
-      "width": 2360,
-      "height": 1380,
-      "bytes": 104422
-    },
-    {
-      "file": "portio-dark-fmpane.png",
-      "scene": "fmpane",
-      "theme": "dark",
-      "label": "设置 · 外观：文件面板行（单 / 双栏段器 + Ctrl Shift D 提示）",
-      "width": 2360,
-      "height": 1380,
-      "bytes": 98722
-    },
-    {
       "file": "portio-light-shortcuts.png",
       "scene": "shortcuts",
       "theme": "light",
-      "label": "设置 · 键位：全局 13 / 抽屉里 7 / 面板里 7，一个面板三段、段内两列、键位右对齐",
+      "label": "设置 · 键位：全局 13 / 抽屉里 7 / 面板里 7，表头带 + 双列键值对，无第二层容器",
       "width": 2360,
       "height": 1380,
-      "bytes": 171572
+      "bytes": 160317
     },
     {
       "file": "portio-dark-shortcuts.png",
       "scene": "shortcuts",
       "theme": "dark",
-      "label": "设置 · 键位：全局 13 / 抽屉里 7 / 面板里 7，一个面板三段、段内两列、键位右对齐",
+      "label": "设置 · 键位：全局 13 / 抽屉里 7 / 面板里 7，表头带 + 双列键值对，无第二层容器",
       "width": 2360,
       "height": 1380,
-      "bytes": 165256
+      "bytes": 153872
     },
     {
       "file": "portio-light-termmenu.png",

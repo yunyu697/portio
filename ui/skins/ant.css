@@ -642,10 +642,20 @@ h1, h2 { margin: 0; font-weight: 600; }
    （行 → 面板内距 8 / 面板 → 面板 16），选中态用 colorPrimaryBg + colorPrimaryText。
    结构只放尺寸，颜色全走令牌，暗色由 darkAlgorithm 那套值接管。 */
 .modal-set { width: 600px; max-width: calc(100vw - 32px); }
+/* 三块同底色是 kit 的原样（Ant kit Modal/Basic：header #ffffff 56 高、content 内距 24、footer #ffffff 52 高），
+   层级由「带子高度 + 字号 + 内距」给，不靠再刷一层底色：头 56 = 16 + 24 行 + 16，脚 52 = 10 + 32 按钮 + 10。
+   横向内距统一 24，按钮右缘与关闭位、标题左缘落在同一条竖线上（PO7）。 */
+.modal-set .modal-head { min-height: 56px; padding: 0 24px; }
+.modal-set .modal-head h2 { font-size: 16px; font-weight: 600; }
+/* 脚：52 高（10 + 32 按钮 + 10）+ 一条 colorSplit 上边线。kit 的 Modal 本身不带这条线，
+   但这里脚下接着的是会滚动的列表，线是「滚动区 / 固定区」的功能边界，不是装饰（§8 偏离，颜色取 --border-2）。
+   左侧放一句全局底注，右侧主按钮：脚下的空白有了内容，也不再多占内容区一行。 */
+.modal-set .modal-foot { min-height: 52px; padding: 10px 24px; align-items: center; border-top: 1px solid var(--border-2); }
+.modal-set .modal-foot .foot-hint { color: var(--text-2); }
 .set-body { display: grid; grid-template-columns: 132px minmax(0, 1fr); padding: 0; overflow: hidden; }
 .set-nav {
   display: flex; flex-direction: column; gap: 2px;
-  padding: 8px; background: var(--bg-spot); border-right: 1px solid var(--border-2);
+  padding: 12px 8px; background: var(--bg-spot); border-right: 1px solid var(--border-2);
 }
 .set-nav-item {
   height: var(--h); padding: 0 8px; text-align: left; flex: none;
@@ -664,7 +674,7 @@ h1, h2 { margin: 0; font-weight: 600; }
 .set-nav-group {
   flex: none; margin: 14px 0 2px; padding: 0 8px;
   font-size: 11px; line-height: 14px; letter-spacing: .08em;
-  color: var(--text-4); font-weight: 600;
+  color: var(--text-3); font-weight: 600;
 }
 .set-nav-group:first-child { margin-top: 4px; }
 /* 站点组两个子页：页签 32 高、下边框 2 做选中，页内控件本身不动 */
@@ -678,9 +688,11 @@ h1, h2 { margin: 0; font-weight: 600; }
 .site-tab.on { color: var(--primary-ink); border-bottom-color: var(--primary); font-weight: 500; }
 .site-tab:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 .site-pane[hidden] { display: none; }
-.set-panes { padding: 12px 16px 0; max-height: calc(100vh - 200px); overflow: auto; min-width: 0; }
+.set-panes { padding: 16px 24px 12px; max-height: calc(100vh - 200px); overflow: auto; min-width: 0; }
 .set-pane[hidden] { display: none; }
 .set-note { margin: 4px 0 14px; }
+/* 说明句统一 12/18 + text-2：12px 配 25% 灰在浅底上只有 1.9:1（DPP §7.14 R2 要求 4.5:1）。 */
+#set-panes .set-note { margin: 0 0 12px; font-size: 12px; line-height: 18px; color: var(--text-2); }
 /* 设置「文件面板」：段器照旧靠右，说明另起一行铺满（12px 注，键位走等宽） */
 .setting-row.fp-row { flex-wrap: wrap; }
 .fp-note { flex: 1 0 100%; margin: 0; font-size: 12px; line-height: 1.5; color: var(--text-3); }
@@ -702,38 +714,34 @@ h1, h2 { margin: 0; font-weight: 600; }
 .about-btn:hover { color: var(--primary-ink); background: transparent; }
 .about-btns { display: inline-flex; align-items: center; gap: 8px; }
 .about-box p.err { color: var(--error); }
-/* 键位页（1.4.0-Alpha8）：27 条等权信息先分成三段，再给两条键位竖线。
-   以前三段标题与正文同字号、同灰度，27 行连着排成一片灰，读的人找不到段落起点；
-   现在一个面板装三段，每段一条浅底分组条（11px/600/字距，18px 高），段间 1px 细线；
-   段内两列、行高 20，键位右对齐到列右缘（text-align:right + min-width），扫下去是两条竖轨。
-   不拆成三张独立卡：实测三张卡（padding + 卡间 12）比分段多吃 130px，键位页当场滚起来；
-   行高 20 / 条 20 是按 600×592 弹窗、490px 可用高实测定的（滚高 476 ≤ 490），再放宽就滚。 */
-.sk-grid {
-  display: block; margin-bottom: 0; min-width: 0;
-  border: 1px solid var(--border-2); border-radius: 10px; background: var(--bg); overflow: hidden;
-}
+/* 键位页（1.4.0-Alpha8 第二版）：按 Ant 的「分组带 + 行」语法，内容区不再套第二个容器。
+   第一版给内容区补了一张 1px 描边 + 10 圆角的卡，等于弹窗里再套一个盒子，用户判为「设计上很乱」——
+   正文只有一层容器（弹窗体），分组只由 32 高的浅底带 + 1px 下边线给（就是表格表头的做法）。
+   段头 32 / 行 24（桌面密度档 24–30，DPP §7.14 R4 明确桌面不必套 32）；两列、列距 24、键位右对齐成两条竖轨。
+   段间 20 是全站唯一的分区间距（PO6），由 .sk-sec 的 margin 给，不掺内距。
+   滚动：段头 sticky 在内容区顶，滚到哪一段都看得见段名（三组全展开 526 > 可用 490，余 36）。 */
+.sk-grid { display: block; min-width: 0; }
 .sk-sec { min-width: 0; }
-.sk-sec + .sk-sec { border-top: 1px solid var(--border-2); }
+.sk-sec + .sk-sec { margin-top: 20px; }
 .sk-group {
-  margin: 0; height: 18px; padding: 0 12px; line-height: 18px;
-  background: var(--bg-spot);
-  font-size: 11px; letter-spacing: .08em; color: var(--text-4); font-weight: 600;
+  position: sticky; top: 0; z-index: 1;
+  margin: 0; height: 32px; padding: 0 12px; line-height: 31px;
+  background: var(--bg-spot); border-bottom: 1px solid var(--border-2);
+  font-size: 12px; letter-spacing: .02em; color: var(--text); font-weight: 600;
 }
 .sk-rows {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 16px; padding: 4px 12px 4px;
+  column-gap: 24px; padding: 0 12px;
 }
-/* 键位页里两条注压扁、再降一档：说明句不与正文抢灰度 */
-#setpane-keys .set-note { margin: 0 0 4px; font-size: 11px; line-height: 15px; color: var(--text-4); }
-#setpane-keys .set-note:last-child { margin: 8px 0 0; }
 .sk-item {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  min-height: 20px; min-width: 0; font-size: 12px; line-height: 20px; color: var(--text);
+  height: 24px; min-width: 0; font-size: 12px; line-height: 24px; color: var(--text);
+  white-space: nowrap;
 }
 .sk-item.wide { grid-column: 1 / -1; }
 .sk-item .kbd {
-  flex: 0 0 auto; min-width: 78px; text-align: right;
-  font-size: 11px; color: var(--text-3); font-family: var(--mono); white-space: nowrap;
+  flex: 0 0 auto; min-width: 76px; text-align: right;
+  font-size: 11px; color: var(--text-2); font-family: var(--mono); white-space: nowrap;
 }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
 .field-port { max-width: 96px; }

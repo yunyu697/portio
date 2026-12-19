@@ -4711,7 +4711,7 @@ def main():
               and (dm4.get("noteW") or 0) >= 300
               and abs((dm4.get("segR") or 0) - (dm4.get("rowR") or 0)) < 1,
               json.dumps(dm4, ensure_ascii=False))
-        # 设置 · 键位（收口补 6）：侧栏多一项，独立一页把全应用键位按三组列出来
+        # 设置 · 键位（收口补 6，1.4.0-Alpha8 二版）：侧栏多一项，独立一页把全应用键位按三组列出来
         k = app.js("(()=>{__portioAlpha10.setnav.pick('keys'); openSettings();"
                    "const nav=[...document.querySelectorAll('#set-nav .set-nav-item')];"
                    "const pane=$('setpane-keys');"
@@ -4720,25 +4720,58 @@ def main():
                    "const grid=pane.querySelector('.sk-grid');"
                    "const rowsEl=pane.querySelector('.sk-rows');"
                    "const cols=rowsEl?getComputedStyle(rowsEl).gridTemplateColumns.split(' ').length:0;"
-                   "const cards=pane.querySelectorAll('.sk-sec').length;"
+                   "const secs=pane.querySelectorAll('.sk-sec').length;"
                    "const rowOf=t=>{const r=items.find(i=>i.textContent.indexOf(t)===0);"
-                   "return r?{kbd:r.querySelector('.kbd').textContent.trim(),fs:getComputedStyle(r).fontSize}:null};"
+                   "return r?{kbd:r.querySelector('.kbd').textContent.trim(),fs:getComputedStyle(r).fontSize,"
+                   "h:Math.round(r.getBoundingClientRect().height)}:null};"
                    "const panes=document.getElementById('set-panes');"
+                   "const head=document.querySelector('.modal-set .modal-head');"
+                   "const foot=document.querySelector('.modal-set .modal-foot');"
+                   "const grp=pane.querySelector('.sk-group');"
+                   "const note=pane.querySelector('.set-note');"
+                   "const over=items.filter(i=>i.scrollWidth>i.clientWidth+1).length;"
                    "return {nav:nav.length,hasKeys:nav.some(b=>b.dataset.sec==='keys'),"
-                   "paneHidden:pane.hidden,items:items.length,groups:groups.join('|'),cols:cols,cards:cards,"
+                   "paneHidden:pane.hidden,items:items.length,groups:groups.join('|'),cols:cols,secs:secs,"
                    "first:rowOf('新建连接'),pane2:rowOf('单栏'),hist:rowOf('命令历史'),"
+                   "gridBorder:grid?getComputedStyle(grid).borderTopWidth:null,"
+                   "gridRadius:grid?getComputedStyle(grid).borderTopLeftRadius:null,"
+                   "grpH:grp?Math.round(grp.getBoundingClientRect().height):0,"
+                   "grpColor:grp?getComputedStyle(grp).color:null,"
+                   "noteFs:note?getComputedStyle(note).fontSize:null,noteColor:note?getComputedStyle(note).color:null,"
+                   "kbdFs:items.length?getComputedStyle(items[0].querySelector('.kbd')).fontSize:null,"
+                   "headH:head?Math.round(head.getBoundingClientRect().height):0,"
+                   "titleFs:document.getElementById('set-title')?getComputedStyle(document.getElementById('set-title')).fontSize:null,"
+                   "footH:foot?Math.round(foot.getBoundingClientRect().height):0,"
+                   "panePad:panes?getComputedStyle(panes).padding:null,over:over,"
                    "fit:panes?panes.clientHeight-panes.scrollHeight:0}})()") or {}
-        check("设置「键位」页：侧栏 7 项、独立一页 27 条分三张卡、卡内两列（Ctrl N / Ctrl Shift D / Ctrl R / H 对得上）",
+        check("设置「键位」页：侧栏 7 项、独立一页 27 条分三段、段内两列、内容区不套第二个容器"
+              "（Ctrl N / Ctrl Shift D / Ctrl R / H 对得上）",
               k.get("nav") == 7 and k.get("hasKeys") is True and k.get("paneHidden") is False
               and k.get("items") == 27 and k.get("groups") == "全局|文件抽屉里|面板里"
-              and k.get("cards") == 3 and k.get("cols") == 2
+              and k.get("secs") == 3 and k.get("cols") == 2
+              and k.get("gridBorder") == "0px" and k.get("gridRadius") == "0px"
               and (k.get("first") or {}).get("kbd") == "Ctrl N" and (k.get("first") or {}).get("fs") == "12px"
               and (k.get("pane2") or {}).get("kbd") == "Ctrl Shift D"
-              and (k.get("hist") or {}).get("kbd") == "Ctrl R / H",
+              and (k.get("hist") or {}).get("kbd") == "Ctrl R / H"
+              and k.get("over") == 0,
               json.dumps(k, ensure_ascii=False))
-        # 27 条要在一屏里放得下：设置内容区不许出现滚动条（差 0 或正余量都算过）
-        check("设置「键位」页 27 条在一屏内放得下（设置内容区不出滚动条）",
-              (k.get("fit") or 0) >= 0, json.dumps({"fit": k.get("fit")}, ensure_ascii=False))
+        # 弹窗三块的层级按 Ant kit 的带子高度：头 56（16+24+16）、标题 16、脚 52（10+32+10）
+        check("设置弹窗：头 56 / 标题 16 / 脚 52、内容区左右内距 24（kit Modal/Basic 的带子高度）",
+              k.get("headH") == 56 and k.get("titleFs") == "16px" and k.get("footH") in (52, 53)
+              and (k.get("panePad") or "").startswith("16px 24px"),
+              json.dumps({"headH": k.get("headH"), "titleFs": k.get("titleFs"),
+                          "footH": k.get("footH"), "panePad": k.get("panePad")}, ensure_ascii=False))
+        # 键位页的字与带：段头 32 高、行 24 高、说明句 12px 且不再是 25% 灰（1.9:1 读不出来）
+        check("设置「键位」页：段头 32 高 / 行 24 高 / 说明与键帽提到 text-2（12px 配 25% 灰只有 1.9:1）",
+              (k.get("grpH") or 0) == 32 and (k.get("first") or {}).get("h") == 24
+              and k.get("noteFs") == "12px" and "0.65" in (k.get("noteColor") or "")
+              and k.get("kbdFs") == "11px",
+              json.dumps({"grpH": k.get("grpH"), "rowH": (k.get("first") or {}).get("h"),
+                          "noteFs": k.get("noteFs"), "noteColor": k.get("noteColor"),
+                          "kbdFs": k.get("kbdFs")}, ensure_ascii=False))
+        # 三组全展开 578 vs 可用 490：允许小幅滚动（≤ 96），但段头 sticky 在顶，滚到哪段都看得见段名
+        check("设置「键位」页：三组全展开只许小幅滚动（≤96），不靠压行高伪装一屏放得下",
+              0 > (k.get("fit") or 0) >= -96, json.dumps({"fit": k.get("fit")}, ensure_ascii=False))
         # 终端 ⋯ 与命令历史标题：键位页宣称「单源」，界面上的两处缺口这一轮补齐
         hm = app.js("(()=>{const rows={};"
                    "['tml-history','tml-compose','tml-rules','tml-find','tml-log'].forEach(id=>{"

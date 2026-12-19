@@ -60,9 +60,8 @@ SCENES = [
     ("form", "新建连接：名称 / 地址 / 端口 / 用户 / 口令或私钥 / 跳板机", "form"),
     ("menu", "更多菜单：只剩设置、已知主机、关于（导入已移进会话面板）", "menu"),
     ("hosts", "已知主机：known_hosts 路径与空态", "hosts"),
-    ("settings", "设置：主题、界面字号、密度、强调色、终端", "settings"),
-    ("fmpane", "设置 · 外观：文件面板行（单 / 双栏段器 + Ctrl Shift D 提示）", "fmpane"),
-    ("shortcuts", "设置 · 键位：全局 13 / 抽屉里 7 / 面板里 7，一个面板三段、段内两列、键位右对齐", "shortcuts"),
+    ("settings", "设置 · 外观：主题、界面字号、界面密度、强调色、文件面板（默认页）", "settings"),
+    ("shortcuts", "设置 · 键位：全局 13 / 抽屉里 7 / 面板里 7，表头带 + 双列键值对，无第二层容器", "shortcuts"),
     ("palette", "会话面板：已打开 / 已保存 + 脚部「导入」", "palette"),
 ]
 
@@ -184,7 +183,11 @@ def open_scene(cdp, kind):
         # 出图跟 shortcuts 一模一样（两张图字节数完全相等，就是这么发现的）。
         time.sleep(0.25)
         cdp.eval("document.getElementById('setnav-look').click()")
+        cdp.eval("document.getElementById('set-panes').scrollTop = 0")
     elif kind == "fmpane":
+        # 独立场景已撤：外观页在 690 高里本来就整页放得下，滚不动，
+        # 拍出来与 settings 逐字节相同（100077 B），一条图配两个 label 就是假证据。
+        # 「文件面板」行仍出现在 settings 那张里。留着这段只为老调用方不炸。
         cdp.click("#btn-more")
         time.sleep(0.15)
         cdp.eval("document.querySelector('#menu [data-act=settings]').click()")
@@ -242,6 +245,15 @@ def merge_manifest(old, shots, ver, stamp, window, scale, out_dir):
             replaced += 1
     if len(merged) < len(prev):
         raise ValueError(f"合并后比旧清单少了 {len(prev) - len(merged)} 条")
+    # 场景从 SCENES 里撤掉（例如「外观」页整页放得下、滚不动，单独拍出来与 settings 逐字节相同），
+    # 它那两张图就不再是交付物：连同清单行一起退掉，免得清单指着盘上没有的文件。
+    live = {row["scene"] for row in shots}
+    retired = [row["file"] for row in merged
+               if row.get("scene") and row["scene"] not in live
+               and not os.path.isfile(os.path.join(out_dir, row.get("file") or ""))]
+    if retired:
+        merged = [row for row in merged if row.get("file") not in retired]
+        print("  撤掉已退役场景的清单行：" + "、".join(retired))
     missing = [row["file"] for row in merged
                if row.get("file") and not os.path.isfile(os.path.join(out_dir, row["file"]))]
     doc = {"version": ver, "generated": stamp, "window": list(window), "scale": scale,

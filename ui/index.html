@@ -670,10 +670,14 @@
           </div>
 
         </section>
-        <p class="small muted set-note">设置只存本机；换机器用「关于 · 导出设置」带走。</p>
       </div>
     </div>
-    <div class="modal-foot"><button class="btn btn-primary" id="s-close">完成</button></div>
+    <!-- 底注从内容区挪到脚：它讲的是「这些设置存在哪」，对所有页签都成立，
+         留在内容区会让每一页都多出一行、把键位页顶到要滚。 -->
+    <div class="modal-foot">
+      <span class="foot-hint">设置只存本机；换机器用「关于 · 导出设置」带走。</span>
+      <button class="btn btn-primary" id="s-close">完成</button>
+    </div>
   </div>
 </div>
 
