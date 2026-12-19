@@ -438,22 +438,11 @@
       </nav>
       <div class="set-panes" id="set-panes">
         <section class="set-pane" id="setpane-look" data-sec="look" role="tabpanel" aria-labelledby="setnav-look">
+          <p class="set-band">配色</p>
           <div class="setting-row">
             <span class="label">主题</span>
             <div class="seg" id="s-theme">
               <button type="button" data-v="auto">跟随系统</button><button type="button" data-v="light">亮</button><button type="button" data-v="dark">暗</button>
-            </div>
-          </div>
-          <div class="setting-row">
-            <span class="label">界面字号</span>
-            <div class="seg" id="s-font">
-              <button type="button" data-v="13">小</button><button type="button" data-v="14">标准</button><button type="button" data-v="16">大</button>
-            </div>
-          </div>
-          <div class="setting-row">
-            <span class="label">界面密度</span>
-            <div class="seg" id="s-density">
-              <button type="button" data-v="compact">紧凑</button><button type="button" data-v="normal">标准</button><button type="button" data-v="loose">宽松</button>
             </div>
           </div>
           <div class="setting-row">
@@ -466,8 +455,22 @@
               <button type="button" data-v="purple" class="sw" style="--sw:#722ed1" title="紫"></button>
             </div>
           </div>
+          <p class="set-band">字号与密度</p>
+          <div class="setting-row">
+            <span class="label">界面字号</span>
+            <div class="seg" id="s-font">
+              <button type="button" data-v="13">小</button><button type="button" data-v="14">标准</button><button type="button" data-v="16">大</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <span class="label">界面密度</span>
+            <div class="seg" id="s-density">
+              <button type="button" data-v="compact">紧凑</button><button type="button" data-v="normal">标准</button><button type="button" data-v="loose">宽松</button>
+            </div>
+          </div>
+          <p class="set-band">文件面板</p>
           <div class="setting-row fp-row">
-            <span class="label">文件面板</span>
+            <span class="label">布局</span>
             <div class="seg" id="s-fmpane">
               <button type="button" data-v="single">单栏</button><button type="button" data-v="dual">双栏</button>
             </div>
@@ -576,6 +579,7 @@
           </div>
         </section>
         <section class="set-pane" id="setpane-about" data-sec="about" role="tabpanel" aria-labelledby="setnav-about" hidden>
+          <p class="set-band">本机</p>
           <div class="setting-row about-row">
             <span class="label">版本</span>
             <div class="about-box">
@@ -603,6 +607,7 @@
               <button class="btn btn-sm btn-text about-btn" id="ab-log-open" type="button">打开日志目录</button>
             </div>
           </div>
+          <p class="set-band">更新与迁移</p>
           <div class="setting-row about-row">
             <span class="label">检查更新</span>
             <div class="about-box">

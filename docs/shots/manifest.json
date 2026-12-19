@@ -1,6 +1,6 @@
 {
   "version": "1.4.0-Alpha7",
-  "generated": "2026-12-19T13:19:57+08:00",
+  "generated": "2026-12-19T13:46:20+08:00",
   "window": [
     1180,
     690
@@ -47,10 +47,10 @@
       "file": "portio-light-settings.png",
       "scene": "settings",
       "theme": "light",
-      "label": "设置 · 外观：主题、界面字号、界面密度、强调色、文件面板（默认页）",
+      "label": "设置 · 外观：主题带（主题 / 强调色）、界面带（字号 / 密度）、文件面板带（布局），三组分区带（默认页）",
       "width": 2360,
       "height": 1380,
-      "bytes": 105116
+      "bytes": 112895
     },
     {
       "file": "portio-light-palette.png",
@@ -101,10 +101,10 @@
       "file": "portio-dark-settings.png",
       "scene": "settings",
       "theme": "dark",
-      "label": "设置 · 外观：主题、界面字号、界面密度、强调色、文件面板（默认页）",
+      "label": "设置 · 外观：主题带（主题 / 强调色）、界面带（字号 / 密度）、文件面板带（布局），三组分区带（默认页）",
       "width": 2360,
       "height": 1380,
-      "bytes": 99727
+      "bytes": 107261
     },
     {
       "file": "portio-dark-palette.png",

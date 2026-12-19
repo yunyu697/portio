@@ -4722,6 +4722,7 @@ def main():
                     "kbd:n&&n.querySelector('.kbd')?n.querySelector('.kbd').textContent.trim():'',"
                     "fs:n?getComputedStyle(n).fontSize:'',"
                     "noteW:n?+n.getBoundingClientRect().width:0,segR:+s.right,"
+                    "noteR:n?+n.getBoundingClientRect().right:0,"
                     "rowR:+r.getBoundingClientRect().right}})()") or {}
         check("设置「文件面板」行写出键位提示（Ctrl Shift D，说明另起一行、段器仍靠右）",
               dm4.get("hasRow") is True and dm4.get("hasNote") is True
@@ -4729,8 +4730,50 @@ def main():
               and "Ctrl Shift D" in (dm4.get("txt") or "") and "抽屉" in (dm4.get("txt") or "")
               and dm4.get("fs") == "12px"
               and (dm4.get("noteW") or 0) >= 300
-              and abs((dm4.get("segR") or 0) - (dm4.get("rowR") or 0)) < 1,
+              # 行自己补了 12 内距（与分区带同一条左/右缘），所以比的是内容右缘：段器右缘 == 说明右缘
+              and abs((dm4.get("segR") or 0) - (dm4.get("noteR") or 0)) < 1,
               json.dumps(dm4, ensure_ascii=False))
+        # 设置 · 外观（2026-12-19）：五个选项原来平铺五行、读不出哪几项是一组；现在与键位页同一套
+        # 「分区带 + 行」语法（32 高浅底带 + 1px 下边线），控件升到与行同高 32。
+        dm5 = json.loads(app.js(
+            "(()=>{__portioAlpha10.setnav.pick('look');openSettings();"
+            "const pane=$('setpane-look');"
+            "const bands=[...pane.querySelectorAll('.set-band')].map(b=>b.textContent.trim());"
+            "const rows=[...pane.querySelectorAll('.setting-row .label')].map(l=>l.textContent.trim());"
+            "const b0=pane.querySelector('.set-band');"
+            "const seg=$('s-theme');const btn=seg.querySelector('button');"
+            "const note=pane.querySelector('.fp-note');const ns=getComputedStyle(note);"
+            "const sw=getComputedStyle($('s-accent'));"
+            "return JSON.stringify({bands:bands,rows:rows,"
+            "bh:b0?+b0.getBoundingClientRect().height:0,"
+            "bandL:b0?+b0.getBoundingClientRect().left:0,"
+            "labelL:+pane.querySelector('.setting-row .label').getBoundingClientRect().left,"
+            "bFs:b0?getComputedStyle(b0).fontSize:'',bFw:b0?getComputedStyle(b0).fontWeight:'',"
+            "segH:+seg.getBoundingClientRect().height,btnH:+btn.getBoundingClientRect().height,"
+            "btnFs:getComputedStyle(btn).fontSize,noteFs:ns.fontSize,noteColor:ns.color,"
+            "swGap:sw.gap,rowH:+pane.querySelector('.setting-row').getBoundingClientRect().height})})()") or "{}")
+        check("外观页按「配色 / 字号与密度 / 文件面板」三组带分区，五行原位",
+              dm5.get("bands") == ["配色", "字号与密度", "文件面板"]
+              and dm5.get("rows") == ["主题", "强调色", "界面字号", "界面密度", "布局"],
+              str(dm5)[:240])
+        check("外观页分区带 32 高、12px/600（与键位页段头同度量），带名与行名同一条左缘",
+              int(dm5.get("bh") or 0) == 32 and dm5.get("bFs") == "12px"
+              and dm5.get("bFw") == "600"
+              and abs((dm5.get("bandL") or 0) + 12 - (dm5.get("labelL") or 0)) < 1.5,
+              str(dm5)[:200])
+        check("外观页控件与行等高 32（段器内 28、字 13），说明 12px 取 --text-2、色点间距 12",
+              dm5.get("segH") == 32 and dm5.get("btnH") == 28 and dm5.get("btnFs") == "13px"
+              and int(dm5.get("rowH") or 0) == 32
+              and dm5.get("noteFs") == "12px"
+              and dm5.get("noteColor") in ("rgba(0, 0, 0, 0.65)", "rgba(255, 255, 255, 0.65)")
+              and dm5.get("swGap") == "12px", str(dm5)[:240])
+        ab = json.loads(app.js(
+            "(()=>{__portioAlpha10.setnav.pick('about');openSettings();"
+            "const p=$('setpane-about');"
+            "return JSON.stringify({bands:[...p.querySelectorAll('.set-band')].map(b=>b.textContent.trim()),"
+            "rows:p.querySelectorAll('.setting-row').length})})()") or "{}")
+        check("关于页按「本机 / 更新与迁移」两组带分区，六行原位",
+              ab.get("bands") == ["本机", "更新与迁移"] and ab.get("rows") == 6, str(ab)[:160])
         # 设置 · 键位（收口补 6，1.4.0-Alpha8 二版）：侧栏多一项，独立一页把全应用键位按三组列出来
         k = app.js("(()=>{__portioAlpha10.setnav.pick('keys'); openSettings();"
                    "const nav=[...document.querySelectorAll('#set-nav .set-nav-item')];"
