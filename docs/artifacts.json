@@ -4280,6 +4280,50 @@
       "bytes": 86366712,
       "sha256": "7719c8318d82cb820c36283f7053fbf72b0e03ae15bd31d8936c24351a005518",
       "delivered": "2026-12-19"
+    },
+    {
+      "version": "1.4.1-Alpha3",
+      "platform": "windows-x64",
+      "source": "ci",
+      "tag": "v1.4.1-Alpha3",
+      "asset": "Portio_1.4.1-Alpha3_x64-setup.exe",
+      "file": "alpha14-3-assets/Portio_1.4.1-Alpha3_x64-setup.exe",
+      "bytes": 4708106,
+      "sha256": "ca5a6f1c42fd2684280ca81459ef8fe80054749b9d05ab4bede4dea1315188a3",
+      "delivered": "2026-12-20"
+    },
+    {
+      "version": "1.4.1-Alpha3",
+      "platform": "macos-universal",
+      "source": "ci",
+      "tag": "v1.4.1-Alpha3",
+      "asset": "Portio_1.4.1-Alpha3_universal.dmg",
+      "file": "alpha14-3-assets/Portio_1.4.1-Alpha3_universal.dmg",
+      "bytes": 13561708,
+      "sha256": "ce95bf913f588786488030ba6ce8769f0894c2faa5cd1de1fd62507d3f224dcb",
+      "delivered": "2026-12-20"
+    },
+    {
+      "version": "1.4.1-Alpha3",
+      "platform": "linux-deb",
+      "source": "ci",
+      "tag": "v1.4.1-Alpha3",
+      "asset": "Portio_1.4.1-Alpha3_amd64.deb",
+      "file": "alpha14-3-assets/Portio_1.4.1-Alpha3_amd64.deb",
+      "bytes": 8632044,
+      "sha256": "ea257120070c2e3919e968fc1b81c6b3b027344660d269f2e3bda6ddbc75a7c3",
+      "delivered": "2026-12-20"
+    },
+    {
+      "version": "1.4.1-Alpha3",
+      "platform": "linux-appimage",
+      "source": "ci",
+      "tag": "v1.4.1-Alpha3",
+      "asset": "Portio_1.4.1-Alpha3_amd64.AppImage",
+      "file": "alpha14-3-assets/Portio_1.4.1-Alpha3_amd64.AppImage",
+      "bytes": 86387192,
+      "sha256": "6074373ba43bc054b158ff9ea4d303c7cafe8463e3fa1233746a844ab8ca6a4d",
+      "delivered": "2026-12-20"
     }
   ]
 }

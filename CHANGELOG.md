@@ -26,6 +26,8 @@
 ### Notes
 
 - `scripts/merge_a142_artifacts.py`：上一版（1.4.1-Alpha2）发版后才入库的资产回填脚本，本版一并带上——把 CI 出的四份资产并进 `docs/artifacts.json`。
+- `scripts/fetch_release_assets.py`：按 tag 把四份 Release 资产拉到 `alpha14-3-assets/` 并落 `release.json`（REST API，不走 gh——这台机上 gh 会卡在凭据交互）。
+- `scripts/merge_a143_artifacts.py`：本版发版后的资产回填——逐份核 Release digest 与盘上字节，再把四条并进 `docs/artifacts.json`（389 → 393 条）。
 - 台账记的是「核对过什么」，不是「传过什么」：没勾核对就没有条目，这一层不替传输记账。
 - 只追加不清理：量级是「一个人一天几十条」，按天切文件与自动清理都没必要，需要瘦身时删文件即可。
 - CSV 的结论与方向用中文说法（`一致` / `不一致` / `未核对`、`上传` / `下载`），和界面同一套词，不再另造一套。
