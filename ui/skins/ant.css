@@ -718,6 +718,22 @@ h1, h2 { margin: 0; font-weight: 600; }
    不然说明比整页往左突出 12，放大后一眼能看出「注贴着弹窗边」。 */
 #set-panes .set-note { margin: 0 0 12px; font-size: 12px; line-height: 18px; color: var(--text-2); }
 #set-panes > .set-pane > .set-note { padding: 0 12px; }
+/* 最近核对记录（1.4.1-Alpha4）：只读几行，行高 24、左缘跟「核对记录」行名同一条竖线。
+   不再包一层卡片：这里就是一个列表，包起来等于多一层容器、多一次阅读。 */
+#set-panes .vfy-recent { margin: 0 12px 8px; }
+.vfy-recent[hidden] { display: none; }
+.vfy-rows { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--border-2); }
+.vfy-row {
+  display: flex; align-items: center; gap: 8px; height: 24px; padding: 0;
+  border-bottom: 1px solid var(--border-2); font-size: 12px; line-height: 24px; color: var(--text-2);
+}
+.vfy-t { flex: none; width: 76px; font-variant-numeric: tabular-nums; }
+.vfy-w { flex: none; width: 24px; }
+.vfy-k { flex: none; width: 36px; }
+.vfy-k.ok { color: var(--success); }
+.vfy-k.bad { color: var(--error); }
+.vfy-k.unk { color: var(--text-3); }
+.vfy-n { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
 /* 设置「文件面板」：段器照旧靠右，说明另起一行铺满（12px 注，键位走等宽）。
    说明取 --text-2：--text-3 只有 3.0:1，DPP §7.14 R2 要求 4.5:1，读长句会费劲。 */
 .setting-row.fp-row { flex-wrap: wrap; }

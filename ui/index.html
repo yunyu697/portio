@@ -63,7 +63,7 @@
 
       <div class="list-head"><span>最近连接</span><span class="muted" id="recent-count"></span></div>
       <ul class="list" id="recent"></ul>
-      <p class="verline"><span class="ver">1.4.1-Alpha3</span></p>
+      <p class="verline"><span class="ver">1.4.1-Alpha4</span></p>
     </div>
   </section>
 
@@ -538,6 +538,10 @@
             <span class="label">核对记录</span>
             <button class="btn btn-sm" id="s-verify-export" type="button">导出 CSV</button>
           </div>
+          <div class="vfy-recent" id="vfy-recent" hidden>
+            <ul class="vfy-rows" id="vfy-rows" aria-label="最近核对记录"></ul>
+          </div>
+          <p class="set-note" id="vfy-empty">还没有核对记录——勾上核对、传完一个文件，这里就会多一条。</p>
           <p class="set-note">只核对单文件：传完向远端要一份 sha256，和本机算的比。远端没有 sha256sum / shasum / openssl 时标「未核对」，不算失败。</p>
           <p class="set-note">每次核对都记一条（时间、会话、方向、两端路径、两端摘要、结论），放在数据目录的 verify 里，清空队列也还在；导出成 CSV 就是一张能对账的表。</p>
         </section>

@@ -3842,6 +3842,20 @@ window.__portioAlpha3 = {
   // e2e 走的是给路径那条分支——原生保存框没法在脚本里点。
   vfyLog: (limit) => call("verify_history", { limit: Number(limit) || 0 }),
   vfyExport: (target) => call("verify_export", { target: target || null }),
+  // 最近记录列表本身：重画一次，并把画出来的行交回去（e2e 要对着台账逐条核）
+  vfyPaint: () => vfyPaint(),
+  vfyRows: () => [...document.querySelectorAll("#vfy-rows .vfy-row")].map((li) => ({
+    ok: li.dataset.ok,
+    text: [...li.children].map((c) => c.textContent).join(" | "),
+    tip: li.title,
+    brief: li.querySelector(".vfy-n").textContent,
+    briefW: li.querySelector(".vfy-n").scrollWidth,
+    briefBox: li.querySelector(".vfy-n").clientWidth,
+  })),
+  vfyEmpty: () => {
+    const p = $("vfy-empty");
+    return p ? { hidden: p.hidden, text: p.textContent } : null;
+  },
   open: openQueue,
   set: (uid, v) => {
     const j = q.jobs.find((x) => x.uid === Number(uid));
@@ -5578,6 +5592,55 @@ async function verifyExport() {
   }
 }
 
+/** 最近几条核对记录（只读）：台账在后端，前端只按行画，不做过滤、不给编辑与删除。
+    条数固定 8——设置页是一屏一组，写成可翻页就又多一层容器；要全量就看导出的 CSV。 */
+const VFY_SHOW = 8;
+
+/** 两端路径压成文件名：一行只有 24 高，路径交给 title。 */
+function vfyBrief(p) {
+  const s = String(p || "");
+  const i = Math.max(s.lastIndexOf("/"), s.lastIndexOf("\\"));
+  return i >= 0 ? s.slice(i + 1) : s;
+}
+
+/** 三态说法跟队列行、CSV 用同一套词。 */
+function vfyVerdict(r) {
+  return r.ok === true ? "一致" : r.ok === false ? "不一致" : "未核对";
+}
+
+function vfyRowHtml(r) {
+  const ok = r.ok === true ? "ok" : r.ok === false ? "bad" : "unk";
+  const ts = String(r.ts || "").replace(/^\d{4}-/, "").slice(0, 11);
+  const way = r.dir === "download" ? "下载" : "上传";
+  const tip = `${r.who || ""}\n${r.local || ""}\n→ ${r.remote || ""}`;
+  return `<li class="vfy-row" data-ok="${ok}" title="${esc(tip)}">`
+    + `<span class="vfy-t">${esc(ts)}</span>`
+    + `<span class="vfy-w">${way}</span>`
+    + `<span class="vfy-k ${ok}">${vfyVerdict(r)}</span>`
+    + `<span class="vfy-n">${esc(vfyBrief(r.remote || r.local))}</span></li>`;
+}
+
+/** 画一次：给设置·传输用，也给 e2e 用来在同一份二进制里重画。返回画出来的条数。 */
+async function vfyPaint() {
+  const box = $("vfy-recent");
+  const ul = $("vfy-rows");
+  const empty = $("vfy-empty");
+  if (!box || !ul || !empty) return 0;
+  if (!core) {
+    box.hidden = true;
+    empty.hidden = false;
+    empty.textContent = "核对记录只在桌面版里读得到";
+    return 0;
+  }
+  let recs = [];
+  try { recs = (await call("verify_history", { limit: VFY_SHOW })) || []; } catch (_) { recs = []; }
+  ul.innerHTML = recs.map(vfyRowHtml).join("");
+  box.hidden = recs.length === 0;
+  empty.hidden = recs.length > 0;
+  if (!recs.length) empty.textContent = "还没有核对记录——勾上核对、传完一个文件，这里就会多一条。";
+  return recs.length;
+}
+
 function saveSettings(patch) {
   const s = { ...readSettings(), ...patch };
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch (_) {}
@@ -6754,6 +6817,7 @@ function setSecGo(name, remember) {
   const panes = $("set-panes");
   if (panes) for (const p of panes.querySelectorAll(".set-pane")) p.hidden = p.dataset.sec !== n;
   if (n === "site") setSitePage(sitePage, false);
+  if (n === "move") vfyPaint().catch(() => {});
   if (remember !== false) { try { localStorage.setItem(SET_SEC_PREF, n); } catch (_) {} }
   if (n === "about") aboutPaint().catch(() => {});
   return n;

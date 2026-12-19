@@ -67,6 +67,7 @@ SCENES = [
     ("term", "设置 · 终端：一段「字号与配色」带（字号 / 配色 / 方案文件），三项各占一行、控件与行同高 32", "term"),
     ("move", "设置 · 传输：一段「断点续传」带（策略 / 小于此值重传 + 说明），阈值只在「自动」档可填", "move"),
     ("upd", "设置 · 更新：一段「更新检查」带（检查更新挂带右）+ 当前版本 / 渠道 / 检查周期三行，动作与进度排在全宽行下（此刻无可点动作，是空态）", "upd"),
+    ("vfy", "设置 · 传输（底部）：传完核对带——开关 / 核对记录（导出 CSV）+ 最近 8 条只读列表，行 24 高、四列（时间 / 方向 / 结论 / 文件名）", "vfy"),
 ]
 
 
@@ -218,6 +219,15 @@ def open_scene(cdp, kind):
         cdp.eval("document.querySelector('#menu [data-act=settings]').click()")
         time.sleep(0.25)
         cdp.eval("document.getElementById('setnav-%s').click()" % kind)
+    elif kind == "vfy":
+        # 传输页底部（1.4.1-Alpha4）：传完核对带里的最近记录列表，滚到底给它单独一张
+        cdp.click("#btn-more")
+        time.sleep(0.15)
+        cdp.eval("document.querySelector('#menu [data-act=settings]').click()")
+        time.sleep(0.25)
+        cdp.eval("document.getElementById('setnav-move').click()")
+        time.sleep(0.2)
+        cdp.eval("$('set-panes').scrollTop=1e6")
     elif kind == "hosts":
         cdp.click("#btn-more")
         time.sleep(0.15)

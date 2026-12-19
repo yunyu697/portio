@@ -5788,6 +5788,56 @@ return {okc,gone,blank,a:ra,b:rb}})()""" % (json.dumps(iso_a), json.dumps(iso_b)
         app.js("__portioAlpha3.verifyAfter(false)")
         app.js("qClearDone()")
 
+        group = "vfyview"
+        print("核对记录：设置·传输 里直接看得到最近几条（只读）")
+        recs8 = json.loads(app.js("(async()=>JSON.stringify(await __portioAlpha3.vfyLog(8)))()") or "[]")
+        view = json.loads(app.js(
+            "(()=>{__portioAlpha10.setnav.pick('move');openSettings();"
+            "return (async()=>{const n=await __portioAlpha3.vfyPaint();"
+            "const rows=__portioAlpha3.vfyRows();const em=__portioAlpha3.vfyEmpty();"
+            "const p=$('setpane-move');"
+            "const lab=[...p.querySelectorAll('.setting-row')]"
+            ".find(r=>r.querySelector('.label').textContent.trim()==='核对记录');"
+            "const first=p.querySelector('.vfy-row');const box=$('vfy-recent');const panes=$('set-panes');"
+            "return JSON.stringify({n,rows,empty:em,boxHidden:box?box.hidden:null,"
+            "labL:lab?Math.round(lab.querySelector('.label').getBoundingClientRect().left):null,"
+            "colL:first?Math.round(first.querySelector('.vfy-t').getBoundingClientRect().left):null,"
+            "rowH:[...p.querySelectorAll('.vfy-row')].map(r=>Math.round(r.getBoundingClientRect().height)),"
+            "ops:p.querySelectorAll('.vfy-rows button,.vfy-rows input,.vfy-rows a').length,"
+            "panes:[panes.scrollWidth,panes.clientWidth]})})()})()") or "{}")
+        rows = view.get("rows") or []
+        lastrec = recs8[-1] if recs8 else {}
+        want = "ok" if lastrec.get("ok") is True else ("bad" if lastrec.get("ok") is False else "unk")
+        check("设置·传输 的最近记录与台账同源：条数等于最近 8 条，末行就是刚才那个文件、结论同一档",
+              view.get("n") == len(recs8) == len(rows) and bool(lastrec)
+              and rows[-1]["brief"] == os.path.basename(lastrec.get("remote") or "")
+              and rows[-1]["ok"] == want,
+              f"n={view.get('n')} recs={len(recs8)} last={rows[-1] if rows else None} want={want}")
+        cells = [r["text"].split(" | ") for r in rows]
+        shape = all(len(c) == 4 and re.fullmatch(r"\d\d-\d\d \d\d:\d\d", c[0] or "")
+                    and c[1] in ("上传", "下载") and c[2] in ("一致", "不一致", "未核对") and c[3]
+                    for c in cells)
+        tips = all(recs8[i].get("who") in rows[i]["tip"]
+                   and recs8[i].get("local") in rows[i]["tip"]
+                   and recs8[i].get("remote") in rows[i]["tip"] for i in range(len(rows)))
+        check("每行四列：月-日 时:分 / 方向 / 结论 / 文件名；会话与两端全路径都在 title 里（长路径不撑行）",
+              bool(rows) and shape and tips, str(cells[-1] if cells else None)[:200])
+        check("行高 24、首列左缘与「核对记录」行名同一条竖线；列表不撑出面板横向滚动；行里没有按钮与输入（只读）",
+              view.get("rowH") and set(view["rowH"]) == {24}
+              and abs((view.get("colL") or 0) - (view.get("labL") or 0)) < 1.5
+              and view["panes"][0] <= view["panes"][1] + 1
+              and view.get("ops") == 0, str(view)[:320])
+        check("有记录时列表显示、空态收起；空态那句仍写着「怎么才有一条」，两者不会同时出现",
+              (view.get("boxHidden") is False) == (len(recs8) > 0)
+              and (view["empty"]["hidden"] is True) == (len(recs8) > 0)
+              and "勾上核对" in (view["empty"]["text"] or ""), str(view.get("empty"))[:160])
+        again = json.loads(app.js(
+            "(async()=>{const a=await __portioAlpha3.vfyPaint();const b=await __portioAlpha3.vfyPaint();"
+            "return JSON.stringify([a,b,__portioAlpha3.vfyRows().length])})()") or "[]")
+        check("重画两次结果一样（列表是台账的投影，前端不另攒一份状态）",
+              again[:3] == [len(recs8)] * 3, str(again)[:160])
+        app.js("$('settings').hidden=true; 'ok'")
+
 
     except Exception:
         traceback.print_exc()
