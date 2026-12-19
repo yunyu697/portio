@@ -549,7 +549,11 @@ impl Sftp {
         // 「大文件不整读进内存」这条就破了。压一片不够——段与段交接那一刻，下一段手里
         // 只留一片就又空等一个 RTT（实测 6 段 4 MB：压 1 片 1.27×，压 2 片 1.50×）。
         let cap = if parts > 1 { 2 } else { depth };
-        let span = if known { (total - start).div_ceil(parts) } else { 0 };
+        let span = if known {
+            (total - start).div_ceil(parts)
+        } else {
+            0
+        };
 
         let mut rxs = Vec::with_capacity(readers.len());
         let mut reads: JoinSet<()> = JoinSet::new();
@@ -558,7 +562,11 @@ impl Sftp {
             rxs.push(rx);
             let lo = start + span * k as u64;
             // total 未知（服务器没给 metadata）时读到空片为止
-            let hi = if known { (lo + span).min(total) } else { u64::MAX };
+            let hi = if known {
+                (lo + span).min(total)
+            } else {
+                u64::MAX
+            };
             reads.spawn(async move {
                 let mut off = lo;
                 loop {
@@ -733,12 +741,9 @@ impl Sftp {
             if set.is_empty() {
                 break;
             }
-            let joined = set
-                .join_next()
-                .await
-                .expect("刚判过还有在飞的写片");
-            let (h, off, n, r) = joined
-                .map_err(|e| SshError::Protocol(format!("写片任务中止：{e}")))?;
+            let joined = set.join_next().await.expect("刚判过还有在飞的写片");
+            let (h, off, n, r) =
+                joined.map_err(|e| SshError::Protocol(format!("写片任务中止：{e}")))?;
             r.map_err(|e| SshError::Protocol(e.to_string()))?;
             // 取消/暂停在「收片」这侧也要过一道：文件小到深度那么多片就够整个派出去了
             // （2 MB / 256 KB = 8 片，深度 6 时派活循环很快就到 EOF 不再转），
@@ -1151,7 +1156,11 @@ mod tests {
         assert_eq!(prefetch_depth(), DEFAULT_PREFETCH, "默认就该是 6 条并行读");
         assert_eq!(set_prefetch_depth(5), 5, "5 条应原样生效");
         assert_eq!(prefetch_depth(), 5);
-        assert_eq!(set_prefetch_depth(0), DEFAULT_PREFETCH, "1 会夹到 1 而不是回默认");
+        assert_eq!(
+            set_prefetch_depth(0),
+            DEFAULT_PREFETCH,
+            "1 会夹到 1 而不是回默认"
+        );
         assert_eq!(set_prefetch_depth(1), 1, "1 是串行对照组，得能设进去");
         assert_eq!(set_prefetch_depth(99), 8, "比 8 大要夹到 8");
         assert_eq!(set_prefetch_depth(0), DEFAULT_PREFETCH, "传 0 恢复默认");

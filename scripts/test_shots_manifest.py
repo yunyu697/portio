@@ -28,12 +28,22 @@ class MergeTest(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp(prefix="portio-shots-")
 
+    def touch(self, *names):
+        """在临时出图目录里放上同名空文件。
+
+        `merge_manifest` 现在会撤掉「场景已退役、盘上也没有」的行（免得清单指着不存在的图）。
+        真实仓库里这些图都在盘上，所以用例也得把文件先放好，否则量到的是撤行而不是合并。
+        """
+        for name in names:
+            Path(self.dir, name).write_bytes(b"")
+
     def merge(self, old, new):
         return sh.merge_manifest(old, new, VER, STAMP, (1180, 690), 2, self.dir)
 
     def test_keeps_rows_from_other_scripts(self):
         old = {"version": "1.2.6-Alpha8",
                "shots": [row("alpha4-split-light.png", 111), row("portio-light-main.png", 1)]}
+        self.touch("alpha4-split-light.png", "portio-light-main.png", "portio-light-form.png")
         doc, replaced, prev_n, _ = self.merge(
             old, [row("portio-light-main.png", 2), row("portio-light-form.png", 3)])
         self.assertEqual([r["file"] for r in doc["shots"]],
@@ -45,6 +55,7 @@ class MergeTest(unittest.TestCase):
     def test_never_shrinks_below_old(self):
         """旧写法「只写本轮 12 张」在这里会掉到 1 条，这就是 Alpha9 丢 9 条的现场。"""
         old = {"shots": [row("portio-light-files.png", 10), row("portio-light-editor.png", 20)]}
+        self.touch("portio-light-files.png", "portio-light-editor.png", "portio-light-main.png")
         doc, replaced, prev_n, _ = self.merge(old, [row("portio-light-main.png", 30)])
         self.assertEqual(len(doc["shots"]), 3)
         self.assertEqual(replaced, 0)
@@ -52,6 +63,7 @@ class MergeTest(unittest.TestCase):
 
     def test_order_of_untouched_rows_is_stable(self):
         old = {"shots": [row(f"keep-{i}.png", i) for i in range(5)]}
+        self.touch(*[f"keep-{i}.png" for i in range(5)], "new.png")
         doc, _, _, _ = self.merge(old, [row("new.png", 99)])
         self.assertEqual([r["file"] for r in doc["shots"]],
                          [f"keep-{i}.png" for i in range(5)] + ["new.png"])

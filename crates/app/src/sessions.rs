@@ -912,7 +912,8 @@ pub fn prefetch_settings_set(reg: State<'_, Registry>, depth: usize) -> Result<u
 
 /// 远端落地目录：登录后的 home，界面用它做初始路径。
 #[tauri::command]
-pub async fn sftp_home(reg: State<'_, Registry>, id: u32) -> Result<String, String> {    let handle = files_of(&reg, id)?;
+pub async fn sftp_home(reg: State<'_, Registry>, id: u32) -> Result<String, String> {
+    let handle = files_of(&reg, id)?;
     let guard = handle.lock().await;
     match &*guard {
         Files::Sftp(sftp) => sftp.home().await.map_err(|e| e.to_string()),
