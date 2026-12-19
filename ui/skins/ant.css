@@ -1429,6 +1429,9 @@ h1, h2 { margin: 0; font-weight: 600; }
 .q-state[data-s="fail"], .q-state[data-s="cancel"] { color: var(--error); }
 .q-state[data-s="paused"] { color: var(--warning); }
 .q-row[data-s="fail"] .q-name { color: var(--error); }
+/* 核对结论：一致保持副行的弱色（别抢进度句），不一致才升成错误色——那是真要看的一句 */
+.q-row[data-vfy="bad"] .q-sub { color: var(--error); }
+.q-row[data-vfy="none"] .q-sub { color: var(--warning); }
 .q-act {
   flex: none; width: 40px; height: 24px; padding: 0;
   border: 1px solid var(--border); border-radius: var(--r-sm);

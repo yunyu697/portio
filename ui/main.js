@@ -3351,6 +3351,22 @@ function qPump() {
   }
 }
 
+/** 传完核对：本地与远端各算一份 sha256 再比。
+ *  失败不改传输结论（字节已经落好了、落点没错），只在行里给结论——把「传」和「核」两件事分开报。 */
+async function qVerify(j, local, remote) {
+  j.vfying = true;
+  qPaint();
+  try {
+    const r = await call("verify_transfer", { id: j.sid, local, remote });
+    j.vfy = r && typeof r === "object" ? r : { ok: null, note: "后端没有回结论" };
+  } catch (err) {
+    j.vfy = { ok: null, note: String(err) };
+  }
+  j.vfying = false;
+  qPaint();
+  qSyncProg();
+}
+
 async function qRun(j) {
   // 重入闸：qPump 里 qRun 是异步起的，开跑前若还要 await（比如现取下载落点），
   // 状态还停在 queue，下一圈可能把同一条再起一遍 —— 同一份文件两条通道同时写，进度与落盘都会乱。
@@ -3394,10 +3410,12 @@ async function qRun(j) {
       const local = j.isDir ? base : joinLocal(base, j.name);
       await call(j.isDir ? "sftp_download_dir" : "sftp_download", { id: s.id, job: qJobKey(j), remote: j.from, local, bps: j.cap || 0 });
       j.state = "done";
+      if (!j.isDir && verifyPref()) await qVerify(j, local, j.from);
     } else {
       const remote = j.isDir ? j.base : joinRemote(j.base, j.name);
       await call(j.isDir ? "sftp_upload_dir" : "sftp_upload", { id: s.id, job: qJobKey(j), local: j.from, remote, bps: j.cap || 0 });
       j.state = "done";
+      if (!j.isDir && verifyPref()) await qVerify(j, j.from, remote);
     }
     j.done = j.total || j.size || 0;
   } catch (err) {
@@ -3547,6 +3565,21 @@ function qLivePaint() {
   qHeadPaint();
 }
 
+/** 核对结论的两种说法：行里一句短的，title 里一句带摘要的。 */
+function qVfyText(j) {
+  if (!j.vfy) {
+    return j.vfying ? { short: "核对中…", detail: "正在算两端 sha256" } : null;
+  }
+  if (j.vfy.ok === true) return { short: "已核对", detail: `sha256 一致（${j.vfy.alg || "sha256"}）` };
+  if (j.vfy.ok === false) {
+    return {
+      short: "内容不一致",
+      detail: `sha256 不一致：本机 ${String(j.vfy.local_hex || "").slice(0, 12)}…，远端 ${String(j.vfy.remote_hex || "").slice(0, 12)}…（重传一次）`,
+    };
+  }
+  return { short: "未核对", detail: `未核对：${j.vfy.note || "远端没有能算 sha256 的工具"}` };
+}
+
 function qPaint() {
   const act = qActive().length;
   const badge = $("q-badge");
@@ -3584,9 +3617,15 @@ function qPaint() {
     const act = active
       ? `<button class="q-act" type="button" data-uid="${j.uid}" title="${j.state === "paused" ? "继续这一条" : "暂停这一条"}">${j.state === "paused" ? "继续" : "暂停"}</button>`
       : `<span class="q-act" aria-hidden="true"></span>`;
+    // 核对结论只加在「传完之后」：一致、不一致、没法核对三句话，不占新的一行
+    const vf = qVfyText(j);
+    if (vf) {
+      if (j.vfy) li.dataset.vfy = j.vfy.ok === true ? "ok" : j.vfy.ok === false ? "bad" : "none";
+      li.title = `${li.title} · ${vf.detail}`;
+    }
     li.innerHTML = `<span class="q-dir">${j.dir === "up" ? "↑" : "↓"}</span>
       <span class="q-main"><span class="q-name">${esc(j.name)}${j.isDir ? "/" : ""}</span>
-      <span class="q-sub">${j.total ? `${size(j.done)} / ${size(j.total)} · ${pct}%` : (j.err ? esc(j.err) : "大小未知")}</span>
+      <span class="q-sub">${j.total ? `${size(j.done)} / ${size(j.total)} · ${pct}%` : (j.err ? esc(j.err) : "大小未知")}${vf ? ` · ${vf.short}` : ""}</span>
       <span class="q-bar"><i style="width:${pct}%"></i></span></span>
       <span class="q-spd">${qRateCell(j)}</span>
       <button class="q-capbtn${j.cap ? " on" : ""}" type="button" data-uid="${j.uid}" title="这一条的上限（头部「限速」那行是同一会话的合计，两道串联取更紧的）">${qCapLabel(j.cap)}</button>
@@ -3788,6 +3827,17 @@ window.__portioAlpha3 = {
   // 小文件优先的防饿阈值（毫秒）：只给 e2e 把「等满 8 秒」压到 0 来验原顺序那条分支，
   // 界面上没有入口，传 0 以外的非数就恢复默认。
   fairWait: (ms) => { qFairWait = Number(ms) >= 0 ? Number(ms) : Q_FAIR_WAIT; return qFairWait; },
+  // 传完核对：只给 e2e 拨开关与读结论，界面上就是设置里的那个勾选框
+  verifyAfter: (on) => saveSettings({ verifyAfter: !!on }).verifyAfter === true,
+  vfy: () => q.jobs.map((j) => ({
+    name: j.name,
+    state: j.state,
+    ok: j.vfy ? j.vfy.ok : null,
+    alg: j.vfy ? j.vfy.alg : "",
+    note: j.vfy ? j.vfy.note : "",
+    text: $("q-list") ? (qVfyText(j) || {}).short || "" : "",
+  })),
+  verifyNow: (local, remote) => call("verify_transfer", { id: cur.id, local, remote }),
   open: openQueue,
   set: (uid, v) => {
     const j = q.jobs.find((x) => x.uid === Number(uid));
@@ -5505,6 +5555,11 @@ function prefetchPref() {
   return [1, 4, 6, 8].includes(n) ? n : 6;
 }
 
+/** 传完核对：只认 true，其余一律关（出厂关：核对要多跑一次远端 sha256）。 */
+function verifyPref() {
+  return readSettings().verifyAfter === true;
+}
+
 function saveSettings(patch) {
   const s = { ...readSettings(), ...patch };
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch (_) {}
@@ -5537,6 +5592,7 @@ function applySettings(s) {
   const pf = prefetchPref();
   if ($("s-prefetch")) on("s-prefetch", pf);
   if (core) call("prefetch_settings_set", { depth: pf }).catch(() => {});
+  if ($("s-verify")) $("s-verify").checked = verifyPref();
   syncSchemeName();
 
   // 终端跟着设置走：字号改 options 后重排，配色改 theme；自定义配色同时把 holder 底色压成同一色
@@ -6928,6 +6984,7 @@ $("scheme-export").addEventListener("click", schemeExport);
 for (const b of $("s-accent").children) b.addEventListener("click", () => saveSettings({ accent: b.dataset.v }));
 for (const b of $("s-resume").children) b.addEventListener("click", () => saveSettings({ resumeMode: b.dataset.v }));
 for (const b of $("s-prefetch").children) b.addEventListener("click", () => saveSettings({ prefetchDepth: Number(b.dataset.v) }));
+$("s-verify").addEventListener("change", (e) => saveSettings({ verifyAfter: !!e.target.checked }));
 $("s-resume-min").addEventListener("change", (e) => {
   const n = Number(e.target.value);
   const kb = Number.isFinite(n) && n >= 0 ? Math.min(1048576, Math.floor(n)) : 100;

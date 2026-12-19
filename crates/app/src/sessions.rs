@@ -1796,6 +1796,75 @@ pub async fn sftp_upload(
     result.map_err(|e| e.to_string())
 }
 
+/// 传完核对的结果。`ok` 三态：`Some(true)` 一致、`Some(false)` 不一致、`None` 没法核对
+/// （远端没有 sha256sum / shasum / openssl）。三态分开是必须的——「没法核对」和
+/// 「传坏了」对用户是两件完全不同的事，不能糊成一个 false。
+#[derive(Serialize)]
+pub struct VerifyReport {
+    pub ok: Option<bool>,
+    pub alg: String,
+    pub local_hex: String,
+    pub remote_hex: String,
+    pub note: String,
+}
+
+/// 本机文件的 sha256，流式读，多大文件都不吃内存。
+fn sha256_file(path: &str) -> Result<String, String> {
+    use sha2::Digest;
+    use std::io::Read;
+    let mut f = std::fs::File::open(path).map_err(|e| format!("打开本机文件失败：{e}"))?;
+    let mut h = sha2::Sha256::new();
+    let mut buf = vec![0u8; 256 * 1024];
+    loop {
+        let n = f.read(&mut buf).map_err(|e| format!("读本机文件失败：{e}"))?;
+        if n == 0 {
+            break;
+        }
+        h.update(&buf[..n]);
+    }
+    Ok(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
+}
+
+/// 传完核对：本地算一份 sha256，远端问一份，比。
+///
+/// 为什么单开一条命令而不是塞进 `sftp_upload`：核对发生在「传成功」之后，是独立的一步，
+/// 而且它可能失败成三种样子（一致 / 不一致 / 远端没工具）。做成独立命令，界面上
+/// 「已传完」与「核对过了」才不会互相冒充。
+#[tauri::command]
+pub async fn verify_transfer(
+    reg: State<'_, Registry>,
+    id: u32,
+    local: String,
+    remote: String,
+) -> Result<VerifyReport, String> {
+    let session = session_of(&reg, id)?;
+    let local_hex = tokio::task::spawn_blocking({
+        let p = local.clone();
+        move || sha256_file(&p)
+    })
+    .await
+    .map_err(|e| format!("算本机摘要失败：{e}"))?
+    .map_err(|e| format!("算本机摘要失败：{e}"))?;
+
+    match session.remote_sha256(&remote).await {
+        Ok(d) => Ok(VerifyReport {
+            ok: Some(d.hex == local_hex),
+            alg: d.alg.to_string(),
+            local_hex,
+            remote_hex: d.hex,
+            note: String::new(),
+        }),
+        Err(SshError::Unverifiable(why)) => Ok(VerifyReport {
+            ok: None,
+            alg: String::new(),
+            local_hex,
+            remote_hex: String::new(),
+            note: why,
+        }),
+        Err(e) => Err(format!("问远端摘要失败：{e}")),
+    }
+}
+
 /// 设置这台会话的传输总带宽上限。0 = 不限速。
 /// 界面改设置时立刻下发，正在跑的传输下一块分片就会按新速率走。
 #[tauri::command]

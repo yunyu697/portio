@@ -5,9 +5,9 @@
 `docs/ui/parity-alpha11.md`（抽屉头与「更多」）、`docs/ui/parity-alpha12.md`（四个入口面板）、`docs/ui/feature-audit-a2.md`（功能 · 入口 · 展示 · 步数自查），
 这里只留结论与口径。
 
-- 当前版本：**1.4.1-Alpha1**
+- 当前版本：**1.4.1-Alpha2**
 - 远端：<https://github.com/yunyu697/portio>　分支 `main`
-- 真链路门禁：`scripts/alpha3_e2e.py` 整份 **398 条**（起 SSH/SFTP 服务端、开真窗口、走 CDP 断言）
+- 真链路门禁：`scripts/alpha3_e2e.py` 整份 **406 条**（起 SSH/SFTP 服务端、开真窗口、走 CDP 断言）
 - 安装包：NSIS x64（`Portio_<version>_x64-setup.exe`）+ AppImage / deb / dmg，tag 触发 CI 出四资产
 
 ## 本轮（1.4.0-Alpha2）
@@ -709,3 +709,27 @@ alpha9 的「并发读片」本意只管下载，但 `upload()` 里开池取的�
 
 1. 上传池 2 的拐点仍只有本机垫片数据，真 OpenSSH `sftp-server` 上的对照按用户意见先搁置。
 2. 能力线剩下的候选：`russh` 自带 exec + `dd` 分块替代 SCP 通道（能绕开 SCP 只能单流的限制）。
+
+## 传输 · 传完核对（1.4.1-Alpha2）
+
+**问题**：传成功只说明「字节都交出去了」，不说明落盘内容就是本机那份。SFTP 每次写有应答，
+SCP 回退通道连长度都得自己数——而这条路正是 dropbear / OpenWrt 那些机器上唯一能走的路。
+
+**做法**
+
+- 设置·传输 新增「传完核对 · 核对内容（传完算一遍 sha256）」，出厂关；落 `verifyAfter`，改完立刻生效。
+- 探针链 `sha256sum` → `shasum -a 256` → `openssl dgst -sha256 -r`，只认「整段是 64 位十六进制」的字段；
+  大写自动归一，路径里长得像摘要的片段不算。
+- 本机流式算 sha256（256 KB 缓冲），远端摘要走 SSH exec——与文件走 SFTP 还是 SCP 无关。
+- 结论三态：`已核对` / `内容不一致`（副行升错误色）/ `未核对`（远端没工具或文件不在，只提示不改状态）。
+
+**门禁**
+
+- e2e 新增 `verify` 组 8 条，跑在只支持 SCP 的那台假服务端上（那里最需要证据）；用例数 398 → 406。
+- `cargo test -p portio-ssh` 71 条（`verify.rs` 新增 5 条解析单测）。
+
+**下一步**
+
+1. exec + `dd` 分块这条先做本机对照再决定：SCP 实测与 SFTP 深度 1 同档，说明瓶颈不只在 RTT，
+   分段并行写未必能赢——量出来再动代码。
+2. 目录传输的核对（逐文件摘要）暂不做，收益与代价不成比例。

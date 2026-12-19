@@ -28,6 +28,15 @@ fn sq(s: &str) -> String {
 impl SshSession {
     /// 跑一条命令并收齐 stdout/stderr/退出码。SCP 的一切都建在这上面。
     pub async fn exec_collect(&self, command: &str) -> Result<(String, String, u32), SshError> {
+        self.exec_collect_within(command, EXEC_TIMEOUT).await
+    }
+
+    /// 同上，但自带超时。算摘要这类「跑得久是正常的」命令不能吃 30 秒的默认闸。
+    pub(crate) async fn exec_collect_within(
+        &self,
+        command: &str,
+        budget: Duration,
+    ) -> Result<(String, String, u32), SshError> {
         let mut channel = self
             .handle
             .channel_open_session()
@@ -41,7 +50,7 @@ impl SshSession {
         let mut out = Vec::new();
         let mut err = Vec::new();
         let mut code = 0u32;
-        let deadline = tokio::time::Instant::now() + EXEC_TIMEOUT;
+        let deadline = tokio::time::Instant::now() + budget;
         loop {
             let left = deadline.saturating_duration_since(tokio::time::Instant::now());
             if left.is_zero() {

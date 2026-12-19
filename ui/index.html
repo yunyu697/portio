@@ -63,7 +63,7 @@
 
       <div class="list-head"><span>最近连接</span><span class="muted" id="recent-count"></span></div>
       <ul class="list" id="recent"></ul>
-      <p class="verline"><span class="ver">1.4.1-Alpha1</span></p>
+      <p class="verline"><span class="ver">1.4.1-Alpha2</span></p>
     </div>
   </section>
 
@@ -529,6 +529,12 @@
             </div>
           </div>
           <p class="set-note">只管下载。6 是本机实测的拐点（100 ms 往返下 1 片 1.77、6 片 2.65 MB/s）；远端只给一两个句柄的机器选「逐片」或 4，句柄不够时也会按实际拿到的条数自动降级。上传固定 2 个句柄——实测 4、6 都比 2 慢两三成，这一档不影响上传。</p>
+          <p class="set-band">传完核对</p>
+          <div class="setting-row">
+            <span class="label">核对内容</span>
+            <label class="check"><input type="checkbox" id="s-verify"><span>传完算一遍 sha256</span></label>
+          </div>
+          <p class="set-note">只核对单文件：传完向远端要一份 sha256，和本机算的比。远端没有 sha256sum / shasum / openssl 时标「未核对」，不算失败。</p>
         </section>
         <section class="set-pane" id="setpane-site" data-sec="site" role="tabpanel" aria-labelledby="setnav-site">
           <div class="site-tabs" id="site-tabs" role="tablist" aria-label="站点分组">

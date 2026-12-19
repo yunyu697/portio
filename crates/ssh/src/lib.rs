@@ -11,6 +11,7 @@ pub mod resume;
 pub mod scp;
 pub mod sftp;
 pub mod tunnels;
+pub mod verify;
 
 use portio_core::HostId;
 
@@ -23,6 +24,7 @@ pub use resume::{
 };
 pub use sftp::{join, parent_of, perm_string, Limits, PauseGate, RateGate, RemoteEntry, Sftp};
 pub use tunnels::{start_forward, ForwardInfo, ForwardKind, ForwardRuntime, ForwardSpec};
+pub use verify::{parse_digest, RemoteDigest};
 
 /// 连接参数。
 #[derive(Debug, Clone)]
@@ -70,6 +72,9 @@ pub enum SshError {
     ChannelClosed,
     #[error("协议错误：{0}")]
     Protocol(String),
+    /// 远端没有能算 sha256 的工具。这不是「内容不一致」：调用方该显示「未核对」。
+    #[error("远端没有能算 sha256 的工具（{0}）")]
+    Unverifiable(String),
 }
 
 /// 一个已建立的连接能做的事。S2 起由 `SshSession` 实现具体能力。

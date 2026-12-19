@@ -17,6 +17,7 @@
 
 import argparse
 import base64
+import hashlib
 import json
 import os
 import posixpath
@@ -428,6 +429,8 @@ def scp_exec(channel, command, root):
     # paramiko 把 exec 的命令行递进来是 bytes（不是 str），先统一成文本再解析
     if isinstance(command, bytes):
         command = command.decode("utf-8", "replace")
+    # 产品给每条摘要命令都带了 `2>/dev/null`；这台假服务端没有 shell，重定向由这里吃掉
+    command = command.replace(" 2>/dev/null", "")
 
     def a(p):
         p = p.strip().strip("'")
@@ -485,6 +488,21 @@ def scp_exec(channel, command, root):
         except OSError as e:
             return done(1, str(e).encode())
         channel.sendall(b"%d\n" % n)
+        return done()
+
+    if cmd == "sha256sum":
+        # 传完核对走这里：按 GNU 的输出形状 `摘要 + 两空格 + 名字` 回一份真摘要
+        # （真服务端上就是 sha256sum；这台假服务端没有 shell，用 hashlib 算同一件事）
+        args = [x for x in argv[1:] if not x.startswith("-")]
+        if not args:
+            return done(1, b"sha256sum: missing operand\n")
+        target = a(args[-1])
+        try:
+            with open(target, "rb") as f:
+                digest = hashlib.sha256(f.read()).hexdigest()
+        except OSError as e:
+            return done(1, ("sha256sum: %s: %s\n" % (args[-1], e)).encode())
+        channel.sendall(("%s  %s\n" % (digest, args[-1])).encode())
         return done()
 
     if cmd == "cat" and len(argv) >= 3 and argv[1] == ">>":
@@ -4191,8 +4209,9 @@ def main():
             # 那两行里的控件一个没少，由下面 sitalias / twinoff 两组用例逐个点过。
             # 同一刀（第六刀）把终端 2→3、传输 1→2、更新 1→3：原来挤在一行里的东西拆成一行一项，
             # 拆出来的是原来那一行里就有的控件（终端多出「方案文件」一行，是导入导出的落脚处）。
-            check("setnav 原来的行没拆没丢：外观 5 / 键位 0（网格不是设置行）/ 终端 3 / 传输 3 / 站点 0（已是带 + 行）/ 更新 3 / 关于 6",
-                  dict(sn_rows) == {"look": 5, "keys": 0, "term": 3, "move": 3, "site": 0, "upd": 3, "about": 6}, str(sn_rows))
+            # 传输多出的第 4 行是 1.4.1-Alpha2 的「核对内容」（传完算一遍 sha256），新能力、不是拆出来的。
+            check("setnav 原来的行没拆没丢：外观 5 / 键位 0（网格不是设置行）/ 终端 3 / 传输 4（含传完核对的开关行）/ 站点 0（已是带 + 行）/ 更新 3 / 关于 6",
+                  dict(sn_rows) == {"look": 5, "keys": 0, "term": 3, "move": 4, "site": 0, "upd": 3, "about": 6}, str(sn_rows))
 
             # 切组：露出的组有高度、其余组真的不占地方
             sn_vis = {}
@@ -5089,11 +5108,11 @@ def main():
             "noteFs:ns.fontSize,noteColor:ns.color,"
             "noteL:Math.round(note.getBoundingClientRect().left+parseFloat(ns.paddingLeft)),"
             "noteTxt:note.textContent.trim()})})()") or "{}")
-        check("传输页两段带（断点续传 / 读前取），三行各一项（阈值不再和档位并排、并发读片单占一行）",
-              dm9.get("bands") == ["断点续传", "读前取"]
-              and dm9.get("rows") == ["策略", "小于此值重传", "并发读片"]
+        check("传输页三段带（断点续传 / 读前取 / 传完核对），四行各一项（阈值不再和档位并排、并发读片与核对各占一行）",
+              dm9.get("bands") == ["断点续传", "读前取", "传完核对"]
+              and dm9.get("rows") == ["策略", "小于此值重传", "并发读片", "核对内容"]
               and abs((dm9.get("bandL") or 0) - (dm9.get("labelL") or 0)) < 1.5
-              and dm9.get("hs") == [32, 32, 32], str(dm9)[:240])
+              and dm9.get("hs") == [32, 32, 32, 32], str(dm9)[:240])
         check("传输页分段与阈值输入同高 32，阈值只在「自动」档可填（置灰逻辑随档位）",
               dm9.get("segH") == 32 and dm9.get("inpH") == 32
               and dm9.get("dis") is (dm9.get("cur") != "auto"), str(dm9)[:200])
@@ -5644,6 +5663,49 @@ return {okc,gone,blank,a:ra,b:rb}})()""" % (json.dumps(iso_a), json.dumps(iso_b)
         check("SCP 对照：全放开后同样的 4 MB 明显更快",
               str(r_free).startswith("ok") and t_free < t_up * 0.6,
               f"限速={t_up:.2f}s 放开={t_free:.2f}s")
+
+        group = "verify"
+        print("传完核对：传完问远端要一份 sha256，和本机算的比")
+        check("核对默认关（多跑一次远端 sha256，不默认给所有人加这一步）",
+              app.js("readSettings().verifyAfter === undefined || readSettings().verifyAfter === false"),
+              str(app.js("readSettings().verifyAfter")))
+        on = app.js("__portioAlpha3.verifyAfter(true)")
+        check("勾上后立刻写进设置，设置面板的勾选框同步", on is True and app.js("$('s-verify').checked") is True,
+              f"setting={on} box={app.js('$(\"s-verify\").checked')}")
+
+        v4k = os.path.join(ldir, "v4k.bin")
+        with open(v4k, "wb") as f:
+            f.write(os.urandom(4 * 1024))
+        app.js("qClearDone()")
+        app.js(f"uploadMany([{json.dumps({'name': 'v4k.bin', 'path': v4k, 'is_dir': False, 'size': 4096})}])")
+        wait_for(lambda: app.js("q.jobs.filter(j=>j.name==='v4k.bin'&&j.state==='done').length"), 40, "核对上传完成")
+        wait_for(lambda: app.js("!!__portioAlpha3.vfy().find(x=>x.name==='v4k.bin'&&x.ok!==null)"), 40, "核对跑完")
+        v = app.js("(__portioAlpha3.vfy().find(x=>x.name==='v4k.bin'))") or {}
+        check("传完自动核对：远端摘要与本机一致", v.get("ok") is True, str(v)[:160])
+        check("核对用的是远端第一顺位工具（sha256sum）", v.get("alg") == "sha256sum", str(v.get("alg")))
+        row = app.js("(()=>{const li=[...document.querySelectorAll('#q-list .q-row')]"
+                     ".find(x=>(x.querySelector('.q-name')||{}).textContent.trim()==='v4k.bin');"
+                     "if(!li)return {};return {vfy:li.dataset.vfy||'',"
+                     "sub:(li.querySelector('.q-sub')||{}).textContent||'',title:li.title||''}})()") or {}
+        check("队列行把结论写在副行，不新开一行", row.get("vfy") == "ok" and "已核对" in row.get("sub", ""),
+              str(row)[:200])
+        check("行内 title 带出算法，鼠标停能追到依据", "sha256sum" in row.get("title", ""), row.get("title", "")[:120])
+
+        # 远端被改过：同一份本机文件再核一次，必须判不一致（不是「已核对」）
+        with open(os.path.join(root, "v4k.bin"), "wb") as f:
+            f.write(b"\x00" * 4096)
+        bad = app.js(f"__portioAlpha3.verifyNow({json.dumps(v4k)}, '{ScpServer.PREFIX}/v4k.bin')") or {}
+        check("远端内容对不上时判「不一致」，两个摘要都留着",
+              bad.get("ok") is False and bad.get("local_hex") and bad.get("remote_hex")
+              and bad["local_hex"] != bad["remote_hex"], str(bad)[:200])
+
+        # 问不到摘要（文件不在）：三态里的「没法核对」，不是失败
+        miss = app.js(f"__portioAlpha3.verifyNow({json.dumps(v4k)}, '{ScpServer.PREFIX}/nope.bin')") or {}
+        check("问不到远端摘要时只标「未核对」并写明原因，不冒充失败",
+              miss.get("ok") is None and "sha256sum" in (miss.get("note") or ""), str(miss)[:200])
+        app.js("__portioAlpha3.verifyAfter(false)")
+        app.js("qClearDone()")
+
 
 
     except Exception:
