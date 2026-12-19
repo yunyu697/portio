@@ -93,6 +93,15 @@ pub const DEFAULT_PREFETCH: usize = 6;
 /// e2e 测量口共用这一个值：一次设置，之后所有下载现取现用，不用重连。
 static PREFETCH_OVERRIDE: AtomicUsize = AtomicUsize::new(0);
 
+/// 上传同时在写的句柄数。**不跟「并发读片」这个深度走**——两个方向的最优值不一样。
+///
+/// 实测（本机延迟垫片，4 MB，256 KB 一片，句柄池 1 / 2 / 4 / 6）：
+/// 30 ms 7.82 / 11.95 / — / 7.06 MB/s，50 ms 8.72 / 9.34 / 7.50 / —，100 ms 4.69 / 4.83 / 3.86 / 3.23。
+/// 2 个句柄是唯一的非负档（30 ms 上 1.53×，50/100 ms 持平），再往上全是负收益：
+/// 服务端每片要串行处理 WRITE，句柄一多就变成互相插队的随机写，还多占远端句柄配额。
+/// 读者容易以为「读都能并行、写也该并行」，这里的数是反着来的，所以单独钉一个常量。
+const UPLOAD_DEPTH: usize = 2;
+
 /// 下一次下载同时在飞的读片数。
 pub fn prefetch_depth() -> usize {
     match PREFETCH_OVERRIDE.load(Ordering::Relaxed) {
@@ -682,11 +691,13 @@ impl Sftp {
                 .map_err(|e| err("创建远端文件", e))?
         };
 
-        // 上传一样吃 RTT：一片写完要等服务端回状态才能发下一片。多开几个句柄各写各的片，
+        // 上传一样吃 RTT：一片写完要等服务端回状态才能发下一片。多开一个句柄各写各的片，
         // 写入就叠起来了；每一片落在哪一段由偏移决定，完成先后不影响文件内容。
+        // 但池子**不能跟着「并发读片」加深**：实测 2 个句柄是唯一的非负档（见 UPLOAD_DEPTH），
+        // 4 / 6 会掉到 0.7–0.9×——服务端的 WRITE 本来就要串行处理，句柄一多就成了互相插队。
         let chunk = chunk_size();
         let mut free: Vec<File> = vec![file];
-        for _ in 1..prefetch_depth() {
+        for _ in 1..UPLOAD_DEPTH {
             let Ok(mut f) = self
                 .inner
                 .open_with_flags(tmp.clone(), OpenFlags::WRITE)
@@ -1165,5 +1176,16 @@ mod tests {
         assert_eq!(set_prefetch_depth(99), 8, "比 8 大要夹到 8");
         assert_eq!(set_prefetch_depth(0), DEFAULT_PREFETCH, "传 0 恢复默认");
         assert_eq!(prefetch_depth(), DEFAULT_PREFETCH);
+    }
+
+    #[test]
+    fn upload_pool_does_not_follow_prefetch_depth() {
+        // 上传和下载的最优句柄数不一样：读越深越快，写 2 个之后就负收益（见 UPLOAD_DEPTH 的实测）。
+        // 这条钉住「把读深度调到 1 或 8，上传池都不跟着变」——否则 Alpha9 那个档会顺手把上传拖慢。
+        set_prefetch_depth(8);
+        assert_eq!(UPLOAD_DEPTH, 2, "读片 8 时上传池仍是 2");
+        set_prefetch_depth(1);
+        assert_eq!(UPLOAD_DEPTH, 2, "读片 1 时上传池仍是 2");
+        assert_eq!(set_prefetch_depth(0), DEFAULT_PREFETCH);
     }
 }

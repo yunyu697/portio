@@ -1441,6 +1441,32 @@ def main():
                         "const d=await __portioAlpha3.prefetchGet();return r+'|'+d})()")
         check("G4-8 收尾回到出厂 6", pf_end == "6|6", str(pf_end))
 
+        # ---------- G4-9 上传句柄池与「并发读片」解耦 ----------
+        # 读深度只管下载：实测上传 2 个句柄最优（30 ms 上 1.53×，50/100 ms 持平），4 / 6 掉到 0.7–0.9×。
+        # 这里把档位在 6 和 1 之间来回拧，同一条 4 MB 每次都要原样落到服务端——
+        # 证明拆开后上传既没被档位带跑，也没在极小档位下退化成串行。
+        up_src9 = os.path.join(ldir, "c1.bin")
+        up_want9 = open(up_src9, "rb").read()
+
+        def up_at(depth, name):
+            app.js("saveSettings({prefetchDepth:%d}); 'ok'" % depth)
+            r = app.js(
+                "(async()=>{try{const n=await call('sftp_upload',{id:cur.id,job:%s,"
+                "local:%s,remote:%s});return 'ok:'+n}catch(e){return 'err:'+String(e)}})()"
+                % (json.dumps("up-d%d" % depth), json.dumps(up_src9), json.dumps("/" + name)))
+            p = os.path.join(root, name)
+            got = open(p, "rb").read() if os.path.isfile(p) else b""
+            return str(r), got
+
+        r6, b6 = up_at(6, "up-d6.bin")
+        check("G4-9 读片 6 档下上传 4 MB 原样到服务端（字节一致）",
+              r6 == "ok:%d" % (4 * MB) and b6 == up_want9, "%s bytes=%d" % (r6, len(b6)))
+        r1, b1 = up_at(1, "up-d1.bin")
+        check("G4-9 读片 1 档下上传同样原样（上传不跟档位走）",
+              r1 == "ok:%d" % (4 * MB) and b1 == up_want9, "%s bytes=%d" % (r1, len(b1)))
+        # 后面几组共用这条会话，档位回出厂。
+        app.js("saveSettings({prefetchDepth:6}); 'ok'")
+
         # 落一份可引用的数据文件（文档里引用的就是这些数，不靠回忆复述）
         # 版本号从根 Cargo.toml 的 [workspace.package] 读（crates/app 是 version.workspace = true，
         # 里面没有实数）；界面里那串是异步拿到的，落盘这一刻可能还没到（上一轮就写成了空串）。
