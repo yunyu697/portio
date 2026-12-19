@@ -3353,11 +3353,11 @@ function qPump() {
 
 /** 传完核对：本地与远端各算一份 sha256 再比。
  *  失败不改传输结论（字节已经落好了、落点没错），只在行里给结论——把「传」和「核」两件事分开报。 */
-async function qVerify(j, local, remote) {
+async function qVerify(j, local, remote, direction) {
   j.vfying = true;
   qPaint();
   try {
-    const r = await call("verify_transfer", { id: j.sid, local, remote });
+    const r = await call("verify_transfer", { id: j.sid, local, remote, direction });
     j.vfy = r && typeof r === "object" ? r : { ok: null, note: "后端没有回结论" };
   } catch (err) {
     j.vfy = { ok: null, note: String(err) };
@@ -3410,12 +3410,12 @@ async function qRun(j) {
       const local = j.isDir ? base : joinLocal(base, j.name);
       await call(j.isDir ? "sftp_download_dir" : "sftp_download", { id: s.id, job: qJobKey(j), remote: j.from, local, bps: j.cap || 0 });
       j.state = "done";
-      if (!j.isDir && verifyPref()) await qVerify(j, local, j.from);
+      if (!j.isDir && verifyPref()) await qVerify(j, local, j.from, "download");
     } else {
       const remote = j.isDir ? j.base : joinRemote(j.base, j.name);
       await call(j.isDir ? "sftp_upload_dir" : "sftp_upload", { id: s.id, job: qJobKey(j), local: j.from, remote, bps: j.cap || 0 });
       j.state = "done";
-      if (!j.isDir && verifyPref()) await qVerify(j, j.from, remote);
+      if (!j.isDir && verifyPref()) await qVerify(j, j.from, remote, "upload");
     }
     j.done = j.total || j.size || 0;
   } catch (err) {
@@ -3837,7 +3837,11 @@ window.__portioAlpha3 = {
     note: j.vfy ? j.vfy.note : "",
     text: $("q-list") ? (qVfyText(j) || {}).short || "" : "",
   })),
-  verifyNow: (local, remote) => call("verify_transfer", { id: cur.id, local, remote }),
+  verifyNow: (local, remote, direction) => call("verify_transfer", { id: cur.id, local, remote, direction: direction || "upload" }),
+  // 核对台账：读最近几条、按指定路径导出 CSV。导出不给路径时才开保存框，
+  // e2e 走的是给路径那条分支——原生保存框没法在脚本里点。
+  vfyLog: (limit) => call("verify_history", { limit: Number(limit) || 0 }),
+  vfyExport: (target) => call("verify_export", { target: target || null }),
   open: openQueue,
   set: (uid, v) => {
     const j = q.jobs.find((x) => x.uid === Number(uid));
@@ -5560,6 +5564,20 @@ function verifyPref() {
   return readSettings().verifyAfter === true;
 }
 
+/** 导出核对台账成 CSV。台账在后端，前端只管要一个保存框与一句结果。 */
+async function verifyExport() {
+  if (!core) {
+    toast("导出要在桌面版里做");
+    return;
+  }
+  try {
+    const path = await call("verify_export", { target: null });
+    if (path) toast(`已导出：${path}`);
+  } catch (err) {
+    toast(`导出失败：${err}`);
+  }
+}
+
 function saveSettings(patch) {
   const s = { ...readSettings(), ...patch };
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch (_) {}
@@ -6985,6 +7003,7 @@ for (const b of $("s-accent").children) b.addEventListener("click", () => saveSe
 for (const b of $("s-resume").children) b.addEventListener("click", () => saveSettings({ resumeMode: b.dataset.v }));
 for (const b of $("s-prefetch").children) b.addEventListener("click", () => saveSettings({ prefetchDepth: Number(b.dataset.v) }));
 $("s-verify").addEventListener("change", (e) => saveSettings({ verifyAfter: !!e.target.checked }));
+$("s-verify-export").addEventListener("click", verifyExport);
 $("s-resume-min").addEventListener("change", (e) => {
   const n = Number(e.target.value);
   const kb = Number.isFinite(n) && n >= 0 ? Math.min(1048576, Math.floor(n)) : 100;

@@ -1,6 +1,6 @@
 {
-  "version": "1.4.0-Alpha7",
-  "generated": "2026-12-19T15:42:30+08:00",
+  "version": "1.4.1-Alpha3",
+  "generated": "2026-12-20T03:00:51+08:00",
   "window": [
     1180,
     690
@@ -14,7 +14,7 @@
       "label": "门厅：地址栏 + 最近连接",
       "width": 2360,
       "height": 1380,
-      "bytes": 68997
+      "bytes": 68811
     },
     {
       "file": "portio-light-form.png",
@@ -23,7 +23,7 @@
       "label": "新建连接：名称 / 地址 / 端口 / 用户 / 口令或私钥 / 跳板机",
       "width": 2360,
       "height": 1380,
-      "bytes": 86753
+      "bytes": 87256
     },
     {
       "file": "portio-light-menu.png",
@@ -32,7 +32,7 @@
       "label": "更多菜单：只剩设置、已知主机、关于（导入已移进会话面板）",
       "width": 2360,
       "height": 1380,
-      "bytes": 81639
+      "bytes": 81452
     },
     {
       "file": "portio-light-hosts.png",
@@ -41,7 +41,7 @@
       "label": "已知主机：known_hosts 路径与空态",
       "width": 2360,
       "height": 1380,
-      "bytes": 77177
+      "bytes": 75543
     },
     {
       "file": "portio-light-settings.png",
@@ -59,7 +59,7 @@
       "label": "会话面板：已打开 / 已保存 + 脚部「导入」",
       "width": 2360,
       "height": 1380,
-      "bytes": 92259
+      "bytes": 92074
     },
     {
       "file": "portio-dark-main.png",
@@ -68,7 +68,7 @@
       "label": "门厅：地址栏 + 最近连接",
       "width": 2360,
       "height": 1380,
-      "bytes": 68645
+      "bytes": 68463
     },
     {
       "file": "portio-dark-form.png",
@@ -77,7 +77,7 @@
       "label": "新建连接：名称 / 地址 / 端口 / 用户 / 口令或私钥 / 跳板机",
       "width": 2360,
       "height": 1380,
-      "bytes": 83745
+      "bytes": 84144
     },
     {
       "file": "portio-dark-menu.png",
@@ -86,7 +86,7 @@
       "label": "更多菜单：只剩设置、已知主机、关于（导入已移进会话面板）",
       "width": 2360,
       "height": 1380,
-      "bytes": 76447
+      "bytes": 76263
     },
     {
       "file": "portio-dark-hosts.png",
@@ -95,7 +95,7 @@
       "label": "已知主机：known_hosts 路径与空态",
       "width": 2360,
       "height": 1380,
-      "bytes": 72208
+      "bytes": 70664
     },
     {
       "file": "portio-dark-settings.png",
@@ -104,7 +104,7 @@
       "label": "设置 · 外观：主题带（主题 / 强调色）、界面带（字号 / 密度）、文件面板带（布局），三组分区带（默认页）",
       "width": 2360,
       "height": 1380,
-      "bytes": 107261
+      "bytes": 107263
     },
     {
       "file": "portio-dark-palette.png",
@@ -113,7 +113,7 @@
       "label": "会话面板：已打开 / 已保存 + 脚部「导入」",
       "width": 2360,
       "height": 1380,
-      "bytes": 81880
+      "bytes": 81731
     },
     {
       "file": "portio-light-queue.png",
@@ -824,7 +824,7 @@
       "label": "设置 · 键位：全局 13 / 抽屉里 7 / 面板里 7，表头带 + 双列键值对，无第二层容器",
       "width": 2360,
       "height": 1380,
-      "bytes": 159787
+      "bytes": 172041
     },
     {
       "file": "portio-dark-shortcuts.png",
@@ -833,7 +833,7 @@
       "label": "设置 · 键位：全局 13 / 抽屉里 7 / 面板里 7，表头带 + 双列键值对，无第二层容器",
       "width": 2360,
       "height": 1380,
-      "bytes": 153632
+      "bytes": 166324
     },
     {
       "file": "portio-light-termmenu.png",
@@ -887,7 +887,7 @@
       "label": "设置 · 站点：页签（别名 / 同机）+ 两段分区带（已记下的别名 / 添加一组写法），行全宽、输入与按钮同高 32",
       "width": 2360,
       "height": 1380,
-      "bytes": 112059
+      "bytes": 112083
     },
     {
       "file": "portio-light-term.png",
@@ -905,7 +905,7 @@
       "label": "设置 · 传输：一段「断点续传」带（策略 / 小于此值重传 + 说明），阈值只在「自动」档可填",
       "width": 2360,
       "height": 1380,
-      "bytes": 84865
+      "bytes": 157562
     },
     {
       "file": "portio-light-upd.png",
@@ -914,7 +914,7 @@
       "label": "设置 · 更新：一段「更新检查」带（检查更新挂带右）+ 当前版本 / 渠道 / 检查周期三行，动作与进度排在全宽行下（此刻无可点动作，是空态）",
       "width": 2360,
       "height": 1380,
-      "bytes": 102289
+      "bytes": 103649
     },
     {
       "file": "portio-dark-term.png",
@@ -923,7 +923,7 @@
       "label": "设置 · 终端：一段「字号与配色」带（字号 / 配色 / 方案文件），三项各占一行、控件与行同高 32",
       "width": 2360,
       "height": 1380,
-      "bytes": 78774
+      "bytes": 78736
     },
     {
       "file": "portio-dark-move.png",
@@ -932,7 +932,7 @@
       "label": "设置 · 传输：一段「断点续传」带（策略 / 小于此值重传 + 说明），阈值只在「自动」档可填",
       "width": 2360,
       "height": 1380,
-      "bytes": 79997
+      "bytes": 150994
     },
     {
       "file": "portio-dark-upd.png",
@@ -941,7 +941,7 @@
       "label": "设置 · 更新：一段「更新检查」带（检查更新挂带右）+ 当前版本 / 渠道 / 检查周期三行，动作与进度排在全宽行下（此刻无可点动作，是空态）",
       "width": 2360,
       "height": 1380,
-      "bytes": 97108
+      "bytes": 98378
     }
   ]
 }

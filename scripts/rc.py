@@ -2716,6 +2716,18 @@ def broken_copies(root: Path | None) -> list[Path]:
     return sorted(p for p in root.glob(BROKEN_COPY_GLOB) if p.is_file())
 
 
+def broken_payload() -> bytes:
+    """这一轮要种下去的坏档字节：写死的那截 + 一段随机尾巴。
+
+    为什么非得每次不一样：急救对「字节完全相同的副本」是**复用**而不是再拷一份，
+    而 A43 判的是「这一趟有没有冒出新副本」。用写死的字节种，只要 app-data 里
+    留着上一轮崩掉时那份同名同字节的副本（第一次真就是这样），急救一复用，
+    这趟一份新副本都不会冒，看起来像急救坏了——实测 2026-12-19 就是这么红的。
+    尾巴是随机十六进制，半截 JSON 后面跟一串裸字符，仍然读不懂。
+    """
+    return BROKEN_PLANT + os.urandom(8).hex().encode()
+
+
 def plant_broken_store(root: Path | None, payload: bytes = BROKEN_PLANT) -> Path | None:
     """把一截半截写入的清单种进真 app-data，回种在哪。
 
@@ -2833,7 +2845,8 @@ def probe_broken_store(exe: Path, version: str, wait: float = WEBVIEW_WAIT,
         sleep(BROKEN_SETTLE)
     try:
         # ---- 第一趟：种一截坏清单，看真后端会不会先另存再重开 ----------
-        plant_broken_store(root)
+        payload = broken_payload()
+        plant_broken_store(root, payload)
         probe_port = port or free_port()
         env = quiet_env()
         # 这一项要的就是我的真偏好与真后端：**故意不给**一次性 profile
@@ -2871,13 +2884,13 @@ def probe_broken_store(exe: Path, version: str, wait: float = WEBVIEW_WAIT,
             facts["copies"] = [p.name for p in found]
             if len(found) == 1:
                 try:
-                    facts["copy_bytes_ok"] = found[0].read_bytes() == BROKEN_PLANT
+                    facts["copy_bytes_ok"] = found[0].read_bytes() == payload
                 except OSError:
                     facts["copy_bytes_ok"] = False
                 try:
                     planted = root / "sessions.json"
                     facts["original_intact"] = bool(planted.exists()
-                                                    and planted.read_bytes() == BROKEN_PLANT)
+                                                    and planted.read_bytes() == payload)
                 except OSError:
                     facts["original_intact"] = False
         _stop_wait(proc)

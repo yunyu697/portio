@@ -21,6 +21,7 @@ use tokio::sync::mpsc::{unbounded_channel, UnboundedSender};
 use tokio::sync::Mutex as AsyncMutex;
 
 use crate::session_log::{self, LogSpec, SessionLog, Stamp};
+use crate::verify_ledger;
 
 struct Entry {
     session: Option<Arc<SshSession>>,
@@ -36,6 +37,9 @@ struct Entry {
     sftp: bool,
     /// 这次连接的会话日志文件。没开日志就是 None；界面拿它做「打开日志」。
     log_path: Option<String>,
+    /// `user@host:port`。终端之外的东西（比如核对台账）要交代"是哪台"，而连接参数
+    /// 只在这一刻拿得到，所以顺手存一份。
+    who: String,
 }
 
 /// 文件面板的两种后端。
@@ -601,6 +605,7 @@ pub async fn ssh_connect(
             rate: Arc::new(RateGate::new(0)),
             sftp,
             log_path,
+            who: format!("{}@{}:{}", stamp.user, stamp.host, stamp.port),
         },
     );
 
@@ -1832,14 +1837,26 @@ fn sha256_file(path: &str) -> Result<String, String> {
 /// 为什么单开一条命令而不是塞进 `sftp_upload`：核对发生在「传成功」之后，是独立的一步，
 /// 而且它可能失败成三种样子（一致 / 不一致 / 远端没工具）。做成独立命令，界面上
 /// 「已传完」与「核对过了」才不会互相冒充。
+///
+/// `direction` 只收 `upload` / `download`，是给台账记方向的：同一个文件名既可能被传上去
+/// 也可能被拉下来，只有方向能分辨当时那对摘要是哪个动作留下的。
 #[tauri::command]
 pub async fn verify_transfer(
+    app: AppHandle,
     reg: State<'_, Registry>,
     id: u32,
     local: String,
     remote: String,
+    direction: String,
 ) -> Result<VerifyReport, String> {
-    let session = session_of(&reg, id)?;
+    let (session, who) = {
+        let entries = reg.entries.lock().map_err(|_| "内部锁出错")?;
+        let e = entries.get(&id).ok_or("会话已断开")?;
+        (
+            e.session.clone().ok_or("这条会话没有 SSH 连接")?,
+            e.who.clone(),
+        )
+    };
     let local_hex = tokio::task::spawn_blocking({
         let p = local.clone();
         move || sha256_file(&p)
@@ -1848,23 +1865,96 @@ pub async fn verify_transfer(
     .map_err(|e| format!("算本机摘要失败：{e}"))?
     .map_err(|e| format!("算本机摘要失败：{e}"))?;
 
-    match session.remote_sha256(&remote).await {
-        Ok(d) => Ok(VerifyReport {
+    let report = match session.remote_sha256(&remote).await {
+        Ok(d) => VerifyReport {
             ok: Some(d.hex == local_hex),
             alg: d.alg.to_string(),
             local_hex,
             remote_hex: d.hex,
             note: String::new(),
-        }),
-        Err(SshError::Unverifiable(why)) => Ok(VerifyReport {
+        },
+        Err(SshError::Unverifiable(why)) => VerifyReport {
             ok: None,
             alg: String::new(),
             local_hex,
             remote_hex: String::new(),
             note: why,
-        }),
-        Err(e) => Err(format!("问远端摘要失败：{e}")),
+        },
+        Err(e) => return Err(format!("问远端摘要失败：{e}")),
+    };
+
+    // 落台账。写不进去不能把核对结论一起推翻——结论已经算出来了，用户该看见；
+    // 台账是记录问题，落一行诊断，让「这次为什么没记上」有据可查。
+    let record = verify_ledger::Record {
+        ts: chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string(),
+        who,
+        dir: if direction.eq_ignore_ascii_case("download") {
+            "download".into()
+        } else {
+            "upload".into()
+        },
+        local,
+        remote,
+        alg: report.alg.clone(),
+        local_hex: report.local_hex.clone(),
+        remote_hex: report.remote_hex.clone(),
+        ok: report.ok,
+        note: report.note.clone(),
+    };
+    if let Err(err) = verify_dir(&app).and_then(|d| verify_ledger::append(&d, &record)) {
+        crate::diag::write_entry(&app, "WARN", "verify", &err);
     }
+    Ok(report)
+}
+
+/// 核对台账目录：`<app_log_dir>/verify`。
+fn verify_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    app.path()
+        .app_log_dir()
+        .map(|d| d.join("verify"))
+        .map_err(|e| format!("拿不到日志目录：{e}"))
+}
+
+/// 读最近 `limit` 条核对记录（时间正序，新的在后）。`limit` 为 0 表示全部。
+#[tauri::command]
+pub fn verify_history(app: AppHandle, limit: usize) -> Result<Vec<verify_ledger::Record>, String> {
+    verify_ledger::load(&verify_dir(&app)?, limit)
+}
+
+/// 导出核对台账成 CSV。`target` 给了就直接写那个路径（e2e 与脚本用），
+/// 没给就开保存框。返回写到的路径；用户取消返回 `None`。
+#[tauri::command]
+pub async fn verify_export(
+    app: AppHandle,
+    target: Option<String>,
+) -> Result<Option<String>, String> {
+    let records = verify_ledger::load(&verify_dir(&app)?, 0)?;
+    if records.is_empty() {
+        return Err("还没有核对记录".into());
+    }
+    let text = verify_ledger::to_csv(&records);
+    tauri::async_runtime::spawn_blocking(move || {
+        let picked = match target.filter(|t| !t.trim().is_empty()) {
+            Some(t) => Some(PathBuf::from(t.trim())),
+            None => rfd::FileDialog::new()
+                .add_filter("CSV", &["csv"])
+                .set_file_name("Portio 核对记录.csv")
+                .save_file(),
+        };
+        let Some(mut path) = picked else {
+            return Ok(None);
+        };
+        if path.extension().is_none() {
+            path.set_extension("csv");
+        }
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| format!("建导出目录失败：{e}"))?;
+        }
+        std::fs::write(&path, text).map_err(|e| format!("写 CSV 失败：{e}"))?;
+        Ok(Some(path.display().to_string()))
+    })
+    .await
+    .map_err(|e| format!("导出任务失败：{e}"))?
 }
 
 /// 设置这台会话的传输总带宽上限。0 = 不限速。

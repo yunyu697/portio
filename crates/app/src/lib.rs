@@ -10,6 +10,7 @@ mod session_store;
 mod sessions;
 mod testhooks;
 mod updater;
+mod verify_ledger;
 
 /// 把一条错误的整条来源链拼成一行：顶层消息 → 根因。
 ///
@@ -212,6 +213,8 @@ pub fn run() {
             sessions::stage_remote_drag,
             sessions::sftp_upload,
             sessions::verify_transfer,
+            sessions::verify_history,
+            sessions::verify_export,
             sessions::sftp_download_dir,
             sessions::sftp_upload_dir,
             sessions::sync_scan,

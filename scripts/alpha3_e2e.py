@@ -613,6 +613,11 @@ class App:
         self.cdp.call("Page.enable")
         self.cdp.call("Runtime.enable")
         wait_for(lambda: self.cdp.eval("!!document.querySelector('#go')"), 25, "门厅 #go")
+        # DOM 里有 #go 只说明 HTML 到了，main.js 可能还没执行完。RC 整跑时机器更忙，
+        # 撞上过 `$ is not defined`：入口层第一条几何断言直接抛 ReferenceError，
+        # 整份 e2e 就此中断，后面 queue/forward 组一条结果都没有（A13 报「没有分组结果」）。
+        wait_for(lambda: self.cdp.eval("typeof $==='function' && typeof qActive==='function'"),
+                 25, "main.js 已执行")
 
     def js(self, expr):
         return self.cdp.eval(expr)
@@ -906,14 +911,14 @@ def main():
             os.remove(dp)
         app.js("cur.localDir=%s; 'ok'" % json.dumps(dloc))
         app.js("downloadMany([{name:'r4.bin',path:'/r4.bin',size:%d,is_dir:false}]); 'ok'" % (4 * MB))
-        seen_txt, rates, sums, fits = "", [], [], []
+        texts, rates, sums, fits = [], [], [], []
         end = time.time() + 30
         while time.time() < end:
             if app.js("qActive().length") == 0:
                 break
             rows = app.js("[...document.querySelectorAll('#q-list .q-spd')].map(e=>e.textContent)") or []
             if rows:
-                seen_txt = rows[0]
+                texts.append(rows[0])
             r = app.js("(qRunning()[0]||{}).rate||0") or 0
             if r > 0:
                 rates.append(r)
@@ -927,15 +932,19 @@ def main():
             time.sleep(0.15)
         wait_for(lambda: app.js("qActive().length") == 0, 40, "速率组下载跑完")
         peak = max(rates) if rates else 0
-        check("G4-1b 行内显示实时速率（…/s）", "/s" in seen_txt, f"row={seen_txt!r}")
+        # 判据要看「跑着的时候」那些帧：以前只留最后一帧，任务一跑完行内换成「均 …/s」，
+        # 剩余时间那半句按设计就不该在了——机器快一拍，最后一帧就落在完成之后，
+        # 判据跟着红（2026-12-19 整跑就这么红过一次）。所以把每一帧都留着，按帧判。
+        check("G4-1b 行内显示实时速率（…/s）", any("/s" in t for t in texts),
+              f"帧数 {len(texts)}，前几帧：{[t for t in texts[:3]]}")
         # 这条是上一版翻车的点：速率挂在进度句尾巴上，抽屉里到「12%」就被省略号吃掉，
         # 断言只看 textContent 会全绿，眼睛却看不见。所以量一次「速率栏与进度句都没被裁」。
         check("G4-1b 速率右栏与进度句都不被裁（scrollWidth ≤ clientWidth，速率带剩余时间）",
-              all(fits) and "剩" in seen_txt,
-              f"fit={sorted(set(fits))} row={seen_txt!r}")
+              all(fits) and any("剩" in t for t in texts),
+              f"fit={sorted(set(fits))} 帧数 {len(texts)}，带剩余时间的帧：{[t for t in texts if '剩' in t][:2]}")
         check("G4-1b 速率估值贴着 1 MB/s 限速（0.6–1.6 MB/s）",
               0.6 * MB <= peak <= 1.6 * MB,
-              f"peak={peak / MB:.2f} MB/s，采到 {len(rates)} 个样本")
+              f"peak={peak / MB:.2f} MB/s，采到 {len(rates)} 个样本：{[round(r / MB, 2) for r in rates]}")
         fin = app.js("(()=>{const j=q.jobs.find(x=>x.name==='r4.bin'&&x.state==='done');"
                      " const t=(document.querySelector('#q-list .q-row[data-s=done] .q-spd')||{}).textContent||'';"
                      " return {avg:j?j.avg:0, txt:t}})()") or {}
@@ -4210,8 +4219,8 @@ def main():
             # 同一刀（第六刀）把终端 2→3、传输 1→2、更新 1→3：原来挤在一行里的东西拆成一行一项，
             # 拆出来的是原来那一行里就有的控件（终端多出「方案文件」一行，是导入导出的落脚处）。
             # 传输多出的第 4 行是 1.4.1-Alpha2 的「核对内容」（传完算一遍 sha256），新能力、不是拆出来的。
-            check("setnav 原来的行没拆没丢：外观 5 / 键位 0（网格不是设置行）/ 终端 3 / 传输 4（含传完核对的开关行）/ 站点 0（已是带 + 行）/ 更新 3 / 关于 6",
-                  dict(sn_rows) == {"look": 5, "keys": 0, "term": 3, "move": 4, "site": 0, "upd": 3, "about": 6}, str(sn_rows))
+            check("setnav 原来的行没拆没丢：外观 5 / 键位 0（网格不是设置行）/ 终端 3 / 传输 5（含传完核对的开关行与导出记录行）/ 站点 0（已是带 + 行）/ 更新 3 / 关于 6",
+                  dict(sn_rows) == {"look": 5, "keys": 0, "term": 3, "move": 5, "site": 0, "upd": 3, "about": 6}, str(sn_rows))
 
             # 切组：露出的组有高度、其余组真的不占地方
             sn_vis = {}
@@ -5108,11 +5117,11 @@ def main():
             "noteFs:ns.fontSize,noteColor:ns.color,"
             "noteL:Math.round(note.getBoundingClientRect().left+parseFloat(ns.paddingLeft)),"
             "noteTxt:note.textContent.trim()})})()") or "{}")
-        check("传输页三段带（断点续传 / 读前取 / 传完核对），四行各一项（阈值不再和档位并排、并发读片与核对各占一行）",
+        check("传输页三段带（断点续传 / 读前取 / 传完核对），五行各一项（阈值不再和档位并排；核对段两行：开关 + 导出记录）",
               dm9.get("bands") == ["断点续传", "读前取", "传完核对"]
-              and dm9.get("rows") == ["策略", "小于此值重传", "并发读片", "核对内容"]
+              and dm9.get("rows") == ["策略", "小于此值重传", "并发读片", "核对内容", "核对记录"]
               and abs((dm9.get("bandL") or 0) - (dm9.get("labelL") or 0)) < 1.5
-              and dm9.get("hs") == [32, 32, 32, 32], str(dm9)[:240])
+              and dm9.get("hs") == [32, 32, 32, 32, 32], str(dm9)[:240])
         check("传输页分段与阈值输入同高 32，阈值只在「自动」档可填（置灰逻辑随档位）",
               dm9.get("segH") == 32 and dm9.get("inpH") == 32
               and dm9.get("dis") is (dm9.get("cur") != "auto"), str(dm9)[:200])
@@ -5705,7 +5714,79 @@ return {okc,gone,blank,a:ra,b:rb}})()""" % (json.dumps(iso_a), json.dumps(iso_b)
               miss.get("ok") is None and "sha256sum" in (miss.get("note") or ""), str(miss)[:200])
         app.js("__portioAlpha3.verifyAfter(false)")
         app.js("qClearDone()")
+        group = "verifylog"
+        print("核对台账：一次核对留一条，可导出 CSV")
+        base = json.loads(app.js("(async()=>JSON.stringify(await __portioAlpha3.vfyLog(0)))()") or "[]")
+        v4k2 = os.path.join(ldir, "v4k2.bin")
+        with open(v4k2, "wb") as f:
+            f.write(os.urandom(4096))
+        who_now = app.js(f"(()=>{{const s=[...S.values()].find(x=>x.id&&x.t&&x.t.port==={SCP_PORT});"
+                         "return s&&s.t?[s.t.user,s.t.host,s.t.port].join('|'):''})()") or ""
+        who_now = "|".join(who_now.split("|")[:2] + [str(SCP_PORT)]) if who_now else "demo|127.0.0.1|%d" % SCP_PORT
+        who_now = who_now.replace("|", "@", 1).replace("|", ":")
+        app.js("__portioAlpha3.verifyAfter(true)")
+        app.js("qClearDone()")
+        app.js(f"uploadMany([{json.dumps({'name': 'v4k2.bin', 'path': v4k2, 'is_dir': False, 'size': 4096})}])")
+        wait_for(lambda: app.js("q.jobs.filter(j=>j.name==='v4k2.bin'&&j.state==='done').length"), 40, "台账上传完成")
+        wait_for(lambda: app.js("!!__portioAlpha3.vfy().find(x=>x.name==='v4k2.bin'&&x.ok!==null)"), 40, "台账核对跑完")
+        time.sleep(0.6)  # 落盘是命令返回后才写的，给它一拍
+        recs = json.loads(app.js("(async()=>JSON.stringify(await __portioAlpha3.vfyLog(0)))()") or "[]")
+        last = recs[-1] if recs else {}
+        check("核对记进台账：这次上传多出一条",
+              len(recs) == len(base) + 1, f"base={len(base)} recs={len(recs)}")
+        check("这条记录字段齐全：方向上传、两端路径、会话、时间戳、64 位小写摘要，且两端摘要一致",
+              last.get("dir") == "upload"
+              and os.path.exists(last.get("local") or "") and os.path.samefile(last.get("local"), v4k2)
+              and last.get("remote") == ScpServer.PREFIX + "/v4k2.bin"
+              and last.get("alg") == "sha256sum" and last.get("ok") is True
+              and last.get("who") == who_now
+              and bool(re.fullmatch(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d", last.get("ts") or ""))
+              and bool(re.fullmatch(r"[0-9a-f]{64}", last.get("local_hex") or ""))
+              and last.get("local_hex") == last.get("remote_hex"),
+              str(last)[:420])
+        kinds = {r.get("ok") for r in recs if str(r.get("remote", "")).startswith(ScpServer.PREFIX)}
+        check("前面三次核对的三种结论都留在台账里（一致 / 不一致 / 未核对）",
+              kinds == {True, False, None}
+              and any(r.get("ok") is None and "sha256sum" in (r.get("note") or "")
+                      for r in recs if str(r.get("remote", "")).endswith("/nope.bin")),
+              str(sorted(map(str, kinds))))
+        vlog = os.path.join(os.environ["LOCALAPPDATA"], "io.portio.desktop", "logs", "verify", "verify.jsonl")
+        disk = []
+        if os.path.exists(vlog):
+            with open(vlog, "r", encoding="utf-8") as f:
+                for line in f:
+                    if line.strip():
+                        disk.append(json.loads(line))
+        check("台账真落在数据目录的 verify 里（一行一条 JSONL，条数与命令读回一致）",
+              len(disk) == len(recs) and disk[-1].get("local_hex") == last.get("local_hex"),
+              f"disk={len(disk)} read={len(recs)} path={vlog}")
 
+        csv_dir = os.path.join(ldir, "vfy-export")
+        csv_path = os.path.join(csv_dir, "核对.csv")
+        out = app.js(f"__portioAlpha3.vfyExport({json.dumps(csv_path)})")
+        body = ""
+        if isinstance(out, str) and os.path.exists(out):
+            with open(out, "r", encoding="utf-8") as f:
+                body = f.read()
+        lines = [ln for ln in body.splitlines() if ln]
+        check("导出 CSV：目录不存在也能建出来，表头与列序固定",
+              isinstance(out, str) and os.path.realpath(out) == os.path.realpath(csv_path) and lines and lines[0] == "时间,会话,方向,本机路径,远端路径,算法,结论,本机摘要,远端摘要,备注",
+              str(out)[:200] + " | head=" + (lines[0] if lines else "")[:120])
+        check("导出 CSV：一条记录一行，结论与方向写的是中文说法",
+              len(lines) == len(recs) + 1 and ",上传," in lines[-1] and ",一致," in lines[-1],
+              f"rows={len(lines)} last={lines[-1][:160] if lines else ''}")
+        app.js(f"__portioAlpha3.vfyExport({json.dumps(csv_path)})")
+        again = 0
+        if os.path.exists(csv_path):
+            with open(csv_path, "r", encoding="utf-8") as f:
+                again = len([ln for ln in f.read().splitlines() if ln])
+        check("同一路径再导一次是覆盖不是追加（不会一行变两行）",
+              again == len(lines), f"first={len(lines)} again={again}")
+        tail = json.loads(app.js("(async()=>JSON.stringify(await __portioAlpha3.vfyLog(2)))()") or "[]")
+        check("台账能只取最近 N 条，末尾那条与全量一致",
+              len(tail) == 2 and tail[-1].get("local_hex") == last.get("local_hex"), str(tail)[:160])
+        app.js("__portioAlpha3.verifyAfter(false)")
+        app.js("qClearDone()")
 
 
     except Exception:
