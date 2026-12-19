@@ -3936,6 +3936,26 @@ def main():
             check("setnav 导航项是可点的 tab、行高够 32（DPP 可点行硬要求）",
                   sn1.get("role") == "tab" and int(sn1.get("h") or 0) >= 32, str(sn1)[:120])
 
+            # 选中态照官方 kit 的垂直菜单：淡主色底 + 左侧 3px 主色实条 + 主色字，字重不变；
+            # 不能是「透明底 + 细条 + 加粗」——那条会被圆角压成弯钩，加粗还会把字挤动。
+            sn_st = json.loads(app.js(
+                "(()=>{const el=document.querySelector('#set-nav .set-nav-item.on')"
+                "||document.querySelector('#set-nav .set-nav-item');const cs=getComputedStyle(el);"
+                "const off=[...document.querySelectorAll('#set-nav .set-nav-item')].find(n=>!n.classList.contains('on'));"
+                "const os=off?getComputedStyle(off):cs;const nv=getComputedStyle(document.querySelector('#set-nav'));"
+                "return JSON.stringify({bg:cs.backgroundColor,fg:cs.color,fw:cs.fontWeight,r:cs.borderTopLeftRadius,"
+                "sh:cs.boxShadow,pl:cs.paddingLeft,offBg:os.backgroundColor,"
+                "nvBr:nv.borderRightWidth,nvBc:nv.borderRightColor})})()") or "{}")
+            check("setnav 选中态 = 淡主色底 + 左侧 3px 实条 + 主色字、不加粗、无圆角",
+                  sn_st.get("bg") in ("rgb(230, 244, 255)", "rgb(17, 26, 44)")
+                  and sn_st.get("fg") in ("rgb(22, 119, 255)", "rgb(64, 150, 255)")
+                  and sn_st.get("fw") == "400" and sn_st.get("r") == "0px"
+                  and "inset" in (sn_st.get("sh") or "") and "3px" in (sn_st.get("sh") or "")
+                  and sn_st.get("offBg") == "rgba(0, 0, 0, 0)", str(sn_st)[:240])
+            check("setnav 左栏与内容区之间是 1px 实线（--border，非 colorSplit 那种白底看不见的线）",
+                  sn_st.get("nvBr") == "1px"
+                  and sn_st.get("nvBc") in ("rgb(217, 217, 217)", "rgb(66, 66, 66)"), str(sn_st)[:160])
+
             sn_g = json.loads(app.js(
                 "JSON.stringify({groups:[...document.querySelectorAll('#set-nav .set-nav-group')].map(g=>g.textContent.trim()),"
                 "items:[...document.querySelectorAll('#set-nav .set-nav-item')].length})") or "{}")

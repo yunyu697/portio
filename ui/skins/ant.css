@@ -658,26 +658,33 @@ h1, h2 { margin: 0; font-weight: 600; }
 .modal-set .modal-foot { min-height: 52px; padding: 10px 24px; align-items: center; border-top: 1px solid var(--border); }
 .modal-set .modal-foot .foot-hint { color: var(--text-2); }
 .set-body { display: grid; grid-template-columns: 132px minmax(0, 1fr); padding: 0; overflow: hidden; }
+/* 导航列的口径来自官方 kit 的垂直菜单（Ant Design Open Source kit，
+   `Selected=true, Hovered=false, Submenu=false` 实例 256×40，pad 24，无圆角）：
+   常态无底、文字 14 Regular；悬停白底 + 主色字；**选中 = 淡主色底 + 左侧 3px 主色实条 + 主色字**，
+   字重不变。我们此前是「透明底 + 2px 条 + 加粗」——条落在 4px 圆角上被压成括号状，
+   又没有底色承托，读起来像两行字之间夹了一个孤零零的弯钩；加粗还会把字挤动（字宽变化）。
+   现在照 kit：底色 + 3px 直条 + 不加粗，字的位置不因选中而移动。 */
 .set-nav {
   display: flex; flex-direction: column; gap: 2px;
-  padding: 12px 8px; background: var(--bg-spot); border-right: 1px solid var(--border-2);
+  padding: 12px 8px; background: var(--bg-spot); border-right: 1px solid var(--border);
 }
 .set-nav-item {
-  height: var(--h); padding: 0 8px; text-align: left; flex: none;
-  border: 0; border-radius: var(--r-sm); background: transparent;
+  height: var(--h); padding: 0 8px 0 12px; text-align: left; flex: none;
+  border: 0; border-radius: 0; background: transparent;
   color: var(--text-2); font: inherit; line-height: var(--h); cursor: pointer;
-  transition: background var(--motion), color var(--motion);
+  box-shadow: inset 3px 0 0 transparent;
+  transition: background var(--motion), color var(--motion), box-shadow var(--motion);
 }
 .set-nav-item:hover { background: var(--fill); color: var(--text); }
-/* 选中态：整行浅色块会和左栏的组标题抢重量，改成左侧 2px 竖条 + 加粗 */
 .set-nav-item.on {
-  background: transparent; color: var(--primary-ink); font-weight: 600;
-  box-shadow: inset 2px 0 0 var(--primary);
+  background: var(--primary-bg); color: var(--primary-ink);
+  box-shadow: inset 3px 0 0 var(--primary);
 }
 .set-nav-item:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
-/* 组标题降一档、组间拉开：4 组 7 项的层级靠字号/字重/字距和 14px 间距成立 */
+/* 组标题降一档、组间拉开：4 组 7 项的层级靠字号/字重/字距和 14px 间距成立。
+   左缘与导航项文字同一条竖线（12），组标题不会比项更靠左。 */
 .set-nav-group {
-  flex: none; margin: 14px 0 2px; padding: 0 8px;
+  flex: none; margin: 14px 0 2px; padding: 0 12px;
   font-size: 11px; line-height: 14px; letter-spacing: .08em;
   color: var(--text-3); font-weight: 600;
 }
