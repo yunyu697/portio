@@ -55,8 +55,16 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --primary-bg: #111a2c;
-    --primary-ink: #4096ff;
+    /* 选中面不再用 kit 的 #111a2c：那是 antd 在 colorBgContainer #141414 上算出来的主色底，
+       我们的左栏底是 --bg-spot #1f1f1f（比容器更亮的一条带），#111a2c 压在这条带上就是「凹进去的洞」。
+       同一个语义改成「主色 26% 叠在当前底色上」：叠出来的 #1d3659 恒比它所在的两种底色都亮
+       （对 #1f1f1f 1.35:1、对 #141414 1.50:1），选中读作「点亮的一格」，不读作「挖掉一块」。
+       对比度不承担识别：识别由 3px 主色实条 + 主色字给。 */
+    --primary-bg: color-mix(in srgb, var(--primary) 26%, var(--bg-spot));
+    /* 主色字在暗色下再向白偏 22%：#4096ff 压在选中面的淡主色底上只有 4.08:1（14 号常规字要求 4.5），
+       偏成 #6aadff 后 5.4:1；压在各层容器底上只会更高。亮色不动（#1677ff on #e6f4ff = 4.2，
+       由 3px 实条 + 字重不变承担识别，与 kit 一致）。 */
+    --primary-ink: color-mix(in srgb, var(--primary-hover) 78%, #fff);
     --bg-layout: #000000;
     --bg-container: #141414;
     --bg-spot: #1f1f1f;
@@ -418,8 +426,12 @@ h1, h2 { margin: 0; font-weight: 600; }
   z-index: 25;
   display: flex; flex-direction: column;
 }
+/* 远端 / 本机：分段控件 32，与设置页同一档（此前是 24，全站唯一还在用 24 的分段）。
+   24 是文件浏览器工具行里图标钮的尺寸，图标没有字、24 够用；分段里有 12 号字，24 的盒
+   只剩 20 的内高，字被挤成一条缝，和设置页的 32 并排看就是两套控件。
+   行高跟着从 32 抬到 40：32 的控件贴死在 32 的行里，上下各 0 呼吸，背景会跟行的上下边框粘住。 */
 .crumb-row {
-  height: 32px; flex: none;
+  height: 40px; flex: none;
   display: flex; align-items: center; gap: 4px;
   padding: 0 4px 0 8px;
   border-bottom: 1px solid var(--border-2);
@@ -431,13 +443,12 @@ h1, h2 { margin: 0; font-weight: 600; }
 /* 队列入口是这一排里唯一的「有状态」入口（带角标），命中区不能跟着缩：
    盒子撑到 32×32，再用负外边距把占位还回 24，邻钮的 4px 间隙正好被吃掉，视觉不重叠。 */
 .crumb-row .q-entry { width: 32px; height: 32px; margin: 0 -4px; }
-/* 远端 / 本机：24px 分段，只占路径左边一小块 */
-.seg { display: inline-flex; flex: none; height: 24px; padding: 2px; border-radius: var(--r-sm); background: var(--fill); }
+.seg { display: inline-flex; flex: none; height: 32px; padding: 2px; border-radius: var(--r-sm); background: var(--fill); }
 .seg button {
-  height: 20px; padding: 0 8px;
+  height: 28px; padding: 0 12px;
   border: 0; border-radius: 2px;
   background: transparent; color: var(--text-2);
-  font-size: 12px; cursor: pointer;
+  font-size: 13px; cursor: pointer;
   transition: background var(--motion), color var(--motion);
 }
 .seg button.on { background: var(--bg-container); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, .06); }
@@ -526,20 +537,31 @@ h1, h2 { margin: 0; font-weight: 600; }
 .files li.drag-src { background: var(--fill); color: var(--text-3); }
 
 /* ---------- 弹窗：凭据与指纹才用 ---------- */
+/* 骨架统一到 kit 的 Modal/Basic（header 56、footer 52、三块同底色）：头 57 = 56 内容 + 1px 线，
+   脚 52 + 1px 上线，头脚 flex 固定、只有中间体滚动，整窗最高 calc(100vh - 48px)。
+   此前只有设置弹窗这么画：同步 / 权限 / 编辑器 / 新建连接是「14 内距 + 没有头线 + 整个弹窗长出去」，
+   同一个应用里两套弹窗骨架；长表单把窗口顶出屏幕，滚的是整个弹窗，标题和关闭钮跟着一起滚走。 */
 .modal-wrap { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(0, 0, 0, .45); }
 .modal {
-  width: 416px; max-width: calc(100vw - 32px);
+  display: flex; flex-direction: column;
+  width: 416px; max-width: calc(100vw - 32px); max-height: calc(100vh - 48px);
   background: var(--bg-container);
   border-radius: var(--r-lg);
   box-shadow: var(--shadow-2);
 }
-.modal-head { display: flex; align-items: center; gap: 8px; padding: 14px 20px 4px; }
-.modal-head h2 { flex: none; font-size: 15px; line-height: 1.5; }
+.modal-head { flex: none; display: flex; align-items: center; gap: 8px; min-height: 57px; padding: 0 24px; border-bottom: 1px solid var(--border); }
+.modal-head h2 { flex: none; font-size: 16px; font-weight: 600; line-height: 1.5; }
 /* 标题行里的关闭钮别跟着 h2 走：固定命中区，靠右侧（Alpha3 起标题与关闭钮叠成了一列） */
 .modal-head .icon-btn { flex: none; width: var(--h-sm); height: var(--h-sm); margin-left: auto; }
 /* 头里的说明串（user@host、目标路径）再长也不许把标题和关闭钮挤走 */
 .modal-head .p-count { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.modal-body { padding: 6px 20px 0; }
+/* 体：横向 24 与头脚同一条竖线；竖向 16（kit 的 24 上内距在 56 的头下面会把两行的确认框撑空，
+   短框只需「线到字」一段呼吸）。滚动的只有它。 */
+.modal-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 16px 24px; }
+/* 弹窗里包着「体 + 脚」的 <form>（新建连接 / 补全连接 / 改名 / 转发）必须自己也是一段纵向 flex：
+   否则 .modal 的子项只有「头 + 一个块级 form」，form 不参与收缩，420 高的窗口里体不滚、
+   脚被顶到窗底以下（2026-12-19 机侧实测 footBottom 767 > modalBottom 396）。 */
+.modal > form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 .modal-body > p { margin: 0 0 14px; }
 .field { display: block; margin-bottom: 14px; }
 .field .label { display: block; margin-bottom: 4px; font-size: 14px; }
@@ -553,7 +575,7 @@ h1, h2 { margin: 0; font-weight: 600; }
 .field input:focus { border-color: var(--primary); box-shadow: 0 0 0 2px var(--control-outline, rgba(5, 145, 255, .1)); }
 .check { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-2); }
 .check input { accent-color: var(--primary); width: 14px; height: 14px; }
-.modal-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px 16px; }
+.modal-foot { flex: none; display: flex; justify-content: flex-end; gap: 8px; min-height: 52px; padding: 10px 24px; align-items: center; border-top: 1px solid var(--border); }
 
 
 /* 提示条：会话清单读不懂、已另存这类话就落在这儿；只用内容层配色，不用玻璃 */
@@ -636,26 +658,13 @@ h1, h2 { margin: 0; font-weight: 600; }
 
 /* 宽弹窗：连接表单与设置 */
 .modal-wide { width: 520px; }
-.modal-body { max-height: calc(100vh - 180px); overflow: auto; }
 /* 设置：左栏分组导航（1.2.10-Alpha3）。导航项高取 antd controlHeight 32（可点行 ≥32 的硬要求），
    宽度 132 由最长项「外观 / 终端 / 传输 / 站点 / 更新」加左右内距量出；内距 8 与所有列表行同一档
    （行 → 面板内距 8 / 面板 → 面板 16），选中态用 colorPrimaryBg + colorPrimaryText。
    结构只放尺寸，颜色全走令牌，暗色由 darkAlgorithm 那套值接管。 */
 .modal-set { width: 600px; max-width: calc(100vw - 32px); }
-/* 三块同底色是 kit 的原样（Ant kit Modal/Basic：header #ffffff 56 高、content 内距 24、footer #ffffff 52 高），
-   层级由「带子高度 + 字号 + 内距」给，不靠再刷一层底色：头 56 = 16 + 24 行 + 16，脚 52 = 10 + 32 按钮 + 10。
-   横向内距统一 24，按钮右缘与关闭位、标题左缘落在同一条竖线上（PO7）。 */
-/* 头同样一条下边线：内容区会滚，滚上去的半行压在标题底下没有边界会被读成「标题在吃内容」；
-   脚有、头没有＝只做了一半的对称（§8 偏离，同一处说明）。盒模型是 border-box，
-   所以写 57 = kit 的 56 内容 + 1px 线，别写成 56 把标题挤掉半像素。颜色与脚同一条 --border。 */
-.modal-set .modal-head { min-height: 57px; padding: 0 24px; border-bottom: 1px solid var(--border); }
-.modal-set .modal-head h2 { font-size: 16px; font-weight: 600; }
-/* 脚：52 高（10 + 32 按钮 + 10）+ 一条上边线。kit 的 Modal 本身不带这条线，
-   但这里脚下接着的是会滚动的列表，线是「滚动区 / 固定区」的功能边界，不是装饰（§8 偏离）。
-   颜色取 --border（#d9d9d9）而不是 --border-2（#f0f0f0）：后者在白底上只有 1.07:1，
-   机侧截图像素采到 240,240,240，等于画了看不见的线（用户原话「怎么没有分隔线」）。
-   左侧放一句全局底注，右侧主按钮：脚下的空白有了内容，也不再多占内容区一行。 */
-.modal-set .modal-foot { min-height: 52px; padding: 10px 24px; align-items: center; border-top: 1px solid var(--border); }
+/* 头 57 / 脚 52 / 头线下线不再在这里写第二遍：骨架已经统一在 base .modal 上（见上方弹窗段），
+   设置弹窗只留「宽 600 + 左栏 132 的两栏体」。脚左侧那句全局底注也照旧。 */
 .modal-set .modal-foot .foot-hint { color: var(--text-2); }
 .set-body { display: grid; grid-template-columns: 132px minmax(0, 1fr); padding: 0; overflow: hidden; }
 /* 导航列的口径来自官方 kit 的垂直菜单（Ant Design Open Source kit，
@@ -734,28 +743,44 @@ h1, h2 { margin: 0; font-weight: 600; }
 /* 键位页（1.4.0-Alpha8 第二版）：按 Ant 的「分组带 + 行」语法，内容区不再套第二个容器。
    第一版给内容区补了一张 1px 描边 + 10 圆角的卡，等于弹窗里再套一个盒子，用户判为「设计上很乱」——
    正文只有一层容器（弹窗体），分组只由 32 高的浅底带 + 1px 下边线给（就是表格表头的做法）。
-   段头 32 / 行 24（桌面密度档 24–30，DPP §7.14 R4 明确桌面不必套 32）；两列、列距 24、键位右对齐成两条竖轨。
-   段间 20 是全站唯一的分区间距（PO6），由 .sk-sec 的 margin 给，不掺内距。
-   滚动：段头 sticky 在内容区顶，滚到哪一段都看得见段名（三组全展开 526 > 可用 490，余 36）。 */
-.sk-grid { display: block; min-width: 0; }
+   段头 32 / 行 24（桌面密度档 24–30，DPP §7.14 R4 明确桌面不必套 32）；两列、列距 24、
+   键位右对齐成两条竖轨。段间 8（第三版从 20 收下来，见下）。
+   ---- 第三版（2026-12-19）----
+   三段串排实测 578，可用只有 490，溢出 88（用户口径「三组全展开仍留滚动」）。内容一条没删，
+   改成结构上放得下：全局段占满两列（13 项排 7 行），两个「对象内」段并排各占一列（各 7 项排 7 行）——
+   带从 3 条变 2 条、行从 16 行变 14 行。并排后列宽 198，「查找：下一个 / 上一个 + Enter / Shift Enter」
+   放不下，就让键位换到第二行右对齐（此前靠 wide 独占整行，正是多出来的那两行）。
+   页顶那句「抽屉里与面板里的键只在对应对象打开时才算」是三个组的共同前提，浮在表格上方要读者
+   拿它和后面才出现的组名对照；现在拆进每个带的右端 .sk-scope，读到哪一组就知道这一组何时生效。 */
+.sk-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 24px; row-gap: 8px; min-width: 0;
+}
 .sk-sec { min-width: 0; }
-.sk-sec + .sk-sec { margin-top: 20px; }
+.sk-sec.sk-wide { grid-column: 1 / -1; }
 .sk-group {
   position: sticky; top: 0; z-index: 1;
-  margin: 0; height: 32px; padding: 0 12px; line-height: 31px;
+  margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  height: 32px; padding: 0 12px;
   background: var(--bg-spot); border-bottom: 1px solid var(--border-2);
   font-size: 12px; letter-spacing: .02em; color: var(--text); font-weight: 600;
 }
+.sk-scope { font-size: 11px; font-weight: 400; letter-spacing: 0; color: var(--text-2); white-space: nowrap; }
 .sk-rows {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: 24px; padding: 0 12px;
 }
+.sk-sec:not(.sk-wide) .sk-rows { grid-template-columns: minmax(0, 1fr); }
 .sk-item {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  display: flex; align-items: center; justify-content: space-between; gap: 0 10px;
   height: 24px; min-width: 0; font-size: 12px; line-height: 24px; color: var(--text);
   white-space: nowrap;
 }
-.sk-item.wide { grid-column: 1 / -1; }
+/* 并排的半宽列：放不下的那一条换行，键位落到第二行右对齐（不是截断，也不再独占整行） */
+.sk-sec:not(.sk-wide) .sk-item { flex-wrap: wrap; height: auto; min-height: 24px; line-height: 22px; }
+/* 半宽列里键位不再占 76 的固定轨：那 76 是从整宽的两列里量出来的，搬进 174 的半宽列后
+   「掩码、权限：应用 + Enter」这类 96 + 76 + 10 = 182 直接超列，四条全被挤成两行（实测 280 高）。 */
+.sk-sec:not(.sk-wide) .sk-item .kbd { min-width: 0; }
 .sk-item .kbd {
   flex: 0 0 auto; min-width: 76px; text-align: right;
   font-size: 11px; color: var(--text-2); font-family: var(--mono); white-space: nowrap;
@@ -781,8 +806,10 @@ h1, h2 { margin: 0; font-weight: 600; }
 /* 行与带同一条左缘：带的内距是 12，行也补 12，否则带名比行名往右缩 12，
    两套左缘并排（放大后一眼能看出「带名缩进、行名齐边」）。键位页的 .sk-rows 就是这么做的。 */
 .set-pane > .setting-row { padding: 0 12px; }
+/* 设置页的分段跟密度：容器 = --h（28/32/36），内钮 = --h - 4（上下各 2 的内距）。
+   此前内钮写死 28：紧凑档（--h 28）时按钮比容器还高，靠 overflow 压着边界，视觉上顶到框。 */
 .modal-set .seg { height: var(--h); padding: 2px; }
-.modal-set .seg button { height: 28px; padding: 0 12px; font-size: 13px; line-height: 28px; }
+.modal-set .seg button { height: calc(var(--h) - 4px); padding: 0 12px; font-size: 13px; line-height: calc(var(--h) - 4px); }
 /* 终端「方案文件」一行（第六刀）：当前方案名 + 导入/导出 .xcs。
    原来方案名与两个按钮和四档分段挤在同一行，396 宽放不下，靠 flex-wrap 折成两行、折得没规律；
    现在分段独占一行，方案名与两个按钮单独一行，方案名左、按钮右。 */
@@ -991,8 +1018,8 @@ h1, h2 { margin: 0; font-weight: 600; }
   --term-fg: rgba(0, 0, 0, .88);
 }
 :root[data-theme="dark"] {
-  --primary-bg: #111a2c;
-  --primary-ink: var(--primary-hover);
+  --primary-bg: color-mix(in srgb, var(--primary) 26%, var(--bg-spot));
+  --primary-ink: color-mix(in srgb, var(--primary-hover) 78%, #fff);
   --bg-layout: #000000;
   --bg-container: #141414;
   --bg-spot: #1f1f1f;
@@ -1015,7 +1042,7 @@ h1, h2 { margin: 0; font-weight: 600; }
 :root[data-accent="green"] { --primary: #52c41a; --primary-hover: #73d13d; --primary-active: #389e0d; --primary-bg: #f6ffed; --primary-ink: #52c41a; }
 :root[data-accent="orange"] { --primary: #fa8c16; --primary-hover: #ffa940; --primary-active: #d46b08; --primary-bg: #fff7e6; --primary-ink: #fa8c16; }
 :root[data-accent="purple"] { --primary: #722ed1; --primary-hover: #9254de; --primary-active: #531dab; --primary-bg: #f9f0ff; --primary-ink: #722ed1; }
-:root[data-theme="dark"][data-accent] { --primary-bg: color-mix(in srgb, var(--primary) 18%, #000); --primary-ink: var(--primary-hover); }
+:root[data-theme="dark"][data-accent] { --primary-bg: color-mix(in srgb, var(--primary) 26%, var(--bg-spot)); --primary-ink: color-mix(in srgb, var(--primary-hover) 78%, #fff); }
 
 /* ---------- 密度 ---------- */
 :root[data-density="compact"] { --h: 28px; --h-sm: 22px; --h-lg: 36px; }
@@ -1365,7 +1392,8 @@ h1, h2 { margin: 0; font-weight: 600; }
 .q-gap { margin-left: 4px; }
 /* 队列自己的工具行不用它了，但同步 / 掩码等面板还在用 */
 .q-spacer { flex: 1 1 auto; }
-.seg-sm button { height: 24px; min-width: 32px; padding: 0 8px; font-size: 12px; }
+/* 高度统一到 .seg 的 32（内钮 28），只收窄：宽度按 32 最小、内距 8 保留，四个数还挤得进一张面板头。 */
+.seg-sm button { height: 28px; min-width: 32px; padding: 0 8px; font-size: 12px; }
 
 .q-list {
   list-style: none; margin: 0; padding: 2px 0 8px;

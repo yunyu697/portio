@@ -45,11 +45,34 @@
   键帽 `--text-3` → `--text-2`；段头 11px / `--text-4` → 12px / 600 / `--text`；左栏组标题 `--text-4` → `--text-3`。
 - 设置底注「设置只存本机…」从内容区末尾移到弹窗脚（左侧 `foot-hint`，右侧「完成」）：它对所有页签都成立，
   留在内容区会白占一行、把键位页顶到要滚。
+- 暗色左栏选中面从「比栏底更暗」改成「比栏底更亮」：暗色 `--primary-bg` 不再照搬 kit 的 `#111a2c`，
+  改成 `color-mix(in srgb, var(--primary) 26%, var(--bg-spot))`，同时把暗色 `--primary-ink` 提到
+  `color-mix(in srgb, var(--primary-hover) 78%, #fff)`（≈`#6aadff`）。kit 那个 `#111a2c` 是**在 `#141414` 容器上**
+  算出来的选中底，我们的左栏底是更亮的 `#1f1f1f`，照搬就成了一个凹进去的洞；识别也不靠对比度，靠那条 3px 主色实条。
+  机侧：选中面对栏底 **1.35:1**、对容器 1.51:1，主色字对选中面 **5.4:1**（原 4.08）。
+- 设置「键位」页换成能一屏放下的第三版结构：去掉页顶那句 `.set-note`，改成每段带右端一句 `.sk-scope`
+  （任何一屏都生效 / 抽屉打开时 / 该面板打开时）；全局段占满两列（13 项排 7 行、两个 `.wide` 不再各自独占整行），
+  「文件抽屉里」「面板里」两段并排各占一列、段内单列。半宽列里 `.sk-item` 允许换行、高 `auto`、行高 22，
+  键帽取消 `min-width:76`（那 76 是从整宽两列量出来的，搬进 174 的列后「掩码、权限：应用 + Enter」要 182，超列）；
+  文案同步缩一处「会话面板、命令历史：上下选」→「会话/历史：上下选」。改前可用 490 / 实占 578（溢出 88），
+  改后 **scrollHeight == clientHeight == 456、溢出 0**，三档宽 × 三档密度全部一致。
+- 非设置弹窗（同步 / 权限 / 编辑器 / 新建连接 / 比较 / 掩码 / 命名 / 确认 / hosts / 问句）统一到设置弹窗的骨架：
+  `.modal` 变 flex 列 + `max-height: calc(100vh - 48px)`，头 `min-height:57` + 1px `--border` 下线，
+  体 `flex:1 1 auto; min-height:0; overflow:auto; padding:16px 24px`，脚 `min-height:53` + `padding:10px 24px` + 1px 上线。
+  改前十个弹窗头 41–42 且 `border-bottom 0`、脚无上线、`max-height` 为 none；改后统一 head **57** + 线、foot **53** + 线。
+- 抽屉顶部那条行升到 40、里面的分段 24 → **32**（内钮 28、字 13、`padding 0 12`），`.seg-sm` 的内钮 24 → 28，
+  `.modal-set .seg button` 写死的 28 改成 `calc(var(--h) - 4px)`（紧凑档 `--h` 28 时按钮比容器还高）。
+  此前同一屏里分段控件有 24 和 32 两种高度并存。全站可见 `.seg` 现在只剩一档 [32, 32, 32]。
 
 ### Fixed
 
 - 截图脚本的「设置」场景不再靠"上次停在哪一页"：以前只打开设置就直接拍，键位页存在后这张与「键位」那张
   拍成了同一屏（两张 PNG 字节数完全相等，171572 B），清单里却还写着两种 label。现在显式点「外观」再拍。
+- `#conn` / `#ask` / `#namebox` 的体与脚被包在 `<form>` 里，而 form 不是 flex 项：420 高的窗口里体不收缩、
+  脚被顶到窗外（实测 footBottom 767 > modalBottom 396）。补 `.modal > form { display:flex; flex-direction:column;
+  flex:1 1 auto; min-height:0 }` 后，420 高下体 262、scroll 406（真滚）、头 57 在窗内、脚底正好落在弹窗底。
+- 证据图脚本的暗色抽屉那张拍成了键位页（与 `all-fourth-keys-dark.png` 逐字节相同，166324 B）：`shots.set_theme`
+  开头会先按 4 次 Esc，把抽屉一起关掉，再从设置面板里点主题。改成直接 `applySettings({theme})`，不关抽屉也不重开面板。
 
 ### 验证方式
 
@@ -67,6 +90,23 @@
 - 机侧截图 3 张按新语法重拍（`portio-{light,dark}-{settings,shortcuts}.png`），清单 **98 → 96 张**；
   退役「文件面板」那张独立截图——外观页在 690 高里整页放得下、滚不动，拍出来与「设置」逐字节相同（100077 B），
   一条图配两个 label 是假证据；这一行仍出现在「设置 · 外观」那张里。`shots.py` 现在会连清单行一起退掉已撤场景。
+
+第七刀（暗色选中面 / 键位页不滚 / 弹窗骨架 / 抽屉分段 32）的取证：
+
+- 机侧基线先量后改：`probe4.py before` 在 1180 / 1024 / 800 三档给出完全相同的读数——键位页可用 490、实占 578（溢出 88），
+  十个弹窗 head 41–42 且 `border-bottom 0`、foot 无上线、`max-height none`，抽屉 `.crumb-row` 32 / `.seg` 24 / 内钮 20 / 字 12，
+  暗色选中面 `#111a2c` 压在 `#1f1f1f` 上（比栏底暗）。改后同脚本 `after` / `after2` 复量：456 / 0、head 57 + 线、
+  foot 53 + 线、`overflow-y:auto` + `max-height:642`、row 40 / seg 32 / btn 28 / 13px、选中面 1.35:1 与主色字 5.4:1。
+- 短窗另写 `probe_modal.py`（690 与 420 两档）：420 高下体 262、`scrollHeight 406`、头 57 在窗内、`footBottom == modalBottom`。
+- 全站重量 `measure_all.py fourth`：七页 × 1180 / 1024 / 800 × 紧凑 / 标准 / 宽松共 **63 组**，横向溢出 0、文档溢出 0，
+  `PROBLEMS` 只剩关于页三条 `.about-path` 的设计性省略号。
+- e2e 新增七条断言（暗色选中面比栏底亮 ≥1.3:1 且带 3px 条、暗色主色字 ≥4.5:1、十个弹窗骨架一致、420 短窗只滚体、
+  抽屉分段 32 且行 40 且全站只剩一档、键位页 `cols == [2,1,1]`、键位页 `fit == 0`），两条旧断言改写
+  （键位分组改读 `.sk-group` 文本节点、`noteFs is None`；旧的「crumb 行仍是 32」改 40）。首跑 **375/377**
+  （两条红分别是旧 32 断言与 `<form>` 未参与 flex），修完复跑 **377 / 377 全过**。
+- 证据图六张（`shots4.py`）：键位明 / 暗、新建连接常规 / 420 短窗滚到底、抽屉明 / 暗；抽屉那张改用 `applySettings` 切主题，
+  不再走会先按 4 次 Esc 的 `shots.set_theme`（改前那张与键位暗色逐字节相同）。
+- `npm run tauri build -- --bundles nsis` 三次全部 exit 0，每次静默安装后重新量；装机 `portio-app.exe` 18,661,888 B。
   `check_artifact_manifest` / `check_changelog` / `check_changelog_facts` / `check_versions` / `check_site` 五个门禁全 OK。
 
 ## [1.4.0-Alpha7] - 2026-12-19

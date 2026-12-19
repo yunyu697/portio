@@ -4517,7 +4517,9 @@ def main():
         # Alpha10 把队列行与其它列表行归到同一档 36（原来是 40，与 .p-item 的 36 分裂）。
         # 队列行是两行字（名 14 + 进度 12，行高 1.25），内容 33，所以 36 装得下、也不该再高。
         check("队列行高 36（与其它列表行同一档，不压 P0）", dims["row"] == 36 or dims["row"] == 0, str(dims["row"]))
-        check("抽屉 crumb 行仍是 32", dims["crumb"] <= 32.5, str(dims["crumb"]))
+        # 抽屉 crumb 行 40：分段控件 32 之后必须跟着抬（2026-12-19）。32 的控件贴死在 32 的行里
+        # 上下各 0 呼吸，段器的底色会跟行的上下边框粘在一起。
+        check("抽屉 crumb 行 40（装 32 的分段 + 上下各 4 呼吸）", 39.5 <= dims["crumb"] <= 40.5, str(dims["crumb"]))
 
         # Alpha3：队列从弹窗改成右侧栏。量的是形态：aside 语义、抽屉开着就并排让位、
         # 头 40 高只留一颗关闭，弹窗那套 modal-body / modal-foot 不再出现。
@@ -4937,10 +4939,12 @@ def main():
                    "const nav=[...document.querySelectorAll('#set-nav .set-nav-item')];"
                    "const pane=$('setpane-keys');"
                    "const items=[...pane.querySelectorAll('.sk-item')];"
-                   "const groups=[...pane.querySelectorAll('.sk-group')].map(g=>g.textContent.trim());"
+                   "const groups=[...pane.querySelectorAll('.sk-group')].map(g=>[...g.childNodes]"
+                   ".filter(n=>n.nodeType===3).map(n=>n.textContent.trim()).join(''));"
+                   "const scopes=[...pane.querySelectorAll('.sk-scope')].map(s=>s.textContent.trim());"
                    "const grid=pane.querySelector('.sk-grid');"
-                   "const rowsEl=pane.querySelector('.sk-rows');"
-                   "const cols=rowsEl?getComputedStyle(rowsEl).gridTemplateColumns.split(' ').length:0;"
+                   "const rowsEls=[...pane.querySelectorAll('.sk-rows')];"
+                   "const cols=rowsEls.map(r=>getComputedStyle(r).gridTemplateColumns.split(' ').length);"
                    "const secs=pane.querySelectorAll('.sk-sec').length;"
                    "const rowOf=t=>{const r=items.find(i=>i.textContent.indexOf(t)===0);"
                    "return r?{kbd:r.querySelector('.kbd').textContent.trim(),fs:getComputedStyle(r).fontSize,"
@@ -4950,9 +4954,12 @@ def main():
                    "const foot=document.querySelector('.modal-set .modal-foot');"
                    "const grp=pane.querySelector('.sk-group');"
                    "const note=pane.querySelector('.set-note');"
+                   "const scope=pane.querySelector('.sk-scope');"
                    "const over=items.filter(i=>i.scrollWidth>i.clientWidth+1).length;"
                    "return {nav:nav.length,hasKeys:nav.some(b=>b.dataset.sec==='keys'),"
                    "paneHidden:pane.hidden,items:items.length,groups:groups.join('|'),cols:cols,secs:secs,"
+                   "scopes:scopes,scopeFs:scope?getComputedStyle(scope).fontSize:null,"
+                   "scopeColor:scope?getComputedStyle(scope).color:null,"
                    "first:rowOf('新建连接'),pane2:rowOf('单栏'),hist:rowOf('命令历史'),"
                    "gridBorder:grid?getComputedStyle(grid).borderTopWidth:null,"
                    "gridRadius:grid?getComputedStyle(grid).borderTopLeftRadius:null,"
@@ -4969,11 +4976,11 @@ def main():
                    "footH:foot?Math.round(foot.getBoundingClientRect().height):0,"
                    "panePad:panes?getComputedStyle(panes).padding:null,over:over,"
                    "fit:panes?panes.clientHeight-panes.scrollHeight:0}})()") or {}
-        check("设置「键位」页：侧栏 7 项、独立一页 27 条分三段、段内两列、内容区不套第二个容器"
+        check("设置「键位」页：侧栏 7 项、独立一页 27 条分三段、全局段两列、两个对象内段并排各一列"
               "（Ctrl N / Ctrl Shift D / Ctrl R / H 对得上）",
               k.get("nav") == 7 and k.get("hasKeys") is True and k.get("paneHidden") is False
               and k.get("items") == 27 and k.get("groups") == "全局|文件抽屉里|面板里"
-              and k.get("secs") == 3 and k.get("cols") == 2
+              and k.get("secs") == 3 and k.get("cols") == [2, 1, 1]
               and k.get("gridBorder") == "0px" and k.get("gridRadius") == "0px"
               and (k.get("first") or {}).get("kbd") == "Ctrl N" and (k.get("first") or {}).get("fs") == "12px"
               and (k.get("pane2") or {}).get("kbd") == "Ctrl Shift D"
@@ -4997,17 +5004,114 @@ def main():
                           "headLine": k.get("headLine"), "headLineColor": k.get("headLineColor"),
                           "footLine": k.get("footLine"), "footLineColor": k.get("footLineColor")},
                          ensure_ascii=False))
-        # 键位页的字与带：段头 32 高、行 24 高、说明句 12px 且不再是 25% 灰（1.9:1 读不出来）
-        check("设置「键位」页：段头 32 高 / 行 24 高 / 说明与键帽提到 text-2（12px 配 25% 灰只有 1.9:1）",
+        # 键位页的字与带：段头 32 高、行 24 高、每段右端一小句「何时生效」11px 取 --text-2
+        check("设置「键位」页：段头 32 高 / 行 24 高 / 每段右端带一句生效范围（11px 取 text-2，不是 25% 灰）",
               (k.get("grpH") or 0) == 32 and (k.get("first") or {}).get("h") == 24
-              and k.get("noteFs") == "12px" and "0.65" in (k.get("noteColor") or "")
+              and k.get("scopes") == ["任何一屏都生效", "抽屉打开时", "该面板打开时"]
+              and k.get("noteFs") is None
+              and k.get("scopeFs") == "11px" and "0.65" in (k.get("scopeColor") or "")
               and k.get("kbdFs") == "11px",
               json.dumps({"grpH": k.get("grpH"), "rowH": (k.get("first") or {}).get("h"),
-                          "noteFs": k.get("noteFs"), "noteColor": k.get("noteColor"),
+                          "scopes": k.get("scopes"), "noteFs": k.get("noteFs"),
+                          "scopeFs": k.get("scopeFs"), "scopeColor": k.get("scopeColor"),
                           "kbdFs": k.get("kbdFs")}, ensure_ascii=False))
-        # 三组全展开 578 vs 可用 490：允许小幅滚动（≤ 96），但段头 sticky 在顶，滚到哪段都看得见段名
-        check("设置「键位」页：三组全展开只许小幅滚动（≤96），不靠压行高伪装一屏放得下",
-              0 > (k.get("fit") or 0) >= -96, json.dumps({"fit": k.get("fit")}, ensure_ascii=False))
+        # 三组全展开原来 578 vs 可用 490（溢出 88）：两个对象内段并排后一条不滚。
+        # 断言要求 exact 0：不是「≤96 可接受」，滚一点都不行——这页没有任何动态长度。
+        check("设置「键位」页：三组全展开一条都不滚（fit 恰为 0，不再靠 ≤96 的容差糊过去）",
+              k.get("fit") == 0, json.dumps({"fit": k.get("fit")}, ensure_ascii=False))
+        # 暗色选中面（2026-12-19）：kit 的 #111a2c 是「在 #141414 容器上」算出来的主色底，
+        # 左栏底是更亮的 --bg-spot #1f1f1f，照搬就成了凹洞。改成主色 26% 叠在当前底色上，
+        # 并且主色字在暗色里向白偏 22%（#4096ff 压在选中面上只有 4.08:1）。
+        dk = json.loads(app.js(
+            "(()=>{applySettings(Object.assign(readSettings(),{theme:'dark'}));"
+            "__portioAlpha10.setnav.pick('look');openSettings();"
+            "const px=c=>{const m=c.match(/[\\d.]+/g).slice(0,3).map(Number);"
+            "return /^color\\(srgb/.test(c)?m.map(x=>x*255):m};"
+            "const lum=v=>{const f=x=>{x/=255;return x<=.03928?x/12.92:Math.pow((x+.055)/1.055,2.4)};"
+            "return .2126*f(v[0])+.7152*f(v[1])+.0722*f(v[2])};"
+            "const cr=(a,b)=>{const l1=lum(a),l2=lum(b);"
+            "return (Math.max(l1,l2)+.05)/(Math.min(l1,l2)+.05)};"
+            "const nav=$('set-nav')||document.querySelector('.set-nav');"
+            "const it=document.querySelector('.set-nav-item.on')||document.querySelector('.set-nav-item');"
+            "const ns=getComputedStyle(nav),is=getComputedStyle(it);"
+            "const nb=px(ns.backgroundColor),sb=px(is.backgroundColor),ink=px(is.color);"
+            "const r={navBg:ns.backgroundColor,selBg:is.backgroundColor,ink:is.color,"
+            "bar:is.boxShadow,selVsNav:cr(sb,nb),inkVsSel:cr(ink,sb),"
+            "selLum:lum(sb),navLum:lum(nb)};"
+            "applySettings(Object.assign(readSettings(),{theme:'light'}));"
+            "return JSON.stringify(r)})()") or "{}")
+        check("设置左栏选中面：暗色下比栏底更亮（主色 26% 叠在 --bg-spot 上，≥1.3:1），3px 主色条还在",
+              (dk.get("selLum") or 0) > (dk.get("navLum") or 0)
+              and (dk.get("selVsNav") or 0) >= 1.3
+              and "3px" in (dk.get("bar") or ""), json.dumps(dk, ensure_ascii=False))
+        check("设置左栏选中字：暗色主色字向白偏 22%，压在选中面上 ≥4.5:1（原来的 #4096ff 只有 4.08）",
+              (dk.get("inkVsSel") or 0) >= 4.5, json.dumps(dk, ensure_ascii=False))
+
+        # 弹窗骨架（2026-12-19）：所有弹窗统一成 kit 的三段式——头 57（56+1 线）、体滚、脚 53（52+1 线）。
+        # 此前只有设置弹窗这么画，同步 / 权限 / 编辑器 / 新建连接是「14 内距 + 没头线 + 整窗长出去」。
+        md = json.loads(app.js(
+            "(()=>{const out={};"
+            "for(const id of ['conn','syncbox','perm','edit','cmp','mask','namebox','confirm','hosts','ask']){"
+            "const w=document.getElementById(id);if(!w)continue;const m=w.querySelector('.modal');"
+            "const h=m.querySelector('.modal-head'),b=m.querySelector('.modal-body'),f=m.querySelector('.modal-foot');"
+            "const was=w.hidden;w.hidden=false;"
+            "const ms=getComputedStyle(m),hs=getComputedStyle(h),bs=getComputedStyle(b),fs=f?getComputedStyle(f):null;"
+            "out[id]={headH:Math.round(h.getBoundingClientRect().height),"
+            "headLine:hs.borderBottomWidth,headLineColor:hs.borderBottomColor,"
+            "footH:f?Math.round(f.getBoundingClientRect().height):null,"
+            "footLine:fs?fs.borderTopWidth:null,footLineColor:fs?fs.borderTopColor:null,"
+            "disp:ms.display,maxH:ms.maxHeight,bodyOverflow:bs.overflowY,bodyPad:bs.padding};"
+            "w.hidden=was}"
+            "return JSON.stringify(out)})()") or "{}")
+        line_ok = all(v.get("headH") == 57 and (v.get("headLine") or "0px").startswith("1px")
+                      and v.get("headLineColor") in LINE_COLORS
+                      and (v.get("footLine") is None
+                           or ((v.get("footLine") or "0px").startswith("1px")
+                               and v.get("footH") == 53 and v.get("footLineColor") in LINE_COLORS))
+                      and v.get("disp") == "flex" and (v.get("maxH") or "none") != "none"
+                      and v.get("bodyOverflow") == "auto" and (v.get("bodyPad") or "").startswith("16px 24px")
+                      for v in md.values())
+        check("所有弹窗统一到 kit 三段骨架：头 57（带可见线）/ 脚 53（带上线）/ 体 overflow auto / 整窗有 max-height",
+              len(md) == 10 and line_ok, json.dumps(md, ensure_ascii=False)[:400])
+
+        # 短窗行为：420 高时新建连接（最长的那张表单）只让体滚，标题与脚仍在窗内
+        app.cdp.call("Emulation.setDeviceMetricsOverride",
+                     {"width": 1180, "height": 420, "deviceScaleFactor": 2, "mobile": False})
+        time.sleep(0.5)
+        sc = json.loads(app.js(
+            "(()=>{const w=$('conn');const was=w.hidden;w.hidden=false;"
+            "const m=w.querySelector('.modal'),b=m.querySelector('.modal-body'),h=m.querySelector('.modal-head'),"
+            "f=m.querySelector('.modal-foot');const r=m.getBoundingClientRect();"
+            "const o={scrolls:b.scrollHeight>b.clientHeight+1,"
+            "headTop:Math.round(h.getBoundingClientRect().top),"
+            "footBottom:Math.round(f.getBoundingClientRect().bottom),"
+            "modalBottom:Math.round(r.bottom),vh:innerHeight,"
+            "bodyOverflow:getComputedStyle(b).overflowY,"
+            "headScrolls:h.scrollHeight>h.clientHeight+1};"
+            "w.hidden=was;return JSON.stringify(o)})()") or "{}")
+        app.cdp.call("Emulation.setDeviceMetricsOverride",
+                     {"width": 1180, "height": 690, "deviceScaleFactor": 2, "mobile": False})
+        time.sleep(0.4)
+        check("短窗（420 高）里长表单只滚内容：体确实滚、标题不出顶、脚不出底",
+              sc.get("scrolls") is True and (sc.get("headTop") or -1) >= 0
+              and (sc.get("modalBottom") or 9999) <= (sc.get("vh") or 0)
+              and sc.get("footBottom") == sc.get("modalBottom"), json.dumps(sc, ensure_ascii=False))
+
+        # 抽屉分段控件（2026-12-19）：24 是全站最后一处 24 高的分段，与设置页的 32 并排就是两套控件
+        sg = json.loads(app.js(
+            "(()=>{$('s-close').click();const d=$('drawer');const was=d.hidden;d.hidden=false;"
+            "const seg=document.querySelector('#mode'),btn=seg.querySelector('button'),row=$('crumb-row');"
+            "const all=[...document.querySelectorAll('.seg')].filter(e=>e.offsetParent)"
+            ".map(e=>Math.round(e.getBoundingClientRect().height));"
+            "const o={segH:Math.round(seg.getBoundingClientRect().height),"
+            "btnH:Math.round(btn.getBoundingClientRect().height),btnFs:getComputedStyle(btn).fontSize,"
+            "rowH:Math.round(row.getBoundingClientRect().height),all:all};"
+            "d.hidden=was;return JSON.stringify(o)})()") or "{}")
+        check("抽屉「远端 / 本机」分段升到 32（内钮 28 / 13 号字），行高 40 留出上下呼吸；全站分段只剩一档高度",
+              sg.get("segH") == 32 and sg.get("btnH") == 28 and sg.get("btnFs") == "13px"
+              and sg.get("rowH") == 40 and len(set(sg.get("all") or [])) <= 1
+              and (sg.get("all") or [0])[0] == 32, json.dumps(sg, ensure_ascii=False))
+
         # 终端 ⋯ 与命令历史标题：键位页宣称「单源」，界面上的两处缺口这一轮补齐
         hm = app.js("(()=>{const rows={};"
                    "['tml-history','tml-compose','tml-rules','tml-find','tml-log'].forEach(id=>{"
