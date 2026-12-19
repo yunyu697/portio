@@ -158,8 +158,8 @@
 - e2e 整跑 **389 / 389 全过**（基线 385 + G4-7 四条：两档都完整落盘、档位回读 `[1, 6]`、
   6 条并行 ≥ 1.3× 串行（实测 1.50）、收尾回读默认 6）。
 - `cargo test -p portio-ssh` 65 条单测全绿（新增 `prefetch_depth_is_clamped_and_reversible`）。
-- 发版收尾用的 `scripts/merge_a7_artifacts.py`：把 `v1.4.0-Alpha7` 四份 Release 资产连同 tag、大小、sha256 并进 `docs/artifacts.json`，
-  资产清单门禁从此有据可核。
+- 发版收尾用的 `scripts/merge_a7_artifacts.py` 与 `scripts/merge_a8_artifacts.py`（后者沿前者同一形态）：把 `v1.4.0-Alpha7` /
+  `v1.4.0-Alpha8` 四份 Release 资产连同 tag、字节数、sha256 并进 `docs/artifacts.json`，资产清单门禁从此有据可核。
   `check_artifact_manifest` / `check_changelog` / `check_changelog_facts` / `check_versions` / `check_site` 五个门禁全 OK。
 
 ## [1.4.0-Alpha7] - 2026-12-19
