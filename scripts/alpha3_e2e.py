@@ -1296,6 +1296,7 @@ def main():
             return best, last_n, got
 
         bench, applied, shims = {}, [], {}
+        pf, pf_applied = {}, []
         try:
             # 基线就用当前这条主会话：再新开一条 2225 会让后面「分屏正好两栏」那条
             # 多数出一条（G7 是按 S 里会话条数断言的）。
@@ -1314,6 +1315,15 @@ def main():
                     dt, n, got = one_cell("%dms-%dK" % (rtt, chunk // 1024), chunk)
                     bench[(rtt, chunk)] = (dt, n)
                     applied.append(got)
+            # 读前取对照：同一格（100 ms / 256 KB），串行 1 条与并行 6 条各跑一遍。
+            # 量的是「RTT 被流水线吃掉多少」，不是链路带宽——垫片自己的固定开销还在。
+            for depth in (1, 6):
+                pf_applied.append(app.js(
+                    "(async()=>{await __portioAlpha3.chunkSet(256*1024);"
+                    "await __portioAlpha3.prefetchSet(%d);"
+                    "return __portioAlpha3.prefetchGet()})()" % depth))
+                dt, n, _ = one_cell("pf%d" % depth, 256 * 1024)
+                pf[depth] = (dt, n)
         finally:
             # 先把垫片上的三条会话显式断开、把 cur 切回主会话，再去掐垫片进程：
             # 直接掐的话界面会停在「127.0.0.1 已断开 / 重连」，后面的转发组拿不到活会话
@@ -1334,6 +1344,7 @@ def main():
             for p in shims.values():
                 shim_stop(p)
             app.js("__portioAlpha3.chunkSet(0); 'ok'")
+            app.js("__portioAlpha3.prefetchSet(0); 'ok'")
 
         def rate(rtt, chunk):
             dt, n = bench.get((rtt, chunk), (0, 0))
@@ -1376,6 +1387,25 @@ def main():
         restored = app.js("__portioAlpha3.chunkGet()")
         check("G4-6 收尾恢复默认分片（256 KB）", restored == 256 * 1024, "chunkGet=%s" % restored)
 
+        # ---------- G4-7 读前取（流水线并行读） ----------
+        def pf_rate(depth):
+            dt, n = pf.get(depth, (0, 0))
+            return (n / dt) / MB if dt > 0 else 0.0
+
+        pf1, pf6 = pf_rate(1), pf_rate(6)
+        check("G4-7 两档都完整落盘（4 MB ×2）",
+              len(pf) == 2 and all(n == 4 * MB for _, n in pf.values()),
+              " ".join("depth%s=%.0fB" % (d, n) for d, (_, n) in pf.items()))
+        check("G4-7 读前取档位真的换进去了（回读 = 设定值）", pf_applied == [1, 6], str(pf_applied))
+        # 垫片每片另有 30–40 ms 固定开销，纯 RTT 下比值只会更大；
+        # 这份垫片上实测约 1.5×，门槛取 1.3× 留噪声余量。
+        check("G4-7 6 条并行读 ≥ 1.3× 串行（100 ms / 256 KB）", pf6 >= 1.3 * pf1 if pf1 > 0 else False,
+              "串行=%.2f MB/s  并行=%.2f MB/s  比值=%.2f" % (pf1, pf6, (pf6 / pf1) if pf1 else 0))
+        pf_restored = app.js("__portioAlpha3.prefetchGet()")
+        check("G4-7 收尾恢复默认深度（6）", pf_restored == 6, "prefetchGet=%s" % pf_restored)
+        print("  读前取：串行 %.2f MB/s  并行 6 条 %.2f MB/s  比值 %.2f"
+              % (pf1, pf6, (pf6 / pf1) if pf1 else 0))
+
         # 落一份可引用的数据文件（文档里引用的就是这些数，不靠回忆复述）
         # 版本号从根 Cargo.toml 的 [workspace.package] 读（crates/app 是 version.workspace = true，
         # 里面没有实数）；界面里那串是异步拿到的，落盘这一刻可能还没到（上一轮就写成了空串）。
@@ -1396,6 +1426,11 @@ def main():
             ],
             "ratios_256_over_128": {str(k): round(v, 2) for k, v in ratios.items()},
             "baseline_direct_mbs": round(base, 2),
+            "prefetch_100ms_256k": {
+                "serial_mbs": round(pf1, 2),
+                "parallel6_mbs": round(pf6, 2),
+                "ratio": round((pf6 / pf1) if pf1 else 0, 2),
+            },
         }
         with open(os.path.join(ROOT, "docs", "split-bench.json"), "w", encoding="utf-8") as f:
             json.dump(bench_doc, f, ensure_ascii=False, indent=2)

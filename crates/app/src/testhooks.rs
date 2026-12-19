@@ -15,3 +15,17 @@ pub fn test_chunk_set(bytes: usize) -> usize {
 pub fn test_chunk_get() -> usize {
     portio_ssh::sftp::chunk_size()
 }
+
+/// 设置同时在飞的读片数（0 = 恢复默认 3），返回生效后的值。
+///
+/// 和分片那个口同理：串行与流水线在同一个 RTT 下差多少，只有同一份二进制各跑一遍才量得准。
+#[tauri::command]
+pub fn test_prefetch_set(depth: usize) -> usize {
+    portio_ssh::sftp::set_prefetch_depth(depth)
+}
+
+/// 读当前生效的读前取深度。
+#[tauri::command]
+pub fn test_prefetch_get() -> usize {
+    portio_ssh::sftp::prefetch_depth()
+}

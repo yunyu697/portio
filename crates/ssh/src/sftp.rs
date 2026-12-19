@@ -3,6 +3,7 @@
 //! 和大文件打交道时最忌讳"整个读进内存"——这里一律按 32KB 分块流式搬运，
 //! 并每块回一次进度，界面才能在传输队列里画进度条。
 
+use std::collections::BTreeMap;
 use std::io::SeekFrom;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
@@ -10,10 +11,12 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use russh_sftp::client::error::Error as SftpError;
+use russh_sftp::client::fs::File;
 use russh_sftp::client::SftpSession;
 use russh_sftp::protocol::{FileAttributes, OpenFlags};
 use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
-use tokio::sync::{Mutex as AsyncMutex, Notify};
+use tokio::sync::{mpsc, Mutex as AsyncMutex, Notify};
+use tokio::task::JoinSet;
 
 use crate::resume::Resume;
 use crate::{SshError, SshSession};
@@ -38,8 +41,8 @@ pub const NO_SFTP_SERVER: &str = "服务器没有响应 SFTP 子系统：这台�
 /// 垫片自己每片还有 30–40 ms 的固定开销，真链路只会更接近「按 RTT 翻倍」。
 ///
 /// 依旧不是终点：一条 READ 在飞时，绝对天花板就是 `分片 / RTT`。
-/// 50 ms 下 256 KB 也只有 5 MB/s 出头，5/10 MB 两档仍打不满——那要靠「并发读前取」，
-/// 不是靠继续加大分片。
+/// 50 ms 下 256 KB 也只有 5 MB/s 出头——这一段由读前取（`prefetch_depth`）补，
+/// 已经不是靠继续加大分片了。
 ///
 /// SCP 回退通道也用这一档（`scp.rs` 里 `use crate::sftp::CHUNK_SIZE`）：
 /// 两条通道分片一致，限速的停顿时机才一致，用户不会出现「换条通道速度就变」。
@@ -71,6 +74,39 @@ pub fn set_chunk_size(n: usize) -> usize {
     };
     CHUNK_OVERRIDE.store(v, Ordering::Relaxed);
     chunk_size()
+}
+
+/// 默认同时在飞的读片数。1 = 一片读完才发下一片的 READ（老行为）。
+///
+/// 一条 READ 在飞时吞吐天花板就是 `分片 / RTT`，256 KB / 100 ms 只有 2.5 MB/s。
+/// 读前取把请求先排队再走：服务端（OpenSSH 的 sftp-server 是单线程）读完一片时，
+/// 下一片请求已经在它手上了，RTT 的空等从每片一次压成每批一次。
+///
+/// 实测（本机延迟垫片，4 MB，256 KB 一片，深度 1/3/4/6）：100 ms 下 1.77 / 1.99 /
+/// 1.99 / 2.65 MB/s，30 ms 下 5.30 / 5.30 / 5.30 / 7.94 MB/s——3、4 那两档跟 1 没差别，
+/// 6 才真的把片压满（垫片自己每片另有 30–40 ms 固定开销，纯 RTT 下只会更明显）。
+/// 每条并行段额外占一个远端句柄（部分 NAS 只给 10 个）与一片的内存，
+/// 6 是「压满管道」与「不惹事」之间的档，再往上收益已经落在噪声里。
+const DEFAULT_PREFETCH: usize = 6;
+
+/// 运行时改写的读前取深度（0 = 用 `DEFAULT_PREFETCH`）。同样是给 e2e 的测量口。
+static PREFETCH_OVERRIDE: AtomicUsize = AtomicUsize::new(0);
+
+/// 下一次下载同时在飞的读片数。
+pub fn prefetch_depth() -> usize {
+    match PREFETCH_OVERRIDE.load(Ordering::Relaxed) {
+        0 => DEFAULT_PREFETCH,
+        n => n,
+    }
+}
+
+/// 测试口：设置读前取深度（0 = 恢复默认），返回生效后的值。
+///
+/// 夹在 1..=8：1 是串行（对照组），8 以上远端句柄配额先撑不住。
+pub fn set_prefetch_depth(n: usize) -> usize {
+    let v = if n == 0 { 0 } else { n.clamp(1, 8) };
+    PREFETCH_OVERRIDE.store(v, Ordering::Relaxed);
+    prefetch_depth()
 }
 
 /// SFTP 通道的建立入口挂在会话上——同一个 SSH 连接上可以同时跑终端和文件传输。
@@ -485,27 +521,96 @@ impl Sftp {
                 .map_err(|e| SshError::Protocol(format!("远端定位到 {start} 失败：{e}")))?;
         }
 
-        let mut buf = vec![0u8; chunk_size()];
+        // 读前取：一条 READ 在飞时吞吐被 RTT 卡死（= 分片 / RTT）。
+        // 做法是把文件切成连续几段，每段一条自己的句柄顺序读，段内偏移由它按实际读回的
+        // 字节自己往前推；成品按段序落盘。不预测「一片一定读回多少」：服务端单包上限比
+        // `chunk` 少 9 字节、短读也合法，按固定步长预先算偏移会错位或丢字节（首版就栽在这）。
+        let chunk = chunk_size();
+        let depth = prefetch_depth();
+        let known = total > start;
+        // 段数不能超过「这份文件有几片」：小文件切六段纯属白开销（还多占五个远端句柄）
+        let depth = if known {
+            (((total - start).div_ceil(chunk as u64)) as usize).clamp(1, depth)
+        } else {
+            1
+        };
+        // 第一个句柄就是上面刚打开的那个；再多开几个凑够并行段数。
+        let mut readers: Vec<File> = vec![file];
+        for _ in 1..depth {
+            match self.inner.open(remote.to_string()).await {
+                Ok(f) => readers.push(f),
+                // 远端不给多开句柄（部分 NAS 只允许一两个）就按手上这几条跑，不当失败
+                Err(_) => break,
+            }
+        }
+        let parts = readers.len() as u64;
+        // 每段只许压两片在管道里：读不能跑到写前面太远，否则整份文件先在内存里排一遍队，
+        // 「大文件不整读进内存」这条就破了。压一片不够——段与段交接那一刻，下一段手里
+        // 只留一片就又空等一个 RTT（实测 6 段 4 MB：压 1 片 1.27×，压 2 片 1.50×）。
+        let cap = if parts > 1 { 2 } else { depth };
+        let span = if known { (total - start).div_ceil(parts) } else { 0 };
+
+        let mut rxs = Vec::with_capacity(readers.len());
+        let mut reads: JoinSet<()> = JoinSet::new();
+        for (k, mut h) in readers.into_iter().enumerate() {
+            let (tx, rx) = mpsc::channel::<Result<(Vec<u8>, usize), String>>(cap);
+            rxs.push(rx);
+            let lo = start + span * k as u64;
+            // total 未知（服务器没给 metadata）时读到空片为止
+            let hi = if known { (lo + span).min(total) } else { u64::MAX };
+            reads.spawn(async move {
+                let mut off = lo;
+                loop {
+                    if off >= hi {
+                        break;
+                    }
+                    let want = if known {
+                        ((hi - off) as usize).min(chunk)
+                    } else {
+                        chunk
+                    };
+                    if let Err(e) = h.seek(SeekFrom::Start(off)).await {
+                        let _ = tx.send(Err(format!("远端定位到 {off} 失败：{e}"))).await;
+                        break;
+                    }
+                    let mut buf = vec![0u8; want];
+                    match h.read(&mut buf).await {
+                        Ok(0) => break,
+                        Ok(n) => {
+                            off += n as u64;
+                            if tx.send(Ok((buf, n))).await.is_err() {
+                                break;
+                            }
+                        }
+                        Err(e) => {
+                            let _ = tx.send(Err(e.to_string())).await;
+                            break;
+                        }
+                    }
+                }
+            });
+        }
+
         let mut done = start;
         progress(done, total);
-        loop {
-            self.checkpoint().await?;
-            let n = file
-                .read(&mut buf)
-                .await
-                .map_err(|e| SshError::Protocol(e.to_string()))?;
-            if n == 0 {
-                break;
+        // 按段序把成品写出去：进度、续传偏移、限速都得跟文件顺序一致
+        for mut rx in rxs {
+            while let Some(msg) = rx.recv().await {
+                self.checkpoint().await?;
+                let (buf, n) = msg.map_err(SshError::Protocol)?;
+                if let Some(gate) = limit {
+                    gate.consume(n as u64).await;
+                }
+                out.write_all(&buf[..n])
+                    .await
+                    .map_err(|e| SshError::Protocol(e.to_string()))?;
+                done += n as u64;
+                progress(done, total);
             }
-            if let Some(gate) = limit {
-                gate.consume(n as u64).await;
-            }
-            out.write_all(&buf[..n])
-                .await
-                .map_err(|e| SshError::Protocol(e.to_string()))?;
-            done += n as u64;
-            progress(done, total);
         }
+        // 读线程在接收端全丢之后会自己退出；这里等它们收尾，别让句柄留在半路
+        while reads.join_next().await.is_some() {}
+
         out.flush()
             .await
             .map_err(|e| SshError::Protocol(e.to_string()))?;
@@ -546,7 +651,7 @@ impl Sftp {
         }
         let start = plan.offset;
 
-        let mut file = if start > 0 {
+        let file = if start > 0 {
             input
                 .seek(SeekFrom::Start(start))
                 .await
@@ -568,32 +673,89 @@ impl Sftp {
                 .map_err(|e| err("创建远端文件", e))?
         };
 
-        let mut buf = vec![0u8; chunk_size()];
-        let mut done = start;
-        progress(done, total);
-        loop {
-            // 半截远端文件留着，下次上传还能接着走
-            self.checkpoint().await?;
-            let n = input
-                .read(&mut buf)
+        // 上传一样吃 RTT：一片写完要等服务端回状态才能发下一片。多开几个句柄各写各的片，
+        // 写入就叠起来了；每一片落在哪一段由偏移决定，完成先后不影响文件内容。
+        let chunk = chunk_size();
+        let mut free: Vec<File> = vec![file];
+        for _ in 1..prefetch_depth() {
+            let Ok(mut f) = self
+                .inner
+                .open_with_flags(tmp.clone(), OpenFlags::WRITE)
                 .await
-                .map_err(|e| SshError::Protocol(e.to_string()))?;
-            if n == 0 {
+            else {
+                // 远端不给多开句柄（部分 NAS 只允许一两个）就按手上这几条跑
+                break;
+            };
+            if f.seek(SeekFrom::Start(start)).await.is_err() {
                 break;
             }
-            if let Some(gate) = limit {
-                gate.consume(n as u64).await;
-            }
-            file.write_all(&buf[..n])
-                .await
-                .map_err(|e| SshError::Protocol(e.to_string()))?;
-            done += n as u64;
-            progress(done, total);
+            free.push(f);
         }
-        file.flush()
-            .await
-            .map_err(|e| SshError::Protocol(e.to_string()))?;
-        drop(file);
+
+        let mut set: JoinSet<(File, u64, usize, std::io::Result<()>)> = JoinSet::new();
+        let mut settled: BTreeMap<u64, usize> = BTreeMap::new();
+        let mut next_off = start;
+        let mut done = start;
+        let mut at_eof = false;
+        progress(done, total);
+        loop {
+            while !at_eof {
+                let Some(mut h) = free.pop() else { break };
+                // 半截远端文件留着，下次上传还能接着走
+                self.checkpoint().await?;
+                let mut buf = vec![0u8; chunk];
+                let n = input
+                    .read(&mut buf)
+                    .await
+                    .map_err(|e| SshError::Protocol(e.to_string()))?;
+                if n == 0 {
+                    at_eof = true;
+                    free.push(h);
+                    break;
+                }
+                // 限速的令牌在「落定」那侧扣（见下面 drain），不在派活这侧：
+                // 在派活侧扣的话，1 MB 的文件会先睡满 1 秒把令牌全领走、再一次性写完，
+                // 进度就从 0 直接跳满——「逐条进度有中间值」「暂停后字节不再增长」两条门禁抓到过。
+                buf.truncate(n);
+                let off = next_off;
+                next_off += n as u64;
+                set.spawn(async move {
+                    let r = async {
+                        h.seek(SeekFrom::Start(off)).await?;
+                        h.write_all(&buf).await?;
+                        Ok::<_, std::io::Error>(())
+                    }
+                    .await;
+                    (h, off, n, r)
+                });
+            }
+            if set.is_empty() {
+                break;
+            }
+            let joined = set
+                .join_next()
+                .await
+                .expect("刚判过还有在飞的写片");
+            let (h, off, n, r) = joined
+                .map_err(|e| SshError::Protocol(format!("写片任务中止：{e}")))?;
+            r.map_err(|e| SshError::Protocol(e.to_string()))?;
+            // 取消/暂停在「收片」这侧也要过一道：文件小到深度那么多片就够整个派出去了
+            // （2 MB / 256 KB = 8 片，深度 6 时派活循环很快就到 EOF 不再转），
+            // 只在派活侧看取消，那几条在飞的片会一路传完、取消等于没取消——e2e 抓到过。
+            self.checkpoint().await?;
+            free.push(h);
+            settled.insert(off, n);
+            // 完成顺序是乱的，进度只能按文件顺序往前推；限速令牌也在这按顺序扣，
+            // 进度才会像串行那会儿一样一个字一个字长
+            while let Some(step) = settled.remove(&done) {
+                if let Some(gate) = limit {
+                    gate.consume(step as u64).await;
+                }
+                done += step as u64;
+                progress(done, total);
+            }
+        }
+        drop(free);
         if let Err(e) = self.inner.rename(tmp.clone(), remote.to_string()).await {
             // 有的服务器 rename 不覆盖同名文件，先删目标再改名
             let _ = self.inner.remove_file(remote.to_string()).await;
@@ -980,5 +1142,18 @@ mod tests {
         );
         assert_eq!(set_chunk_size(0), CHUNK_SIZE, "传 0 恢复默认");
         assert_eq!(chunk_size(), CHUNK_SIZE);
+    }
+
+    #[test]
+    fn prefetch_depth_is_clamped_and_reversible() {
+        // 和分片那个口同规矩：改得进、夹得住（1..8）、传 0 回默认。
+        assert_eq!(prefetch_depth(), DEFAULT_PREFETCH, "默认就该是 6 条并行读");
+        assert_eq!(set_prefetch_depth(5), 5, "5 条应原样生效");
+        assert_eq!(prefetch_depth(), 5);
+        assert_eq!(set_prefetch_depth(0), DEFAULT_PREFETCH, "1 会夹到 1 而不是回默认");
+        assert_eq!(set_prefetch_depth(1), 1, "1 是串行对照组，得能设进去");
+        assert_eq!(set_prefetch_depth(99), 8, "比 8 大要夹到 8");
+        assert_eq!(set_prefetch_depth(0), DEFAULT_PREFETCH, "传 0 恢复默认");
+        assert_eq!(prefetch_depth(), DEFAULT_PREFETCH);
     }
 }

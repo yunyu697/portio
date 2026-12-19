@@ -3741,6 +3741,9 @@ window.__portioAlpha3 = {
   // 界面上没有入口，传输也不会读它做默认值。
   chunkSet: (n) => call("test_chunk_set", { bytes: Number(n) || 0 }),
   chunkGet: () => call("test_chunk_get"),
+  // 读前取深度（0 = 默认 3）：同样只给 e2e 在同一份二进制里换档位
+  prefetchSet: (n) => call("test_prefetch_set", { depth: Number(n) || 0 }),
+  prefetchGet: () => call("test_prefetch_get"),
   jobs: () => q.jobs.map((j) => ({
     uid: j.uid, name: j.name, dir: j.dir, state: j.state, cap: j.cap, label: qCapLabel(j.cap),
   })),
