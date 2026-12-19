@@ -21,6 +21,7 @@
 
 - `scripts/fetch_release_assets.py`：上一版（1.4.1-Alpha3）发版后才入库的脚本，本版一并带上——按 tag 用 REST 把四份 Release 资产拉到本地并落 `release.json`（不走 gh：这台机上 gh 会卡在凭据交互）。
 - `scripts/merge_a143_artifacts.py`：同样上一版发版后入库——逐份核 Release digest 与盘上字节，再把四条并进 `docs/artifacts.json`。
+- `scripts/merge_a144_artifacts.py`：本版发版后的资产回填——按 `v1.4.1-Alpha4` 拉下的 `release.json` 逐份核 digest 与盘上字节，再把四条并进 `docs/artifacts.json`（393 → 397 条）。
 - 为什么不再包一层：这一块就是一个列表。包成卡片、翻页或可展开面板，等于给「看一眼上次核对过什么」加一层容器和一次点击；要看全量就用旁边的导出 CSV。
 - 为什么固定 8 条：设置页是一屏一组，条数是显示上限不是分页——多出来的部分属于对账场景，CSV 更合适。
 - 前端不缓存：列表是台账的投影，每次都是现读现画；删行、改结论这类操作一概没有，台账只由核对追加。
