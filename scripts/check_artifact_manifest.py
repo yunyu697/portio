@@ -322,25 +322,33 @@ def batch_releases(root: Path, runner) -> dict[str, dict[str, int]] | None:
     slug = out.strip() if rc == 0 else ""
     if "/" not in slug:
         return None
-    rc, out, _err = runner(["api", f"repos/{slug}/releases?per_page=100"], root)
-    if rc != 0:
-        return None
-    try:
-        data = json.loads(out)
-    except (json.JSONDecodeError, ValueError):
-        return None
-    if not isinstance(data, list):
-        return None
     table: dict[str, dict[str, int]] = {}
-    for rel in data:
-        if not isinstance(rel, dict):
-            continue
-        tag = str(rel.get("tag_name") or "").strip()
-        if not tag:
-            continue
-        table[tag] = {str(a.get("name")): int(a.get("size", -1))
-                      for a in rel.get("assets") or [] if isinstance(a, dict)}
-    return table
+    # 一页 100 条：这个仓的 Release 已经过百，只问第一页会把 1.0.x 那些挤出去，
+    # 于是老条目被判「Release 上没有这个文件」（2026-12-19 实测 1.0.10-RC9 四份全红，
+    # 而 Release 页面上那四份都在）。翻页直到拿到不满一页为止。
+    page = 1
+    while page <= 10:
+        rc, out, _err = runner(["api", f"repos/{slug}/releases?per_page=100&page={page}"], root)
+        if rc != 0:
+            return table or None
+        try:
+            data = json.loads(out)
+        except (json.JSONDecodeError, ValueError):
+            return table or None
+        if not isinstance(data, list) or not data:
+            break
+        for rel in data:
+            if not isinstance(rel, dict):
+                continue
+            tag = str(rel.get("tag_name") or "").strip()
+            if not tag:
+                continue
+            table[tag] = {str(a.get("name")): int(a.get("size", -1))
+                          for a in rel.get("assets") or [] if isinstance(a, dict)}
+        if len(data) < 100:
+            break
+        page += 1
+    return table or None
 
 
 def check_release(rows: list[dict], root: Path, gh_runner=None) -> tuple[list[str], list[str], int]:
@@ -383,7 +391,16 @@ def check_release(rows: list[dict], root: Path, gh_runner=None) -> tuple[list[st
         where = f"第 {i} 条（{row.get('version')} / {row.get('platform')}）"
         assets = by_tag.get(tag)
         if assets is None:
-            continue
+            # 表里没有这一条（翻页没覆盖到、或那条 Release 不在列表里）：单独问一次再说。
+            # 「问不到」跟「Release 上没有这个文件」是两件事，不能混成一个红。
+            rc, out, err = runner(["release", "view", tag, "--json", "assets"], root)
+            if rc != 0:
+                continue
+            try:
+                assets = {str(a.get("name")): int(a.get("size", -1))
+                          for a in json.loads(out).get("assets", [])}
+            except (json.JSONDecodeError, ValueError, TypeError):
+                continue
         asset = str(row["asset"]).strip()
         size = assets.get(asset)
         if size is None:
