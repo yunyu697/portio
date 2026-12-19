@@ -1467,6 +1467,35 @@ def main():
         # 后面几组共用这条会话，档位回出厂。
         app.js("saveSettings({prefetchDepth:6}); 'ok'")
 
+        # ---------- G4-10 并发位先给小文件 ----------
+        # 一批「8 MB、4 MB、4 KB」、并发 2：按加入顺序会先起两个大文件，4 KB 干等一两秒；
+        # 用户点完一批只见小文件不动，会以为卡住。现在整批先入队再按大小派活，4 KB 当场占一个位。
+        small4k = os.path.join(ldir, "s4k.bin")
+        with open(small4k, "wb") as f:
+            f.write(os.urandom(4 * 1024))
+        app.js("qClearDone(); q.paused=false; q.stopAll=false; q.rate=0; qApplyRate();"
+               " qSetConc(2); 'ok'")
+        app.js("__portioAlpha3.fairWait(8000)")
+        enqueue(["c3.bin", "c2.bin", "s4k.bin"], 9101)
+        st1 = {j["name"]: j["state"]
+               for j in (app.js("q.jobs.map(j=>({name:j.name,state:j.state}))") or [])}
+        check("G4-10 并发 2、一批 8 MB / 4 MB / 4 KB：4 KB 当场占位，大文件不再把它堵在后面",
+              st1.get("s4k.bin") == "run"
+              and [st1.get(n) for n in ("c3.bin", "c2.bin")].count("run") == 1,
+              json.dumps(st1, ensure_ascii=False))
+        wait_for(lambda: app.js("qActive().length") == 0, 120, "小文件优先那批跑完")
+        # 防饿：阈值压到 0 等于「一律按原顺序」，同批最小的那条就不该再抢位（大的等满 8 秒才让路）
+        app.js("qClearDone(); __portioAlpha3.fairWait(0)")
+        enqueue(["c3.bin", "c2.bin", "s4k.bin"], 9102)
+        st2 = {j["name"]: j["state"]
+               for j in (app.js("q.jobs.map(j=>({name:j.name,state:j.state}))") or [])}
+        check("G4-10 等满阈值前仍按加入顺序（阈值 0 时 4 KB 不抢位）",
+              st2.get("s4k.bin") == "queue"
+              and [st2.get(n) for n in ("c3.bin", "c2.bin")].count("run") == 2,
+              json.dumps(st2, ensure_ascii=False))
+        wait_for(lambda: app.js("qActive().length") == 0, 120, "原顺序那批跑完")
+        app.js("__portioAlpha3.fairWait(8000); qClearDone(); 'ok'")
+
         # 落一份可引用的数据文件（文档里引用的就是这些数，不靠回忆复述）
         # 版本号从根 Cargo.toml 的 [workspace.package] 读（crates/app 是 version.workspace = true，
         # 里面没有实数）；界面里那串是异步拿到的，落盘这一刻可能还没到（上一轮就写成了空串）。

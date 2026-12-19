@@ -3205,7 +3205,7 @@ const Q_PREF = "portio.queue.pref.v1";
 // 单条上限的档位与上面的会话合计同数，不另造数值；0 = 跟随（只受会话合计约束）
 const Q_CAPS = [0, 1048576, 5242880, 10485760];
 const qCapLabel = (v) => (v ? `≤${Math.round(v / 1048576)}M` : "跟随");
-const q = { jobs: [], seq: 1, group: 0, conc: 2, rate: 0, paused: false, stopAll: false, caps: {} };
+const q = { jobs: [], seq: 1, group: 0, conc: 2, rate: 0, paused: false, stopAll: false, caps: {}, batch: false };
 const qJobKey = (j) => `q-${j.sid}-${j.uid}`;
 // 单条上限的记忆键：跨应用重启要能对上「同一条」，所以不能用 sid / uid，
 // 用方向 + 站点 + 源 + 落点（上传按 base/名字，下载按远端路径 + 指定落点）
@@ -3268,6 +3268,8 @@ function qAdd(spec) {
     to: spec.to || "", then: spec.then || null,
     size: Number(spec.size) || 0, done: 0, total: Number(spec.size) || 0,
     state: "queue", err: "", group: spec.group || 0, started: 0, pausedRun: false,
+    // 排队时刻：小文件优先时用它算「等了多久」，等满 Q_FAIR_WAIT 就按原顺序放行（见 qPick）
+    queuedAt: Date.now(),
     // 速率样本：[时刻, 已传字节]，只留最近 2 秒那几段（见 qTick）
     rate: 0, avg: 0, samples: [],
     // cap = 这一条的上限（0 = 跟随，只受会话合计约束）；排队时只记着，开跑时随 bps 带给后端
@@ -3284,27 +3286,60 @@ function qAdd(spec) {
   }
   q.stopAll = false;
   qPaint();
-  qPump();
+  // 整批入队时先别派活：要等一批都进来之后，才看得见哪条最小（见 uploadMany / downloadMany）。
+  if (!q.batch) qPump();
   return j.uid;
 }
 
-// 挑下一条：默认按加入顺序，但只要「一个方向一条都没在跑、另一个方向在跑」，就先给空着的方向
-// 挑它最前面的那条。上传与下载各保底一条通道，否则两条上传排在前头，下载就得等它们都跑完；
+// 挑下一条：先把「方向保底」照顾好，再在同方向里让小文件先走。
+//
+// 方向保底：只要「一个方向一条都没在跑、另一个方向在跑」，就先给空着的方向挑它最前面的那条。
+// 上传与下载各保底一条通道，否则两条上传排在前头，下载就得等它们都跑完；
 // 同一 SSH 连接本来挂得下多条 SFTP 子系统通道（见 sessions.rs 每条传输单开通道），同时跑不互相等。
-// 暂停规则不变：排队时按的暂停仍挡在自己那个位置，轮到它时不启动、后面也不越过它。
+//
+// 小文件先走：并发位一空出来，如果队列里躺着一堆 8 MB 和一堆几十 KB，按加入顺序派活等于
+// 让几十 KB 的那几条排在几个 8 MB 后面少则几秒多则几分钟——用户点完一批、眼见小文件不动，
+// 只会以为卡住了。所以同方向里挑「已知大小最小的那条」，同大小仍按加入顺序（稳定）。
+// 未知大小（0，目录任务常见）不参与优先，只按原顺序兜底。
+//
+// 防饿：只按大小排，大的会被后来的小文件一直插队。等满 Q_FAIR_WAIT 的老条目直接按原顺序放行。
+// 排队的暂停语义一个字没动——它仍挡在自己那个位置，后面的一律不越过。
+const Q_FAIR_WAIT = 8000;
+let qFairWait = Q_FAIR_WAIT;
+
+function qPick(dir) {
+  const now = Date.now();
+  const cand = [];
+  for (const x of q.jobs) {
+    if (x.dir !== dir) continue;
+    if (x.state === "paused" && !x.pausedRun) break; // 排队暂停挡住后面，跟原来一样
+    if (x.state === "queue") cand.push(x);
+  }
+  if (!cand.length) return null;
+  const oldest = cand[0];
+  if (now - oldest.queuedAt >= qFairWait) return oldest;
+  let best = null;
+  for (const x of cand) {
+    if (!(x.size > 0)) continue;
+    if (!best || x.size < best.size) best = x;
+  }
+  return best || oldest;
+}
+
 function qNext() {
   const head = q.jobs.find((x) => x.state === "queue" || (x.state === "paused" && !x.pausedRun));
   if (!head || head.state !== "queue") return null;
+  let dir = head.dir;
   const run = qOccupied();
   if (run.length) {
     const ups = run.filter((x) => x.dir === "up").length;
-    const idle = head.dir === "up" ? run.length - ups === 0 : ups === 0;
+    const idle = dir === "up" ? run.length - ups === 0 : ups === 0;
     if (idle) {
-      const peer = q.jobs.find((x) => x.state === "queue" && x.dir !== head.dir);
-      if (peer) return peer;
+      const peer = q.jobs.find((x) => x.state === "queue" && x.dir !== dir);
+      if (peer) dir = peer.dir;
     }
   }
-  return head;
+  return qPick(dir);
 }
 
 function qPump() {
@@ -3673,6 +3708,9 @@ async function qToggleJob(j) {
       j.state = "run";
     } else {
       j.state = "queue";
+      // 继续排队算「重新入队」：否则它带着暂停前那一刻的 queuedAt 回来，
+      // 一恢复就立刻满足「等满 8 秒」，把小文件优先那条规则绕过去。
+      j.queuedAt = Date.now();
       qPump();
     }
     j.samples = []; j.rate = 0;
@@ -3747,6 +3785,9 @@ window.__portioAlpha3 = {
   jobs: () => q.jobs.map((j) => ({
     uid: j.uid, name: j.name, dir: j.dir, state: j.state, cap: j.cap, label: qCapLabel(j.cap),
   })),
+  // 小文件优先的防饿阈值（毫秒）：只给 e2e 把「等满 8 秒」压到 0 来验原顺序那条分支，
+  // 界面上没有入口，传 0 以外的非数就恢复默认。
+  fairWait: (ms) => { qFairWait = Number(ms) >= 0 ? Number(ms) : Q_FAIR_WAIT; return qFairWait; },
   open: openQueue,
   set: (uid, v) => {
     const j = q.jobs.find((x) => x.uid === Number(uid));
@@ -3813,11 +3854,18 @@ function upload(f, quiet, group) {
 }
 
 /* 批量：整组一次排进队列，并发与限速按队列设置走，失败不中断 */
+// 一批一起入队、入完再派活：否则第一第二条先把并发位占满，后面那条 4 KB 根本没机会被挑中，
+// 「小文件先走」就退化成空话（用户是一次选十几个文件点一下，不是一个个点）。
+function qBatch(fn) {
+  q.batch = true;
+  try { fn(); } finally { q.batch = false; qPump(); }
+}
+
 function downloadMany(items) {
   const s = cur;
   if (!s || !items.length) return;
   const g = ++q.group;
-  for (const f of items) download(f, true, g);
+  qBatch(() => { for (const f of items) download(f, true, g); });
   note(`已加入下载队列 ${items.length} 项`);
   if ($("queue").hidden) openQueue();
 }
@@ -3826,7 +3874,7 @@ function uploadMany(items) {
   const s = cur;
   if (!s || !items.length) return;
   const g = ++q.group;
-  for (const f of items) upload(f, true, g);
+  qBatch(() => { for (const f of items) upload(f, true, g); });
   note(`已加入上传队列 ${items.length} 项`);
   if ($("queue").hidden) openQueue();
 }

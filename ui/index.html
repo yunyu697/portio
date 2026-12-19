@@ -63,7 +63,7 @@
 
       <div class="list-head"><span>最近连接</span><span class="muted" id="recent-count"></span></div>
       <ul class="list" id="recent"></ul>
-      <p class="verline"><span class="ver">1.4.0-Alpha10</span></p>
+      <p class="verline"><span class="ver">1.4.1-Alpha1</span></p>
     </div>
   </section>
 
@@ -861,7 +861,7 @@
       </div>
     </div>
     <ul class="q-list" id="q-list"></ul>
-    <p class="small muted" id="q-note">队列暂停只停新任务；要冻住正在传的这一条，用行尾「暂停」——SFTP 会在 32 KB 分片边界停住。行内「跟随 / ≤1M」管这一条：上面「同时 / 限速」那行是同一会话的合计，两道串联，实际速度取更紧的那条。</p>
+    <p class="small muted" id="q-note">队列暂停只停新任务；要冻住正在传的这一条，用行尾「暂停」——SFTP 会在 32 KB 分片边界停住。空出来的并发位先给小文件（同大小按加入顺序），大文件等满 8 秒就按原顺序放行。行内「跟随 / ≤1M」管这一条：上面「同时 / 限速」那行是同一会话的合计，两道串联，实际速度取更紧的那条。</p>
   </div>
 </aside>
 
