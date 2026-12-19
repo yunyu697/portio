@@ -478,37 +478,49 @@
           </div>
         </section>
         <section class="set-pane" id="setpane-term" data-sec="term" role="tabpanel" aria-labelledby="setnav-term">
+          <!-- 终端页（1.4.0-Alpha7 第六刀）：与键位/外观/站点同一套「分区带 + 全宽行」。
+               两项都是「终端长什么样」，合成一段带；带名不重复行名（带叫字号与配色，行叫字号 / 配色）。 -->
+          <p class="set-band">字号与配色</p>
           <div class="setting-row">
-            <span class="label">终端字号</span>
+            <span class="label">字号</span>
             <div class="seg" id="s-term-font">
               <button type="button" data-v="12">12</button><button type="button" data-v="13">13</button><button type="button" data-v="15">15</button>
             </div>
           </div>
           <div class="setting-row">
-            <span class="label">终端配色</span>
+            <span class="label">配色</span>
+            <div class="seg" id="s-term-theme">
+              <button type="button" data-v="auto">跟随</button><button type="button" data-v="dark">暗</button><button type="button" data-v="light">亮</button><button type="button" data-v="custom">自定义</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <span class="label">方案文件</span>
             <div class="term-theme-row">
-              <div class="seg" id="s-term-theme">
-                <button type="button" data-v="auto">跟随</button><button type="button" data-v="dark">暗</button><button type="button" data-v="light">亮</button><button type="button" data-v="custom">自定义</button>
-              </div>
+              <span class="small muted" id="scheme-name"></span>
               <button class="btn btn-sm btn-text" id="scheme-import" type="button">导入 .xcs</button>
               <button class="btn btn-sm btn-text" id="scheme-export" type="button">导出 .xcs</button>
-              <span class="small muted" id="scheme-name"></span>
             </div>
           </div>
         </section>
         <section class="set-pane" id="setpane-move" data-sec="move" role="tabpanel" aria-labelledby="setnav-move">
+          <!-- 传输页（第六刀）：原来一行里塞「断点续传 …… 三档分段 + 阈值输入 + KB 以下不续」，
+               阈值输入只有「自动」档能填，却和分段挤在同一行，读不出来它是分段的参数。
+               拆成两行：策略一段、阈值一段，温度档置灰逻辑一个字没动。 -->
+          <p class="set-band">断点续传</p>
           <div class="setting-row">
-            <span class="label">断点续传</span>
-            <div class="resume-row">
-              <div class="seg" id="s-resume">
-                <button type="button" data-v="off">关</button><button type="button" data-v="auto">自动</button><button type="button" data-v="always">总是</button>
-              </div>
-              <label class="resume-min" title="只有「自动」用它：半截文件小于这个大小就不续，整份重来">
-                <input id="s-resume-min" type="number" min="0" max="1048576" step="10" value="100" inputmode="numeric">
-                <span class="small muted">KB 以下不续</span>
-              </label>
+            <span class="label">策略</span>
+            <div class="seg" id="s-resume">
+              <button type="button" data-v="off">关</button><button type="button" data-v="auto">自动</button><button type="button" data-v="always">总是</button>
             </div>
           </div>
+          <div class="setting-row">
+            <span class="label">小于此值重传</span>
+            <label class="resume-min" title="只有「自动」用它：半截文件小于这个大小就不续，整份重来">
+              <input id="s-resume-min" type="number" min="0" max="1048576" step="10" value="100" inputmode="numeric">
+              <span class="small muted">KB</span>
+            </label>
+          </div>
+          <p class="set-note">只有「自动」用它：半截文件比这个数小就不续传，整份重来。</p>
         </section>
         <section class="set-pane" id="setpane-site" data-sec="site" role="tabpanel" aria-labelledby="setnav-site">
           <div class="site-tabs" id="site-tabs" role="tablist" aria-label="站点分组">
@@ -538,36 +550,44 @@
           </div>
         </section>
         <section class="set-pane" id="setpane-upd" data-sec="upd" role="tabpanel" aria-labelledby="setnav-upd">
-          <div class="setting-row upd-row">
-            <span class="label">软件更新</span>
-            <div class="upd">
-              <p class="upd-line" id="u-state">当前版本读取中…</p>
-              <div class="upd-btns">
-                <div class="seg" id="u-channel">
-                  <button type="button" data-v="stable">稳定版</button><button type="button" data-v="preview">预览版</button>
-                </div>
-                <select class="upd-freq" id="u-freq" title="多久自动查一次">
-                  <option value="startup">每次启动检查</option>
-                  <option value="daily">每天检查</option>
-                  <option value="weekly">每周检查</option>
-                  <option value="manual">只手动检查</option>
-                </select>
-                <button class="btn" id="u-check" type="button">检查更新</button>
-              </div>
-              <div class="upd-btns" id="u-actions">
-                <button class="btn btn-primary" id="u-act" type="button" hidden>更新</button>
-                <button class="btn" id="u-dl" type="button" hidden>仅下载</button>
-                <button class="btn btn-text" id="u-install" type="button" hidden>安装</button>
-                <button class="btn btn-text" id="u-folder" type="button" hidden>打开下载文件夹</button>
-                <button class="btn btn-text" id="u-skip" type="button" hidden>跳过此版本</button>
-                <button class="btn btn-text" id="u-mute" type="button" hidden>永不提示</button>
-                <button class="btn btn-text" id="u-unmute" type="button" hidden>恢复提示</button>
-              </div>
-              <div class="upd-bar" id="u-bar" hidden><i id="u-fill"></i></div>
-              <p class="upd-note" id="u-note" hidden></p>
-              <p class="upd-hint" id="u-hint" hidden></p>
-              <button class="btn btn-text upd-page" id="u-page" type="button">打开项目主页</button>
+          <!-- 更新页（第六刀）：原来是一行「软件更新 …… 右边一列 400 宽、全部靠右对齐的状态/动作/进度」，
+               状态、渠道、周期、动作、进度五种东西叠在一起靠右，读不出先后。
+               现在合成一段「更新检查」带：检查更新挂带右（kit 表格头 extra），带下三行（当前版本 / 渠道 / 检查周期），
+               动作、进度、说明按出现顺序排在全宽行下面，左内距与带名同一条竖线。 -->
+          <p class="set-band">更新检查<button class="btn btn-text set-band-btn" id="u-check" type="button">检查更新</button></p>
+          <div class="setting-row">
+            <span class="label">当前版本</span>
+            <p class="upd-line" id="u-state">当前版本读取中…</p>
+          </div>
+          <div class="setting-row">
+            <span class="label">渠道</span>
+            <div class="seg" id="u-channel">
+              <button type="button" data-v="stable">稳定版</button><button type="button" data-v="preview">预览版</button>
             </div>
+          </div>
+          <div class="setting-row">
+            <span class="label">检查周期</span>
+            <select class="upd-freq" id="u-freq" title="多久自动查一次">
+              <option value="startup">每次启动检查</option>
+              <option value="daily">每天检查</option>
+              <option value="weekly">每周检查</option>
+              <option value="manual">只手动检查</option>
+            </select>
+          </div>
+          <div class="upd-extra">
+            <div class="upd-btns" id="u-actions" hidden>
+              <button class="btn btn-primary" id="u-act" type="button" hidden>更新</button>
+              <button class="btn" id="u-dl" type="button" hidden>仅下载</button>
+              <button class="btn btn-text" id="u-install" type="button" hidden>安装</button>
+              <button class="btn btn-text" id="u-folder" type="button" hidden>打开下载文件夹</button>
+              <button class="btn btn-text" id="u-skip" type="button" hidden>跳过此版本</button>
+              <button class="btn btn-text" id="u-mute" type="button" hidden>永不提示</button>
+              <button class="btn btn-text" id="u-unmute" type="button" hidden>恢复提示</button>
+            </div>
+            <div class="upd-bar" id="u-bar" hidden><i id="u-fill"></i></div>
+            <p class="upd-note" id="u-note" hidden></p>
+            <p class="upd-hint" id="u-hint" hidden></p>
+            <button class="btn btn-text upd-page" id="u-page" type="button">打开项目主页</button>
           </div>
         </section>
         <section class="set-pane" id="setpane-about" data-sec="about" role="tabpanel" aria-labelledby="setnav-about" hidden>

@@ -64,6 +64,9 @@ SCENES = [
     ("shortcuts", "设置 · 键位：全局 13 / 抽屉里 7 / 面板里 7，表头带 + 双列键值对，无第二层容器", "shortcuts"),
     ("palette", "会话面板：已打开 / 已保存 + 脚部「导入」", "palette"),
     ("site", "设置 · 站点：页签（别名 / 同机）+ 两段分区带（已记下的别名 / 添加一组写法），行全宽、输入与按钮同高 32", "site"),
+    ("term", "设置 · 终端：一段「字号与配色」带（字号 / 配色 / 方案文件），三项各占一行、控件与行同高 32", "term"),
+    ("move", "设置 · 传输：一段「断点续传」带（策略 / 小于此值重传 + 说明），阈值只在「自动」档可填", "move"),
+    ("upd", "设置 · 更新：一段「更新检查」带（检查更新挂带右）+ 当前版本 / 渠道 / 检查周期三行，动作与进度排在全宽行下（此刻无可点动作，是空态）", "upd"),
 ]
 
 
@@ -208,6 +211,13 @@ def open_scene(cdp, kind):
         time.sleep(0.25)
         cdp.eval("document.getElementById('setnav-site').click()")
         cdp.eval("document.getElementById('site-tab-alias').click()")
+    elif kind in ("term", "move", "upd"):
+        # 终端 / 传输 / 更新三页（2026-12-19 第六刀）：同一套「分区带 + 全宽行」，各一段带
+        cdp.click("#btn-more")
+        time.sleep(0.15)
+        cdp.eval("document.querySelector('#menu [data-act=settings]').click()")
+        time.sleep(0.25)
+        cdp.eval("document.getElementById('setnav-%s').click()" % kind)
     elif kind == "hosts":
         cdp.click("#btn-more")
         time.sleep(0.15)

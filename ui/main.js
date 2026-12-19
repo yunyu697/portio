@@ -6248,6 +6248,9 @@ function updPaint() {
   e.folder.hidden = !upd.downloaded;
   for (const b of [e.act, e.dl, e.install, e.folder, e.skip, e.check]) if (b) b.disabled = busy;
   if (e.act) e.act.textContent = upd.latest ? `更新到 ${upd.latest}` : "更新";
+  // 动作那一排（第六刀起是全宽一行）：一个能点的都没有就整排收起来，别留一条 8px 的空隙
+  const acts = $("u-actions");
+  if (acts) acts.hidden = [e.act, e.dl, e.install, e.folder, e.skip, e.mute, e.unmute].every((b) => !b || b.hidden);
 
   e.note.hidden = !upd.error;
   e.note.textContent = upd.error || "";
@@ -7400,6 +7403,31 @@ window.__portioAlpha10 = {
     // 1.3.0-Alpha2：运行日志目录一键打开（走后端 diag_reveal，前端不拼命令行）
     revealLog: () => call("diag_reveal"),
     lastPaint: () => aboutLastPaint(),
+  },
+  // 1.4.0-Alpha7 第六刀：更新页「动作那排」有两种态（空态收起 / 有可做的事展开），
+  // e2e 要能在不联网、不下载的前提下把两态都过一遍，所以这里给一个只改内存的造假态。
+  upd: {
+    paint: () => updPaint(),
+    peek: () => ({ state: upd.state, latest: upd.latest, error: upd.error }),
+    fakeNewer: (tag) => {
+      upd.__before = { state: upd.state, latest: upd.latest, asset: upd.asset, error: upd.error, downloaded: upd.downloaded };
+      upd.current = updCurrent();
+      upd.channel = updChannel();
+      upd.latest = tag || "v9.9.9";
+      upd.asset = {
+        name: "portio_x.exe", browser_download_url: "https://example.invalid/x",
+        size: 1, digest: "sha256:" + "0".repeat(64),
+      };
+      upd.state = "newer";
+      upd.downloaded = null;
+      upd.error = "";
+      updPaint();
+      return upd.state;
+    },
+    restore: () => {
+      if (upd.__before) { Object.assign(upd, upd.__before); delete upd.__before; updPaint(); }
+      return upd.state;
+    },
   },
   // 1.2.9-Alpha10 站点别名：表 / 增删 / 归一键 / 存储原样（e2e 不点坐标）
   alias: {

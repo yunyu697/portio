@@ -704,8 +704,11 @@ h1, h2 { margin: 0; font-weight: 600; }
 .set-panes { padding: 16px 24px 12px; max-height: calc(100vh - 200px); overflow: auto; min-width: 0; }
 .set-pane[hidden] { display: none; }
 .set-note { margin: 4px 0 14px; }
-/* 说明句统一 12/18 + text-2：12px 配 25% 灰在浅底上只有 1.9:1（DPP §7.14 R2 要求 4.5:1）。 */
+/* 说明句统一 12/18 + text-2：12px 配 25% 灰在浅底上只有 1.9:1（DPP §7.14 R2 要求 4.5:1）。
+   直接挂在面板下的说明（传输 / 键位）补 12 内距：说明是行的注，左缘要跟行名、带名同一条竖线，
+   不然说明比整页往左突出 12，放大后一眼能看出「注贴着弹窗边」。 */
 #set-panes .set-note { margin: 0 0 12px; font-size: 12px; line-height: 18px; color: var(--text-2); }
+#set-panes > .set-pane > .set-note { padding: 0 12px; }
 /* 设置「文件面板」：段器照旧靠右，说明另起一行铺满（12px 注，键位走等宽）。
    说明取 --text-2：--text-3 只有 3.0:1，DPP §7.14 R2 要求 4.5:1，读长句会费劲。 */
 .setting-row.fp-row { flex-wrap: wrap; }
@@ -724,7 +727,7 @@ h1, h2 { margin: 0; font-weight: 600; }
   font-family: var(--mono); font-size: 12px; color: var(--text-2);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.about-btn { height: var(--h-sm); padding: 0; font-size: 12px; color: var(--text-3); }
+.about-btn { height: var(--h-sm); padding: 0; font-size: 12px; color: var(--text-2); }
 .about-btn:hover { color: var(--primary-ink); background: transparent; }
 .about-btns { display: inline-flex; align-items: center; gap: 8px; }
 .about-box p.err { color: var(--error); }
@@ -780,9 +783,13 @@ h1, h2 { margin: 0; font-weight: 600; }
 .set-pane > .setting-row { padding: 0 12px; }
 .modal-set .seg { height: var(--h); padding: 2px; }
 .modal-set .seg button { height: 28px; padding: 0 12px; font-size: 13px; line-height: 28px; }
-/* 终端配色一行：四档分段 + 导入/导出 + 当前方案名；沿用 8 间距与 4 圆角，不另造数值 */
-.term-theme-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
-.term-theme-row #scheme-name { flex-basis: 100%; }
+/* 终端「方案文件」一行（第六刀）：当前方案名 + 导入/导出 .xcs。
+   原来方案名与两个按钮和四档分段挤在同一行，396 宽放不下，靠 flex-wrap 折成两行、折得没规律；
+   现在分段独占一行，方案名与两个按钮单独一行，方案名左、按钮右。 */
+.term-theme-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.term-theme-row #scheme-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 18px; color: var(--text-2); }
+/* 文字钮在这行跟着行高走：24 是抽屉工具行借来的尺寸（DT-1054），放进 32 高的行里矮一截 */
+.term-theme-row .btn-sm { height: var(--h); }
 .seg button { min-width: 56px; }
 .seg button:disabled { color: var(--text-4); cursor: not-allowed; }
 
@@ -797,19 +804,29 @@ h1, h2 { margin: 0; font-weight: 600; }
 }
 .sw.on { box-shadow: 0 0 0 2px var(--bg-container), 0 0 0 4px var(--sw); }
 
-/* 更新：状态一行、动作一排、进度一条。
-   宽度按动作钮最宽那组（稳定/预览 + 检查 + 主按钮）量出来 300，不挤成两行。 */
-.upd { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; max-width: 400px; }
-.upd-line { margin: 0; font-size: 12px; color: var(--text-3); }
-.upd-btns { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+/* 更新（第六刀）：原来一列 400 宽、全部靠右，状态/渠道/周期/动作/进度五样叠在一起。
+   现在状态、渠道、周期各占一行（带下三行），剩下的动作、进度、说明按出现顺序排在全宽块里，
+   左内距 12 与带名同一条竖线；动作靠左（表单底部的做法），不再靠右。 */
+.upd-extra { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 0 12px; margin: 2px 0 4px; }
+.upd-extra > [hidden] { display: none; }
+.upd-line { margin: 0; font-size: 12px; line-height: 18px; color: var(--text-2); text-align: right; min-width: 0; }
+.upd-btns { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-start; }
 .upd-bar { width: 100%; height: 4px; border-radius: 2px; background: var(--fill); overflow: hidden; }
 .upd-bar i { display: block; width: 0; height: 100%; background: var(--primary); transition: width .18s linear; }
-.upd-note { margin: 0; font-size: 12px; color: var(--text-3); text-align: right; }
+.upd-note { margin: 0; font-size: 12px; line-height: 18px; color: var(--text-2); }
 .upd-note.err { color: var(--error); }
-.upd-page { height: 22px; padding: 0; font-size: 12px; color: var(--text-3); }
+.upd-page { height: 22px; padding: 0; font-size: 12px; color: var(--text-2); align-self: flex-start; }
 .upd-page:hover { color: var(--primary-ink); background: transparent; }
-/* 这一块比一行高：标签贴着第一行（当前版本）对齐，不跟着整块垂直居中 */
-.setting-row.upd-row { align-items: flex-start; }
+/* 检查周期：跟同排按钮同高同字号，不另起一行 */
+.upd-freq {
+  height: var(--h); padding: 0 22px 0 8px; font: inherit; font-size: 12px;
+  color: var(--text); background: var(--bg-container); border: 1px solid var(--border);
+  border-radius: var(--r); cursor: pointer; appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-3) 50%), linear-gradient(135deg, var(--text-3) 50%, transparent 50%);
+  background-position: calc(100% - 11px) 50%, calc(100% - 7px) 50%;
+  background-size: 4px 4px, 4px 4px; background-repeat: no-repeat;
+}
+.upd-freq:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 /* 站点两子页（1.4.0-Alpha7）：页签已经说明这一页是什么，行里不再挂「站点别名 / 同机提示」左标签——
    那个标签白占 68 宽，把内容压到 352，说明句折成 4 行，一行里还并存 22 / 24 / 26 三种控件高度。
    现在内容是全宽 396 的「分区带 + 行」：列表一段、添加（同机页是恢复）一段，带名与行同一条左缘 12。
@@ -888,29 +905,20 @@ h1, h2 { margin: 0; font-weight: 600; }
 .alias-add input:focus { border-color: var(--primary); outline: none; }
 .alias-arrow { flex: none; font-size: 12px; color: var(--text-4); }
 .alias-note { margin: 8px 0 0; padding: 0 12px; }
-.upd-row > .label { padding-top: 7px; }
-/* 检查周期：跟同排按钮同高同字号，不另起一行 */
-.upd-freq {
-  height: var(--h); padding: 0 22px 0 8px; font: inherit; font-size: 12px;
-  color: var(--text); background: var(--bg-container); border: 1px solid var(--border);
-  border-radius: var(--r); cursor: pointer; appearance: none;
-  background-image: linear-gradient(45deg, transparent 50%, var(--text-3) 50%), linear-gradient(135deg, var(--text-3) 50%, transparent 50%);
-  background-position: calc(100% - 11px) 50%, calc(100% - 7px) 50%;
-  background-size: 4px 4px, 4px 4px; background-repeat: no-repeat;
-}
-.upd-freq:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 
-/* 断点续传一行：三档分段 + 阈值。阈值输入与同排分段同高（var(--h)）、同圆角（var(--r)），
-   说明字贴在同一行尾部，不另起一段。阈值只在「自动」档可填，另外两档置灰。 */
-.resume-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+/* 断点续传（第六刀）：原来「三档分段 + 阈值输入 + KB 以下不续」挤在一行靠右，
+   阈值是「自动」档的参数，却和档位并排，读不出从属关系。现在拆两行：策略一段、阈值一段，
+   阈值输入与分段同高 32、同圆角；只有「自动」可填，另外两档置灰（逻辑没动）。
+   下面补一句说明，12/18 --text-2。 */
 .resume-min { display: inline-flex; align-items: center; gap: 6px; }
 .resume-min input {
-  width: 72px; height: var(--h); padding: 0 8px; font: inherit; font-size: 12px;
+  width: 88px; height: var(--h); padding: 0 8px; font: inherit; font-size: 12px;
   color: var(--text); background: var(--bg-container); border: 1px solid var(--border);
   border-radius: var(--r); text-align: right;
 }
 .resume-min input:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 .resume-min input:disabled { color: var(--text-4); background: var(--fill); cursor: not-allowed; }
+.resume-min span { color: var(--text-2); }
 .resume-min:has(input:disabled) span { color: var(--text-4); }
 /* 阈值是整 KB 的数，不是要上下点的小步进：隐藏 number 输入的上下箭头，跟其它输入框长得一致 */
 .resume-min input::-webkit-outer-spin-button,
@@ -1182,7 +1190,7 @@ h1, h2 { margin: 0; font-weight: 600; }
 .seg button:disabled { color: var(--text-4); cursor: not-allowed; }
 .seg button:disabled.on { background: transparent; box-shadow: none; }
 
-.upd-hint { margin: 0; font-size: 12px; color: var(--text-3); text-align: right; }
+.upd-hint { margin: 0; font-size: 12px; line-height: 18px; color: var(--text-2); text-align: left; }
 
 /* 危险动作的实底按钮：删除只此一处，别拿主色冒充 */
 .btn-danger-strong {

@@ -1,6 +1,6 @@
 {
   "version": "1.4.0-Alpha7",
-  "generated": "2026-12-19T14:36:05+08:00",
+  "generated": "2026-12-19T15:42:30+08:00",
   "window": [
     1180,
     690
@@ -824,7 +824,7 @@
       "label": "设置 · 键位：全局 13 / 抽屉里 7 / 面板里 7，表头带 + 双列键值对，无第二层容器",
       "width": 2360,
       "height": 1380,
-      "bytes": 159786
+      "bytes": 159787
     },
     {
       "file": "portio-dark-shortcuts.png",
@@ -833,7 +833,7 @@
       "label": "设置 · 键位：全局 13 / 抽屉里 7 / 面板里 7，表头带 + 双列键值对，无第二层容器",
       "width": 2360,
       "height": 1380,
-      "bytes": 153631
+      "bytes": 153632
     },
     {
       "file": "portio-light-termmenu.png",
@@ -888,6 +888,60 @@
       "width": 2360,
       "height": 1380,
       "bytes": 112059
+    },
+    {
+      "file": "portio-light-term.png",
+      "scene": "term",
+      "theme": "light",
+      "label": "设置 · 终端：一段「字号与配色」带（字号 / 配色 / 方案文件），三项各占一行、控件与行同高 32",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 83560
+    },
+    {
+      "file": "portio-light-move.png",
+      "scene": "move",
+      "theme": "light",
+      "label": "设置 · 传输：一段「断点续传」带（策略 / 小于此值重传 + 说明），阈值只在「自动」档可填",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 84865
+    },
+    {
+      "file": "portio-light-upd.png",
+      "scene": "upd",
+      "theme": "light",
+      "label": "设置 · 更新：一段「更新检查」带（检查更新挂带右）+ 当前版本 / 渠道 / 检查周期三行，动作与进度排在全宽行下（此刻无可点动作，是空态）",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 102289
+    },
+    {
+      "file": "portio-dark-term.png",
+      "scene": "term",
+      "theme": "dark",
+      "label": "设置 · 终端：一段「字号与配色」带（字号 / 配色 / 方案文件），三项各占一行、控件与行同高 32",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 78774
+    },
+    {
+      "file": "portio-dark-move.png",
+      "scene": "move",
+      "theme": "dark",
+      "label": "设置 · 传输：一段「断点续传」带（策略 / 小于此值重传 + 说明），阈值只在「自动」档可填",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 79997
+    },
+    {
+      "file": "portio-dark-upd.png",
+      "scene": "upd",
+      "theme": "dark",
+      "label": "设置 · 更新：一段「更新检查」带（检查更新挂带右）+ 当前版本 / 渠道 / 检查周期三行，动作与进度排在全宽行下（此刻无可点动作，是空态）",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 97108
     }
   ]
 }

@@ -3971,8 +3971,10 @@ def main():
             # 每组里的行都在原位：四/二/一/一/一，组只决定看得见哪几行。
             # 站点两页 2026-12-19 起不再用 setting-row（改成「带 + 全宽行」：列表 / 添加 / 恢复），
             # 那两行里的控件一个没少，由下面 sitalias / twinoff 两组用例逐个点过。
-            check("setnav 原来的行没拆没丢：外观 5 / 键位 0（网格不是设置行）/ 终端 2 / 传输 1 / 站点 0（已是带 + 行）/ 更新 1 / 关于 6",
-                  dict(sn_rows) == {"look": 5, "keys": 0, "term": 2, "move": 1, "site": 0, "upd": 1, "about": 6}, str(sn_rows))
+            # 同一刀（第六刀）把终端 2→3、传输 1→2、更新 1→3：原来挤在一行里的东西拆成一行一项，
+            # 拆出来的是原来那一行里就有的控件（终端多出「方案文件」一行，是导入导出的落脚处）。
+            check("setnav 原来的行没拆没丢：外观 5 / 键位 0（网格不是设置行）/ 终端 3 / 传输 2 / 站点 0（已是带 + 行）/ 更新 3 / 关于 6",
+                  dict(sn_rows) == {"look": 5, "keys": 0, "term": 3, "move": 2, "site": 0, "upd": 3, "about": 6}, str(sn_rows))
 
             # 切组：露出的组有高度、其余组真的不占地方
             sn_vis = {}
@@ -4822,6 +4824,114 @@ def main():
               and dm7.get("rows") == 0 and dm7.get("bandH") == 32 and dm7.get("clrH") == 22
               and dm7.get("disabled") is (int(dm7.get("chips") or 0) == 0), str(dm7)[:240])
         app.js("__portioAlpha10.setnav.pageGo('alias'); 'ok'")
+        # 设置 · 终端 / 传输 / 更新（2026-12-19 第六刀）：三页最后收敛到同一套「分区带 + 全宽行」。
+        # 终端：字号、配色、导入导出租成一行，396 放不下就靠 flex-wrap 乱折；现在三项各一行。
+        # 传输：阈值是「自动」档的参数，却和档位并排；现在策略一行、阈值一行、说明一句。
+        # 更新：状态 / 渠道 / 周期 / 动作 / 进度五样叠在右边一列靠右；现在三行 + 全宽的动作与进度。
+        dm8 = json.loads(app.js(
+            "(()=>{__portioAlpha10.setnav.pick('term');openSettings();"
+            "const p=$('setpane-term');const b0=p.querySelector('.set-band');"
+            "const rows=[...p.querySelectorAll('.setting-row')];"
+            "const seg=$('s-term-font');const theme=$('s-term-theme');const imp=$('scheme-import');"
+            "return JSON.stringify({bands:[...p.querySelectorAll('.set-band')].map(b=>b.textContent.trim()),"
+            "rows:rows.map(r=>r.querySelector('.label').textContent.trim()),"
+            "bandL:Math.round(b0.getBoundingClientRect().left+12),"
+            "labelL:Math.round(rows[0].querySelector('.label').getBoundingClientRect().left),"
+            "bandH:Math.round(b0.getBoundingClientRect().height),"
+            "hs:rows.map(r=>Math.round(r.getBoundingClientRect().height)),"
+            "segH:Math.round(seg.getBoundingClientRect().height),"
+            "themeH:Math.round(theme.getBoundingClientRect().height),"
+            "th:[...theme.querySelectorAll('button')].map(x=>x.textContent.trim()),"
+            "impH:Math.round(imp.getBoundingClientRect().height),"
+            "impRow:!!imp.closest('.setting-row')})})()") or "{}")
+        check("终端页一段「字号与配色」带，三项各占一行（字号 / 配色 / 方案文件），带名与行名同左缘",
+              dm8.get("bands") == ["字号与配色"] and dm8.get("rows") == ["字号", "配色", "方案文件"]
+              and abs((dm8.get("bandL") or 0) - (dm8.get("labelL") or 0)) < 1.5
+              and dm8.get("bandH") == 32, str(dm8)[:240])
+        check("终端页三行都 32 高、分段 32、四档配色齐全，导入导出落在「方案文件」那行（不再挤配色行）",
+              dm8.get("hs") == [32, 32, 32] and dm8.get("segH") == 32 and dm8.get("themeH") == 32
+              and dm8.get("th") == ["跟随", "暗", "亮", "自定义"] and dm8.get("impRow") is True,
+              str(dm8)[:240])
+        dm9 = json.loads(app.js(
+            "(()=>{__portioAlpha10.setnav.pick('move');openSettings();"
+            "const p=$('setpane-move');const b0=p.querySelector('.set-band');"
+            "const rows=[...p.querySelectorAll('.setting-row')];"
+            "const seg=$('s-resume');const cur=([...seg.querySelectorAll('button.on')][0]||{}).dataset;"
+            "const inp=$('s-resume-min');const note=p.querySelector('.set-note');const ns=getComputedStyle(note);"
+            "return JSON.stringify({bands:[...p.querySelectorAll('.set-band')].map(b=>b.textContent.trim()),"
+            "rows:rows.map(r=>r.querySelector('.label').textContent.trim()),"
+            "bandL:Math.round(b0.getBoundingClientRect().left+12),"
+            "labelL:Math.round(rows[0].querySelector('.label').getBoundingClientRect().left),"
+            "hs:rows.map(r=>Math.round(r.getBoundingClientRect().height)),"
+            "segH:Math.round(seg.getBoundingClientRect().height),"
+            "inpH:Math.round(inp.getBoundingClientRect().height),"
+            "cur:cur?cur.v:'',dis:inp.disabled,"
+            "noteFs:ns.fontSize,noteColor:ns.color,"
+            "noteL:Math.round(note.getBoundingClientRect().left+parseFloat(ns.paddingLeft)),"
+            "noteTxt:note.textContent.trim()})})()") or "{}")
+        check("传输页一段「断点续传」带，策略与阈值各一行（阈值不再和档位并排）",
+              dm9.get("bands") == ["断点续传"] and dm9.get("rows") == ["策略", "小于此值重传"]
+              and abs((dm9.get("bandL") or 0) - (dm9.get("labelL") or 0)) < 1.5
+              and dm9.get("hs") == [32, 32], str(dm9)[:240])
+        check("传输页分段与阈值输入同高 32，阈值只在「自动」档可填（置灰逻辑随档位）",
+              dm9.get("segH") == 32 and dm9.get("inpH") == 32
+              and dm9.get("dis") is (dm9.get("cur") != "auto"), str(dm9)[:200])
+        check("传输页说明句 12px 取 --text-2，左缘与行名同一条竖线",
+              dm9.get("noteFs") == "12px"
+              and dm9.get("noteColor") in ("rgba(0, 0, 0, 0.65)", "rgba(255, 255, 255, 0.65)")
+              and abs((dm9.get("noteL") or 0) - (dm9.get("labelL") or 0)) < 1.5
+              and "自动" in (dm9.get("noteTxt") or ""), str(dm9)[:200])
+        dm10 = json.loads(app.js(
+            "(()=>{__portioAlpha10.setnav.pick('upd');openSettings();"
+            "const p=$('setpane-upd');const b0=p.querySelector('.set-band');const chk=$('u-check');"
+            "const rows=[...p.querySelectorAll('.setting-row')];"
+            "const acts=$('u-actions');const kids=[...acts.querySelectorAll('button')];"
+            "const anyVis=kids.some(b=>!b.hidden&&b.offsetParent!==null);"
+            "const vis=getComputedStyle(acts).display!=='none';"
+            "const line=$('u-state');const ls=getComputedStyle(line);const fr=$('u-freq');"
+            "const extra=p.querySelector('.upd-extra');"
+            "return JSON.stringify({band:b0?b0.textContent.trim():'',"
+            "rows:rows.map(r=>r.querySelector('.label').textContent.trim()),"
+            "bandL:Math.round(b0.getBoundingClientRect().left+12),"
+            "labelL:Math.round(rows[0].querySelector('.label').getBoundingClientRect().left),"
+            "bandH:Math.round(b0.getBoundingClientRect().height),"
+            "chkInBand:!!chk.closest('.set-band'),chkH:Math.round(chk.getBoundingClientRect().height),"
+            "hs:rows.map(r=>Math.round(r.getBoundingClientRect().height)),"
+            "lineFs:ls.fontSize,lineColor:ls.color,freqH:Math.round(fr.getBoundingClientRect().height),"
+            "actsVis:vis,anyVis:anyVis,kids:kids.length,"
+            "extraL:Math.round(extra.getBoundingClientRect().left+parseFloat(getComputedStyle(extra).paddingLeft)),extraPadL:getComputedStyle(extra).paddingLeft})})()") or "{}")
+        check("更新页一段「更新检查」带：检查更新挂带右（22 高文字钮），带下是当前版本 / 渠道 / 检查周期三行",
+              (dm10.get("band") or "").startswith("更新检查")
+              and dm10.get("rows") == ["当前版本", "渠道", "检查周期"]
+              and dm10.get("chkInBand") is True and dm10.get("chkH") == 22
+              and dm10.get("bandH") == 32 and abs((dm10.get("bandL") or 0) - (dm10.get("labelL") or 0)) < 1.5,
+              str(dm10)[:240])
+        check("更新页三行 32 高、下拉 32，状态句 12px 取 --text-2（原来 12px --text-3 只有 3.0:1）",
+              dm10.get("hs") == [32, 32, 32] and dm10.get("freqH") == 32
+              and dm10.get("lineFs") == "12px"
+              and dm10.get("lineColor") in ("rgba(0, 0, 0, 0.65)", "rgba(255, 255, 255, 0.65)"),
+              str(dm10)[:240])
+        check("更新页动作与进度排在全宽行里（左内距 12 与带名同一竖线），没有可点动作时整排收起",
+              dm10.get("extraPadL") == "12px"
+              and abs((dm10.get("extraL") or 0) - (dm10.get("bandL") or 0)) < 1.5
+              and dm10.get("kids") == 7
+              and dm10.get("actsVis") == dm10.get("anyVis"), str(dm10)[:240])
+        dm11 = json.loads(app.js(
+            "(()=>{const r=__portioAlpha10.upd.fakeNewer('v9.9.9');"
+            "const acts=$('u-actions');const kids=[...acts.querySelectorAll('button')];"
+            "const vis=getComputedStyle(acts).display!=='none';"
+            "const shown=kids.filter(b=>!b.hidden&&b.offsetParent!==null).map(b=>b.textContent.trim());"
+            "const act=$('u-act');const ah=act?Math.round(act.getBoundingClientRect().height):0;"
+            "__portioAlpha10.upd.restore();"
+            "return JSON.stringify({state:r,vis:vis,shown:shown,actH:ah,"
+            "after:__portioAlpha10.upd.peek().state})})()") or "{}")
+        check("更新页有可做的事时那一排就露出来（空态收起、有动作展开是同一处逻辑）",
+              dm11.get("vis") is True
+              and "更新到 v9.9.9" in (dm11.get("shown") or [])
+              and "跳过此版本" in (dm11.get("shown") or [])
+              and (dm11.get("actH") or 0) == 32
+              and dm11.get("after") != "newer", str(dm11)[:240])
+
         # 设置 · 键位（收口补 6，1.4.0-Alpha8 二版）：侧栏多一项，独立一页把全应用键位按三组列出来
         k = app.js("(()=>{__portioAlpha10.setnav.pick('keys'); openSettings();"
                    "const nav=[...document.querySelectorAll('#set-nav .set-nav-item')];"
