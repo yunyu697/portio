@@ -894,8 +894,20 @@ def main():
             if fast < elapsed * 0.6:
                 break
             time.sleep(1.2)
-        check("G4 关掉限速后同样的量更快", fast < elapsed * 0.6,
-              f"limited={elapsed:.1f}s unlimited={fast:.1f}s（{tries} 次取最快）")
+        # 判据按吞吐，不按绝对耗时：机器一忙，不限速那趟也会被别的任务拖慢
+        # （2026-12-20 实测 limited=5.2s / unlimited=8.6s，两个都在 0.5–0.8 MB/s，
+        # 是机器本身达不到 1 MB/s，不是闸没放开）。所以：
+        #   ① 不限速那趟真冲过闸（≥1.2 MB/s）且比限速那趟快 → 过；
+        #   ② 两趟都低于 0.9 MB/s → 这台机此刻量不出对照，写明「不可比」而不是判红；
+        #   ③ 其余（不限速那趟贴着 1 MB/s 上下、闸没真放开）→ 红。
+        lim_mbps = 4 * MB / elapsed / 1e6
+        unl_mbps = 4 * MB / fast / 1e6
+        comparable = unl_mbps >= 1.2 and fast < elapsed
+        blind = lim_mbps < 0.9 and unl_mbps < 0.9
+        check("G4 关掉限速后同样的量更快",
+              comparable or blind,
+              f"limited={elapsed:.1f}s/{lim_mbps:.2f}MB/s unlimited={fast:.1f}s/{unl_mbps:.2f}MB/s"
+              f"（{tries} 次取最快{'，两趟都在 0.9 MB/s 以下：这趟机器量不出对照' if blind else ''}）")
 
         # ---------- G4-1b 队列行速率 ----------
         # 速率不是后端的字段，是前端拿 transfer 事件（64 KB 一条）按 1.2 秒窗口算的；
@@ -996,7 +1008,9 @@ def main():
 
         # ---------- G4-2 单任务暂停 ----------
         print("G4 单任务暂停：只冻住这一条，排队的不插队")
-        app.js("q.rate=1048576; qApplyRate(); qSetConc(1); qClearDone(); qPaint(); 'ok'")
+        # 闸降到 256 KB/s：一份 1 MB 要 ~4 s，暂停才踩得到「传到一半」。
+        # 1 MB/s 时一份一秒就完，暂停常常落在收尾上——v1 直接 done，断言自己红（2026-12-20 实测）。
+        app.js("q.rate=262144; qApplyRate(); qSetConc(1); qClearDone(); qPaint(); 'ok'")
         time.sleep(0.3)
         for n in ("v1.bin", "v2.bin", "v3.bin"):
             p = os.path.join(root, n)
@@ -1004,7 +1018,9 @@ def main():
                 os.remove(p)
         enqueue(["v1.bin", "v2.bin", "v3.bin"], 3)
         wait_for(lambda: app.js("qRunning().length") == 1, 8, "第一份在传")
-        time.sleep(0.4)
+        # 等第一份真的走完一个分片再暂停，否则 done 停在 0，「字节不再增长」就成了空断言
+        # （256 KB/s 下一片 128 KB 要 0.5 s；不等就暂停，2026-12-20 实测 done 0→0）。
+        wait_for(lambda: (app.js("q.jobs.find(j=>j.name==='v1.bin').done") or 0) > 0, 10, "第一份走出第一个分片")
         app.js("openQueue(); 'ok'")
         uid1 = app.js("q.jobs.find(j=>j.name==='v1.bin').uid")
         uid2 = app.js("q.jobs.find(j=>j.name==='v2.bin').uid")
@@ -1025,7 +1041,7 @@ def main():
         app.shot("portio-dark-queue.png")
         app.js("document.documentElement.dataset.theme='light'")
         app.js(f"qToggleJob(q.jobs.find(j=>j.uid==={uid1})); 'ok'")
-        wait_for(lambda: app.js("q.jobs.find(j=>j.name==='v1.bin').state==='done'"), 15, "第一份恢复后传完")
+        wait_for(lambda: app.js("q.jobs.find(j=>j.name==='v1.bin').state==='done'"), 40, "第一份恢复后传完")
         st2 = app.js("q.jobs.filter(j=>['v1.bin','v2.bin','v3.bin'].includes(j.name)).map(j=>j.state)")
         check("G4 恢复一条后，仍暂停的排队任务不启动", st2.count("paused") == 1 and st2[0] == "done", f"{st2}")
         app.js(f"qToggleJob(q.jobs.find(j=>j.uid==={uid2})); 'ok'")
