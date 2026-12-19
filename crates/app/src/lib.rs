@@ -202,6 +202,8 @@ pub fn run() {
             sessions::log_pick_path,
             sessions::resume_settings,
             sessions::resume_settings_set,
+            sessions::prefetch_settings,
+            sessions::prefetch_settings_set,
             sessions::local_stat,
             sessions::sftp_list,
             sessions::local_list,

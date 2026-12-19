@@ -87,9 +87,10 @@ pub fn set_chunk_size(n: usize) -> usize {
 /// 6 才真的把片压满（垫片自己每片另有 30–40 ms 固定开销，纯 RTT 下只会更明显）。
 /// 每条并行段额外占一个远端句柄（部分 NAS 只给 10 个）与一片的内存，
 /// 6 是「压满管道」与「不惹事」之间的档，再往上收益已经落在噪声里。
-const DEFAULT_PREFETCH: usize = 6;
+pub const DEFAULT_PREFETCH: usize = 6;
 
-/// 运行时改写的读前取深度（0 = 用 `DEFAULT_PREFETCH`）。同样是给 e2e 的测量口。
+/// 运行时改写的读前取深度（0 = 用 `DEFAULT_PREFETCH`）。设置面板的「并发读片」与
+/// e2e 测量口共用这一个值：一次设置，之后所有下载现取现用，不用重连。
 static PREFETCH_OVERRIDE: AtomicUsize = AtomicUsize::new(0);
 
 /// 下一次下载同时在飞的读片数。
@@ -100,7 +101,7 @@ pub fn prefetch_depth() -> usize {
     }
 }
 
-/// 测试口：设置读前取深度（0 = 恢复默认），返回生效后的值。
+/// 设置读前取深度（0 = 恢复默认），返回生效后的值。设置面板的「并发读片」和 e2e 测量口都走这里。
 ///
 /// 夹在 1..=8：1 是串行（对照组），8 以上远端句柄配额先撑不住。
 pub fn set_prefetch_depth(n: usize) -> usize {

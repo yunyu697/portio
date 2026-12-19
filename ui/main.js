@@ -5451,6 +5451,12 @@ function resumePref() {
   return { mode, kb };
 }
 
+/** 并发读片深度：只认 1/4/6/8，其余一律回落到出厂 6（跟后端夹紧口径一致）。 */
+function prefetchPref() {
+  const n = Number(readSettings().prefetchDepth);
+  return [1, 4, 6, 8].includes(n) ? n : 6;
+}
+
 function saveSettings(patch) {
   const s = { ...readSettings(), ...patch };
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch (_) {}
@@ -5479,6 +5485,10 @@ function applySettings(s) {
     $("s-resume-min").disabled = rp.mode !== "auto";
   }
   if (core) call("resume_settings_set", { mode: rp.mode, minKb: rp.kb }).catch(() => {});
+  // 读前取：档位进后端，之后所有下载现取现用。界面高亮与后端同一个数。
+  const pf = prefetchPref();
+  if ($("s-prefetch")) on("s-prefetch", pf);
+  if (core) call("prefetch_settings_set", { depth: pf }).catch(() => {});
   syncSchemeName();
 
   // 终端跟着设置走：字号改 options 后重排，配色改 theme；自定义配色同时把 holder 底色压成同一色
@@ -6869,6 +6879,7 @@ $("scheme-import").addEventListener("click", schemeImport);
 $("scheme-export").addEventListener("click", schemeExport);
 for (const b of $("s-accent").children) b.addEventListener("click", () => saveSettings({ accent: b.dataset.v }));
 for (const b of $("s-resume").children) b.addEventListener("click", () => saveSettings({ resumeMode: b.dataset.v }));
+for (const b of $("s-prefetch").children) b.addEventListener("click", () => saveSettings({ prefetchDepth: Number(b.dataset.v) }));
 $("s-resume-min").addEventListener("change", (e) => {
   const n = Number(e.target.value);
   const kb = Number.isFinite(n) && n >= 0 ? Math.min(1048576, Math.floor(n)) : 100;

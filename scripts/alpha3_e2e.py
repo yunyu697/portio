@@ -1406,6 +1406,41 @@ def main():
         print("  读前取：串行 %.2f MB/s  并行 6 条 %.2f MB/s  比值 %.2f"
               % (pf1, pf6, (pf6 / pf1) if pf1 else 0))
 
+        # ---------- G4-8 并发读片：深度从后端常量变成用户能选的档 ----------
+        pf_row = app.js("(()=>{const b=$('s-prefetch');if(!b)return null;"
+                        "return {n:b.children.length,"
+                        "on:[...b.children].find(x=>x.classList.contains('on'))?.dataset.v||''}})()") or {}
+        check("G4-8 设置·传输里有「并发读片」四档、默认高亮 6",
+              pf_row.get("n") == 4 and pf_row.get("on") == "6", str(pf_row))
+        # 走界面这条路（seg → saveSettings → applySettings → 后端），不直接调命令：
+        # 这条要证明「用户点得到、点完真换了档」，而不是命令本身能用。
+        app.js("[...$('s-prefetch').children].find(b=>b.dataset.v==='4').click(); 'ok'")
+        pf_ui = app.js("(async()=>{const r=await call('prefetch_settings',{});"
+                       "const d=await __portioAlpha3.prefetchGet();"
+                       "return r+'|'+d+'|'+(readSettings().prefetchDepth??'')})()")
+        check("G4-8 点「4」后后端与 SSH 层同时是 4，且落进设置", pf_ui == "4|4|4", str(pf_ui))
+        pf_cap = app.js("(async()=>{const a=await call('prefetch_settings_set',{depth:12});"
+                        "const b=await call('prefetch_settings_set',{depth:0});return a+'|'+b})()")
+        check("G4-8 越界夹到 8、传 0 回出厂 6", pf_cap == "8|6", str(pf_cap))
+        # 换档不只是界面数字：真的按「逐片」跑一遍，文件照样完整落盘。
+        app.js("saveSettings({prefetchDepth:1}); 'ok'")
+        pf_local = os.path.join(tmp, "pf-set1")
+        os.makedirs(pf_local, exist_ok=True)
+        app.js("cur.localDir=%s; 'ok'" % json.dumps(pf_local))
+        app.js("qClearDone(); q.paused=false; q.stopAll=false; q.rate=0;"
+               " qApplyRate(); qSetConc(1); qPaint(); 'ok'")
+        app.js("downloadMany([{name:'r4.bin',path:'/r4.bin',size:%d,is_dir:false}]); 'ok'"
+               % (4 * MB))
+        wait_for(lambda: app.js("qActive().length") == 0, 90, "逐片下载跑完")
+        pf_got = os.path.join(pf_local, "r4.bin")
+        pf_n = os.path.getsize(pf_got) if os.path.isfile(pf_got) else 0
+        check("G4-8 设成逐片后传输仍完整落盘（4 MB）", pf_n == 4 * MB, "bytes=%d" % pf_n)
+        # 收尾回出厂 6：后面几组还共用这条会话，别把 1 片带过去拖慢。
+        app.js("saveSettings({prefetchDepth:6}); 'ok'")
+        pf_end = app.js("(async()=>{const r=await call('prefetch_settings',{});"
+                        "const d=await __portioAlpha3.prefetchGet();return r+'|'+d})()")
+        check("G4-8 收尾回到出厂 6", pf_end == "6|6", str(pf_end))
+
         # 落一份可引用的数据文件（文档里引用的就是这些数，不靠回忆复述）
         # 版本号从根 Cargo.toml 的 [workspace.package] 读（crates/app 是 version.workspace = true，
         # 里面没有实数）；界面里那串是异步拿到的，落盘这一刻可能还没到（上一轮就写成了空串）。
@@ -4101,8 +4136,8 @@ def main():
             # 那两行里的控件一个没少，由下面 sitalias / twinoff 两组用例逐个点过。
             # 同一刀（第六刀）把终端 2→3、传输 1→2、更新 1→3：原来挤在一行里的东西拆成一行一项，
             # 拆出来的是原来那一行里就有的控件（终端多出「方案文件」一行，是导入导出的落脚处）。
-            check("setnav 原来的行没拆没丢：外观 5 / 键位 0（网格不是设置行）/ 终端 3 / 传输 2 / 站点 0（已是带 + 行）/ 更新 3 / 关于 6",
-                  dict(sn_rows) == {"look": 5, "keys": 0, "term": 3, "move": 2, "site": 0, "upd": 3, "about": 6}, str(sn_rows))
+            check("setnav 原来的行没拆没丢：外观 5 / 键位 0（网格不是设置行）/ 终端 3 / 传输 3 / 站点 0（已是带 + 行）/ 更新 3 / 关于 6",
+                  dict(sn_rows) == {"look": 5, "keys": 0, "term": 3, "move": 3, "site": 0, "upd": 3, "about": 6}, str(sn_rows))
 
             # 切组：露出的组有高度、其余组真的不占地方
             sn_vis = {}
@@ -4999,10 +5034,11 @@ def main():
             "noteFs:ns.fontSize,noteColor:ns.color,"
             "noteL:Math.round(note.getBoundingClientRect().left+parseFloat(ns.paddingLeft)),"
             "noteTxt:note.textContent.trim()})})()") or "{}")
-        check("传输页一段「断点续传」带，策略与阈值各一行（阈值不再和档位并排）",
-              dm9.get("bands") == ["断点续传"] and dm9.get("rows") == ["策略", "小于此值重传"]
+        check("传输页两段带（断点续传 / 读前取），三行各一项（阈值不再和档位并排、并发读片单占一行）",
+              dm9.get("bands") == ["断点续传", "读前取"]
+              and dm9.get("rows") == ["策略", "小于此值重传", "并发读片"]
               and abs((dm9.get("bandL") or 0) - (dm9.get("labelL") or 0)) < 1.5
-              and dm9.get("hs") == [32, 32], str(dm9)[:240])
+              and dm9.get("hs") == [32, 32, 32], str(dm9)[:240])
         check("传输页分段与阈值输入同高 32，阈值只在「自动」档可填（置灰逻辑随档位）",
               dm9.get("segH") == 32 and dm9.get("inpH") == 32
               and dm9.get("dis") is (dm9.get("cur") != "auto"), str(dm9)[:200])
@@ -5150,10 +5186,25 @@ def main():
         # 暗色选中面（2026-12-19）：kit 的 #111a2c 是「在 #141414 容器上」算出来的主色底，
         # 左栏底是更亮的 --bg-spot #1f1f1f，照搬就成了凹洞。改成主色 26% 叠在当前底色上，
         # 并且主色字在暗色里向白偏 22%（#4096ff 压在选中面上只有 4.08:1）。
+        # 取色要等主题切换的过渡跑完：切暗色时 Chromium 会按 oklab 插值，
+        # 过渡未落地时 getComputedStyle 读到的就是 oklab(…/0.98) 这类中间值，
+        # 量出来的对比度是假的（Alpha9 首跑就栽在这——同一份 CSS，早几百毫秒读就红）。
+        # 所以先等 320 ms 稳定，再按 oklab→sRGB 兜一层解析。
         dk = json.loads(app.js(
-            "(()=>{applySettings(Object.assign(readSettings(),{theme:'dark'}));"
+            "(async()=>{applySettings(Object.assign(readSettings(),{theme:'dark'}));"
             "__portioAlpha10.setnav.pick('look');openSettings();"
-            "const px=c=>{const m=c.match(/[\\d.]+/g).slice(0,3).map(Number);"
+            "await new Promise(r=>setTimeout(r,320));"
+            "const px=c=>{if(/^oklab/.test(c)){const m=c.match(/-?[\\d.]+/g).map(Number);"
+            "const L=m[0],A=m[1],B=m[2];"
+            "const l=(L+0.3963377774*A+0.2158037573*B)**3,"
+            "mm=(L-0.1055613458*A-0.0638541728*B)**3,"
+            "s=(L-0.0894841775*A-1.2914855480*B)**3;"
+            "const lin=x=>{x=Math.max(0,Math.min(1,x));"
+            "return 255*(x<=0.0031308?12.92*x:1.055*Math.pow(x,1/2.4)-0.055)};"
+            "return [lin(4.0767416621*l-3.3077115913*mm+0.2309699292*s),"
+            "lin(-1.2684380046*l+2.6097574011*mm-0.3413193965*s),"
+            "lin(-0.0041960863*l-0.7034186147*mm+1.7076147010*s)];}"
+            "const m=(c.match(/-?[\\d.]+/g)||['0','0','0']).slice(0,3).map(Number);"
             "return /^color\\(srgb/.test(c)?m.map(x=>x*255):m};"
             "const lum=v=>{const f=x=>{x/=255;return x<=.03928?x/12.92:Math.pow((x+.055)/1.055,2.4)};"
             "return .2126*f(v[0])+.7152*f(v[1])+.0722*f(v[2])};"

@@ -83,6 +83,10 @@ pub struct Registry {
     /// 全局续传策略。设置面板改一次，之后所有传输（单文件、整目录、同步、拖出）都按它走；
     /// 出厂是「自动 + 100 KB」，和 WinSCP 的默认口径一致。
     resume: Mutex<Resume>,
+    /// 并发读片深度（0 = 出厂 6）。读前取的收益来自「多条请求同时在飞」，
+    /// 但远端只给一两个句柄的 NAS 上，开太多只会白占句柄——所以做成用户能选的档，
+    /// 出厂 6，后端仍会在句柄不够时自动按拿到的条数降级。
+    prefetch: Mutex<usize>,
 }
 
 /// 守护上传的共享状态：任务线程写，命令读，前端轮询。
@@ -875,10 +879,40 @@ pub fn resume_settings_set(
     Ok(ResumeView::of(resume))
 }
 
+/// 并发读片深度：出厂 6，夹在 1..=8。传 0 或越界一律落到夹紧后的值返回，
+/// 免得界面上出现「填了 12、回读 12、实际跑 8」这种自相矛盾的数。
+fn prefetch_clamp(n: usize) -> usize {
+    if n == 0 {
+        portio_ssh::sftp::DEFAULT_PREFETCH
+    } else {
+        n.clamp(1, 8)
+    }
+}
+
+fn prefetch_of(reg: &Registry) -> usize {
+    prefetch_clamp(reg.prefetch.lock().map(|g| *g).unwrap_or(0))
+}
+
+#[tauri::command]
+pub fn prefetch_settings(reg: State<'_, Registry>) -> usize {
+    prefetch_of(&reg)
+}
+
+/// 改并发读片深度。和续传策略一个口径：改完下一条任务立刻按新档走，长任务不回头改。
+#[tauri::command]
+pub fn prefetch_settings_set(reg: State<'_, Registry>, depth: usize) -> Result<usize, String> {
+    let n = prefetch_clamp(depth);
+    {
+        let mut slot = reg.prefetch.lock().map_err(|_| "内部锁出错")?;
+        *slot = n;
+    }
+    portio_ssh::sftp::set_prefetch_depth(n);
+    Ok(n)
+}
+
 /// 远端落地目录：登录后的 home，界面用它做初始路径。
 #[tauri::command]
-pub async fn sftp_home(reg: State<'_, Registry>, id: u32) -> Result<String, String> {
-    let handle = files_of(&reg, id)?;
+pub async fn sftp_home(reg: State<'_, Registry>, id: u32) -> Result<String, String> {    let handle = files_of(&reg, id)?;
     let guard = handle.lock().await;
     match &*guard {
         Files::Sftp(sftp) => sftp.home().await.map_err(|e| e.to_string()),
