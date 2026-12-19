@@ -1816,7 +1816,9 @@ fn sha256_file(path: &str) -> Result<String, String> {
     let mut h = sha2::Sha256::new();
     let mut buf = vec![0u8; 256 * 1024];
     loop {
-        let n = f.read(&mut buf).map_err(|e| format!("读本机文件失败：{e}"))?;
+        let n = f
+            .read(&mut buf)
+            .map_err(|e| format!("读本机文件失败：{e}"))?;
         if n == 0 {
             break;
         }
