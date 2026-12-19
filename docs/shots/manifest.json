@@ -1,6 +1,6 @@
 {
   "version": "1.4.0-Alpha7",
-  "generated": "2026-12-19T13:46:20+08:00",
+  "generated": "2026-12-19T14:36:05+08:00",
   "window": [
     1180,
     690
@@ -870,6 +870,24 @@
       "width": 2360,
       "height": 1380,
       "bytes": 175482
+    },
+    {
+      "file": "portio-light-site.png",
+      "scene": "site",
+      "theme": "light",
+      "label": "设置 · 站点：页签（别名 / 同机）+ 两段分区带（已记下的别名 / 添加一组写法），行全宽、输入与按钮同高 32",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 118055
+    },
+    {
+      "file": "portio-dark-site.png",
+      "scene": "site",
+      "theme": "dark",
+      "label": "设置 · 站点：页签（别名 / 同机）+ 两段分区带（已记下的别名 / 添加一组写法），行全宽、输入与按钮同高 32",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 112059
     }
   ]
 }

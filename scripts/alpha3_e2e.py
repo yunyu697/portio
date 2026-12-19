@@ -3235,7 +3235,9 @@ def main():
                    "$('alias-add').click(); return 'ok'})()" % json.dumps(home))
             time.sleep(0.3)
             a2e = json.loads(app.js("JSON.stringify({groups:document.querySelectorAll('#alias-list .alias-group').length,"
-                                    "sites:[...document.querySelectorAll('#alias-list .alias-site')].map(e=>e.textContent),"
+                                    # 站点键与「· N 条」在同一个格子里，读键要取 .alias-key，不能取整格
+                                    "sites:[...document.querySelectorAll('#alias-list .alias-key')].map(e=>e.textContent),"
+                                    "nums:[...document.querySelectorAll('#alias-list .alias-n')].map(e=>e.textContent.trim()),"
                                     "chips:[...document.querySelectorAll('#alias-list .alias-chip')].map(e=>e.dataset.to),"
                                     "names:[...document.querySelectorAll('#alias-list .alias-chip')].map(e=>e.dataset.from)})") or "{}")
             check("sitalias 面板按站点一组：一个站点一行，芯片全挂这个站点，输入框一次加两个",
@@ -3966,8 +3968,11 @@ def main():
             sn_rows = json.loads(app.js(
                 "JSON.stringify(__portioAlpha10.setnav.secs().map(k=>[k,"
                 "document.querySelectorAll('#setpane-'+k+' .setting-row').length]))") or "[]")
-            check("setnav 原来的行没拆没丢：外观 5 / 键位 0（网格不是设置行）/ 终端 2 / 传输 1 / 站点 2 / 更新 1 / 关于 6",
-                  dict(sn_rows) == {"look": 5, "keys": 0, "term": 2, "move": 1, "site": 2, "upd": 1, "about": 6}, str(sn_rows))
+            # 每组里的行都在原位：四/二/一/一/一，组只决定看得见哪几行。
+            # 站点两页 2026-12-19 起不再用 setting-row（改成「带 + 全宽行」：列表 / 添加 / 恢复），
+            # 那两行里的控件一个没少，由下面 sitalias / twinoff 两组用例逐个点过。
+            check("setnav 原来的行没拆没丢：外观 5 / 键位 0（网格不是设置行）/ 终端 2 / 传输 1 / 站点 0（已是带 + 行）/ 更新 1 / 关于 6",
+                  dict(sn_rows) == {"look": 5, "keys": 0, "term": 2, "move": 1, "site": 0, "upd": 1, "about": 6}, str(sn_rows))
 
             # 切组：露出的组有高度、其余组真的不占地方
             sn_vis = {}
@@ -4774,6 +4779,49 @@ def main():
             "rows:p.querySelectorAll('.setting-row').length})})()") or "{}")
         check("关于页按「本机 / 更新与迁移」两组带分区，六行原位",
               ab.get("bands") == ["本机", "更新与迁移"] and ab.get("rows") == 6, str(ab)[:160])
+        # 设置 · 站点（2026-12-19）：页签已经说明这页是什么，行里不再重复一个左标签（那个标签白占 68 宽，
+        # 把内容压到 352，说明句折成 4 行，一行里还并存 22 / 24 / 26 三种控件高度）。
+        # 现在内容是全宽 396 的「带 + 行」：列表一段、添加（同机页是恢复动作）一段。
+        dm6 = json.loads(app.js(
+            "(()=>{__portioAlpha10.setnav.pick('site');__portioAlpha10.setnav.pageGo('alias');openSettings();"
+            "const ap=$('site-pane-alias');"
+            "const bands=[...ap.querySelectorAll('.set-band')].map(b=>b.textContent.trim());"
+            "const b0=ap.querySelector('.set-band');"
+            "const grp=ap.querySelector('.alias-group');const chip=ap.querySelector('.alias-chip');"
+            "const add=ap.querySelector('.alias-add');const inp=$('alias-from');const btn=$('alias-add');"
+            "const note=ap.querySelector('.alias-note');const ns=getComputedStyle(note);"
+            "const gs=grp?getComputedStyle(grp):null;"
+            "return JSON.stringify({bands:bands,rows:ap.querySelectorAll('.setting-row').length,"
+            "bandL:b0?Math.round(b0.getBoundingClientRect().left+12):0,"
+            "siteL:grp?Math.round(grp.querySelector('.alias-site').getBoundingClientRect().left):0,"
+            "cols:gs?gs.gridTemplateColumns.split(' '):[],"
+            "chipH:chip?Math.round(chip.getBoundingClientRect().height):0,chipFs:chip?getComputedStyle(chip).fontSize:'',"
+            "inpH:+inp.getBoundingClientRect().height,btnH:+btn.getBoundingClientRect().height,"
+            "addH:Math.round(add.getBoundingClientRect().height),"
+            "noteFs:ns.fontSize,noteColor:ns.color})})()") or "{}")
+        check("站点·别名没有多余的左标签（页签已说明这页），两段带、行名与带名同一条左缘",
+              dm6.get("bands") == ["已记下的别名", "添加一组写法"] and dm6.get("rows") == 0
+              and abs((dm6.get("siteL") or 0) - (dm6.get("bandL") or 0)) < 1.5, str(dm6)[:240])
+        check("站点·别名行是「站点键 / 写法」两列网格，芯片 22 高 12px，输入与按钮同高 32",
+              len(dm6.get("cols") or []) == 2 and (dm6.get("cols") or ["", ""])[0] == "120px"
+              and dm6.get("chipH") == 22 and dm6.get("chipFs") == "12px"
+              and dm6.get("inpH") == 32 and dm6.get("btnH") == 32 and dm6.get("addH") == 32, str(dm6)[:240])
+        check("站点·别名说明句 12px 取 --text-2",
+              dm6.get("noteFs") == "12px"
+              and dm6.get("noteColor") in ("rgba(0, 0, 0, 0.65)", "rgba(255, 255, 255, 0.65)"), str(dm6)[:160])
+        dm7 = json.loads(app.js(
+            "(()=>{__portioAlpha10.setnav.pageGo('twin');"
+            "const p=$('site-pane-twin');const b=p.querySelector('.set-band');const clr=$('twin-off-clear');"
+            "return JSON.stringify({band:b?b.textContent.trim():'',"
+            "inBand:!!clr.closest('.set-band'),rows:p.querySelectorAll('.setting-row').length,"
+            "chips:p.querySelectorAll('.twin-off-chip').length,disabled:clr.disabled,"
+            "bandH:b?Math.round(b.getBoundingClientRect().height):0,"
+            "clrH:Math.round(clr.getBoundingClientRect().height)})})()") or "{}")
+        check("站点·同机：动作移进带右（不再单起一行按钮），空表时按钮不可点",
+              dm7.get("band") == "已忽略的同机对全部恢复" and dm7.get("inBand") is True
+              and dm7.get("rows") == 0 and dm7.get("bandH") == 32 and dm7.get("clrH") == 22
+              and dm7.get("disabled") is (int(dm7.get("chips") or 0) == 0), str(dm7)[:240])
+        app.js("__portioAlpha10.setnav.pageGo('alias'); 'ok'")
         # 设置 · 键位（收口补 6，1.4.0-Alpha8 二版）：侧栏多一项，独立一页把全应用键位按三组列出来
         k = app.js("(()=>{__portioAlpha10.setnav.pick('keys'); openSettings();"
                    "const nav=[...document.querySelectorAll('#set-nav .set-nav-item')];"

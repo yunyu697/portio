@@ -689,10 +689,11 @@ h1, h2 { margin: 0; font-weight: 600; }
   color: var(--text-3); font-weight: 600;
 }
 .set-nav-group:first-child { margin-top: 4px; }
-/* 站点组两个子页：页签 32 高、下边框 2 做选中，页内控件本身不动 */
-.site-tabs { display: flex; gap: 4px; margin: 0 0 8px; border-bottom: 1px solid var(--border-2); }
+/* 站点组两个子页：页签 32 高（kit 的紧凑页签档：组内 30–32，见 tabs/top/…/false/false [336x30]）。
+   页签文字左缘 12 = 下面分区带名的左缘 12，一条竖线下来；页签下 12 才起第一段。 */
+.site-tabs { display: flex; gap: 4px; margin: 0 0 12px; border-bottom: 1px solid var(--border-2); }
 .site-tab {
-  height: 32px; padding: 0 10px; margin-bottom: -1px;
+  height: 32px; padding: 0 12px; margin-bottom: -1px;
   border: 0; border-bottom: 2px solid transparent; background: transparent;
   color: var(--text-2); font: inherit; font-size: 14px; cursor: pointer;
 }
@@ -809,40 +810,51 @@ h1, h2 { margin: 0; font-weight: 600; }
 .upd-page:hover { color: var(--primary-ink); background: transparent; }
 /* 这一块比一行高：标签贴着第一行（当前版本）对齐，不跟着整块垂直居中 */
 .setting-row.upd-row { align-items: flex-start; }
-/* 站点别名：标签贴第一行，右边按站点分组——一个站点一行，行里挂它的几种写法。
-   芯片高 22、圆角 4、12.5 号字，跟库里的分组头同一套尺寸；删钮沿用 18 的图标钮。 */
-.setting-row.alias-row { align-items: flex-start; }
-.alias-row > .label { padding-top: 7px; }
-.alias-box { display: flex; flex-direction: column; align-items: stretch; gap: 6px; width: 360px; max-width: 100%; min-width: 0; }
-.alias-list { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+/* 站点两子页（1.4.0-Alpha7）：页签已经说明这一页是什么，行里不再挂「站点别名 / 同机提示」左标签——
+   那个标签白占 68 宽，把内容压到 352，说明句折成 4 行，一行里还并存 22 / 24 / 26 三种控件高度。
+   现在内容是全宽 396 的「分区带 + 行」：列表一段、添加（同机页是恢复）一段，带名与行同一条左缘 12。
+   列表一行 = 站点键（140 定宽、等宽字）+ 它的几种写法芯片；行最小高 32、1px 实线分隔（表格行的做法）。
+   芯片 22 高 / 4 圆角 / 12 号等宽（kit Tag 默认档），删钮 18。 */
+.site-pane > .set-band:first-child { margin-top: 0; }
+/* 带右侧挂动作（同机页的「全部恢复」）：kit 表格头带 extra 的排法，不另起一行按钮 */
+.set-band-extra { margin-left: auto; display: flex; align-items: center; gap: 8px; font-weight: 400; color: var(--text-2); }
+.set-band-btn { height: 22px; padding: 0; margin-left: auto; font-size: 12px; font-weight: 400; color: var(--text-2); }
+.set-band-btn:hover { color: var(--primary-ink); background: transparent; }
+.set-band-btn:disabled { color: var(--text-4); cursor: not-allowed; }
+.alias-list { display: flex; flex-direction: column; min-width: 0; }
 .alias-group {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0;
-  padding: 4px 0; border-bottom: 1px dashed var(--border-2);
+  display: grid; grid-template-columns: 120px minmax(0, 1fr); align-items: center; gap: 4px 10px;
+  min-height: 32px; padding: 5px 12px; min-width: 0;
+  border-bottom: 1px solid var(--border-2);
 }
-.alias-group:last-child { border-bottom: 0; padding-bottom: 0; }
+.alias-group:last-child { border-bottom: 0; }
 .alias-site {
-  flex: 0 0 auto; max-width: 120px; margin-right: 2px;
-  font-size: 12px; color: var(--text); font-weight: 500;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  display: flex; align-items: baseline; gap: 6px; min-width: 0; margin: 0;
+  font-family: var(--mono); font-size: 12px; color: var(--text);
 }
+.alias-key { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alias-n { flex: none; font-size: 11px; color: var(--text-3); font-family: var(--mono); }
+.alias-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
 .alias-chip {
   display: flex; align-items: center; gap: 6px; min-width: 0;
   height: 22px; padding: 0 2px 0 6px;
   border: 1px solid var(--border-2); border-radius: var(--r-sm);
-  background: var(--bg-container);
+  background: var(--bg-container); font-size: 12px;
 }
-.alias-pair { flex: 1 1 auto; min-width: 0; font-size: 12px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alias-pair {
+  flex: 1 1 auto; min-width: 0; font-size: 12px; color: var(--text-2);
+  font-family: var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 /* 同机提示的忽略项（1.2.10-Alpha7）：一行芯片一个对照对，跟别名同一套 22 高/4 圆角 */
-.setting-row.twin-off-row { align-items: flex-start; }
-.twin-off-row > .label { padding-top: 7px; }
-.twin-off-list { display: flex; flex-wrap: wrap; gap: 4px 6px; min-width: 0; }
+.twin-off-list { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; padding: 5px 12px; min-height: 32px; }
+.twin-off-list:empty { display: none; }
 .twin-off-chip {
   display: flex; align-items: center; gap: 4px; max-width: 100%; height: 22px;
   padding: 0 2px 0 8px;
   border: 1px solid var(--border-2); border-radius: var(--r-sm);
   background: var(--bg-container); font-size: 12px; color: var(--text-2);
 }
-.twin-off-k { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.twin-off-k { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); }
 .twin-off-del { flex: none; }
 /* 满 40 对时第一条标「最早」（1.2.10-Alpha10）：11px、提醒色，与 22 高芯片同基线 */
 .twin-off-old { flex: none; font-size: 11px; line-height: 1; color: var(--warning); padding: 0 1px; }
@@ -858,24 +870,24 @@ h1, h2 { margin: 0; font-weight: 600; }
 }
 .twin-pick-row:hover { background: var(--fill-2); }
 .twin-pick-row:focus-visible { outline: 1px solid var(--primary); outline-offset: 1px; }
-.twin-off-btns { display: flex; gap: 6px; }
-.twin-off-count { margin: 0; }
-.twin-off-count.full { color: var(--warning); }
-/* 别名顶层计数（1.2.10-Alpha10）：站点数 · 写法数，满了换提醒色 */
-.alias-count { margin: 0; }
+/* 顶层计数（1.2.10-Alpha10）：站点数 · 写法数 / 同机对数，满了换提醒色；整行 12/18 --text-2 */
+.alias-count { margin: 6px 0 0; padding: 0 12px; font-size: 12px; line-height: 18px; color: var(--text-2); }
+.alias-count:empty { display: none; }
 .alias-count.full { color: var(--warning); }
-.alias-n { flex: none; font-size: 11px; color: var(--text-3); }
 .alias-del { flex: none; width: 18px; height: 18px; margin: 0; font-size: 12px; color: var(--text-3); }
 .alias-del:hover { color: var(--error); }
-.alias-empty { margin: 0; }
-.alias-add { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.alias-empty { margin: 0; padding: 7px 12px; font-size: 12px; line-height: 18px; color: var(--text-2); }
+.twin-off-empty { margin: 0; }
+/* 添加一组写法：两个输入与按钮同高 32，输入等分剩余宽度（352 时各 140 的旧尺寸在 396 里各 155） */
+.alias-add { display: flex; align-items: center; gap: 6px; padding: 0 12px; min-width: 0; }
 .alias-add input {
-  flex: 1 1 0; min-width: 0; height: 26px; padding: 0 6px;
+  flex: 1 1 0; min-width: 0; height: var(--h); padding: 0 8px;
   border: 1px solid var(--border); border-radius: var(--r-sm);
-  background: var(--bg-container); font-size: 12px; color: var(--text);
+  background: var(--bg-container); font-size: 13px; color: var(--text);
 }
 .alias-add input:focus { border-color: var(--primary); outline: none; }
 .alias-arrow { flex: none; font-size: 12px; color: var(--text-4); }
+.alias-note { margin: 8px 0 0; padding: 0 12px; }
 .upd-row > .label { padding-top: 7px; }
 /* 检查周期：跟同排按钮同高同字号，不另起一行 */
 .upd-freq {

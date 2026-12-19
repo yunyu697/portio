@@ -1172,14 +1172,22 @@ function aliasPaint() {
     group.dataset.site = site;
     const head = document.createElement("span");
     head.className = "alias-site";
-    head.textContent = site;
-    head.title = site;
-    group.append(head);
+    // 站点键单占一格（140 定宽），长键只在自己那格里省略，不把芯片挤到第二行
+    const keyEl = document.createElement("span");
+    keyEl.className = "alias-key";
+    keyEl.textContent = site;
+    keyEl.title = site;
+    head.append(keyEl);
     // 每个站点几个写法（顶层计数的下钻）：多写法的站点一眼看出几条
     const num = document.createElement("span");
     num.className = "alias-n";
     num.textContent = `· ${groups[site].length} 条`;
-    group.append(num);
+    head.append(num);
+    group.append(head);
+    // 芯片单独一列：网格两列（站点键 / 写法），芯片自己换行
+    const chipBox = document.createElement("span");
+    chipBox.className = "alias-chips";
+    group.append(chipBox);
     for (const from of groups[site]) {
       const chip = document.createElement("span");
       chip.className = "alias-chip";
@@ -1203,7 +1211,7 @@ function aliasPaint() {
         old.textContent = "最早";
         chip.append(old);
       }
-      group.append(chip);
+      chipBox.append(chip);
     }
     box.append(group);
   }

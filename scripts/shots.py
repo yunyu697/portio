@@ -63,6 +63,7 @@ SCENES = [
     ("settings", "设置 · 外观：主题带（主题 / 强调色）、界面带（字号 / 密度）、文件面板带（布局），三组分区带（默认页）", "settings"),
     ("shortcuts", "设置 · 键位：全局 13 / 抽屉里 7 / 面板里 7，表头带 + 双列键值对，无第二层容器", "shortcuts"),
     ("palette", "会话面板：已打开 / 已保存 + 脚部「导入」", "palette"),
+    ("site", "设置 · 站点：页签（别名 / 同机）+ 两段分区带（已记下的别名 / 添加一组写法），行全宽、输入与按钮同高 32", "site"),
 ]
 
 
@@ -199,6 +200,14 @@ def open_scene(cdp, kind):
         cdp.eval("document.querySelector('#menu [data-act=settings]').click()")
         time.sleep(0.25)
         cdp.eval("document.getElementById('setnav-keys').click()")
+    elif kind == "site":
+        # 站点页：页签（别名 / 同机）+ 两段带，行全宽、输入与按钮同高 32（2026-12-19 重排）
+        cdp.click("#btn-more")
+        time.sleep(0.15)
+        cdp.eval("document.querySelector('#menu [data-act=settings]').click()")
+        time.sleep(0.25)
+        cdp.eval("document.getElementById('setnav-site').click()")
+        cdp.eval("document.getElementById('site-tab-alias').click()")
     elif kind == "hosts":
         cdp.click("#btn-more")
         time.sleep(0.15)

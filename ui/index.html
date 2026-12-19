@@ -515,34 +515,26 @@
             <button type="button" class="site-tab on" data-page="alias" id="site-tab-alias" role="tab" aria-selected="true" aria-controls="site-pane-alias">别名</button>
             <button type="button" class="site-tab" data-page="twin" id="site-tab-twin" role="tab" aria-selected="false" aria-controls="site-pane-twin">同机</button>
           </div>
+          <!-- 站点两子页：页签已说明这一页是什么，行里不再重复一个左标签（那个标签白占 68 宽，
+               把内容压到 352）。内容按「分区带 + 全宽行」排：列表一段、添加/恢复一段。 -->
           <div class="site-pane" id="site-pane-alias" data-page="alias" role="tabpanel" aria-labelledby="site-tab-alias">
-          <div class="setting-row alias-row">
-            <span class="label">站点别名</span>
-            <div class="alias-box">
-              <div class="alias-list" id="alias-list"></div>
-              <p class="small muted alias-count" id="alias-count"></p>
-              <div class="alias-add">
-                <input id="alias-from" type="text" placeholder="写法，可多个：web-01, 10.0.0.5" spellcheck="false">
-                <span class="alias-arrow" aria-hidden="true">→</span>
-                <input id="alias-to" type="text" placeholder="站点键，如 10.0.0.5" spellcheck="false">
-                <button class="btn btn-sm" id="alias-add" type="button">添加</button>
-              </div>
-              <p class="small muted">一个站点键可以挂多种写法：左边用逗号或空格隔开一次加几个。掩码、「上次填过的值」、命令库「只看本站」都按站点认；记满 40 条时会先让你挑挤掉哪一条。</p>
+            <p class="set-band">已记下的别名</p>
+            <div class="alias-list" id="alias-list"></div>
+            <p class="alias-count" id="alias-count"></p>
+            <p class="set-band">添加一组写法</p>
+            <div class="alias-add">
+              <input id="alias-from" type="text" placeholder="写法：web-01, 10.0.0.5" spellcheck="false">
+              <span class="alias-arrow" aria-hidden="true">→</span>
+              <input id="alias-to" type="text" placeholder="站点键：10.0.0.5" spellcheck="false">
+              <button class="btn" id="alias-add" type="button">添加</button>
             </div>
-          </div>
+            <p class="set-note alias-note">一个站点键可以挂多种写法：左边用逗号或空格隔开一次加几个。掩码、「上次填过的值」、命令库「只看本站」都按站点认。</p>
           </div>
           <div class="site-pane" id="site-pane-twin" data-page="twin" role="tabpanel" aria-labelledby="site-tab-twin" hidden>
-          <div class="setting-row twin-off-row">
-            <span class="label">同机提示</span>
-            <div class="alias-box">
-              <div class="twin-off-list" id="twin-off-list"></div>
-              <div class="twin-off-btns">
-                <button class="btn btn-sm" id="twin-off-clear" type="button">全部恢复提示</button>
-              </div>
-              <p class="small muted twin-off-count" id="twin-off-count"></p>
-              <p class="small muted">同指纹的两种写法会被提示「同机」。同镜像、克隆盘其实是两台时，在命令面板那行点「×」就记到这里，之后这两个写法之间不再提示；要撤掉其中一对，点这一对后面的 ×。记满 40 对时会先让你挑挤掉哪一条，不替你做主。</p>
-            </div>
-          </div>
+            <p class="set-band">已忽略的同机对<button class="btn btn-text set-band-btn" id="twin-off-clear" type="button">全部恢复</button></p>
+            <div class="twin-off-list" id="twin-off-list"></div>
+            <p class="alias-count" id="twin-off-count"></p>
+            <p class="set-note alias-note">同指纹的两种写法会被提示「同机」。同镜像、克隆盘其实是两台时，在命令面板那行点「×」就记到这里，之后这两个写法之间不再提示；要撤掉其中一对，点这一对后面的 ×。</p>
           </div>
         </section>
         <section class="set-pane" id="setpane-upd" data-sec="upd" role="tabpanel" aria-labelledby="setnav-upd">
