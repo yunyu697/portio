@@ -4718,18 +4718,20 @@ def main():
                    "const items=[...pane.querySelectorAll('.sk-item')];"
                    "const groups=[...pane.querySelectorAll('.sk-group')].map(g=>g.textContent.trim());"
                    "const grid=pane.querySelector('.sk-grid');"
-                   "const cols=grid?getComputedStyle(grid).gridTemplateColumns.split(' ').length:0;"
+                   "const rowsEl=pane.querySelector('.sk-rows');"
+                   "const cols=rowsEl?getComputedStyle(rowsEl).gridTemplateColumns.split(' ').length:0;"
+                   "const cards=pane.querySelectorAll('.sk-sec').length;"
                    "const rowOf=t=>{const r=items.find(i=>i.textContent.indexOf(t)===0);"
                    "return r?{kbd:r.querySelector('.kbd').textContent.trim(),fs:getComputedStyle(r).fontSize}:null};"
                    "const panes=document.getElementById('set-panes');"
                    "return {nav:nav.length,hasKeys:nav.some(b=>b.dataset.sec==='keys'),"
-                   "paneHidden:pane.hidden,items:items.length,groups:groups.join('|'),cols:cols,"
+                   "paneHidden:pane.hidden,items:items.length,groups:groups.join('|'),cols:cols,cards:cards,"
                    "first:rowOf('新建连接'),pane2:rowOf('单栏'),hist:rowOf('命令历史'),"
                    "fit:panes?panes.clientHeight-panes.scrollHeight:0}})()") or {}
-        check("设置「键位」页：侧栏 7 项、独立一页 27 条分三组，两列密排（Ctrl N / Ctrl Shift D / Ctrl R / H 对得上）",
+        check("设置「键位」页：侧栏 7 项、独立一页 27 条分三张卡、卡内两列（Ctrl N / Ctrl Shift D / Ctrl R / H 对得上）",
               k.get("nav") == 7 and k.get("hasKeys") is True and k.get("paneHidden") is False
               and k.get("items") == 27 and k.get("groups") == "全局|文件抽屉里|面板里"
-              and k.get("cols") == 2
+              and k.get("cards") == 3 and k.get("cols") == 2
               and (k.get("first") or {}).get("kbd") == "Ctrl N" and (k.get("first") or {}).get("fs") == "12px"
               and (k.get("pane2") or {}).get("kbd") == "Ctrl Shift D"
               and (k.get("hist") or {}).get("kbd") == "Ctrl R / H",

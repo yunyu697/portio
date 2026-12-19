@@ -2817,6 +2817,20 @@ def probe_broken_store(exe: Path, version: str, wait: float = WEBVIEW_WAIT,
                    "reuse_new": [], "reuse_toast": "", "reuse_ok": None, "reuse_err": ""}
     proc = None
     err: Exception | None = None
+
+    def _stop_wait(p) -> None:
+        """收掉这一趟，并且等自家 webview2 子进程真退净，再拉下一趟。
+
+        只 kill 主进程 + 固定睡 2s 不够：浏览器进程有时被重挂到系统名下，`taskkill /T` 跟不到，
+        EBWebView 目录还占着，下一趟一拉起就撞 0x800700AA（码 101）。实测 A43 的第二趟
+        就是撞在这个竞态上（同一份坏档手工拉两趟都过），所以这里按 pid 扫到真退净为止。
+        """
+        if p is not None and p.poll() is None:
+            kill(p.pid)
+        reap_own_processes(kill=kill,
+                           enum=_win32_own_processes if sys.platform == "win32" else None,
+                           sleep=sleep)
+        sleep(BROKEN_SETTLE)
     try:
         # ---- 第一趟：种一截坏清单，看真后端会不会先另存再重开 ----------
         plant_broken_store(root)
@@ -2866,9 +2880,7 @@ def probe_broken_store(exe: Path, version: str, wait: float = WEBVIEW_WAIT,
                                                     and planted.read_bytes() == BROKEN_PLANT)
                 except OSError:
                     facts["original_intact"] = False
-        if proc.poll() is None:
-            kill(proc.pid)
-            sleep(BROKEN_SETTLE)
+        _stop_wait(proc)
         proc = None
 
         # ---- 第一趟半：同一份坏档再拉一次，不许再拷一份 ----------------
@@ -2906,9 +2918,7 @@ def probe_broken_store(exe: Path, version: str, wait: float = WEBVIEW_WAIT,
                               "这一趟没进到本应用，复用没核到")
             facts["reuse_new"] = [p.name for p in broken_copies(root)
                                   if p.name not in again_before]
-        if proc.poll() is None:
-            kill(proc.pid)
-            sleep(BROKEN_SETTLE)
+        _stop_wait(proc)
         proc = None
 
         # ---- 第二趟：好档对照（把种下的收走，回到「还没有这份清单」）----
@@ -2951,9 +2961,7 @@ def probe_broken_store(exe: Path, version: str, wait: float = WEBVIEW_WAIT,
     except Exception as e:  # noqa: BLE001 - 连不上就把原因报出来，不许当通过
         err = e
     finally:
-        if proc is not None and proc.poll() is None:
-            kill(proc.pid)
-            sleep(BROKEN_SETTLE)
+        _stop_wait(proc)
         # 收场：先删掉测试自己种出来的副本（原本没有，是这一趟写下去的），再按原字节收回三份文件
         for p in broken_copies(root):
             if p.name not in before_copies:

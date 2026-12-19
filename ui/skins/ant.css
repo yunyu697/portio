@@ -654,13 +654,19 @@ h1, h2 { margin: 0; font-weight: 600; }
   transition: background var(--motion), color var(--motion);
 }
 .set-nav-item:hover { background: var(--fill); color: var(--text); }
-.set-nav-item.on { background: var(--primary-bg); color: var(--primary-ink); font-weight: 500; }
-.set-nav-item:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
-.set-nav-group {
-  flex: none; margin: 10px 0 2px; padding: 0 8px;
-  font-size: 12px; line-height: 16px; color: var(--text-3);
+/* 选中态：整行浅色块会和左栏的组标题抢重量，改成左侧 2px 竖条 + 加粗 */
+.set-nav-item.on {
+  background: transparent; color: var(--primary-ink); font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--primary);
 }
-.set-nav-group:first-child { margin-top: 2px; }
+.set-nav-item:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+/* 组标题降一档、组间拉开：4 组 7 项的层级靠字号/字重/字距和 14px 间距成立 */
+.set-nav-group {
+  flex: none; margin: 14px 0 2px; padding: 0 8px;
+  font-size: 11px; line-height: 14px; letter-spacing: .08em;
+  color: var(--text-4); font-weight: 600;
+}
+.set-nav-group:first-child { margin-top: 4px; }
 /* 站点组两个子页：页签 32 高、下边框 2 做选中，页内控件本身不动 */
 .site-tabs { display: flex; gap: 4px; margin: 0 0 8px; border-bottom: 1px solid var(--border-2); }
 .site-tab {
@@ -696,28 +702,38 @@ h1, h2 { margin: 0; font-weight: 600; }
 .about-btn:hover { color: var(--primary-ink); background: transparent; }
 .about-btns { display: inline-flex; align-items: center; gap: 8px; }
 .about-box p.err { color: var(--error); }
-/* 关于 · 键位（数据源 docs/ui/shortcuts.md）：单开一页，两列密排，行高 22 跟 .about-path 同档；
-   动作 12px 走 text-3，键位 12px 等宽走 text-2，分组题头跨两列。 */
+/* 键位页（1.4.0-Alpha8）：27 条等权信息先分成三段，再给两条键位竖线。
+   以前三段标题与正文同字号、同灰度，27 行连着排成一片灰，读的人找不到段落起点；
+   现在一个面板装三段，每段一条浅底分组条（11px/600/字距，18px 高），段间 1px 细线；
+   段内两列、行高 20，键位右对齐到列右缘（text-align:right + min-width），扫下去是两条竖轨。
+   不拆成三张独立卡：实测三张卡（padding + 卡间 12）比分段多吃 130px，键位页当场滚起来；
+   行高 20 / 条 20 是按 600×592 弹窗、490px 可用高实测定的（滚高 476 ≤ 490），再放宽就滚。 */
 .sk-grid {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 24px; row-gap: 0; min-width: 0; margin-bottom: 0;
+  display: block; margin-bottom: 0; min-width: 0;
+  border: 1px solid var(--border-2); border-radius: 10px; background: var(--bg); overflow: hidden;
 }
+.sk-sec { min-width: 0; }
+.sk-sec + .sk-sec { border-top: 1px solid var(--border-2); }
 .sk-group {
-  grid-column: 1 / -1; margin: 6px 0 1px; font-size: 12px; line-height: 15px;
-  color: var(--text-3); font-weight: 500;
+  margin: 0; height: 18px; padding: 0 12px; line-height: 18px;
+  background: var(--bg-spot);
+  font-size: 11px; letter-spacing: .08em; color: var(--text-4); font-weight: 600;
 }
-.sk-group:first-child { margin-top: 0; }
-/* 键位页里两条注压扁一点，27 条尽量一屏放下（690 高窗口下不再被裁到半行） */
-#setpane-keys .set-note { margin: 2px 0 6px; }
-#setpane-keys .set-note:last-child { margin: 4px 0 0; }
+.sk-rows {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 16px; padding: 4px 12px 4px;
+}
+/* 键位页里两条注压扁、再降一档：说明句不与正文抢灰度 */
+#setpane-keys .set-note { margin: 0 0 4px; font-size: 11px; line-height: 15px; color: var(--text-4); }
+#setpane-keys .set-note:last-child { margin: 8px 0 0; }
 .sk-item {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  min-height: 22px; min-width: 0; font-size: 12px; line-height: 22px; color: var(--text-3);
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  min-height: 20px; min-width: 0; font-size: 12px; line-height: 20px; color: var(--text);
 }
 .sk-item.wide { grid-column: 1 / -1; }
 .sk-item .kbd {
-  flex: 0 0 auto; font-size: 12px; color: var(--text-2); font-family: var(--mono);
-  white-space: nowrap;
+  flex: 0 0 auto; min-width: 78px; text-align: right;
+  font-size: 11px; color: var(--text-3); font-family: var(--mono); white-space: nowrap;
 }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
 .field-port { max-width: 96px; }

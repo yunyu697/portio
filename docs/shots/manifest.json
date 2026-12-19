@@ -1,6 +1,6 @@
 {
   "version": "1.4.0-Alpha7",
-  "generated": "2026-12-19T08:56:09+08:00",
+  "generated": "2026-12-19T11:18:02+08:00",
   "window": [
     1180,
     690
@@ -23,7 +23,7 @@
       "label": "新建连接：名称 / 地址 / 端口 / 用户 / 口令或私钥 / 跳板机",
       "width": 2360,
       "height": 1380,
-      "bytes": 86764
+      "bytes": 86753
     },
     {
       "file": "portio-light-menu.png",
@@ -50,7 +50,7 @@
       "label": "设置：主题、界面字号、密度、强调色、终端",
       "width": 2360,
       "height": 1380,
-      "bytes": 170555
+      "bytes": 104422
     },
     {
       "file": "portio-light-palette.png",
@@ -77,7 +77,7 @@
       "label": "新建连接：名称 / 地址 / 端口 / 用户 / 口令或私钥 / 跳板机",
       "width": 2360,
       "height": 1380,
-      "bytes": 83754
+      "bytes": 83745
     },
     {
       "file": "portio-dark-menu.png",
@@ -104,7 +104,7 @@
       "label": "设置：主题、界面字号、密度、强调色、终端",
       "width": 2360,
       "height": 1380,
-      "bytes": 162969
+      "bytes": 98722
     },
     {
       "file": "portio-dark-palette.png",
@@ -824,7 +824,7 @@
       "label": "设置 · 外观：文件面板行（单 / 双栏段器 + Ctrl Shift D 提示）",
       "width": 2360,
       "height": 1380,
-      "bytes": 104745
+      "bytes": 104422
     },
     {
       "file": "portio-dark-fmpane.png",
@@ -833,25 +833,25 @@
       "label": "设置 · 外观：文件面板行（单 / 双栏段器 + Ctrl Shift D 提示）",
       "width": 2360,
       "height": 1380,
-      "bytes": 99265
+      "bytes": 98722
     },
     {
       "file": "portio-light-shortcuts.png",
       "scene": "shortcuts",
       "theme": "light",
-      "label": "设置 · 键位：全局 13 / 抽屉里 7 / 面板里 7，两列密排",
+      "label": "设置 · 键位：全局 13 / 抽屉里 7 / 面板里 7，一个面板三段、段内两列、键位右对齐",
       "width": 2360,
       "height": 1380,
-      "bytes": 170555
+      "bytes": 171572
     },
     {
       "file": "portio-dark-shortcuts.png",
       "scene": "shortcuts",
       "theme": "dark",
-      "label": "设置 · 键位：全局 13 / 抽屉里 7 / 面板里 7，两列密排",
+      "label": "设置 · 键位：全局 13 / 抽屉里 7 / 面板里 7，一个面板三段、段内两列、键位右对齐",
       "width": 2360,
       "height": 1380,
-      "bytes": 162969
+      "bytes": 165256
     },
     {
       "file": "portio-light-termmenu.png",
