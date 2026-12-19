@@ -4740,6 +4740,10 @@ def main():
                    "noteFs:note?getComputedStyle(note).fontSize:null,noteColor:note?getComputedStyle(note).color:null,"
                    "kbdFs:items.length?getComputedStyle(items[0].querySelector('.kbd')).fontSize:null,"
                    "headH:head?Math.round(head.getBoundingClientRect().height):0,"
+                   "headLine:head?getComputedStyle(head).borderBottomWidth:null,"
+                   "headLineColor:head?getComputedStyle(head).borderBottomColor:null,"
+                   "footLine:foot?getComputedStyle(foot).borderTopWidth:null,"
+                   "footLineColor:foot?getComputedStyle(foot).borderTopColor:null,"
                    "titleFs:document.getElementById('set-title')?getComputedStyle(document.getElementById('set-title')).fontSize:null,"
                    "footH:foot?Math.round(foot.getBoundingClientRect().height):0,"
                    "panePad:panes?getComputedStyle(panes).padding:null,over:over,"
@@ -4755,12 +4759,23 @@ def main():
               and (k.get("hist") or {}).get("kbd") == "Ctrl R / H"
               and k.get("over") == 0,
               json.dumps(k, ensure_ascii=False))
-        # 弹窗三块的层级按 Ant kit 的带子高度：头 56（16+24+16）、标题 16、脚 52（10+32+10）
-        check("设置弹窗：头 56 / 标题 16 / 脚 52、内容区左右内距 24（kit Modal/Basic 的带子高度）",
-              k.get("headH") == 56 and k.get("titleFs") == "16px" and k.get("footH") in (52, 53)
-              and (k.get("panePad") or "").startswith("16px 24px"),
+        # 弹窗三块的层级按 Ant kit 的带子高度：头 56+1 线、标题 16、脚 52+1 线。
+        # 头脚的线成对出现：只给脚不给头，滚动中的内容会压在标题底下没有边界（半个对称）。
+        # 线色必须是 --border（217,217,217 / 66,66,66）：写成 --border-2（240,240,240）在白底上 1.07:1，
+        # 像素采样就是「画了看不见的线」，用户会当它不存在。
+        LINE_COLORS = ("rgb(217, 217, 217)", "rgb(66, 66, 66)")
+        check("设置弹窗：头 56（+1 线）/ 标题 16 / 脚 52（+1 线）、线色可见（--border 而非 colorSplit）、内容区左右内距 24",
+              k.get("headH") in (56, 57) and k.get("titleFs") == "16px" and k.get("footH") in (52, 53)
+              and (k.get("panePad") or "").startswith("16px 24px")
+              and (k.get("headLine") or "0px").startswith("1px")
+              and (k.get("footLine") or "0px").startswith("1px")
+              and k.get("headLineColor") in LINE_COLORS
+              and k.get("footLineColor") in LINE_COLORS,
               json.dumps({"headH": k.get("headH"), "titleFs": k.get("titleFs"),
-                          "footH": k.get("footH"), "panePad": k.get("panePad")}, ensure_ascii=False))
+                          "footH": k.get("footH"), "panePad": k.get("panePad"),
+                          "headLine": k.get("headLine"), "headLineColor": k.get("headLineColor"),
+                          "footLine": k.get("footLine"), "footLineColor": k.get("footLineColor")},
+                         ensure_ascii=False))
         # 键位页的字与带：段头 32 高、行 24 高、说明句 12px 且不再是 25% 灰（1.9:1 读不出来）
         check("设置「键位」页：段头 32 高 / 行 24 高 / 说明与键帽提到 text-2（12px 配 25% 灰只有 1.9:1）",
               (k.get("grpH") or 0) == 32 and (k.get("first") or {}).get("h") == 24

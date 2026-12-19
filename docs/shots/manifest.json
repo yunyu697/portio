@@ -1,6 +1,6 @@
 {
   "version": "1.4.0-Alpha7",
-  "generated": "2026-12-19T12:08:20+08:00",
+  "generated": "2026-12-19T12:52:55+08:00",
   "window": [
     1180,
     690
@@ -50,7 +50,7 @@
       "label": "设置 · 外观：主题、界面字号、界面密度、强调色、文件面板（默认页）",
       "width": 2360,
       "height": 1380,
-      "bytes": 105658
+      "bytes": 105670
     },
     {
       "file": "portio-light-palette.png",
@@ -104,7 +104,7 @@
       "label": "设置 · 外观：主题、界面字号、界面密度、强调色、文件面板（默认页）",
       "width": 2360,
       "height": 1380,
-      "bytes": 100077
+      "bytes": 100104
     },
     {
       "file": "portio-dark-palette.png",
@@ -824,7 +824,7 @@
       "label": "设置 · 键位：全局 13 / 抽屉里 7 / 面板里 7，表头带 + 双列键值对，无第二层容器",
       "width": 2360,
       "height": 1380,
-      "bytes": 160317
+      "bytes": 160326
     },
     {
       "file": "portio-dark-shortcuts.png",
@@ -833,7 +833,7 @@
       "label": "设置 · 键位：全局 13 / 抽屉里 7 / 面板里 7，表头带 + 双列键值对，无第二层容器",
       "width": 2360,
       "height": 1380,
-      "bytes": 153872
+      "bytes": 153902
     },
     {
       "file": "portio-light-termmenu.png",

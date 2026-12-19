@@ -645,12 +645,17 @@ h1, h2 { margin: 0; font-weight: 600; }
 /* 三块同底色是 kit 的原样（Ant kit Modal/Basic：header #ffffff 56 高、content 内距 24、footer #ffffff 52 高），
    层级由「带子高度 + 字号 + 内距」给，不靠再刷一层底色：头 56 = 16 + 24 行 + 16，脚 52 = 10 + 32 按钮 + 10。
    横向内距统一 24，按钮右缘与关闭位、标题左缘落在同一条竖线上（PO7）。 */
-.modal-set .modal-head { min-height: 56px; padding: 0 24px; }
+/* 头同样一条下边线：内容区会滚，滚上去的半行压在标题底下没有边界会被读成「标题在吃内容」；
+   脚有、头没有＝只做了一半的对称（§8 偏离，同一处说明）。盒模型是 border-box，
+   所以写 57 = kit 的 56 内容 + 1px 线，别写成 56 把标题挤掉半像素。颜色与脚同一条 --border。 */
+.modal-set .modal-head { min-height: 57px; padding: 0 24px; border-bottom: 1px solid var(--border); }
 .modal-set .modal-head h2 { font-size: 16px; font-weight: 600; }
-/* 脚：52 高（10 + 32 按钮 + 10）+ 一条 colorSplit 上边线。kit 的 Modal 本身不带这条线，
-   但这里脚下接着的是会滚动的列表，线是「滚动区 / 固定区」的功能边界，不是装饰（§8 偏离，颜色取 --border-2）。
+/* 脚：52 高（10 + 32 按钮 + 10）+ 一条上边线。kit 的 Modal 本身不带这条线，
+   但这里脚下接着的是会滚动的列表，线是「滚动区 / 固定区」的功能边界，不是装饰（§8 偏离）。
+   颜色取 --border（#d9d9d9）而不是 --border-2（#f0f0f0）：后者在白底上只有 1.07:1，
+   机侧截图像素采到 240,240,240，等于画了看不见的线（用户原话「怎么没有分隔线」）。
    左侧放一句全局底注，右侧主按钮：脚下的空白有了内容，也不再多占内容区一行。 */
-.modal-set .modal-foot { min-height: 52px; padding: 10px 24px; align-items: center; border-top: 1px solid var(--border-2); }
+.modal-set .modal-foot { min-height: 52px; padding: 10px 24px; align-items: center; border-top: 1px solid var(--border); }
 .modal-set .modal-foot .foot-hint { color: var(--text-2); }
 .set-body { display: grid; grid-template-columns: 132px minmax(0, 1fr); padding: 0; overflow: hidden; }
 .set-nav {
