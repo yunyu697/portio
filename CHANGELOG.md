@@ -17,6 +17,7 @@
 - 工作区标签组：标签右键出「重命名 / 移入「X」/ 移入新组… / 移出「X」」，新建组走已有的改名弹窗（WebView 里没有 `window.prompt`），组名最长 12 字。组与成员记在 `portio.tabgroups.v1`，归属同样按站点记，可跨重连。
 - 组芯片：组在标签栏上占一颗虚线边芯片（组名 + 台数，左边一枚 `▾` / `▸` 开合箭头，收起和展开一眼分得开），点一下收起 / 展开，收起时组内标签不画；正在看的那台在收起的组里时，芯片写成「组名 · 标签名」。芯片右键可「展开 / 收起」「解散」。
 - 测试口 `__portioAlpha3.tabs`：`list()` / `bar()` / `rename()` / `enter()` / `type()` / `key()` / `menu()` / `run()` / `names()` / `groups()` / `groupOf()` / `assign()` / `collapse()` / `drop()` / `reread()` / `forget()`。
+- `scripts/merge_a148_artifacts.py`：照上一版的形态逐份核 Release digest 与盘上字节，再把这一版四条并进 `docs/artifacts.json`（409 → 413）。
 
 ### Changed
 
