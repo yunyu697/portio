@@ -803,16 +803,23 @@ h1, h2 { margin: 0; font-weight: 600; }
   color: var(--text-3); font-weight: 600;
 }
 .set-nav-group:first-child { margin-top: 4px; }
-/* 站点组两个子页：页签 32 高（kit 的紧凑页签档：组内 30–32，见 tabs/top/…/false/false [336x30]）。
-   页签文字左缘 12 = 下面分区带名的左缘 12，一条竖线下来；页签下 12 才起第一段。 */
-.site-tabs { display: flex; gap: 4px; margin: 0 0 12px; border-bottom: 1px solid var(--border-2); }
+/* 站点组两个子页：用 kit 的分段控件（容器 32 / 钮 28），跟设置里其它二选一同一个形态；
+   页签文字左缘 12 = 下面分区带名的左缘 12，一条竖线下来；分段下 14 才起第一段。 */
+.site-tabs {
+  display: inline-flex; gap: 0; margin: 0 0 14px; padding: 2px; height: 32px;
+  border-radius: var(--r-sm); background: var(--fill);
+}
 .site-tab {
-  height: 32px; padding: 0 12px; margin-bottom: -1px;
-  border: 0; border-bottom: 2px solid transparent; background: transparent;
-  color: var(--text-2); font: inherit; font-size: 14px; cursor: pointer;
+  height: 28px; padding: 0 12px;
+  border: 0; border-radius: 4px; background: transparent;
+  color: var(--text-2); font: inherit; font-size: 13px; cursor: pointer;
+  transition: background var(--motion), color var(--motion);
 }
 .site-tab:hover { color: var(--text); }
-.site-tab.on { color: var(--primary-ink); border-bottom-color: var(--primary); font-weight: 500; }
+.site-tab.on {
+  background: var(--bg-container); color: var(--text); font-weight: 500;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .06);
+}
 .site-tab:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 .site-pane[hidden] { display: none; }
 .set-panes { padding: 16px 24px 12px; max-height: calc(100vh - 200px); overflow: auto; min-width: 0; }

@@ -33,7 +33,7 @@ SELECTORS = {
     ".cmp-head": "tableHead",
     ".cmp-row": "tableRow",
     ".set-nav-item": "setNav",
-    ".site-tab": "row",
+    ".site-tab": "segBtn",
     ".input-group": "gateField",
     ".icon-btn": "h",
     ".field input": "h",

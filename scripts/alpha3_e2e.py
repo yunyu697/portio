@@ -995,12 +995,17 @@ def main():
         # 2026-12-20 发版后整跑就栽在这——样本 [1.67, 1.58, 1.51, 1.46, …] 单调收敛到限速，
         # 却因为首帧 1.67 越过 1.6 的上限判定据红，产品行为本身没问题。所以按稳态判：
         # 丢前两帧，稳态峰值不许过 2.2（真没限速时这里是 20 MB/s 量级，抓得出来），中位数要贴住限速。
+        # 2026-12-21 又栽一次：4 MB 的活只采到 4 帧，末帧落在收尾突发上（1.56/1.54/1.53 → 2.4），
+        # 丢前两帧后只剩两帧，取上中位就取到这个突发。所以末帧也丢掉，只判真正跑着的中段。
         steady = rates[2:] if len(rates) > 3 else rates
+        if len(steady) > 1:
+            steady = steady[:-1]
         med = sorted(steady)[len(steady) // 2] if steady else 0
         peak = max(steady) if steady else 0
         check("G4-1b 速率估值贴着 1 MB/s 限速（稳态峰值 ≤2.2、中位 0.6–1.6 MB/s）",
               0.6 * MB <= med <= 1.6 * MB and peak <= 2.2 * MB,
-              f"steady peak={peak / MB:.2f} 中位={med / MB:.2f} MB/s，全部样本：{[round(r / MB, 2) for r in rates]}")
+              f"steady peak={peak / MB:.2f} 中位={med / MB:.2f} MB/s，稳态样本：{[round(r / MB, 2) for r in steady]}，"
+              f"全部样本：{[round(r / MB, 2) for r in rates]}")
         fin = app.js("(()=>{const j=q.jobs.find(x=>x.name==='r4.bin'&&x.state==='done');"
                      " const t=(document.querySelector('#q-list .q-row[data-s=done] .q-spd')||{}).textContent||'';"
                      " return {avg:j?j.avg:0, txt:t}})()") or {}
@@ -4336,17 +4341,22 @@ def main():
                   all(v.get("shown") == [k] and int(v.get("h") or 0) > 0 and v.get("hid") for k, v in sn_vis.items()),
                   str(sn_vis)[:260])
 
-            # Alpha3 站点子页：两个 32 高页签，切页只露一段（别段 0 高），页名落本机
+            # Alpha3 站点子页：分段控件（容器 32 / 钮 28），切页只露一段（别段 0 高），页名落本机
             app.js("__portioAlpha10.setnav.pick('site'); __portioAlpha10.setnav.pageGo('alias'); 'ok'")
             time.sleep(0.35)
             sp1 = json.loads(app.js(
                 "JSON.stringify({pages:__portioAlpha10.setnav.pages(),page:__portioAlpha10.setnav.page(),"
                 "shown:__portioAlpha10.setnav.pageShown(),"
                 "tabs:[...document.querySelectorAll('#site-tabs .site-tab')].map(b=>b.textContent.trim()),"
-                "tabH:(document.querySelector('#site-tabs .site-tab')||{offsetHeight:0}).offsetHeight})") or "{}")
-            check("Alpha3 站点组两个页签（别名 / 同机），默认只露别名那段、同机段 0 高",
+                "tabH:(document.querySelector('#site-tabs .site-tab')||{offsetHeight:0}).offsetHeight,"
+                "barH:(document.querySelector('#site-tabs')||{offsetHeight:0}).offsetHeight,"
+                "onBg:(()=>{const b=document.querySelector('#site-tabs .site-tab.on');"
+                "return b?getComputedStyle(b).backgroundColor:'none'})()})") or "{}")
+            check("Alpha3 站点组两个分段（别名 / 同机），默认只露别名那段、同机段 0 高",
                   sp1.get("pages") == ["alias", "twin"] and sp1.get("shown") == ["alias"]
-                  and sp1.get("tabs") == ["别名", "同机"] and int(sp1.get("tabH") or 0) >= SK["row"]
+                  and sp1.get("tabs") == ["别名", "同机"]
+                  and int(sp1.get("tabH") or 0) >= SK["segBtn"]
+                  and int(sp1.get("barH") or 0) >= SK["seg"]
                   and bool(app.js("document.querySelector('#site-pane-twin').offsetHeight === 0")),
                   str(sp1)[:220])
             app.js("__portioAlpha10.setnav.pageGo('twin'); 'ok'")

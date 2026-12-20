@@ -26,20 +26,21 @@
 | 终端卡 | `.term-holder` | r 10、四边 12 留白（kit `Sheet/True` 的卡形；终端画布本身 kit 未覆盖） | `margin 12`、`border-radius 10px`、卡内 `10 12`、1px `--border-2`；卡底随主题（明 `#fff` / 暗 `#161616`，比画布 `#1e1e1e` 再低一档） | 一致（画布配色按偏离登记） |
 | 终端焦点 | `.view.active .term-holder` | 焦点环走卡外沿、3px、主色 14% 透明（kit 焦点环口径） | `box-shadow: 0 0 0 3px var(--primary-bg)` + 边框转 `--primary` | 一致（原为卡顶 2px 内条，已废） |
 
+| 站点子页 | `.site-tabs` / `.site-tab` | 二选一用分段控件（轨道 32 / 钮 28、选中容器色 + 1px 阴影，kit `Segmented Control`） | 轨道 **32**（padding 2）、钮 **28**、r 5/4、选中 `--bg-container` + `0 1px 2px rgba(0,0,0,.06)` | 一致（原为下划线页签） |
 | 皮肤注册值 | `ui/skins/hig.spec.json` | 每个几何档位只登记一次，CSS 与 e2e 都从它取数 | `scripts/skin_spec_check.py` 复核 20 项（4 个令牌 + 16 个选择器）全部一致 | 一致（e2e 已无几何字面量） |
 
 ## 未对齐（第三刀排队，不写「已完成」）
 
 1. **命中层**：`.list li` 现为单层 32，稿口径是「视觉 24 + 命中 32」。要落到「上下各 4px 透明层 + 24 视觉」，
    需要把行内容包一层（`.list li` 改 `min-height:32` + 内层 `height:24`），属结构改动，与抽屉树行一起做。
-2. **面板行**：`.p-item` 36、`.q-row` 34、`.chip` 28、`.site-tab` 32、`.cmdbar` 30 仍是 ant 时代的数，
-   未进 HIG 档；这些在第二、三刀随面板一起改（面板不在本刀范围）。
+2. **面板行**：已进档——`.p-item` / `.q-row` 32、`.chip` 26、`.cmdbar` 40、`.site-tab` 改分段 28（轨道 32），
+   注册值见 `ui/skins/hig.spec.json`；剩余的是面板内部间距与分区方式（第三刀）。
 3. **表格行**：kit 20 vs 项目 28，已登记 `docs/DEVIATIONS.md`（2026-12-21 行），比较表 / 核对记录 / 队列共用 28。
 4. **暗色映射**：稿目前只有明色一帧；暗色是按下表反相推导（`--text` 92%/62%/42%/26%、`--bg-layout #1e1e1e`、
    `--bg-container #252525`），**没有稿侧第二帧可比**，本表不把它算作「已对稿」。
 
 ## 复现方式
 
-- 机值：装 `Portio_1.4.6-Alpha1_x64-setup.exe` 后跑 `python scripts/shots.py` 出图；几何读数用 CDP
+- 机值：装 `Portio_1.4.6-Alpha2_x64-setup.exe` 后跑 `python scripts/shots.py` 出图；几何读数用 CDP
   `Runtime.evaluate` 读 `getBoundingClientRect()`（探针脚本不入仓库，口径见本表每行的选择器）。
 - 稿值：`design/portio-hig.html` 每条规则的注释写了 kit 节点名；kit 读数表见 `docs/ui/hig-skin.md` §2。
