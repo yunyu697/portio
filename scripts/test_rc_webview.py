@@ -90,7 +90,7 @@ class VerdictTest(unittest.TestCase):
         sig = dict(GOOD, cssVar="")
         status, detail = rc.webview_verdict(sig, "1.2.3-RC1", 3.0)
         self.assertEqual(status, rc.FAIL)
-        self.assertIn("ant.css", detail)
+        self.assertIn("hig.css", detail)
 
     def test_missing_gate_is_red(self):
         sig = dict(GOOD, gate=False)

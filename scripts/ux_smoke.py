@@ -158,7 +158,11 @@ def main():
         cdp.eval("document.querySelector('#s-accent [data-v=green]').click()")
         accent = cdp.eval("document.documentElement.dataset.accent")
         primary = cdp.eval("getComputedStyle(document.documentElement).getPropertyValue('--primary').trim()")
-        check("强调色切绿后主色跟着变", accent == "green" and primary.lower() == "#52c41a", f"{accent} {primary}")
+        # 期望值按皮肤取：换皮肤时改表，不跟着皮肤改断言（ant 绿 #52c41a / HIG 绿 #28c840）
+        skin = cdp.eval("document.body.dataset.skin || 'hig'")
+        want = {"hig": "#28c840", "ant": "#52c41a"}.get(skin)
+        check("强调色切绿后主色跟着变", accent == "green" and primary.lower() == want,
+              f"{accent} {primary}（皮肤 {skin}）")
         cdp.eval("document.querySelector('#s-theme [data-v=dark]').click()")
         theme = cdp.eval("document.documentElement.dataset.theme")
         check("主题能切到暗色", theme == "dark", theme)

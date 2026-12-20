@@ -298,8 +298,6 @@ h1, h2 { margin: 0; font-weight: 600; }
   border: 0; border-radius: var(--r-sm);
   background: transparent; color: var(--text-2);
   cursor: pointer; transition: background var(--motion), color var(--motion);
-  height: 28px;
-  border-radius: 5px;
 }
 /* 抽屉工具栏里的图标钮是 32×32 命中区，宁让面包屑截断也不许挤窄 */
 .crumb-row .icon-btn { flex: none; }
@@ -545,9 +543,8 @@ h1, h2 { margin: 0; font-weight: 600; }
 .crumb-row .q-entry { width: 32px; height: 32px; margin: 0 -4px; }
 .seg { display: inline-flex; flex: none; height: 32px; padding: 2px; border-radius: var(--r-sm); background: var(--fill); }
 .seg button {
-  border-radius: 4px;
-  height: 30px; padding: 0 12px;
-  border: 0; border-radius: 2px;
+  height: 28px; padding: 0 12px;
+  border: 0; border-radius: 4px;
   background: transparent; color: var(--text-2);
   font-size: 13px; cursor: pointer;
   transition: background var(--motion), color var(--motion);
@@ -673,18 +670,16 @@ h1, h2 { margin: 0; font-weight: 600; }
 .field .label { display: block; margin-bottom: 4px; font-size: 14px; }
 .field input {
   width: 100%; height: var(--h); padding: 4px 11px;
-  border: 1px solid var(--border); border-radius: var(--r);
+  border: 1px solid var(--border); border-radius: 5px;
   background: var(--bg-container); outline: none;
   transition: border-color var(--motion), box-shadow var(--motion);
-  height: 28px;
   font-size: 13px;
-  border-radius: 5px;
 }
 .field input:hover { border-color: var(--primary-hover); }
 .field input:focus { border-color: var(--primary); box-shadow: 0 0 0 2px var(--control-outline, rgba(5, 145, 255, .1)); }
 .check { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-2); }
 .check input { accent-color: var(--primary); width: 14px; height: 14px; }
-.modal-foot { flex: none; display: flex; justify-content: flex-end; gap: 8px; min-height: 52px; padding: 10px 24px; align-items: center; border-top: 1px solid var(--border); }
+.modal-foot { flex: none; display: flex; justify-content: flex-end; gap: 8px; min-height: 53px; padding: 10px 24px; align-items: center; border-top: 1px solid var(--border); }
 
 
 /* 提示条：会话清单读不懂、已另存这类话就落在这儿；只用内容层配色，不用玻璃 */
@@ -732,12 +727,10 @@ h1, h2 { margin: 0; font-weight: 600; }
 }
 .menu button {
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
-  width: 100%; height: var(--h); padding: 0 10px;
-  border: 0; border-radius: var(--r-sm);
+  width: 100%; height: 24px; padding: 0 10px;
+  border: 0; border-radius: 5px;
   background: transparent; color: var(--text);
   font-size: 13px; text-align: left; cursor: pointer;
-  height: 24px;
-  border-radius: 5px;
 }
 .menu button:hover { background: var(--fill); }
 .menu button:disabled { color: var(--text-4); background: transparent; cursor: not-allowed; }
@@ -789,7 +782,7 @@ h1, h2 { margin: 0; font-weight: 600; }
   padding: 12px 8px; background: var(--bg-spot); border-right: 1px solid var(--border);
 }
 .set-nav-item {
-  height: 28px; padding: 0 10px; text-align: left; flex: none;
+  height: 32px; padding: 0 10px; text-align: left; flex: none;
   border: 0; background: transparent;
   color: var(--text-2); font: inherit; line-height: normal; cursor: pointer;
   transition: background var(--motion), color var(--motion);
@@ -864,7 +857,7 @@ h1, h2 { margin: 0; font-weight: 600; }
   font-family: var(--mono); font-size: 12px; color: var(--text-2);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.about-btn { height: var(--h-sm); padding: 0; font-size: 12px; color: var(--text-2); }
+.about-btn { height: 24px; padding: 0; font-size: 12px; color: var(--text-2); }
 .about-btn:hover { color: var(--primary-ink); background: transparent; }
 .about-btns { display: inline-flex; align-items: center; gap: 8px; }
 .about-box p.err { color: var(--error); }
@@ -890,7 +883,7 @@ h1, h2 { margin: 0; font-weight: 600; }
   position: sticky; top: 0; z-index: 1;
   margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px;
   height: 32px; padding: 0 12px;
-  background: var(--bg-spot); border-bottom: 1px solid var(--border-2);
+  background: var(--bg-container); border-bottom: 1px solid var(--border-2);
   font-size: 12px; letter-spacing: .02em; color: var(--text); font-weight: 600;
 }
 .sk-scope { font-size: 11px; font-weight: 400; letter-spacing: 0; color: var(--text-2); white-space: nowrap; }
@@ -903,7 +896,6 @@ h1, h2 { margin: 0; font-weight: 600; }
   display: flex; align-items: center; justify-content: space-between; gap: 0 10px;
   height: 26px; min-width: 0; font-size: 12px; line-height: 24px; color: var(--text);
   white-space: nowrap;
-  font-size: 12px;
 }
 /* 并排的半宽列：放不下的那一条换行，键位落到第二行右对齐（不是截断，也不再独占整行） */
 .sk-sec:not(.sk-wide) .sk-item { flex-wrap: wrap; height: auto; min-height: 24px; line-height: 22px; }
@@ -922,14 +914,17 @@ h1, h2 { margin: 0; font-weight: 600; }
   font-size: 13px;
 }
 .setting-row > .label { margin: 0; flex: 0 0 auto; white-space: nowrap; }
-/* 设置表单页与键位页共用同一套分区语法：32 高的浅底带 + 1px 下边线（与 .sk-group 同度量，
+/* 设置表单页与键位页共用同一套分区语法：32 高的带 + 1px 下边线（与 .sk-group 同度量，
    只是不吸附——表单页一屏放得下，不需要 sticky），带下 10、带间 20、行距 12。
    没有这个带，五个选项就是五条并列的「标签 …… 控件」，读不出哪几项是一组（用户判为「乱」的根子）。
+   带本身**不上底色**：`--bg-spot` 6% 白在暗色里是一条比容器亮的灰杠、在亮色里等于隐形，
+   同一块带两套主题两种存在感。改成「12px/600 取 --text-2 + 1px 线」，两套主题都是同一件事：
+   一个更小的字 + 一条线，把下面几行圈成一组。
    控件高度在设置里升到 --h（32）：24 是文件浏览器工具行借来的尺寸，放进 32 高的设置行里矮一截，
    行与控件不等高，行看起来就是空的。 */
 .set-band {
   display: flex; align-items: center; height: 32px; padding: 0 12px;
-  margin: 20px 0 10px; background: var(--bg-spot); border-bottom: 1px solid var(--border-2);
+  margin: 20px 0 10px; background: transparent; border-bottom: 1px solid var(--border-2);
   font-size: 12px; letter-spacing: .02em; color: var(--text); font-weight: 600;
 }
 .set-band:first-child { margin-top: 0; }
@@ -938,8 +933,6 @@ h1, h2 { margin: 0; font-weight: 600; }
 .set-pane > .setting-row { padding: 0 12px; }
 /* 设置页的分段跟密度：容器 = --h（28/32/36），内钮 = --h - 4（上下各 2 的内距）。
    此前内钮写死 28：紧凑档（--h 28）时按钮比容器还高，靠 overflow 压着边界，视觉上顶到框。 */
-.modal-set .seg { height: var(--h); padding: 2px; }
-.modal-set .seg button { height: calc(var(--h) - 4px); padding: 0 12px; font-size: 13px; line-height: calc(var(--h) - 4px); }
 /* 终端「方案文件」一行（第六刀）：当前方案名 + 导入/导出 .xcs。
    原来方案名与两个按钮和四档分段挤在同一行，396 宽放不下，靠 flex-wrap 折成两行、折得没规律；
    现在分段独占一行，方案名与两个按钮单独一行，方案名左、按钮右。 */
@@ -1277,7 +1270,7 @@ h1, h2 { margin: 0; font-weight: 600; }
 .p-item {
   position: relative;
   display: flex; align-items: center; gap: 8px;
-  height: 36px; padding: 0 8px;
+  height: 32px; padding: 0 8px;
   border-radius: var(--r-sm);
   cursor: pointer;
 }
@@ -1536,7 +1529,7 @@ h1, h2 { margin: 0; font-weight: 600; }
    行里有两行字（名 + 进度），所以按 tight 行高排：14×1.25 + 12×1.25 ≈ 33，36 装得下。 */
 .q-row {
   display: flex; align-items: center; gap: 8px;
-  height: 36px; padding: 0 8px;
+  height: 32px; padding: 0 8px;
   border-radius: var(--r-sm);
 }
 .q-row:hover { background: var(--fill); }

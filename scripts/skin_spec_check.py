@@ -1,0 +1,116 @@
+# -*- coding: utf-8 -*-
+"""皮肤注册值自检：hig.spec.json（唯一事实源）↔ ui/skins/*.css 的实际取值。
+
+为什么要有它：e2e 的几何断言已经不写字面量了，改读 spec；若 CSS 悄悄偏离 spec，
+断言会因为「spec 说 32、界面给了 36」而红，但那次红会被误读成功能坏了。
+这个脚本把「spec 与 CSS 不一致」单独拎出来，红在哪一处一眼可见。
+
+用法：python scripts/skin_spec_check.py [--json out.json]
+退出码 0 = 全一致。
+"""
+import argparse
+import json
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+SPEC = os.path.join(ROOT, "ui", "skins", "hig.spec.json")
+CSS = os.path.join(ROOT, "ui", "skins", "hig.css")
+
+# 选择器 → spec 键（该选择器的 height 必须等于注册值）
+SELECTORS = {
+    ".tab": "tab",
+    ".seg": "seg",
+    ".seg button": "segBtn",
+    ".chip": "chip",
+    ".cmdbar": "cmdbar",
+    ".menu button": "menuItem",
+    ".list li": "row",
+    ".p-item": "row",
+    ".q-row": "row",
+    ".cmp-head": "tableHead",
+    ".cmp-row": "tableRow",
+    ".set-nav-item": "setNav",
+    ".site-tab": "row",
+    ".input-group": "gateField",
+    ".icon-btn": "h",
+    ".field input": "h",
+}
+# CSS 变量 → spec 键
+TOKENS = {"--bar-h": "bar", "--h": "h", "--h-sm": "hSm", "--h-lg": "hLg"}
+
+
+def strip_comments(css):
+    return re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+
+
+def block(css, sel):
+    """取选择器块的声明体；只认行首那种精确写法（`.seg {`、`.seg button {`）。"""
+    m = re.search(r"(?m)^" + re.escape(sel) + r"\s*\{([^}]*)\}", css)
+    return m.group(1) if m else None
+
+
+def last_height(body):
+    """同一块里 height 可能写了多次，以最后一次为准（浏览器也是这么算的）。"""
+    hs = re.findall(r"(?<![\w-])height:\s*([^;]+);", body)
+    return hs[-1].strip() if hs else None
+
+
+def px(v):
+    m = re.match(r"^(-?\d+(?:\.\d+)?)px$", (v or "").strip())
+    return float(m.group(1)) if m else None
+
+
+def resolve(v, root):
+    """height 写成 var(--h) 时，回到 :root 里取令牌的实际 px。"""
+    m = re.match(r"var\((--[\w-]+)\)", (v or "").strip())
+    if not m:
+        return v
+    t = re.search(re.escape(m.group(1)) + r"\s*:\s*([^;]+);", root)
+    return t.group(1) if t else v
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--json")
+    a = ap.parse_args()
+
+    spec = json.load(open(SPEC, encoding="utf-8"))
+    css = strip_comments(open(CSS, encoding="utf-8").read())
+
+    rows, bad = [], 0
+    # 令牌
+    root = re.search(r"(?m)^:root\s*\{([^}]*)\}", css)
+    rb = root.group(1) if root else ""
+    for tok, key in TOKENS.items():
+        m = re.search(re.escape(tok) + r"\s*:\s*([^;]+);", rb)
+        got = px(m.group(1)) if m else None
+        ok = got == float(spec[key])
+        rows.append(("令牌 " + tok, key, spec[key], got, ok))
+        bad += 0 if ok else 1
+    # 选择器
+    for sel, key in SELECTORS.items():
+        body = block(css, sel)
+        got = last_height(body) if body else None
+        got = resolve(got, rb)
+        num = px(got)
+        ok = (num == float(spec[key])) if num is not None else False
+        rows.append((sel, key, spec[key], got, ok))
+        bad += 0 if ok else 1
+
+    for sel, key, want, got, ok in rows:
+        print("%-18s %-10s 注册 %-5s CSS %-10s %s" % (sel, key, want, got, "OK" if ok else "MISMATCH"))
+    print("\n%d 项，%d 项不一致" % (len(rows), bad))
+
+    if a.json:
+        json.dump({"ok": bad == 0,
+                   "rows": [{"target": s, "key": k, "spec": w, "css": g, "ok": o}
+                            for s, k, w, g, o in rows]},
+                  open(a.json, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -26,6 +26,8 @@
 | 终端卡 | `.term-holder` | r 10、四边 12 留白（kit `Sheet/True` 的卡形；终端画布本身 kit 未覆盖） | `margin 12`、`border-radius 10px`、卡内 `10 12`、1px `--border-2`；卡底随主题（明 `#fff` / 暗 `#161616`，比画布 `#1e1e1e` 再低一档） | 一致（画布配色按偏离登记） |
 | 终端焦点 | `.view.active .term-holder` | 焦点环走卡外沿、3px、主色 14% 透明（kit 焦点环口径） | `box-shadow: 0 0 0 3px var(--primary-bg)` + 边框转 `--primary` | 一致（原为卡顶 2px 内条，已废） |
 
+| 皮肤注册值 | `ui/skins/hig.spec.json` | 每个几何档位只登记一次，CSS 与 e2e 都从它取数 | `scripts/skin_spec_check.py` 复核 20 项（4 个令牌 + 16 个选择器）全部一致 | 一致（e2e 已无几何字面量） |
+
 ## 未对齐（第三刀排队，不写「已完成」）
 
 1. **命中层**：`.list li` 现为单层 32，稿口径是「视觉 24 + 命中 32」。要落到「上下各 4px 透明层 + 24 视觉」，

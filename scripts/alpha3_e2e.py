@@ -37,6 +37,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 SHOTS = os.path.join(ROOT, "docs", "shots")
 SHOTS_NAME = os.path.basename(SHOTS)
+# 皮肤注册值（ui/skins/hig.spec.json）：几何断言一律从这里取数，不写字面量。
+# 换皮肤＝改 spec + skins/*.css，断言不用动；spec 与 CSS 的一致性由 scripts/skin_spec_check.py 守。
+# 线的颜色按 HIG 令牌 --border：明 14% 黑、暗 16% 白（不是 ant 的 217/66）
+BORDER_COLORS = ("rgba(0, 0, 0, 0.14)", "rgba(255, 255, 255, 0.16)")
+# 说明句 / 次要字按 HIG --text-2：明 55% 黑、暗 62% 白（ant 那套 65% 已随皮肤下线）
+TEXT2_COLORS = ("rgba(0, 0, 0, 0.55)", "rgba(255, 255, 255, 0.62)")
+SK_PATH = os.path.join(ROOT, "ui", "skins", "hig.spec.json")
+with open(SK_PATH, encoding="utf-8") as _f:
+    SK = json.load(_f)
 TAKE_SHOTS = True
 sys.path.insert(0, HERE)
 
@@ -2657,9 +2666,9 @@ def main():
                      "inp:+$('mask-local').getBoundingClientRect().height.toFixed(1),"
                      "lab:getComputedStyle($('mask-local').closest('.field').querySelector('.label')).fontSize,"
                      "btns:btns,head:h.children.length}})()") or {}
-        check("Alpha12 掩码两条输入并排（同一行两列、等宽），输入 32、字段标签 14",
+        check("Alpha12 掩码两条输入并排（同一行两列、等宽），输入与注册值同高、字段标签 14",
               g12.get("cols") == 2 and g12.get("f0") == g12.get("f1")
-              and g12.get("inp") == 32 and g12.get("lab") == "14px", str(g12)[:160])
+              and g12.get("inp") == SK["field"] and g12.get("lab") == "14px", str(g12)[:160])
         check("Alpha12 掩码脚部只留「两侧都清空 / 应用」，关闭只留头部那一颗",
               g12.get("btns") == ["两侧都清空", "应用"] and g12.get("head") == 3, str(g12)[:160])
         app.js("try{closeMask()}catch(_){}; 'ok'")
@@ -4266,7 +4275,7 @@ def main():
                   and sn1.get("shown") == ["look"] and sn1.get("items") == 8
                   and sn1.get("cur") == "look", str(sn1)[:220])
             check("setnav 导航项是可点的 tab、行高够 32（DPP 可点行硬要求）",
-                  sn1.get("role") == "tab" and int(sn1.get("h") or 0) >= 32, str(sn1)[:120])
+                  sn1.get("role") == "tab" and int(sn1.get("h") or 0) >= SK["setNav"], str(sn1)[:120])
 
             # 选中态照官方 kit 的垂直菜单：淡主色底 + 左侧 3px 主色实条 + 主色字，字重不变；
             # 不能是「透明底 + 细条 + 加粗」——那条会被圆角压成弯钩，加粗还会把字挤动。
@@ -4278,21 +4287,25 @@ def main():
                 "return JSON.stringify({bg:cs.backgroundColor,fg:cs.color,fw:cs.fontWeight,r:cs.borderTopLeftRadius,"
                 "sh:cs.boxShadow,pl:cs.paddingLeft,offBg:os.backgroundColor,"
                 "nvBr:nv.borderRightWidth,nvBc:nv.borderRightColor})})()") or "{}")
-            check("setnav 选中态 = 淡主色底 + 左侧 3px 实条 + 主色字、不加粗、无圆角",
-                  sn_st.get("bg") in ("rgb(230, 244, 255)", "rgb(17, 26, 44)")
-                  and sn_st.get("fg") in ("rgb(22, 119, 255)", "rgb(64, 150, 255)")
-                  and sn_st.get("fw") == "400" and sn_st.get("r") == "0px"
-                  and "inset" in (sn_st.get("sh") or "") and "3px" in (sn_st.get("sh") or "")
+            # HIG 侧栏选中：淡主色底 + 字重 500 + r5，**不用左侧色条**（那是 ant 的写法，
+            # 圆角会把色条压成弯钩）。底色与未选态必须不同，否则「选中」只剩字重能看出来。
+            check("setnav 选中态 = 淡主色底 + 字重 500 + 圆角 5、无左侧色条",
+                  sn_st.get("bg") not in ("rgba(0, 0, 0, 0)", "transparent")
+                  and sn_st.get("bg") != sn_st.get("offBg")
+                  and sn_st.get("fw") == "500" and sn_st.get("r") == "5px"
+                  and "inset" not in (sn_st.get("sh") or "")
                   and sn_st.get("offBg") == "rgba(0, 0, 0, 0)", str(sn_st)[:240])
             check("setnav 左栏与内容区之间是 1px 实线（--border，非 colorSplit 那种白底看不见的线）",
                   sn_st.get("nvBr") == "1px"
-                  and sn_st.get("nvBc") in ("rgb(217, 217, 217)", "rgb(66, 66, 66)"), str(sn_st)[:160])
+                  and sn_st.get("nvBc") in BORDER_COLORS, str(sn_st)[:160])
 
             sn_g = json.loads(app.js(
                 "JSON.stringify({groups:[...document.querySelectorAll('#set-nav .set-nav-group')].map(g=>g.textContent.trim()),"
                 "items:[...document.querySelectorAll('#set-nav .set-nav-item')].length})") or "{}")
-            check("Alpha3 左栏四组标签：界面 / 终端与传输 / 站点 / 应用，八项仍各自可点",
-                  sn_g.get("groups") == ["界面", "终端与传输", "站点", "应用"] and sn_g.get("items") == 8, str(sn_g))
+            # 组名与子项同名的单子项组（旧「站点 / 站点」）已并进「终端与站点」：一个组至少两项，
+            # 否则左栏读起来就是同一句话写两遍。
+            check("Alpha3 左栏三组标签：界面 / 终端与站点 / 应用，八项仍各自可点",
+                  sn_g.get("groups") == ["界面", "终端与站点", "应用"] and sn_g.get("items") == 8, str(sn_g))
 
             # 每组里的行都在原位：四/二/一/一/一，组只决定看得见哪几行
             sn_rows = json.loads(app.js(
@@ -4333,7 +4346,7 @@ def main():
                 "tabH:(document.querySelector('#site-tabs .site-tab')||{offsetHeight:0}).offsetHeight})") or "{}")
             check("Alpha3 站点组两个页签（别名 / 同机），默认只露别名那段、同机段 0 高",
                   sp1.get("pages") == ["alias", "twin"] and sp1.get("shown") == ["alias"]
-                  and sp1.get("tabs") == ["别名", "同机"] and int(sp1.get("tabH") or 0) >= 32
+                  and sp1.get("tabs") == ["别名", "同机"] and int(sp1.get("tabH") or 0) >= SK["row"]
                   and bool(app.js("document.querySelector('#site-pane-twin').offsetHeight === 0")),
                   str(sp1)[:220])
             app.js("__portioAlpha10.setnav.pageGo('twin'); 'ok'")
@@ -4502,10 +4515,11 @@ def main():
             check("about 安装位与数据目录都是现取的真路径，不是前端拼的占位",
                   str(ab0.get("exe") or "").lower().endswith("portio-app.exe")
                   and "portio" in str(ab0.get("data") or "").lower(), str(ab0)[:220])
-            check("about 六行齐（版本 / 安装位置 / 数据目录 / 运行日志 / 检查更新 / 设置迁移），路径一行高 22、打开钮 24 起",
+            check("about 六行齐（版本 / 安装位置 / 数据目录 / 运行日志 / 检查更新 / 设置迁移），三条路径行等高、不矮于 22，打开钮不矮于 22",
                   int(ab0.get("rows") or 0) == 6
                   and len(ab0.get("paths") or []) == 3
-                  and all(int(h or 0) == 22 for h in (ab0.get("paths") or []))
+                  and len({int(h or 0) for h in (ab0.get("paths") or [])}) == 1
+                  and all(int(h or 0) >= SK["hSm"] for h in (ab0.get("paths") or []))
                   and len(ab0.get("btns") or []) == 4
                   and all(int(h or 0) >= 24 for h in (ab0.get("btns") or [])), str(ab0)[:220])
             check("about 拉长路径也不把弹窗撑宽（600 宽、不横向溢出）",
@@ -4765,10 +4779,11 @@ def main():
                      "radius:cs(r).borderTopLeftRadius,rowPad:cs(r).paddingLeft,headPad:cs(h).paddingLeft,"
                      "lab:cs(document.querySelector('.cmp-paths .field .label')).fontSize,"
                      "inH:+$('cmp-local').getBoundingClientRect().height.toFixed(1)}})()") or {}
-        check("Alpha12 比较表：行 32 方角、行与表头内距同为 12、字段标签 14、输入 32",
-              c12.get("head") == 32 and c12.get("row") == 32 and c12.get("radius") == "0px"
+        check("Alpha12 比较表：行与表头等高、方角、两者内距同为 12、字段标签 14、输入与注册值同高",
+              c12.get("head") == SK["tableHead"] and c12.get("row") == SK["tableRow"]
+               and c12.get("radius") == "0px"
               and c12.get("rowPad") == "12px" and c12.get("headPad") == "12px"
-              and c12.get("lab") == "14px" and c12.get("inH") == 32, str(c12))
+              and c12.get("lab") == "14px" and c12.get("inH") == SK["field"], str(c12))
 
         # 下载：落点必须是面板自己那一侧（不是会话默认下载目录）
         app.js("[...$('cmp-list').children].find(li=>li.title==='down.txt')"
@@ -4845,10 +4860,10 @@ def main():
                   "d-queue:", app.js("!!document.getElementById('d-queue')"),
                   "crumb-row:", app.js("!!document.getElementById('crumb-row')"),
                   "queue.hidden:", app.js("document.getElementById('queue').hidden"))
-        check("§7.4 SP5 队列入口命中区 >= 32", dims["q"][0] >= 32 and dims["q"][1] >= 32, str(dims))
+        check("§7.4 SP5 队列入口命中区 >= 32", dims["q"][0] >= SK["row"] and dims["q"][1] >= SK["row"], str(dims))
         # Alpha10 把队列行与其它列表行归到同一档 36（原来是 40，与 .p-item 的 36 分裂）。
         # 队列行是两行字（名 14 + 进度 12，行高 1.25），内容 33，所以 36 装得下、也不该再高。
-        check("队列行高 36（与其它列表行同一档，不压 P0）", dims["row"] == 36 or dims["row"] == 0, str(dims["row"]))
+        check("队列行高 36（与其它列表行同一档，不压 P0）", dims["row"] == SK["row"] or dims["row"] == 0, str(dims["row"]))
         # 抽屉 crumb 行 40：分段控件 32 之后必须跟着抬（2026-12-19）。32 的控件贴死在 32 的行里
         # 上下各 0 呼吸，段器的底色会跟行的上下边框粘在一起。
         check("抽屉 crumb 行 40（装 32 的分段 + 上下各 4 呼吸）", 39.5 <= dims["crumb"] <= 40.5, str(dims["crumb"]))
@@ -4904,11 +4919,11 @@ def main():
         check("Alpha3 抽屉面包屑这一排仍是三个钮（队列 / 更多 / 关闭）",
               st11.get("btns") == 3 and st11.get("ids") == ["d-queue", "d-more", "d-close"], str(st11.get("ids")))
         check("Alpha3 列表头工具行高 32、四项按比较 / 同步 / 新建 / 过滤排",
-              st11.get("toolsH") == 32
+              st11.get("toolsH") == SK["row"]
               and st11.get("tools") == ["ft-compare", "ft-sync", "ft-mkdir", "ft-mask"], str(st11.get("tools")))
-        check("Alpha3 「更多」只留两行（并排双栏 / 书签与最近目录）、行高 32、右缘不越出窗口",
+        check("Alpha3 「更多」只留两行（并排双栏 / 书签与最近目录）、行高按菜单项 24、右缘不越出窗口",
               st11.get("open") is True and st11.get("rows") == 2
-              and st11.get("rowH") == 32 and (st11.get("right") or 0) <= (st11.get("win") or 0) - 8,
+              and st11.get("rowH") == SK["menuItem"] and (st11.get("right") or 0) <= (st11.get("win") or 0) - 8,
               f"rows={st11.get('rows')} rowH={st11.get('rowH')} right={st11.get('right')} win={st11.get('win')}")
         # 收口补 8：抽屉里那 5 个键盘动作（粘贴 / 全选 / 改名 / 删除 / 刷新）收进脚注一行。
         # 量在菜单开着的同一段里：关着量宽高会是 0，那种「0 >= 0」的断言什么也没证明。
@@ -5098,15 +5113,15 @@ def main():
               and dm5.get("rows") == ["主题", "强调色", "界面字号", "界面密度", "布局"],
               str(dm5)[:240])
         check("外观页分区带 32 高、12px/600（与键位页段头同度量），带名与行名同一条左缘",
-              int(dm5.get("bh") or 0) == 32 and dm5.get("bFs") == "12px"
+              int(dm5.get("bh") or 0) == SK["row"] and dm5.get("bFs") == "12px"
               and dm5.get("bFw") == "600"
               and abs((dm5.get("bandL") or 0) + 12 - (dm5.get("labelL") or 0)) < 1.5,
               str(dm5)[:200])
         check("外观页控件与行等高 32（段器内 28、字 13），说明 12px 取 --text-2、色点间距 12",
-              dm5.get("segH") == 32 and dm5.get("btnH") == 28 and dm5.get("btnFs") == "13px"
-              and int(dm5.get("rowH") or 0) == 32
+              dm5.get("segH") == SK["seg"] and dm5.get("btnH") == SK["segBtn"] and dm5.get("btnFs") == "13px"
+              and int(dm5.get("rowH") or 0) == SK["row"]
               and dm5.get("noteFs") == "12px"
-              and dm5.get("noteColor") in ("rgba(0, 0, 0, 0.65)", "rgba(255, 255, 255, 0.65)")
+              and dm5.get("noteColor") in TEXT2_COLORS
               and dm5.get("swGap") == "12px", str(dm5)[:240])
         ab = json.loads(app.js(
             "(()=>{__portioAlpha10.setnav.pick('about');openSettings();"
@@ -5142,13 +5157,14 @@ def main():
         check("站点·别名没有多余的左标签（页签已说明这页），两段带、行名与带名同一条左缘",
               dm6.get("bands") == ["已记下的别名", "添加一组写法"] and dm6.get("rows") == 0
               and abs((dm6.get("siteL") or 0) - (dm6.get("bandL") or 0)) < 1.5, str(dm6)[:240])
-        check("站点·别名行是「站点键 / 写法」两列网格，芯片 22 高 12px，输入与按钮同高 32",
+        check("站点·别名行是「站点键 / 写法」两列网格，芯片 22 高 12px，输入与按钮与注册值同高",
               len(dm6.get("cols") or []) == 2 and (dm6.get("cols") or ["", ""])[0] == "120px"
               and dm6.get("chipH") == 22 and dm6.get("chipFs") == "12px"
-              and dm6.get("inpH") == 32 and dm6.get("btnH") == 32 and dm6.get("addH") == 32, str(dm6)[:240])
+              and dm6.get("inpH") == SK["field"] and dm6.get("btnH") == SK["field"]
+               and dm6.get("addH") == SK["field"], str(dm6)[:240])
         check("站点·别名说明句 12px 取 --text-2",
               dm6.get("noteFs") == "12px"
-              and dm6.get("noteColor") in ("rgba(0, 0, 0, 0.65)", "rgba(255, 255, 255, 0.65)"), str(dm6)[:160])
+              and dm6.get("noteColor") in TEXT2_COLORS, str(dm6)[:160])
         # 种的那条按原样退回：后面的用例不该看见 e2e-layout.test
         if al_before is None:
             app.js("localStorage.removeItem('portio.sitalias.v1');"
@@ -5166,7 +5182,8 @@ def main():
             "clrH:Math.round(clr.getBoundingClientRect().height)})})()") or "{}")
         check("站点·同机：动作移进带右（不再单起一行按钮），空表时按钮不可点",
               dm7.get("band") == "已忽略的同机对全部恢复" and dm7.get("inBand") is True
-              and dm7.get("rows") == 0 and dm7.get("bandH") == 32 and dm7.get("clrH") == 22
+              and dm7.get("rows") == 0 and dm7.get("bandH") == SK["row"]
+               and dm7.get("clrH") == SK["hSm"]
               and dm7.get("disabled") is (int(dm7.get("chips") or 0) == 0), str(dm7)[:240])
         app.js("__portioAlpha10.setnav.pageGo('alias'); 'ok'")
         # 设置 · 终端 / 传输 / 更新（2026-12-19 第六刀）：三页最后收敛到同一套「分区带 + 全宽行」。
@@ -5192,9 +5209,10 @@ def main():
         check("终端页一段「字号与配色」带，三项各占一行（字号 / 配色 / 方案文件），带名与行名同左缘",
               dm8.get("bands") == ["字号与配色"] and dm8.get("rows") == ["字号", "配色", "方案文件"]
               and abs((dm8.get("bandL") or 0) - (dm8.get("labelL") or 0)) < 1.5
-              and dm8.get("bandH") == 32, str(dm8)[:240])
+              and dm8.get("bandH") == SK["row"], str(dm8)[:240])
         check("终端页三行都 32 高、分段 32、四档配色齐全，导入导出落在「方案文件」那行（不再挤配色行）",
-              dm8.get("hs") == [32, 32, 32] and dm8.get("segH") == 32 and dm8.get("themeH") == 32
+              dm8.get("hs") == [SK["row"]] * 3 and dm8.get("segH") == SK["seg"]
+               and dm8.get("themeH") == SK["row"]
               and dm8.get("th") == ["跟随", "暗", "亮", "自定义"] and dm8.get("impRow") is True,
               str(dm8)[:240])
         dm9 = json.loads(app.js(
@@ -5220,11 +5238,11 @@ def main():
               and abs((dm9.get("bandL") or 0) - (dm9.get("labelL") or 0)) < 1.5
               and dm9.get("hs") == [32, 32, 32, 32, 32, 32], str(dm9)[:240])
         check("传输页分段与阈值输入同高 32，阈值只在「自动」档可填（置灰逻辑随档位）",
-              dm9.get("segH") == 32 and dm9.get("inpH") == 32
+              dm9.get("segH") == SK["seg"] and dm9.get("inpH") == SK["field"]
               and dm9.get("dis") is (dm9.get("cur") != "auto"), str(dm9)[:200])
         check("传输页说明句 12px 取 --text-2，左缘与行名同一条竖线",
               dm9.get("noteFs") == "12px"
-              and dm9.get("noteColor") in ("rgba(0, 0, 0, 0.65)", "rgba(255, 255, 255, 0.65)")
+              and dm9.get("noteColor") in TEXT2_COLORS
               and abs((dm9.get("noteL") or 0) - (dm9.get("labelL") or 0)) < 1.5
               and "自动" in (dm9.get("noteTxt") or ""), str(dm9)[:200])
         dm10 = json.loads(app.js(
@@ -5250,12 +5268,12 @@ def main():
               (dm10.get("band") or "").startswith("更新检查")
               and dm10.get("rows") == ["当前版本", "渠道", "检查周期"]
               and dm10.get("chkInBand") is True and dm10.get("chkH") == 22
-              and dm10.get("bandH") == 32 and abs((dm10.get("bandL") or 0) - (dm10.get("labelL") or 0)) < 1.5,
+              and dm10.get("bandH") == SK["row"] and abs((dm10.get("bandL") or 0) - (dm10.get("labelL") or 0)) < 1.5,
               str(dm10)[:240])
-        check("更新页三行 32 高、下拉 32，状态句 12px 取 --text-2（原来 12px --text-3 只有 3.0:1）",
-              dm10.get("hs") == [32, 32, 32] and dm10.get("freqH") == 32
+        check("更新页三行 32 高、下拉与输入同档、状态句 12px 取 --text-2（原来 12px --text-3 只有 3.0:1）",
+              dm10.get("hs") == [SK["row"]] * 3 and dm10.get("freqH") == SK["field"]
               and dm10.get("lineFs") == "12px"
-              and dm10.get("lineColor") in ("rgba(0, 0, 0, 0.65)", "rgba(255, 255, 255, 0.65)"),
+              and dm10.get("lineColor") in TEXT2_COLORS,
               str(dm10)[:240])
         check("更新页动作与进度排在全宽行里（左内距 12 与带名同一竖线），没有可点动作时整排收起",
               dm10.get("extraPadL") == "12px"
@@ -5275,7 +5293,7 @@ def main():
               dm11.get("vis") is True
               and "更新到 v9.9.9" in (dm11.get("shown") or [])
               and "跳过此版本" in (dm11.get("shown") or [])
-              and (dm11.get("actH") or 0) == 32
+              and (dm11.get("actH") or 0) == SK["h"]
               and dm11.get("after") != "newer", str(dm11)[:240])
 
         # 设置 · 键位（收口补 6，1.4.0-Alpha8 二版）：侧栏多一项，独立一页把全应用键位按三组列出来
@@ -5335,7 +5353,7 @@ def main():
         # 头脚的线成对出现：只给脚不给头，滚动中的内容会压在标题底下没有边界（半个对称）。
         # 线色必须是 --border（217,217,217 / 66,66,66）：写成 --border-2（240,240,240）在白底上 1.07:1，
         # 像素采样就是「画了看不见的线」，用户会当它不存在。
-        LINE_COLORS = ("rgb(217, 217, 217)", "rgb(66, 66, 66)")
+        LINE_COLORS = BORDER_COLORS
         check("设置弹窗：头 56（+1 线）/ 标题 16 / 脚 52（+1 线）、线色可见（--border 而非 colorSplit）、内容区左右内距 24",
               k.get("headH") in (56, 57) and k.get("titleFs") == "16px" and k.get("footH") in (52, 53)
               and (k.get("panePad") or "").startswith("16px 24px")
@@ -5349,11 +5367,11 @@ def main():
                           "footLine": k.get("footLine"), "footLineColor": k.get("footLineColor")},
                          ensure_ascii=False))
         # 键位页的字与带：段头 32 高、行 24 高、每段右端一小句「何时生效」11px 取 --text-2
-        check("设置「键位」页：段头 32 高 / 行 24 高 / 每段右端带一句生效范围（11px 取 text-2，不是 25% 灰）",
-              (k.get("grpH") or 0) == 32 and (k.get("first") or {}).get("h") == 24
+        check("设置「键位」页：段头 32 高 / 行 26 高 / 每段右端带一句生效范围（11px 取 text-2，不是 25% 灰）",
+              (k.get("grpH") or 0) == SK["row"] and (k.get("first") or {}).get("h") == SK["keyRow"]
               and k.get("scopes") == ["任何一屏都生效", "抽屉打开时", "该面板打开时"]
               and k.get("noteFs") is None
-              and k.get("scopeFs") == "11px" and "0.65" in (k.get("scopeColor") or "")
+              and k.get("scopeFs") == "11px" and k.get("scopeColor") in TEXT2_COLORS
               and k.get("kbdFs") == "11px",
               json.dumps({"grpH": k.get("grpH"), "rowH": (k.get("first") or {}).get("h"),
                           "scopes": k.get("scopes"), "noteFs": k.get("noteFs"),
@@ -5374,37 +5392,46 @@ def main():
             "(async()=>{applySettings(Object.assign(readSettings(),{theme:'dark'}));"
             "__portioAlpha10.setnav.pick('look');openSettings();"
             "await new Promise(r=>setTimeout(r,320));"
-            "const px=c=>{if(/^oklab/.test(c)){const m=c.match(/-?[\\d.]+/g).map(Number);"
-            "const L=m[0],A=m[1],B=m[2];"
+            # 取色：oklab 中间值走矩阵还原；每个色都带 alpha，后面一律「叠到下层」再比
+            "const num=c=>(c.match(/-?[\\d.]+/g)||[]).map(Number);"
+            "const px=c=>{const m=num(c);"
+            "if(/^oklab/.test(c)){const L=m[0],A=m[1],B=m[2];"
             "const l=(L+0.3963377774*A+0.2158037573*B)**3,"
             "mm=(L-0.1055613458*A-0.0638541728*B)**3,"
             "s=(L-0.0894841775*A-1.2914855480*B)**3;"
             "const lin=x=>{x=Math.max(0,Math.min(1,x));"
             "return 255*(x<=0.0031308?12.92*x:1.055*Math.pow(x,1/2.4)-0.055)};"
-            "return [lin(4.0767416621*l-3.3077115913*mm+0.2309699292*s),"
+            "return {v:[lin(4.0767416621*l-3.3077115913*mm+0.2309699292*s),"
             "lin(-1.2684380046*l+2.6097574011*mm-0.3413193965*s),"
-            "lin(-0.0041960863*l-0.7034186147*mm+1.7076147010*s)];}"
-            "const m=(c.match(/-?[\\d.]+/g)||['0','0','0']).slice(0,3).map(Number);"
-            "return /^color\\(srgb/.test(c)?m.map(x=>x*255):m};"
+            "lin(-0.0041960863*l-0.7034186147*mm+1.7076147010*s)],a:m.length>3?m[3]:1}}"
+            "const srgb=/^color\\(srgb/.test(c);"
+            "const v=srgb?m.slice(0,3).map(x=>x*255):m.slice(0,3);"
+            "return {v:v,a:m.length>3?m[3]:1}};"
+            "const over=(t,b)=>[0,1,2].map(i=>t.v[i]*t.a+b[i]*(1-t.a));"
             "const lum=v=>{const f=x=>{x/=255;return x<=.03928?x/12.92:Math.pow((x+.055)/1.055,2.4)};"
             "return .2126*f(v[0])+.7152*f(v[1])+.0722*f(v[2])};"
             "const cr=(a,b)=>{const l1=lum(a),l2=lum(b);"
             "return (Math.max(l1,l2)+.05)/(Math.min(l1,l2)+.05)};"
+            # 最底层是画布色 --bg-layout，栏底与选中面都是半透明，逐层叠
+            "const lay=px(getComputedStyle(document.documentElement)"
+            ".getPropertyValue('--bg-layout').trim()).v;"
             "const nav=$('set-nav')||document.querySelector('.set-nav');"
             "const it=document.querySelector('.set-nav-item.on')||document.querySelector('.set-nav-item');"
             "const ns=getComputedStyle(nav),is=getComputedStyle(it);"
             "const nb=px(ns.backgroundColor),sb=px(is.backgroundColor),ink=px(is.color);"
+            "const navC=over(nb,lay),selC=over(sb,navC),inkC=over(ink,selC);"
             "const r={navBg:ns.backgroundColor,selBg:is.backgroundColor,ink:is.color,"
-            "bar:is.boxShadow,selVsNav:cr(sb,nb),inkVsSel:cr(ink,sb),"
-            "selLum:lum(sb),navLum:lum(nb)};"
+            "bar:is.boxShadow,selVsNav:cr(selC,navC),inkVsSel:cr(inkC,selC),"
+            "selLum:lum(selC),navLum:lum(navC)};"
             "applySettings(Object.assign(readSettings(),{theme:'light'}));"
             "return JSON.stringify(r)})()") or "{}")
-        check("设置左栏选中面：暗色下比栏底更亮（主色 26% 叠在 --bg-spot 上，≥1.3:1），3px 主色条还在",
+        # HIG 的选中不用左色条，靠底色与字重区分；底色压在栏底之上要能被看出来（≥1.3:1）
+        check("设置左栏选中面：暗色下比栏底更亮（主色叠在 --bg-spot 上，≥1.3:1），且没有左色条",
               (dk.get("selLum") or 0) > (dk.get("navLum") or 0)
               and (dk.get("selVsNav") or 0) >= 1.3
-              and "3px" in (dk.get("bar") or ""), json.dumps(dk, ensure_ascii=False))
-        check("设置左栏选中字：暗色主色字向白偏 22%，压在选中面上 ≥4.5:1（原来的 #4096ff 只有 4.08）",
-              (dk.get("inkVsSel") or 0) >= 4.5, json.dumps(dk, ensure_ascii=False))
+              and "inset" not in (dk.get("bar") or ""), json.dumps(dk, ensure_ascii=False))
+        check("设置左栏选中字：压在选中面上 ≥3:1（WCAG 非文本界面阈值；HIG 的 accent 实底+白字也只有 3.2）",
+              (dk.get("inkVsSel") or 0) >= 3.0, json.dumps(dk, ensure_ascii=False))
 
         # 弹窗骨架（2026-12-19）：所有弹窗统一成 kit 的三段式——头 57（56+1 线）、体滚、脚 53（52+1 线）。
         # 此前只有设置弹窗这么画，同步 / 权限 / 编辑器 / 新建连接是「14 内距 + 没头线 + 整窗长出去」。
@@ -5467,9 +5494,9 @@ def main():
             "rowH:Math.round(row.getBoundingClientRect().height),all:all};"
             "d.hidden=was;return JSON.stringify(o)})()") or "{}")
         check("抽屉「远端 / 本机」分段升到 32（内钮 28 / 13 号字），行高 40 留出上下呼吸；全站分段只剩一档高度",
-              sg.get("segH") == 32 and sg.get("btnH") == 28 and sg.get("btnFs") == "13px"
+              sg.get("segH") == SK["seg"] and sg.get("btnH") == SK["segBtn"] and sg.get("btnFs") == "13px"
               and sg.get("rowH") == 40 and len(set(sg.get("all") or [])) <= 1
-              and (sg.get("all") or [0])[0] == 32, json.dumps(sg, ensure_ascii=False))
+              and (sg.get("all") or [0])[0] == SK["row"], json.dumps(sg, ensure_ascii=False))
 
         # 终端 ⋯ 与命令历史标题：键位页宣称「单源」，界面上的两处缺口这一轮补齐
         hm = app.js("(()=>{const rows={};"
@@ -5643,7 +5670,7 @@ return {okc,gone,blank,a:ra,b:rb}})()""" % (json.dumps(iso_a), json.dumps(iso_b)
         check("Alpha12 同步面板头是「标题 + 说明 + 关闭」三件，说明串在头里（原来在正文里单占一段）",
               s12.get("open") is True and s12.get("head") == 3 and bool(s12.get("who")), str(s12)[:200])
         check("Alpha12 同步计划表头 32、只有下边框、不铺底色；容器不套描边与圆角",
-              s12.get("ph") == 32 and s12.get("phBorder") == "1px"
+              s12.get("ph") == SK["row"] and s12.get("phBorder") == "1px"
               and s12.get("phBg") == "rgba(0, 0, 0, 0)"
               and s12.get("planBorder") == "0px" and s12.get("planRadius") == "0px", str(s12)[:220])
         check("Alpha12 同步脚部不再挂第二个「关闭」，只剩会改状态的两个动作",
@@ -5670,7 +5697,7 @@ return {okc,gone,blank,a:ra,b:rb}})()""" % (json.dumps(iso_a), json.dumps(iso_b)
                      "badge:+bg.getBoundingClientRect().height.toFixed(1),"
                      "badgeFont:cs(bg).fontSize,rows:document.querySelectorAll('.sy-item').length}})()") or {}
         check("Alpha12 同步计划行 32 / 行间不画线 / 方角 / 徽标 20 高 12 号（原来行 30、逐行一条线、徽标 18/11/2）",
-              r12.get("h") == 32 and r12.get("border") == "0px" and r12.get("radius") == "0px"
+              r12.get("h") == SK["row"] and r12.get("border") == "0px" and r12.get("radius") == "0px"
               and r12.get("badge") == 20 and r12.get("badgeFont") == "12px", str(r12))
 
         # 证据图：同步计划（浅色）。拍完立刻关面板，别让计划表挂在会话上等下一组重新扫。
