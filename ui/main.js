@@ -2479,6 +2479,8 @@ function renderBar() {
 
 function closeSession(s) {
   if (!s) return;
+  // 自己关掉的会话不许被「自动重连」捡回来：先把心思说清，再断
+  s.bye = true;
   if (s.id && !s.demo) call("ssh_disconnect", { id: s.id }).catch(() => {});
   hideAlert();
   try { s.term?.dispose(); } catch (_) {}
@@ -2688,6 +2690,7 @@ async function connect(t, password, keyfile, keep, jump, rememberPass) {
     if (rememberPass && password) {
       call("cred_set", { key: ckey(t), password }).catch(() => {});
     }
+    return { ok: true };
   } catch (err) {
     const msg = String(err);
     // 主机指纹变了：后端把新旧指纹用 | 分开递上来，这里必须给一条出口，
@@ -2723,24 +2726,27 @@ async function connect(t, password, keyfile, keep, jump, rememberPass) {
     } else {
       showAlert(msg);
     }
+    return { ok: false, hostkey: !!hk };
   } finally {
     btn.disabled = false; btn.textContent = "连接";
   }
 }
 
 /* 断线重连：同一台重开一条连接，尽量保住"抽屉是否开着"和本机落点。
-   内存里没有口令/私钥（比如上次用的是 ssh-agent 之外的方式），就退回收敛的凭据弹窗，不静默失败。 */
+   内存里没有口令/私钥（比如上次用的是 ssh-agent 之外的方式），就退回收敛的凭据弹窗，不静默失败。
+   返回值给「自动重连」用：{ok:true} / {ok:false, hostkey} / undefined（转人工弹窗）。 */
 async function reconnect(s) {
-  if (!s || s.demo) return;
+  if (!s || s.demo) return undefined;
   const t = s.t;
   const c = creds.get(ckey(t)) || { password: "", keyfile: t.keyfile || "" };
   if (!c.password && !c.keyfile) {
     hideAlert();
     ask({ ...t, keyfile: "" });
-    return;
+    return undefined;
   }
   const wasOpen = !$("drawer").hidden;
   const land = s.localDir;
+  s.bye = true;
   if (s.id) { try { await call("ssh_disconnect", { id: s.id }); } catch (_) {} }
   try { s.term?.dispose(); } catch (_) {}
   s.view?.remove();
@@ -2748,11 +2754,97 @@ async function reconnect(s) {
   cur = null;
   try { mkReload(); } catch (_) {}
   hideAlert();
-  await connect(t, c.password, c.keyfile, false);
-  if (cur) {
+  const r = await connect(t, c.password, c.keyfile, false);
+  if (r && r.ok && cur) {
     if (land) cur.localDir = land;
     if (wasOpen) openFiles();
   }
+  return r;
+}
+
+/* ---------- 掉线自动重连 ----------
+   只在这一轮进程里、口令/私钥还在内存时自动连回：不落盘、不跨重启，也不替用户连一台这一轮没连过的机器。
+   连回来之后 connect() 会调 qResumeSite()，上次没传完的队列自己接着传——这才是「掉线不丢」的闭环。 */
+let AR_WAIT = [1000, 2000, 4000, 8000, 16000];
+const AR_MAX = 5;
+/** 出厂开：断了没人管才是麻烦；不想被自动连就在设置里关掉。 */
+function reconPref() {
+  const v = readSettings().recon;
+  return v === undefined ? true : v === true;
+}
+const ars = new Map();   // 站点键 → 一条重连进度
+function arName(st) { return (st.t && (st.t.name || `${st.t.user}@${st.t.host}`)) || "这台"; }
+/** 断线那一刻接手：能自动就自动，不能就交回原来那条「重连」提示条。 */
+function arKick(s) {
+  if (!s || s.demo || !s.t) return false;
+  if (s.bye) return false;          // 自己点断开的，不该被自动连回来
+  if (!reconPref()) return false;
+  const c = creds.get(ckey(s.t));
+  // 没有内存凭据就只能等用户点：静默失败比不重连更糟
+  if (!c || (!c.password && !c.keyfile)) return false;
+  const k = ckey(s.t);
+  const st = ars.get(k) || { k, t: s.t, land: s.localDir, wasOpen: !$("drawer").hidden, n: 0, timer: null, stop: false };
+  st.s = s; st.t = s.t; st.stop = false; st.n = 0;
+  if (st.timer) clearTimeout(st.timer);
+  st.timer = null;
+  ars.set(k, st);
+  arNext(st);
+  return true;
+}
+function arNext(st) {
+  if (st.stop) return;
+  if (st.n >= AR_MAX) { arGiveUp(st); return; }
+  st.n += 1;
+  const wait = AR_WAIT[Math.min(st.n - 1, AR_WAIT.length - 1)];
+  const secs = Math.round(wait / 1000);
+  showAlert(`${arName(st)} 断了，正在自动重连（第 ${st.n}/${AR_MAX} 次${secs ? `，${secs} 秒后` : "，马上"}）`, {
+    label: "停止重连",
+    title: `站点 ${st.t.host}:${st.t.port || 22}`,
+    run: () => arStop(st, "已停止自动重连；要连回就点标签页上的「重连」"),
+  });
+  st.timer = setTimeout(() => { st.timer = null; arTry(st).catch(() => {}); }, wait);
+}
+async function arTry(st) {
+  if (st.stop) return;
+  // 期间用户自己连上了同一台（或另一条会话已经起来）：直接收工，别再抢连接
+  const live = [...S.values()].find((x) => x.state !== "closed" && x.t && ckey(x.t) === st.k);
+  if (live) { arDone(st); return; }
+  const old = st.s && S.get(st.s.id) ? st.s : { t: st.t, localDir: st.land, demo: false };
+  const r = await reconnect(old);
+  if (r && r.ok) { arDone(st); return; }
+  // 主机密钥变了：这条得人来拍板，别用重连横幅把「信任并重连」顶掉
+  if (r && r.hostkey) { ars.delete(st.k); if (st.timer) clearTimeout(st.timer); st.timer = null; return; }
+  arNext(st);
+}
+function arStop(st, why) {
+  if (st.timer) clearTimeout(st.timer);
+  st.timer = null; st.stop = true;
+  ars.delete(st.k);
+  hideAlert();
+  if (why) toast(why);
+}
+function arDone(st) {
+  if (st.timer) clearTimeout(st.timer);
+  st.timer = null;
+  ars.delete(st.k);
+  hideAlert();
+  toast(`${arName(st)} 已连回`);
+}
+function arGiveUp(st) {
+  ars.delete(st.k);
+  if (st.timer) clearTimeout(st.timer);
+  st.timer = null;
+  showAlert(`${arName(st)} 断了，自动重连试了 ${AR_MAX} 次都没连回来`, {
+    label: "再试一轮",
+    title: `站点 ${st.t.host}:${st.t.port || 22}`,
+    run: () => { st.n = 0; st.stop = false; ars.set(st.k, st); arNext(st); },
+  });
+}
+/** 界面上的开关挪动后，正在跑的那几条跟着停（关掉就是真的不再连）。 */
+function arToggle(on) {
+  if (on) return;
+  for (const st of [...ars.values()]) arStop(st);
+  toast("已关掉自动重连");
 }
 
 async function remember(t, keyfile) {
@@ -3555,9 +3647,23 @@ async function qRun(j) {
   } catch (err) {
     const msg = String(err);
     if (q.stopAll || msg.includes("已取消")) { j.state = "cancel"; j.err = "已取消"; }
-    else { j.state = "fail"; j.err = msg; }
+    // 掉线不是这条任务的结论：链路没了就先退回「待续」，连回来接着传。
+    // 判据是会话自己说断了（不是这条文件出错），所以不会把真失败也吞成待续。
+    else if (s.state === "closed" || msg.includes("session closed") || msg.includes("连接已断开")) {
+      j.state = "wait"; j.err = ""; j.rate = 0;
+    } else { j.state = "fail"; j.err = msg; }
   }
   qPaint(); qSyncProg(); qAfter(j); qPump();
+  // 掉线退回「待续」之后要有人把它捡回来：链路还断着就等 connect() 里的 qResumeSite；
+  // 可要是自动重连跑得比这条报错快（常见：重连 80ms 就成，传输请求要 10 秒才超时），
+  // 那个「连上了」的时点已经过去，再没人叫它。这里补一次，且每代会话只补一次，避免自激。
+  if (j.state === "wait") {
+    const live = [...S.values()].find((x) => x.state !== "closed" && x.t && qSite(x.t) === qJobSite(j));
+    if (live && j.reSid !== live.id) {
+      j.reSid = live.id; j.sid = live.id;
+      setTimeout(() => { if (j.state === "wait") qResumeSite(live); }, 300);
+    }
+  }
   // 调用方的收尾钩子（比较面板用它重扫、摘掉「正在传」的置灰）
   await doneHook();
   // 完成行留一个「均速」：队列关掉再看，实时速率已经没有意义，平均才是这条的结论
@@ -4041,6 +4147,19 @@ window.__portioAlpha3 = {
   // 小文件优先的防饿阈值（毫秒）：只给 e2e 把「等满 8 秒」压到 0 来验原顺序那条分支，
   // 界面上没有入口，传 0 以外的非数就恢复默认。
   fairWait: (ms) => { qFairWait = Number(ms) >= 0 ? Number(ms) : Q_FAIR_WAIT; return qFairWait; },
+  // 掉线自动重连：只给 e2e 拨退避间隔、读正在跑的那几条、手动停一条；界面上就是设置里的那个勾选框
+  reconOn: (on) => saveSettings({ recon: !!on }).recon === true,
+  reconWaits: (list) => {
+    AR_WAIT = Array.isArray(list) && list.length ? list.map((n) => Math.max(0, Number(n) || 0)) : [1000, 2000, 4000, 8000, 16000];
+    return AR_WAIT.slice();
+  },
+  recon: () => [...ars.values()].map((st) => ({ site: st.k, n: st.n, stopping: !!st.stop, name: arName(st) })),
+  reconStop: (site) => {
+    const st = [...ars.values()].find((x) => x.k === site) || [...ars.values()][0];
+    if (!st) return 0;
+    arStop(st, "");
+    return 1;
+  },
   // 传完核对：只给 e2e 拨开关与读结论，界面上就是设置里的那个勾选框
   verifyAfter: (on) => saveSettings({ verifyAfter: !!on }).verifyAfter === true,
   vfy: () => q.jobs.map((j) => ({
@@ -4940,6 +5059,8 @@ if (bus) {
       s.term.write("\r\n\x1b[2m[连接已断开]\x1b[0m\r\n");
       s.state = "closed";
       renderBar();
+      // 能自动连回就别先甩一条「重连」让用户点：口令还在内存里、这一轮也连着过，就直接退避重试
+      if (arKick(s)) return;
       showAlert(`${s.t.name || s.t.host} 已断开`, { label: "重连", run: () => reconnect(s) });
     }
   });
@@ -5888,6 +6009,7 @@ function applySettings(s) {
   if ($("s-prefetch")) on("s-prefetch", pf);
   if (core) call("prefetch_settings_set", { depth: pf }).catch(() => {});
   if ($("s-verify")) $("s-verify").checked = verifyPref();
+  if ($("s-recon")) $("s-recon").checked = reconPref();
   syncSchemeName();
 
   // 终端跟着设置走：字号改 options 后重排，配色改 theme；自定义配色同时把 holder 底色压成同一色
@@ -7281,6 +7403,7 @@ for (const b of $("s-accent").children) b.addEventListener("click", () => saveSe
 for (const b of $("s-resume").children) b.addEventListener("click", () => saveSettings({ resumeMode: b.dataset.v }));
 for (const b of $("s-prefetch").children) b.addEventListener("click", () => saveSettings({ prefetchDepth: Number(b.dataset.v) }));
 $("s-verify").addEventListener("change", (e) => saveSettings({ verifyAfter: !!e.target.checked }));
+$("s-recon").addEventListener("change", (e) => { saveSettings({ recon: !!e.target.checked }); arToggle(!!e.target.checked); });
 $("s-verify-export").addEventListener("click", verifyExport);
 $("s-resume-min").addEventListener("change", (e) => {
   const n = Number(e.target.value);

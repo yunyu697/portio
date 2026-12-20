@@ -1,6 +1,6 @@
 {
-  "version": "1.4.1-Alpha5",
-  "generated": "2026-12-20T07:48:40+08:00",
+  "version": "1.4.2-Alpha1",
+  "generated": "2026-12-20T12:44:35+08:00",
   "window": [
     1180,
     690
@@ -14,7 +14,7 @@
       "label": "门厅：地址栏 + 最近连接",
       "width": 2360,
       "height": 1380,
-      "bytes": 68756
+      "bytes": 68715
     },
     {
       "file": "portio-light-form.png",
@@ -32,7 +32,7 @@
       "label": "更多菜单：只剩设置、已知主机、关于（导入已移进会话面板）",
       "width": 2360,
       "height": 1380,
-      "bytes": 81399
+      "bytes": 81355
     },
     {
       "file": "portio-light-hosts.png",
@@ -41,7 +41,7 @@
       "label": "已知主机：known_hosts 路径与空态",
       "width": 2360,
       "height": 1380,
-      "bytes": 75560
+      "bytes": 66491
     },
     {
       "file": "portio-light-settings.png",
@@ -59,7 +59,7 @@
       "label": "会话面板：已打开 / 已保存 + 脚部「导入」",
       "width": 2360,
       "height": 1380,
-      "bytes": 92030
+      "bytes": 91993
     },
     {
       "file": "portio-dark-main.png",
@@ -68,7 +68,7 @@
       "label": "门厅：地址栏 + 最近连接",
       "width": 2360,
       "height": 1380,
-      "bytes": 68410
+      "bytes": 68369
     },
     {
       "file": "portio-dark-form.png",
@@ -86,7 +86,7 @@
       "label": "更多菜单：只剩设置、已知主机、关于（导入已移进会话面板）",
       "width": 2360,
       "height": 1380,
-      "bytes": 76211
+      "bytes": 76170
     },
     {
       "file": "portio-dark-hosts.png",
@@ -95,7 +95,7 @@
       "label": "已知主机：known_hosts 路径与空态",
       "width": 2360,
       "height": 1380,
-      "bytes": 70661
+      "bytes": 61637
     },
     {
       "file": "portio-dark-settings.png",
@@ -113,7 +113,7 @@
       "label": "会话面板：已打开 / 已保存 + 脚部「导入」",
       "width": 2360,
       "height": 1380,
-      "bytes": 81683
+      "bytes": 81648
     },
     {
       "file": "portio-light-queue.png",
@@ -878,7 +878,7 @@
       "label": "设置 · 站点：页签（别名 / 同机）+ 两段分区带（已记下的别名 / 添加一组写法），行全宽、输入与按钮同高 32",
       "width": 2360,
       "height": 1380,
-      "bytes": 118055
+      "bytes": 117979
     },
     {
       "file": "portio-dark-site.png",
@@ -887,7 +887,7 @@
       "label": "设置 · 站点：页签（别名 / 同机）+ 两段分区带（已记下的别名 / 添加一组写法），行全宽、输入与按钮同高 32",
       "width": 2360,
       "height": 1380,
-      "bytes": 112083
+      "bytes": 112046
     },
     {
       "file": "portio-light-term.png",
@@ -905,7 +905,7 @@
       "label": "设置 · 传输：一段「断点续传」带（策略 / 小于此值重传 + 说明），阈值只在「自动」档可填",
       "width": 2360,
       "height": 1380,
-      "bytes": 157518
+      "bytes": 172822
     },
     {
       "file": "portio-light-upd.png",
@@ -914,7 +914,7 @@
       "label": "设置 · 更新：一段「更新检查」带（检查更新挂带右）+ 当前版本 / 渠道 / 检查周期三行，动作与进度排在全宽行下（此刻无可点动作，是空态）",
       "width": 2360,
       "height": 1380,
-      "bytes": 103388
+      "bytes": 103592
     },
     {
       "file": "portio-dark-term.png",
@@ -932,7 +932,7 @@
       "label": "设置 · 传输：一段「断点续传」带（策略 / 小于此值重传 + 说明），阈值只在「自动」档可填",
       "width": 2360,
       "height": 1380,
-      "bytes": 150943
+      "bytes": 165581
     },
     {
       "file": "portio-dark-upd.png",
@@ -941,7 +941,7 @@
       "label": "设置 · 更新：一段「更新检查」带（检查更新挂带右）+ 当前版本 / 渠道 / 检查周期三行，动作与进度排在全宽行下（此刻无可点动作，是空态）",
       "width": 2360,
       "height": 1380,
-      "bytes": 98135
+      "bytes": 98344
     },
     {
       "file": "portio-light-vfy.png",
@@ -950,7 +950,7 @@
       "label": "设置 · 传输（底部）：传完核对带——开关 / 核对记录（导出 CSV）+ 最近 8 条只读列表，行 24 高、四列（时间 / 方向 / 结论 / 文件名）",
       "width": 2360,
       "height": 1380,
-      "bytes": 183041
+      "bytes": 181708
     },
     {
       "file": "portio-dark-vfy.png",
@@ -959,7 +959,7 @@
       "label": "设置 · 传输（底部）：传完核对带——开关 / 核对记录（导出 CSV）+ 最近 8 条只读列表，行 24 高、四列（时间 / 方向 / 结论 / 文件名）",
       "width": 2360,
       "height": 1380,
-      "bytes": 175850
+      "bytes": 174629
     },
     {
       "file": "portio-light-qresume.png",
@@ -978,6 +978,42 @@
       "width": 2360,
       "height": 1380,
       "bytes": 183688
+    },
+    {
+      "file": "portio-light-recon.png",
+      "scene": "recon",
+      "theme": "light",
+      "label": "掉线自动重连：提示条写明第几次、几秒后在试，动作是「停止重连」（不是先甩一个「重连」让人点）",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 80566
+    },
+    {
+      "file": "portio-light-reconset.png",
+      "scene": "reconset",
+      "theme": "light",
+      "label": "设置 · 传输（顶部）：一段「掉线重连」带（自动连回 + 只在口令还在内存时才自动连的说明）",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 172822
+    },
+    {
+      "file": "portio-dark-recon.png",
+      "scene": "recon",
+      "theme": "dark",
+      "label": "掉线自动重连：提示条写明第几次、几秒后在试，动作是「停止重连」（不是先甩一个「重连」让人点）",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 80225
+    },
+    {
+      "file": "portio-dark-reconset.png",
+      "scene": "reconset",
+      "theme": "dark",
+      "label": "设置 · 传输（顶部）：一段「掉线重连」带（自动连回 + 只在口令还在内存时才自动连的说明）",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 165581
     }
   ]
 }

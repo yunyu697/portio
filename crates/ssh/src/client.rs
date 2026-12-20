@@ -205,9 +205,14 @@ fn handshake_error(
     prefix: &str,
 ) -> SshError {
     // 主机密钥被拒时，russh 只会给一个笼统的错误，这里翻译成人话。
+    //
+    // 只有「真的看到了另一把密钥」才算密钥变了。对面根本没应答（端口关着、网络断了）
+    // 时 seen 是空的，此时报「主机密钥变了 · 现 未知」会把断网说成安全事件，
+    // 让用户去点「就是这台，信任并重连」——信任一台没应答的机器毫无意义。
     if let Some(expected) = expected {
         let actual = fp_now(seen);
-        if &actual != expected {
+        let saw = seen.lock().expect("seen 锁中毒").is_some();
+        if saw && &actual != expected {
             return SshError::HostKeyMismatch {
                 expected: expected.clone(),
                 actual,
@@ -499,5 +504,55 @@ pub fn options(
         host: h,
         user: user.into(),
         auth,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    type Seen = Arc<Mutex<Option<String>>>;
+
+    fn seen(v: Option<&str>) -> Seen {
+        Arc::new(Mutex::new(v.map(str::to_string)))
+    }
+
+    #[test]
+    fn 对面没应答就不算主机密钥变了() {
+        // 端口关着 / 网络断了：一次握手都没发生，seen 是空的。
+        // 这时候报「主机密钥变了 · 现 未知」等于把断线说成安全事件，
+        // 还会给一颗「就是这台，信任并重连」——信任一台没应答的机器没有意义。
+        let expected = "SHA256:OLD".to_string();
+        let err = handshake_error(
+            Some(&expected),
+            &seen(None),
+            russh::Error::Disconnect,
+            "h:22",
+            "",
+        );
+        assert!(err.hostkey_changed_tag().is_none(), "{err}");
+        assert!(err.to_string().contains("h:22"), "{err}");
+    }
+
+    #[test]
+    fn 真换了密钥照样报成密钥变更() {
+        let expected = "SHA256:OLD".to_string();
+        let err = handshake_error(
+            Some(&expected),
+            &seen(Some("SHA256:NEW")),
+            russh::Error::Disconnect,
+            "h:22",
+            "",
+        );
+        match err {
+            SshError::HostKeyMismatch {
+                expected: e,
+                actual,
+            } => {
+                assert_eq!(e, "SHA256:OLD");
+                assert_eq!(actual, "SHA256:NEW");
+            }
+            other => panic!("该报密钥变更，实际是 {other:?}"),
+        }
     }
 }

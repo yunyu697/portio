@@ -69,6 +69,8 @@ SCENES = [
     ("upd", "设置 · 更新：一段「更新检查」带（检查更新挂带右）+ 当前版本 / 渠道 / 检查周期三行，动作与进度排在全宽行下（此刻无可点动作，是空态）", "upd"),
     ("vfy", "设置 · 传输（底部）：传完核对带——开关 / 核对记录（导出 CSV）+ 最近 8 条只读列表，行 24 高、四列（时间 / 方向 / 结论 / 文件名）", "vfy"),
     ("qresume", "传输队列：关掉再开没传完的还在——「待续」行写上次停在这里并给续传；取消后停在中途的行给「清半截」", "qresume"),
+    ("recon", "掉线自动重连：提示条写明第几次、几秒后在试，动作是「停止重连」（不是先甩一个「重连」让人点）", "recon"),
+    ("reconset", "设置 · 传输（顶部）：一段「掉线重连」带（自动连回 + 只在口令还在内存时才自动连的说明）", "reconset"),
 ]
 
 
@@ -250,6 +252,24 @@ def open_scene(cdp, kind):
           qPaint();openQueue();return 1;
         })()""")
         time.sleep(0.4)
+    elif kind == "recon":
+        # 掉线自动重连（1.4.2-Alpha1）：只摆提示条的形态，不真的建连接——
+        # 这张图要说清的是「断了自己在连，第几次、还要等几秒，随时能停」。
+        cdp.eval("""(()=>{
+          showAlert('demo-run 断了，正在自动重连（第 2/5 次，4 秒后）',
+            {label:'停止重连',title:'站点 10.0.8.12:22',run:()=>{}});
+          return 1;
+        })()""")
+        time.sleep(0.3)
+    elif kind == "reconset":
+        cdp.click("#btn-more")
+        time.sleep(0.15)
+        cdp.eval("document.querySelector('#menu [data-act=settings]').click()")
+        time.sleep(0.25)
+        cdp.eval("document.getElementById('setnav-move').click()")
+        time.sleep(0.2)
+        cdp.eval("$('set-panes').scrollTop=0")
+        time.sleep(0.2)
     elif kind == "hosts":
         cdp.click("#btn-more")
         time.sleep(0.15)

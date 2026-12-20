@@ -101,6 +101,7 @@ CDP_PORT = 9415
 ECHO_PORT = 2226
 SCP_PORT = 2227  # 只支持 SCP 的第二台假服务器：验证回退通道也吃限速
 SHIM_PORT = 2228  # 延迟垫片：把 2225 包起来，给每个方向加固定延迟（分片实测用）
+RECON_PORT = 2231  # 掉线自动重连专用：只掐这条连接，别动主服务器
 APP_DATA = os.path.join(os.environ["APPDATA"], "io.portio.desktop")
 KEEP = ("sessions.json", "credentials.json", "known_hosts")
 
@@ -351,6 +352,18 @@ class SshServer:
             up.close()
         except OSError:
             pass
+
+    def drop_clients(self):
+        """只掐已建立的连接、监听照留：验「掉线自动重连」就得让对面重连得上。
+
+        与 close() 的区别是刻意保住 self.sock 与 stop_flag——那是整个服务器的生死。
+        """
+        for t in list(self.transports):
+            try:
+                t.close()
+            except Exception:
+                pass
+        self.transports.clear()
 
     def close(self):
         self.stop_flag = True
@@ -722,7 +735,7 @@ def main():
     json_path = args.json
     if not os.path.isfile(EXE):
         raise SystemExit(f"没有待测 exe：{EXE}")
-    for port in (PORT, CDP_PORT, ECHO_PORT, SCP_PORT, SHIM_PORT, 2229, 2230):
+    for port in (PORT, CDP_PORT, ECHO_PORT, SCP_PORT, SHIM_PORT, RECON_PORT, 2229, 2230):
         if not free_port(port):
             raise SystemExit(f"{port} 被占用了，先放掉再跑")
 
@@ -777,6 +790,7 @@ def main():
     echo, echo_stop = echo_server(ECHO_PORT)
     server = None
     scp_server = None
+    rcl = None
     app = None
     group = "queue"
 
@@ -4262,8 +4276,8 @@ def main():
             # 同一刀（第六刀）把终端 2→3、传输 1→2、更新 1→3：原来挤在一行里的东西拆成一行一项，
             # 拆出来的是原来那一行里就有的控件（终端多出「方案文件」一行，是导入导出的落脚处）。
             # 传输多出的第 4 行是 1.4.1-Alpha2 的「核对内容」（传完算一遍 sha256），新能力、不是拆出来的。
-            check("setnav 原来的行没拆没丢：外观 5 / 键位 0（网格不是设置行）/ 终端 3 / 传输 5（含传完核对的开关行与导出记录行）/ 站点 0（已是带 + 行）/ 更新 3 / 关于 6",
-                  dict(sn_rows) == {"look": 5, "keys": 0, "term": 3, "move": 5, "site": 0, "upd": 3, "about": 6}, str(sn_rows))
+            check("setnav 原来的行没拆没丢：外观 5 / 键位 0（网格不是设置行）/ 终端 3 / 传输 6（含掉线重连、传完核对的开关行与导出记录行）/ 站点 0（已是带 + 行）/ 更新 3 / 关于 6",
+                  dict(sn_rows) == {"look": 5, "keys": 0, "term": 3, "move": 6, "site": 0, "upd": 3, "about": 6}, str(sn_rows))
 
             # 切组：露出的组有高度、其余组真的不占地方
             sn_vis = {}
@@ -5171,11 +5185,11 @@ def main():
             "noteFs:ns.fontSize,noteColor:ns.color,"
             "noteL:Math.round(note.getBoundingClientRect().left+parseFloat(ns.paddingLeft)),"
             "noteTxt:note.textContent.trim()})})()") or "{}")
-        check("传输页三段带（断点续传 / 读前取 / 传完核对），五行各一项（阈值不再和档位并排；核对段两行：开关 + 导出记录）",
-              dm9.get("bands") == ["断点续传", "读前取", "传完核对"]
-              and dm9.get("rows") == ["策略", "小于此值重传", "并发读片", "核对内容", "核对记录"]
+        check("传输页四段带（掉线重连 / 断点续传 / 读前取 / 传完核对），六行各一项（阈值不再和档位并排；核对段两行：开关 + 导出记录）",
+              dm9.get("bands") == ["掉线重连", "断点续传", "读前取", "传完核对"]
+              and dm9.get("rows") == ["自动连回", "策略", "小于此值重传", "并发读片", "核对内容", "核对记录"]
               and abs((dm9.get("bandL") or 0) - (dm9.get("labelL") or 0)) < 1.5
-              and dm9.get("hs") == [32, 32, 32, 32, 32], str(dm9)[:240])
+              and dm9.get("hs") == [32, 32, 32, 32, 32, 32], str(dm9)[:240])
         check("传输页分段与阈值输入同高 32，阈值只在「自动」档可填（置灰逻辑随档位）",
               dm9.get("segH") == 32 and dm9.get("inpH") == 32
               and dm9.get("dis") is (dm9.get("cur") != "auto"), str(dm9)[:200])
@@ -6098,6 +6112,127 @@ return {okc,gone,blank,a:ra,b:rb}})()""" % (json.dumps(iso_a), json.dumps(iso_b)
             app.js("localStorage.setItem(%s,%s);'ok'" % (json.dumps(qkey), json.dumps(qkeep)))
 
 
+        # ---------------- 1.4.2-Alpha1：掉线自动重连 ----------------
+        # 要证的不是「有条提示」，而是：断了会真的退避重试、能连回、连回后队列自己接着传；
+        # 而开关关掉、没内存凭据、用户自己点断开这三种情况，一次都不许偷偷连。
+        group = "recon"
+        print("掉线自动重连：断了退避重试并连回来接着传；关掉开关或自己断开就只提示")
+        rcl = SshServer(k1, events, cli_key, root, ECHO_PORT, port=RECON_PORT)
+        rsite = f"127.0.0.1:{RECON_PORT}:demo"
+        app.js("__portioAlpha3.reconWaits([2500,2500,2500,2500,2500])")
+        # 上一组收尾可能把「全部取消」的闸留着：不归位，续传只会停在「排队」
+        app.js("q.paused=false;q.stopAll=false;'ok'")
+        app.js("__portioAlpha3.reconOn(true);'ok'")
+        # 先摆一条这条站点的待续行：连回之后该由 qResumeSite 把它放回去并真传完
+        r4 = os.path.join(ldir, "r4.bin")
+        for p in (r4, r4 + ".portio-part"):
+            if os.path.isfile(p):
+                os.remove(p)
+        app.js("""(()=>{const L=%s;
+          q.jobs=[];localStorage.removeItem(Q_JOBS);
+          localStorage.setItem(Q_JOBS,JSON.stringify({v:1,at:0,jobs:[{dir:'down',name:'r4.bin',
+            from:'/r4.bin',base:'',to:L,is_dir:false,size:%d,done:0,state:'wait',site:%s,
+            t:{name:'recon',host:'127.0.0.1',port:%d,user:'demo'}}]}));
+          qJobsRead();qPaint();if(q.jobs[0])q.jobs[0].cap=204800;
+          q.rate=0;qApplyRate();
+          return qWait().length})()""" % (json.dumps(ldir), 4 * MB, json.dumps(rsite), RECON_PORT))
+        app.js("connect({host:'127.0.0.1',port:%d,user:'demo'},'',%s,false)" % (RECON_PORT, json.dumps(ck)))
+        wait_for(lambda: app.js("(()=>{const s=[...S.values()].find(x=>x.t&&x.t.port===%d&&x.state!=='closed');"
+                                "return s?1:0})()" % RECON_PORT), 30, "重连组的会话打开")
+        rid = app.js("(()=>{const s=[...S.values()].find(x=>x.t&&x.t.port===%d&&x.state!=='closed');"
+                     "return s?s.id:0})()" % RECON_PORT) or 0
+        pre = app.js("__portioAlpha3.recon()") or []
+        wait_for(lambda: app.js("(q.jobs[0]&&q.jobs[0].state)||''") in ("run",), 30, "续传已经开跑")
+        time.sleep(0.5)
+        # 服务端只掐这条连接、监听照留：对面必须重连得上，才验得出「连回来」
+        rcl.drop_clients()
+        wait_for(lambda: (app.js("(()=>{const b=document.getElementById('alert');"
+                                 "return b&&!b.hidden?b.innerText:''})()") or "").find("自动重连") >= 0, 20, "出现重连提示")
+        mid = app.js("(()=>{const a=document.getElementById('alert');"
+                     "return {msg:a.innerText,act:document.getElementById('alert-act').textContent,"
+                     "st:__portioAlpha3.recon()}})()") or {}
+        check("断了先自己连、不先甩一条「重连」给用户点：提示条写第几次 / 几秒后，动作是「停止重连」",
+              pre == [] and "正在自动重连" in (mid.get("msg") or "")
+              and "/5 次" in (mid.get("msg") or "") and mid.get("act") == "停止重连"
+              and len(mid.get("st") or []) == 1, str(mid)[:260])
+        wait_for(lambda: app.js("(()=>{const s=[...S.values()].find(x=>x.t&&x.t.port===%d&&x.state!=='closed');"
+                                "return s&&s.id!==%d?1:0})()" % (RECON_PORT, rid)), 40, "自动连回")
+        # 新会话先冒出来、收尾（清进度、收提示条）晚一拍：等到收干净再读，否则读的是中间态
+        wait_for(lambda: app.js("__portioAlpha3.recon().length===0"
+                                "&&document.getElementById('alert').hidden?1:0"), 20, "重连收尾")
+        back = app.js("(()=>{const s=[...S.values()].find(x=>x.t&&x.t.port===%d&&x.state!=='closed');"
+                      "const a=document.getElementById('alert');"
+                      "return {id:s?s.id:0,dots:document.querySelectorAll('.tab .dot.off').length,"
+                      "alertHidden:a.hidden,st:__portioAlpha3.recon()}})()" % RECON_PORT) or {}
+        check("真连回来了：换了一条新会话、旧的那条不再标「已断开」、提示条收起、重连进度清空",
+              back.get("id") not in (0, rid) and back.get("dots") == 0
+              and back.get("alertHidden") is True and back.get("st") == [], str(back)[:260])
+        wait_for(lambda: app.js("(q.jobs[0]&&q.jobs[0].state)||''") in ("done",), 90, "连回后续传跑完")
+        got = os.path.getsize(r4) if os.path.isfile(r4) else -1
+        check("连回之后队列自己接着传：待续行被放回并真的传完 4 MB（闭环：掉线不丢字节）",
+              got == 4 * MB and not os.path.isfile(r4 + ".portio-part"),
+              f"size={got} part={os.path.isfile(r4 + '.portio-part')} state="
+              f"{app.js('(q.jobs[0]&&q.jobs[0].state)||\"\"')}")
+        app.js("closeQueue();'ok'")
+        # 自己点断开：那条会话是用户要关的，自动重连一次都不许做
+        app.js("(()=>{const s=[...S.values()].find(x=>x.t&&x.t.port===%d);if(s)closeSession(s);return 1})()" % RECON_PORT)
+        time.sleep(1.2)
+        bye = app.js("(()=>{const a=document.getElementById('alert');"
+                     "return {st:__portioAlpha3.recon(),msg:a.hidden?'':a.innerText,"
+                     "live:[...S.values()].filter(x=>x.t&&x.t.port===%d).length}})()" % RECON_PORT) or {}
+        check("用户自己点断开的不许被捡回来：进度为空、这条会话真的没了、也不弹重连提示",
+              bye.get("st") == [] and bye.get("live") == 0 and "自动重连" not in (bye.get("msg") or ""),
+              str(bye)[:240])
+        # 关掉开关再断：只提示「已断开 + 重连」，一次都不自动连
+        app.js("connect({host:'127.0.0.1',port:%d,user:'demo'},'',%s,false)" % (RECON_PORT, json.dumps(ck)))
+        wait_for(lambda: app.js("(()=>{const s=[...S.values()].find(x=>x.t&&x.t.port===%d&&x.state!=='closed');"
+                                "return s?1:0})()" % RECON_PORT), 30, "关开关前重新连上")
+        app.js("__portioAlpha3.reconOn(false);'ok'")
+        rcl.drop_clients()
+        wait_for(lambda: (app.js("(()=>{const b=document.getElementById('alert');"
+                                 "return b&&!b.hidden?b.innerText:''})()") or "").find("已断开") >= 0, 20, "关开关后出现断开提示")
+        time.sleep(1.0)
+        off = app.js("(()=>{const a=document.getElementById('alert');"
+                     "return {msg:a.innerText,act:document.getElementById('alert-act').textContent,"
+                     "st:__portioAlpha3.recon()}})()") or {}
+        check("开关关掉就不自动连：提示条仍是「已断开」+「重连」，进度为空",
+              "已断开" in (off.get("msg") or "") and off.get("act") == "重连"
+              and off.get("st") == [] and "自动重连" not in (off.get("msg") or ""), str(off)[:240])
+        # 没内存里的口令/私钥：只能等用户，不许拿「记住的口令」偷偷连
+        app.js("__portioAlpha3.reconOn(true);'ok'")
+        app.js("(()=>{const a=document.getElementById('alert-act');if(a&&!a.hidden)a.click();return 1})()")
+        wait_for(lambda: app.js("(()=>{const s=[...S.values()].find(x=>x.t&&x.t.port===%d&&x.state!=='closed');"
+                                "return s?1:0})()" % RECON_PORT), 40, "手动重连回来")
+        app.js("(()=>{creds.delete('demo@127.0.0.1:%d');return creds.size})()" % RECON_PORT)
+        rcl.drop_clients()
+        wait_for(lambda: (app.js("(()=>{const b=document.getElementById('alert');"
+                                 "return b&&!b.hidden?b.innerText:''})()") or "").find("已断开") >= 0, 20, "无凭据时出现断开提示")
+        time.sleep(1.0)
+        noc = app.js("(()=>{const a=document.getElementById('alert');"
+                     "return {msg:a.innerText,act:document.getElementById('alert-act').textContent,"
+                     "st:__portioAlpha3.recon()}})()") or {}
+        check("内存里没有口令/私钥就不自动连（不落盘凭据这条底线不破）：提示条照旧等人点",
+              "已断开" in (noc.get("msg") or "") and noc.get("act") == "重连" and noc.get("st") == [],
+              str(noc)[:240])
+        # 服务端整个关掉：退避用完就放弃，别无限重试把人当背景噪音
+        app.js("creds.set('demo@127.0.0.1:%d',{password:'',keyfile:%s});'ok'" % (RECON_PORT, json.dumps(ck)))
+        app.js("(()=>{const a=document.getElementById('alert-act');if(a&&!a.hidden)a.click();return 1})()")
+        wait_for(lambda: app.js("(()=>{const s=[...S.values()].find(x=>x.t&&x.t.port===%d&&x.state!=='closed');"
+                                "return s?1:0})()" % RECON_PORT), 40, "放弃前最后连一次")
+        app.js("__portioAlpha3.reconWaits([80,80,80,80,80])")
+        rcl.close()
+        wait_for(lambda: (app.js("(()=>{const b=document.getElementById('alert');"
+                                 "return b&&!b.hidden?b.innerText:''})()") or "").find("都没连回来") >= 0, 40, "退避用完放弃")
+        give = app.js("(()=>{const a=document.getElementById('alert');"
+                      "return {msg:a.innerText,act:document.getElementById('alert-act').textContent,"
+                      "st:__portioAlpha3.recon()}})()") or {}
+        check("连不回来就明说：试满 5 次停下、给一条「再试一轮」，不无限重试",
+              "5 次都没连回来" in (give.get("msg") or "") and give.get("act") == "再试一轮"
+              and give.get("st") == [], str(give)[:240])
+        # 收尾：开关、退避间隔、提示条都放回默认，别把本组的设置留给下一轮
+        app.js("__portioAlpha3.reconWaits(null);__portioAlpha3.reconOn(true);hideAlert();'ok'")
+        app.js("(()=>{q.jobs=[];localStorage.removeItem(Q_JOBS);qPaint();return 1})()")
+
     except Exception:
         traceback.print_exc()
         try:
@@ -6114,6 +6249,8 @@ return {okc,gone,blank,a:ra,b:rb}})()""" % (json.dumps(iso_a), json.dumps(iso_b)
             app.close()
         if server:
             server.close()
+        if rcl:
+            rcl.close()
         if scp_server:
             scp_server.close()
         echo_stop.set()

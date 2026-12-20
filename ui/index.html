@@ -63,7 +63,7 @@
 
       <div class="list-head"><span>最近连接</span><span class="muted" id="recent-count"></span></div>
       <ul class="list" id="recent"></ul>
-      <p class="verline"><span class="ver">1.4.1-Alpha5</span></p>
+      <p class="verline"><span class="ver">1.4.2-Alpha1</span></p>
     </div>
   </section>
 
@@ -506,6 +506,12 @@
           <!-- 传输页（第六刀）：原来一行里塞「断点续传 …… 三档分段 + 阈值输入 + KB 以下不续」，
                阈值输入只有「自动」档能填，却和分段挤在同一行，读不出来它是分段的参数。
                拆成两行：策略一段、阈值一段，温度档置灰逻辑一个字没动。 -->
+          <p class="set-band">掉线重连</p>
+          <div class="setting-row">
+            <span class="label">自动连回</span>
+            <label class="check"><input type="checkbox" id="s-recon"><span>断了就自己连回来</span></label>
+          </div>
+          <p class="set-note">只有这一轮里连着过的机器才自动连：口令与私钥只在内存里，不落盘、不跨重启。连回来会接着传上次没传完的队列。</p>
           <p class="set-band">断点续传</p>
           <div class="setting-row">
             <span class="label">策略</span>

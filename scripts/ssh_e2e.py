@@ -193,6 +193,18 @@ class SshServer:
                 except Exception:
                     pass
 
+    def drop_clients(self):
+        """只掐已建立的连接、监听照留：验「掉线自动重连」就得让对面重连得上。
+
+        与 close() 的区别是要刻意保住 self.sock 与 stop_flag——那是整个服务器的生死。
+        """
+        for t in list(self.transports):
+            try:
+                t.close()
+            except Exception:
+                pass
+        self.transports.clear()
+
     def close(self):
         self.stop_flag = True
         try:
@@ -276,7 +288,7 @@ class App:
 
 # e2e 自己用的回环口：垫片与 mock 服务器每一轮都现生成主机密钥，端口却是固定的
 # （2223 是 ssh_e2e 自己的 mock，2225–2230 是 alpha3_e2e 的主机 / SCP / 垫片）
-LOOPBACK_TEST_PORTS = (2223, 2225, 2226, 2227, 2228, 2229, 2230)
+LOOPBACK_TEST_PORTS = (2223, 2225, 2226, 2227, 2228, 2229, 2230, 2231)
 
 
 def scrub_loopback_hosts():
