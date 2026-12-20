@@ -1428,10 +1428,12 @@ def main():
                    "if(s.t&&s.t.port&&s.t.port>=2228&&s.t.port<=2230&&s.id){"
                    "try{await call('ssh_disconnect',{id:s.id})}catch(_){}}}return 'ok'})()")
             # 断开还不够：会话条目还挂在 S 里，G7 那条「分屏正好两栏」会数出 6 条。
+            # 落盘的那一格也一起拿走：直接 S.delete 绕过了 closeSession，不清就会在下一组留成假「待连」。
             app.js("(()=>{for(const [k,s] of [...S.entries()]){"
                    "if(s.t&&s.t.port&&s.t.port>=2228&&s.t.port<=2230){"
                    "try{s.view&&s.view.remove()}catch(_){}"
                    "try{s.term&&s.term.dispose()}catch(_){}"
+                   "try{if(s.stripId)stripDrop(s.stripId)}catch(_){}"
                    "S.delete(k);}}return S.size})()")
             back = app.js("(()=>{const s=[...S.values()].find("
                           "x=>x.id&&x.state!=='closed'&&x.t&&x.t.port==%d);"
@@ -2179,7 +2181,8 @@ def main():
         app.js("document.getElementById('toast').hidden=true; 'ok'")
         app.js("(async()=>{for(const s of [...S.values()]){"
                "if(s.id){try{await call('ssh_disconnect',{id:s.id})}catch(_){}"
-               "}try{s.view&&s.view.remove()}catch(_){}S.delete(s.id)}"
+               "}try{s.view&&s.view.remove()}catch(_){}"
+               "try{if(s.stripId)stripDrop(s.stripId)}catch(_){}S.delete(s.id)}"
                "cur=null;renderBar();hideAlert();return 'ok'})()")
         app.js("openConn(null); $('c-name').value='web-01'; $('c-host').value='10.0.0.9';"
                "$('c-user').value='deploy'; $('c-log-on').checked=true;"
@@ -2509,7 +2512,8 @@ def main():
         os.remove(picked)
         # 收掉这条测试会话，G11 仍用早先那条干净的活会话
         app.js("(async()=>{try{await call('ssh_disconnect',{id:cur.id})}catch(_){};"
-               "try{cur.view&&cur.view.remove()}catch(_){};S.delete(cur.id);"
+               "try{cur.view&&cur.view.remove()}catch(_){};"
+               "try{if(cur.stripId)stripDrop(cur.stripId)}catch(_){};S.delete(cur.id);"
                "cur=[...S.values()].find(s=>s.id&&s.state!=='closed')||null;"
                "renderBar();return 'ok'})()")
         time.sleep(0.6)
@@ -6505,6 +6509,145 @@ return {okc,gone,blank,a:ra,b:rb}})()""" % (json.dumps(iso_a), json.dumps(iso_b)
                "try{call('ssh_disconnect',{id:s.id})}catch(_){}"
                "try{s.view&&s.view.remove()}catch(_){}try{s.term&&s.term.dispose()}catch(_){}"
                "S.delete(k);}cur=null;renderBar();return S.size})()")
+
+    # ---------------- 1.4.5-Alpha1：标签栏落盘 ----------------
+    # 要证的不是「写了一份 JSON」，而是：窗口关了栏上那几台还在原来的位子、
+    # 它们不自己去握手、点一下才连，连回也不排到栏尾；组与台数把这些「上次开着」的算进去。
+        group = "strip"
+        print("标签栏落盘：关掉窗口栏上那几台还在、点一下才连、组与台数照样认")
+
+        def sjs(expr):
+            return jsd(app.js("JSON.stringify(__portioAlpha3.tabs.%s)" % expr))
+
+        def clean_all():
+            app.js("(()=>{for(const [k,s] of [...S.entries()]){"
+                   "try{call('ssh_disconnect',{id:s.id})}catch(_){}"
+                   "try{s.view&&s.view.remove()}catch(_){}try{s.term&&s.term.dispose()}catch(_){}"
+                   "try{if(s.stripId)stripDrop(s.stripId)}catch(_){}"
+                   "S.delete(k);}cur=null;hideAlert();renderBar();return S.size})()")
+
+        def sid_on(port, host="127.0.0.1"):
+            return app.js("(()=>{const s=[...S.values()].find("
+                          "x=>x.t&&x.t.port===%d&&x.t.host===%r&&x.state!=='closed');"
+                          "return s?s.id:0})()" % (port, host))
+
+        clean_all()
+        app.js("__portioAlpha3.tabs.forget(); 'ok'")
+        app.js("connect({host:'127.0.0.1',port:%d,user:'demo'},'',%s,false)" % (PORT, json.dumps(ck)))
+        app.js("connect({host:'localhost',port:%d,user:'demo'},'',%s,false)" % (PORT, json.dumps(ck)))
+        app.js("connect({host:'127.0.0.1',port:%d,user:'demo'},'',%s,false)" % (SCP_PORT, json.dumps(ck)))
+        wait_for(lambda: app.js("(()=>{const n=[...S.values()].filter("
+                                "s=>s.id&&s.state!=='closed'&&s.t&&"
+                                "(s.t.port===%d||s.t.port===%d)).length;"
+                                "return n})()" % (PORT, SCP_PORT)), 40, "三台连上")
+        time.sleep(0.4)
+
+        st = sjs("strip()") or {}
+        lst = st.get("list") or []
+        check("栏上开着几台，盘上就记几条：键是 user@host:port，顺序就是栏上的顺序",
+              [e.get("key") for e in lst] == ["demo@127.0.0.1:%d" % PORT,
+                                              "demo@localhost:%d" % PORT,
+                                              "demo@127.0.0.1:%d" % SCP_PORT]
+              and all(e.get("live") for e in lst), str(st)[:260])
+
+        act_key = sjs("strip().active") or ""
+        act_sid = sid_on(SCP_PORT)
+        check("「当前那台」记的是它这一格、不是会话 id：重开窗口后再按它摆回去",
+              bool(act_key) and any(e.get("id") == act_key and e.get("sid") == act_sid for e in lst),
+              f"active={act_key} sid={act_sid}")
+
+        mid_id = lst[1]["id"] if len(lst) > 1 else ""
+        app.js("(()=>{const s=[...S.values()].find(x=>x.t&&x.t.host==='localhost');"
+               "if(s)closeSession(s);return S.size})()")
+        time.sleep(0.4)
+        st2 = sjs("strip()") or {}
+        check("自己关掉的那一台就从栏上拿掉：关了还在，等于没关",
+              [e.get("key") for e in (st2.get("list") or [])] == ["demo@127.0.0.1:%d" % PORT,
+                                                                 "demo@127.0.0.1:%d" % SCP_PORT]
+              and mid_id not in [e.get("id") for e in (st2.get("list") or [])], str(st2)[:240])
+
+        rs = sjs("restart()") or {}
+        live_n = app.js("S.size")
+        st3 = sjs("strip()") or {}
+        lst3 = st3.get("list") or []
+        check("重开窗口：栏上还是那两条、位子不变，一条也没有自己去握手",
+              [e.get("key") for e in lst3] == ["demo@127.0.0.1:%d" % PORT,
+                                              "demo@127.0.0.1:%d" % SCP_PORT]
+              and all(not e.get("live") for e in lst3)
+              and rs.get("pend") == 2 and rs.get("tabs") == 2 and live_n == 0,
+              f"restart={rs} S={live_n} strip={str(st3)[:240]}")
+
+        tip = app.js("(()=>{const el=document.querySelector('#tabs .tab.pend');"
+                     "return el?el.title:''})()") or ""
+        check("「上次开着」那一格写明这台是谁：悬停给完整地址，点下去才知道要连哪儿",
+              "demo@127.0.0.1:%d" % PORT in tip, str(tip)[:120])
+
+        first_id = lst3[0]["id"] if lst3 else ""
+        sjs("reopen(%s)" % json.dumps(first_id))
+        time.sleep(0.5)
+        asked = app.js("(()=>{const a=$('ask');return a&&!a.hidden"
+                       "?{who:$('ask-who').textContent}:{who:''}})()") or {}
+        check("点「上次开着」那一格才走连接：没记住口令就问口令，问的正是这一台",
+              str(asked.get("who", "")).endswith("127.0.0.1:%d" % PORT), str(asked)[:160])
+
+        app.js("(()=>{$('a-key').value=%s;"
+               "const b=$('a-go'); if(b) b.click(); return 'ok'})()" % json.dumps(ck))
+        wait_for(lambda: sid_on(PORT), 40, "点一下就连回")
+        time.sleep(0.6)
+        st4 = sjs("strip()") or {}
+        lst4 = st4.get("list") or []
+        check("连回来占回它原来的位子：栏上还是两条、顺序没变，不是排到栏尾",
+              [e.get("key") for e in lst4] == ["demo@127.0.0.1:%d" % PORT,
+                                              "demo@127.0.0.1:%d" % SCP_PORT]
+              and lst4 and lst4[0].get("live") is True and lst4[0].get("id") == first_id
+              and st4.get("active") == first_id, str(st4)[:260])
+
+        other_id = lst4[1]["id"] if len(lst4) > 1 else ""
+        pm = sjs("pendMenu(%s)" % json.dumps(other_id)) or {}
+        ks = [i.get("k") for i in (pm.get("items") or [])]
+        check("「上次开着」那一格的右键：连回是主句，拿掉是出口——不给一个只剩删除的死路",
+              ks and ks[0] == "open" and ks[-1] == "forget", str(pm)[:200])
+
+        # 组按站点记：连着的这台与待连那台是两台机器，得分别归组，台数才数得清
+        sjs("assign(%d, '待连组')" % sid_on(PORT))
+        time.sleep(0.35)
+        chip1 = [b for b in (sjs("bar()") or []) if b.get("g") == "待连组"]
+        check("归组先数栏上摆着的：只进去连着的这一台，芯片写 1",
+              bool(chip1) and chip1[0].get("n") == 1, str(chip1)[:160])
+
+        pm2 = sjs("pendMenu(%s)" % json.dumps(other_id)) or {}
+        ks2 = [i.get("k") for i in (pm2.get("items") or [])]
+        check("「上次开着」那一格也能被归组：菜单里有刚建的那个组",
+              "to:待连组" in ks2, str(pm2)[:200])
+        sjs("run('to:待连组')")
+        time.sleep(0.4)
+        chip2 = [b for b in (sjs("bar()") or []) if b.get("g") == "待连组"]
+        check("待连那一格归进组后算进台数：芯片写 2，不是只数还连着的",
+              bool(chip2) and chip2[0].get("n") == 2, str(chip2)[:160])
+
+        sjs("collapse('待连组', true)")
+        time.sleep(0.4)
+        bar_c = sjs("bar()") or []
+        check("收起这个组：连着的与「上次开着」的一起不画，栏上只剩一颗芯片",
+              len(bar_c) == 1 and bar_c[0].get("g") == "待连组" and bar_c[0].get("n") == 2,
+              str(bar_c)[:200])
+
+        sjs("collapse('待连组', false)")
+        time.sleep(0.4)
+        bar_o = sjs("bar()") or []
+        check("点开又回来：收起时藏的那一格还在盘上，展开就摆回原位",
+              bool([b for b in bar_o if b.get("pend") == other_id]), str(bar_o)[:200])
+
+        sjs("forgetTab(%s)" % json.dumps(other_id))
+        time.sleep(0.4)
+        st5 = sjs("strip()") or {}
+        check("「从标签栏拿掉」：这一格从栏上消失，盘上那条也没了",
+              len([e for e in (st5.get("list") or []) if not e.get("live")]) == 0
+              and len(st5.get("list") or []) == 1, str(st5)[:200])
+
+        # 收尾：盘上的栏与分组都清掉，别把这一轮的记忆留给下一组
+        app.js("__portioAlpha3.tabs.forget(); 'ok'")
+        clean_all()
 
     except Exception:
         traceback.print_exc()

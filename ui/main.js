@@ -2420,10 +2420,13 @@ async function pasteTerm(s) {
   }
 }
 
-function newSession(id, t, demoMode) {
+function newSession(id, t, demoMode, stripReuse) {
   const s = { id, t, demo: !!demoMode, home: "", cwd: "", rows: [], sel: new Set(), anchor: -1, xfer: null, cmdBuf: "" };
   // 这一台以前改过名就沿用它：重连不该把「生产 DB」变回 user@host
   s.label = tabNameOf(t);
+  // 从「上次开着」那条连回来的，占回它原来的位子（连完不在栏尾重排一次）；
+  // 演示会话不落盘——它不是一个真站点，下次开窗不该冒出来
+  s.stripId = demoMode ? "" : (stripReuse && stripHas(stripReuse) ? stripReuse : stripPush(t));
   S.set(id, s);
   ensureTerm(s);
   setActive(s);
@@ -2439,6 +2442,8 @@ function setActive(s) {
     paintSplit();
   }
   cur = s;
+  // 「当前那台」也落盘：重开窗口时先摆回去的是柱上这一台
+  if (s.stripId) stripActive(s.stripId);
   // 换会话 = 换站点：掩码要按新站点重算（本站有就按本站，没设过回落通用），列表随后按它重列
   try { mkReload(); } catch (_) {}
   // 库面板开着时也要重画：站点徽标、「只看本站」的可见集合都跟着会话走
@@ -2511,13 +2516,14 @@ function tabGroupOf(s) {
   const g = d.members[ckey(s.t)];
   return g && d.order.includes(g) ? g : "";
 }
-function tabMembers(g) { return [...S.values()].filter((s) => tabGroupOf(s) === g); }
+function tabMembers(g) { return stripAll().list.filter((e) => tabGroupOfKey(e.key) === g); }
 // 标签栏上只出「这一轮还有活口」的组：组里最后一台关掉，芯片随之消失，不占位；
 // 成员按站点记着，那台再连回来，芯片自己回来——不用重新分一次组。
 function tabGroupNames() {
   const d = tabGroupAll();
-  const live = new Set([...S.values()].filter((s) => s.t).map((s) => ckey(s.t)));
-  return d.order.filter((g) => Object.keys(d.members).some((k) => d.members[k] === g && live.has(k)));
+  // 「还在栏上」= 连着的 + 上次开着还没连的：芯片的台数得与栏上看到的一致
+  const keys = new Set(stripAll().list.map((e) => e.key));
+  return d.order.filter((g) => Object.keys(d.members).some((k) => d.members[k] === g && keys.has(k)));
 }
 // 组里一个标签都不剩就撤掉：空壳组只会在标签栏上白占一格
 function tabGroupPrune(d) {
@@ -2535,10 +2541,9 @@ function tabGroupSweep() {
   tabGroupPrune(d);
   if (d.order.length + Object.keys(d.collapsed).length !== before) tabGroupWrite(d);
 }
-function tabGroupAssign(s, raw) {
+function tabGroupAssignKey(key, raw) {
   const name = String(raw || "").replace(/\s+/g, " ").trim().slice(0, 12);
   const d = tabGroupAll();
-  const key = ckey(s.t);
   if (!name) delete d.members[key];
   else {
     d.members[key] = name;
@@ -2546,6 +2551,87 @@ function tabGroupAssign(s, raw) {
   }
   tabGroupPrune(d);
   tabGroupWrite(d);
+}
+function tabGroupAssign(s, raw) { return tabGroupAssignKey(ckey(s.t), raw); }
+function tabGroupOfKey(key) {
+  const d = tabGroupAll();
+  const g = d.members[key];
+  return g && d.order.includes(g) ? g : "";
+}
+
+/* ---- 标签栏落盘：窗口关了，栏上那几台还在（1.4.5-Alpha1）----
+   落盘的只是「栏上摆着哪几台」：站点、名字、顺序、当前那台。口令一个字都不存，
+   也不自动连——重开窗口时它们以「上次开着」的样子回来，点一下才握手。 */
+const STRIP_KEY = "portio.strip.v1";
+const STRIP_MAX = 24;
+let stripCache = null;
+function stripAll() {
+  if (stripCache) return stripCache;
+  let o = null;
+  try { o = JSON.parse(localStorage.getItem(STRIP_KEY) || "null"); } catch (_) { o = null; }
+  const d = { seq: 0, list: [], active: "" };
+  if (o && typeof o === "object" && !Array.isArray(o)) {
+    if (Array.isArray(o.list)) {
+      d.list = o.list.filter((e) => e && typeof e.id === "string" && e.id
+        && e.cfg && typeof e.cfg.host === "string" && e.cfg.host);
+    }
+    if (typeof o.seq === "number" && o.seq > 0) d.seq = o.seq;
+    if (typeof o.active === "string") d.active = o.active;
+  }
+  // 编号只增不减：删掉的那条不能被下一条复用，否则「上次那台」会串味
+  for (const e of d.list) {
+    const n = parseInt(String(e.id).replace(/^t/, ""), 10);
+    if (Number.isFinite(n) && n > d.seq) d.seq = n;
+  }
+  stripCache = d;
+  return d;
+}
+function stripWrite(d) {
+  stripCache = d;
+  try { localStorage.setItem(STRIP_KEY, JSON.stringify(d)); } catch (_) {}
+  barSig = "";
+}
+function stripPush(t) {
+  const d = stripAll();
+  d.seq += 1;
+  const id = `t${d.seq}`;
+  d.list.push({
+    id,
+    key: ckey(t),
+    cfg: { name: t.name || "", user: t.user || "", host: t.host, port: t.port || 22 },
+  });
+  if (d.list.length > STRIP_MAX) d.list = d.list.slice(d.list.length - STRIP_MAX);
+  stripWrite(d);
+  return id;
+}
+function stripHas(id) { return stripAll().list.some((e) => e.id === id); }
+function stripDrop(id) {
+  const d = stripAll();
+  const n = d.list.length;
+  d.list = d.list.filter((e) => e.id !== id);
+  if (d.list.length !== n) {
+    if (d.active === id) d.active = "";
+    stripWrite(d);
+  }
+}
+function stripActive(id) {
+  const d = stripAll();
+  if (d.active === id) return;
+  d.active = id;
+  stripWrite(d);
+}
+// 栏上这几台里，哪些还连着：按 stripId 对上活会话，对不上的就是「上次开着」
+function stripLiveMap() {
+  const m = new Map();
+  for (const s of S.values()) if (s.stripId) m.set(s.stripId, s);
+  return m;
+}
+function stripPend() {
+  const live = stripLiveMap();
+  return stripAll().list.filter((e) => !live.has(e.id));
+}
+function stripLabel(e) {
+  return tabNameOf(e.cfg) || `${e.cfg.user || ""}@${e.cfg.host}`;
 }
 function tabGroupToggle(g) {
   const d = tabGroupAll();
@@ -2608,6 +2694,7 @@ function tabEdit(s) {
 /* 标签栏的菜单和文件那套分开：文件菜单认的是「当前会话 + 行」，标签认的是 sid */
 let tabMenuSid = 0;
 let tabMenuGroup = "";
+let tabMenuPend = "";
 function menuFill(box, items) {
   box.textContent = "";
   for (const it of items) {
@@ -2659,15 +2746,77 @@ function tabGroupMenu(ev, g) {
   const br = ev.currentTarget.getBoundingClientRect();
   menuAt(box, br.left, br.bottom + 4);
 }
-function tabMenuClose() { $("tabmenu").hidden = true; tabMenuSid = 0; tabMenuGroup = ""; }
+function tabMenuClose() { $("tabmenu").hidden = true; tabMenuSid = 0; tabMenuGroup = ""; tabMenuPend = ""; }
+
+// 「上次开着」那一格的菜单：连回是主句，去掉是出口；分组的动作与活标签同一套
+function pendMenuOpen(ev, e) {
+  tabMenuSid = 0;
+  tabMenuGroup = "";
+  tabMenuPend = e.id;
+  const mine = tabGroupOfKey(e.key);
+  const items = [{ k: "open", label: "连回这台" }, { sep: true }];
+  for (const g of tabGroupNames()) if (g !== mine) items.push({ k: `to:${g}`, label: `移入「${g}」` });
+  items.push({ k: "new", label: "移入新组…" });
+  if (mine) items.push({ k: "out", label: `移出「${mine}」` });
+  items.push({ sep: true }, { k: "forget", label: "从标签栏拿掉" });
+  const box = $("tabmenu");
+  menuFill(box, items);
+  const br = ev.currentTarget.getBoundingClientRect();
+  menuAt(box, br.left, br.bottom + 4);
+}
+
+// 点「上次开着」那一格：能免口令就连，否则问口令。连成功才接管这一格原来的位子。
+async function reopenTab(id) {
+  const e = stripAll().list.find((x) => x.id === id);
+  if (!e) return;
+  const t = { user: e.cfg.user || "", host: e.cfg.host, port: e.cfg.port || 22, name: e.cfg.name || "" };
+  const known = [...store.values()].find((r) => r.host === t.host && (r.port || 22) === t.port && r.user === t.user);
+  const target = { ...t, jump: known ? await jumpOf(known, t) : null, name: known?.name || t.name, log: known?.log || null };
+  if (known && known.keyfile) { connect(target, "", known.keyfile, false, target.jump, undefined, id); return; }
+  if (known && known.remember) {
+    try {
+      const p = await call("cred_get", { key: ckey(t) });
+      if (p) { connect(target, p, "", false, target.jump, undefined, id); return; }
+    } catch (_) {}
+  }
+  // 走口令框也要带这一格的号：填完口令连回来，还是占它原来那一位
+  ask({ ...target, keyfile: known?.keyfile || "", stripReuse: id });
+}
+
+function stripForget(id) {
+  stripDrop(id);
+  barSig = "";
+  renderBar();
+  tabGroupSweep();
+}
 
 function tabMenuRun(k) {
   const g = tabMenuGroup;
   const s = [...S.values()].find((x) => x.id === tabMenuSid);
+  const pe = tabMenuPend ? stripAll().list.find((x) => x.id === tabMenuPend) : null;
   tabMenuClose();
   if (g) {
     if (k === "toggle") return tabGroupToggle(g);
     if (k === "drop") return tabGroupDrop(g);
+    return;
+  }
+  if (pe) {
+    if (k === "open") return reopenTab(pe.id);
+    if (k === "forget") return stripForget(pe.id);
+    const where = `${stripLabel(pe)} 移进去；同一台再连回来时还回这个组`;
+    if (k === "new") {
+      return askName({
+        title: "新建标签组", label: "组名", value: "", where, okText: "建组",
+      }, (raw) => {
+        const name = String(raw || "").replace(/\s+/g, " ").trim();
+        if (!name) return "组名不能是空的";
+        if (name.length > 12) return "组名最多 12 个字";
+        tabGroupAssignKey(pe.key, name);
+        return "";
+      });
+    }
+    if (k.startsWith("to:")) return tabGroupAssignKey(pe.key, k.slice(3));
+    if (k === "out") return tabGroupAssignKey(pe.key, "");
     return;
   }
   if (!s) return;
@@ -2717,9 +2866,9 @@ function tabEl(s) {
 }
 
 // 收起来的组只留一颗芯片：正在看的标签在里面时把名字带出来，否则只剩组名与台数
-function groupChip(g, mem, col) {
+function groupChip(g, mem, col, live) {
   const el = document.createElement("div");
-  const here = mem.includes(cur);
+  const here = !!cur && mem.some((m) => live.get(m.id) === cur);
   el.className = "tabgroup" + (col ? " collapsed" : "") + (here ? " active" : "");
   el.dataset.g = g;
   el.title = col ? `${g}：${mem.length} 台，点一下展开` : `${g}：${mem.length} 台，点一下收起来`;
@@ -2736,19 +2885,43 @@ function groupChip(g, mem, col) {
   return el;
 }
 
+// 「上次开着」的一格：虚线、空心点，名字照旧（改过的名字也还在）；
+// 点一下才连——栏上留着它是提醒，不是替你先去握手
+function pendEl(e) {
+  const el = document.createElement("div");
+  el.className = "tab pend";
+  el.dataset.pend = e.id;
+  el.title = `${e.cfg.user || ""}@${e.cfg.host}:${e.cfg.port}（上次开着，点一下连回）`;
+  // 点是空心的：这一格不是「断了」，是「还没连」——别用 .off（那是红点，会被当成掉线去数）
+  el.innerHTML = `<i class="dot pend"></i><span class="name">${esc(stripLabel(e))}</span>`;
+  el.addEventListener("click", () => reopenTab(e.id));
+  el.addEventListener("contextmenu", (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    pendMenuOpen(ev, e);
+  });
+  return el;
+}
+
 // 进度是 64 KB 一步刷的，几 MB/s 下每秒要刷上百次。骨架没变就只改文本，
 // 整条 tab 重建会让按下和松开落在不同的节点上，取消钮点不动。
 let barSig = "";
 function renderBar() {
   const tabs = $("tabs");
   const gd = tabGroupAll();
-  const sig = (!S.size ? "empty" : [...S.values()].map((s) =>
-    `${s.id}:${s.t.name || ""}:${s.t.host}:${s.t.user}:${tabLabelOf(s)}:${tabGroupOf(s)}:${s.state || ""}:${s.xfer != null && !s.demo ? 1 : 0}:${s === cur ? 1 : 0}`
-  ).join("|")) + `#${gd.order.join("\u0001")}#${Object.keys(gd.collapsed).filter((g) => gd.collapsed[g]).join("\u0001")}`;
+  const list = stripAll().list;
+  const live = stripLiveMap();
+  const sig = (list.length ? list.map((e) => {
+    const s = live.get(e.id);
+    return s
+      ? `${e.id}:L:${s.t.host}:${s.t.user}:${tabLabelOf(s)}:${s.state || ""}:${s.xfer != null && !s.demo ? 1 : 0}:${s === cur ? 1 : 0}`
+      : `${e.id}:P:${e.cfg.host}:${e.cfg.user}:${stripLabel(e)}`;
+  }).join("|") : `none:${S.size}`) +
+    `#${gd.order.join("\u0001")}#${Object.keys(gd.collapsed).filter((g) => gd.collapsed[g]).join("\u0001")}`;
   if (sig !== barSig) {
     barSig = sig;
     tabs.textContent = "";
-    if (!S.size) {
+    if (!list.length) {
       const el = document.createElement("div");
       el.className = "tab";
       el.innerHTML = `<i class="dot"></i><span class="name">未连接</span>`;
@@ -2756,15 +2929,20 @@ function renderBar() {
     } else {
       // 组占它第一个成员原来的位子：归组只是把同组的挪到一起，不把整条栏重排
       const seen = new Set();
-      for (const s of S.values()) {
-        const g = tabGroupOf(s);
-        if (!g) { tabs.append(tabEl(s)); continue; }
+      for (const e of list) {
+        const g = tabGroupOfKey(e.key);
+        if (!g) { tabs.append(live.has(e.id) ? tabEl(live.get(e.id)) : pendEl(e)); continue; }
         if (seen.has(g)) continue;
         seen.add(g);
-        const mem = tabMembers(g);
+        const mem = list.filter((x) => tabGroupOfKey(x.key) === g);
         const col = !!gd.collapsed[g];
-        tabs.append(groupChip(g, mem, col));
-        if (!col) for (const m of mem) tabs.append(tabEl(m));
+        tabs.append(groupChip(g, mem, col, live));
+        if (!col) {
+          for (const m of mem) {
+            const ms = live.get(m.id);
+            tabs.append(ms ? tabEl(ms) : pendEl(m));
+          }
+        }
       }
     }
   } else {
@@ -2800,6 +2978,8 @@ function closeSession(s) {
   try { s.term?.dispose(); } catch (_) {}
   s.view?.remove();
   S.delete(s.id);
+  // 关掉的那一台也从标签栏上拿掉：关了还在，等于没关
+  if (s.stripId) stripDrop(s.stripId);
   // 组里最后一台走了，组跟着撤：空壳组留在标签栏上没有任何可做的事
   tabGroupSweep();
   if ($("drawer").dataset.sid === String(s.id)) closeFiles();
@@ -2970,7 +3150,7 @@ async function pickLogFor(t) {
   }
 }
 
-async function connect(t, password, keyfile, keep, jump, rememberPass) {
+async function connect(t, password, keyfile, keep, jump, rememberPass, stripReuse) {
   if (!t.user) { showAlert("缺用户名：写成 用户名@主机"); return; }
   // 记录里勾了「连接前询问」才问；取消对话框＝本次不记日志，连接照走
   if (t.log?.on && t.log.ask) {
@@ -2993,7 +3173,7 @@ async function connect(t, password, keyfile, keep, jump, rememberPass) {
     unask();
     hideAlert();
     creds.set(ckey(t), { password: password || "", keyfile: keyfile || "" });
-    const s = newSession(id, t, false);
+    const s = newSession(id, t, false, stripReuse);
     // 同一台机器的另一种写法：连接成功后拿指纹比对一次，命中就在运行面板行尾提示一下
     siteTwin(s).then((tw) => { if (tw && S.get(s.id)) { s.twin = tw; twinPaint(); } }).catch(() => {});
     s.cwd = "";
@@ -3070,7 +3250,7 @@ async function reconnect(s) {
   cur = null;
   try { mkReload(); } catch (_) {}
   hideAlert();
-  const r = await connect(t, c.password, c.keyfile, false);
+  const r = await connect(t, c.password, c.keyfile, false, undefined, undefined, s.stripId);
   if (r && r.ok && cur) {
     if (land) cur.localDir = land;
     if (wasOpen) openFiles();
@@ -4557,7 +4737,8 @@ window.__portioAlpha3 = {
     })),
     bar: () => [...$("tabs").children].map((el) =>
       el.dataset.g ? { g: el.dataset.g, n: Number(el.querySelector(".gn")?.textContent || 0), collapsed: el.classList.contains("collapsed") }
-        : { sid: Number(el.dataset.sid || 0), text: el.querySelector(".name")?.textContent || "" }
+        : el.dataset.pend ? { pend: el.dataset.pend, text: el.querySelector(".name")?.textContent || "", group: tabGroupOfKey((stripAll().list.find((x) => x.id === el.dataset.pend) || {}).key || "") }
+          : { sid: Number(el.dataset.sid || 0), text: el.querySelector(".name")?.textContent || "" }
     ),
     rename: (sid, v) => {
       const s = [...S.values()].find((x) => x.id === Number(sid));
@@ -4617,12 +4798,58 @@ window.__portioAlpha3 = {
       return !!tabGroupAll().collapsed[g];
     },
     drop: (g) => { tabGroupDrop(g); return tabGroupAll().order.slice(); },
+    // 标签栏落盘（1.4.5）：栏上摆着哪几台、哪台是当前、哪几台只在等连
+    strip: () => {
+      const live = stripLiveMap();
+      const d = stripAll();
+      return {
+        active: d.active,
+        list: d.list.map((e) => ({
+          id: e.id, key: e.key, label: stripLabel(e),
+          live: live.has(e.id), sid: live.has(e.id) ? live.get(e.id).id : 0,
+          group: tabGroupOfKey(e.key),
+        })),
+        pend: stripPend().map((e) => e.id),
+      };
+    },
+    // 模拟重开窗口：会话全断、内存表清空，只从盘上把栏摆回来（不自动连）
+    restart: () => {
+      for (const s of [...S.values()]) {
+        try { s.term?.dispose(); } catch (_) {}
+        s.view?.remove();
+        S.delete(s.id);
+      }
+      cur = null;
+      stripCache = null; tabNameCache = null; tabGroupCache = null;
+      barSig = "";
+      renderBar();
+      try { mkReload(); } catch (_) {}
+      return { tabs: document.querySelectorAll("#tabs .tab").length, pend: document.querySelectorAll("#tabs .tab.pend").length };
+    },
+    // 点一格「上次开着」的：走的是和鼠标同一条路
+    reopen: (id) => {
+      const el = document.querySelector(`#tabs .tab.pend[data-pend="${id}"]`);
+      if (!el) return false;
+      el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+      return true;
+    },
+    pendMenu: (id) => {
+      const el = document.querySelector(`#tabs .tab.pend[data-pend="${id}"]`);
+      if (!el) return null;
+      el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
+      return {
+        hidden: $("tabmenu").hidden,
+        items: [...$("tabmenu").querySelectorAll("button")].map((b) => ({ k: b.dataset.k, text: b.textContent })),
+      };
+    },
+    forgetTab: (id) => { stripForget(id); return stripAll().list.length; },
     // 模拟重启：清掉两张内存表，只从 localStorage 重建
-    reread: () => { tabNameCache = null; tabGroupCache = null; barSig = ""; renderBar(); return { names: Object.keys(tabNameAll()).length, groups: tabGroupAll().order.length }; },
+    reread: () => { tabNameCache = null; tabGroupCache = null; stripCache = null; barSig = ""; renderBar(); return { names: Object.keys(tabNameAll()).length, groups: tabGroupAll().order.length, strip: stripAll().list.length }; },
     forget: () => {
-      tabNameCache = {}; tabGroupCache = { order: [], collapsed: {}, members: {} };
+      tabNameCache = {}; tabGroupCache = { order: [], collapsed: {}, members: {} }; stripCache = { seq: 0, list: [], active: "" };
       try { localStorage.removeItem(TABNAME_KEY); } catch (_) {}
       try { localStorage.removeItem(TABGROUP_KEY); } catch (_) {}
+      try { localStorage.removeItem(STRIP_KEY); } catch (_) {}
       for (const s of S.values()) s.label = "";
       barSig = "";
       renderBar();
@@ -7739,7 +7966,7 @@ $("form").addEventListener("submit", (e) => {
   if (!pending) return;
   const pass = $("a-pass").value;
   const keep = $("a-keep").checked;
-  connect(pending, pass, $("a-key").value.trim(), keep, pending.jump, keep && !!pass);
+  connect(pending, pass, $("a-key").value.trim(), keep, pending.jump, keep && !!pass, pending.stripReuse);
 });
 $("a-cancel").addEventListener("click", unask);
 $("ask").addEventListener("click", (e) => { if (e.target === $("ask")) unask(); });

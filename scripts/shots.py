@@ -73,6 +73,7 @@ SCENES = [
     ("reconset", "设置 · 传输（顶部）：一段「掉线重连」带（自动连回 + 只在口令还在内存时才自动连的说明）", "reconset"),
     ("bg", "设置 · 后台：两段带（关窗口 / 事件通知）——关窗留托盘的分段、三条事件的通知开关，各带一句说明", "bg"),
     ("tabgroup", "标签栏：改过名的「生产 DB」、一个展开组「生产」里的两台、一个收起组「测试」的芯片、一台没归组的", "tabgroup"),
+    ("strip", "标签栏（重开窗口后）：组「生产」的两台还连着，另两台以虚线斜体的「上次开着」摆回原位——点一下才连", "strip"),
 ]
 
 
@@ -324,6 +325,40 @@ def open_scene(cdp, kind):
           return 1;
         })()""")
         time.sleep(0.6)
+    elif kind == "strip":
+        # 标签栏落盘（1.4.5-Alpha1）：这张图要说清的是「重开窗口后栏上摆着什么」——
+        # 连着的那几台照旧，上次开着没连的是虚线斜体的待连格，顺序与分组都回来了。
+        cdp.eval("""(()=>{
+          for (const id of [9001,9002,9003,9004,9005,9006]) {
+            const s = S.get(id);
+            if (!s) continue;
+            try { s.view && s.view.remove(); } catch(_) {}
+            try { s.term && s.term.dispose(); } catch(_) {}
+            S.delete(id);
+          }
+          // 盘上那一条：站点、顺序、当前那台，口令一个字都没有
+          localStorage.setItem('portio.strip.v1', JSON.stringify({seq:4, active:'t1', list:[
+            {id:'t1', key:'deploy@10.0.8.12:22', cfg:{name:'', user:'deploy', host:'10.0.8.12', port:22}},
+            {id:'t2', key:'deploy@10.0.8.13:22', cfg:{name:'', user:'deploy', host:'10.0.8.13', port:22}},
+            {id:'t3', key:'ops@10.0.8.30:22', cfg:{name:'', user:'ops', host:'10.0.8.30', port:22}},
+            {id:'t4', key:'root@172.16.5.9:2222', cfg:{name:'', user:'root', host:'172.16.5.9', port:2222}}
+          ]}));
+          localStorage.setItem('portio.tabnames.v1', JSON.stringify({
+            'deploy@10.0.8.12:22':'生产 DB','deploy@10.0.8.13:22':'缓存','ops@10.0.8.30:22':'发布机'}));
+          localStorage.setItem('portio.tabgroups.v1', JSON.stringify({order:['生产'],
+            members:{'deploy@10.0.8.12:22':'生产','deploy@10.0.8.13:22':'生产'}, collapsed:{}}));
+          stripCache = null; tabNameCache = null; tabGroupCache = null;
+          // 后面两台重新连上了，占回 t1 / t2 那两格；t3 / t4 还没连，就摆成「上次开着」
+          const a = newSession(9001, {host:'10.0.8.12',port:22,user:'deploy'}, true); a.stripId = 't1';
+          const b = newSession(9002, {host:'10.0.8.13',port:22,user:'deploy'}, true); b.stripId = 't2';
+          setTimeout(() => a.term.write('deploy@10-0-8-12:~$ uptime\\r\\n 18:20:11 up 12 days,  3:40\\r\\n'), 90);
+          setTimeout(() => b.term.write('deploy@10-0-8-13:~$ df -h /srv\\r\\n/dev/sdb1  200G  131G   59G  70% /srv\\r\\n'), 120);
+          setActive(a);
+          barSig = ''; renderBar();
+          for (const s of S.values()) if (s.cmdbarEl) s.cmdbarEl.hidden = true;
+          return 1;
+        })()""")
+        time.sleep(0.6)
     time.sleep(0.5)
 
 
@@ -431,10 +466,11 @@ def main(argv):
         if str(shown).strip() != ver:
             raise SystemExit(f"界面里的版本串和 ui/index.html 对不上：界面「{shown}」 / 文件「{ver}」")
 
-        # 标签名与分组是写在 localStorage 里的（不是 appdata 那几个文件，snapshot/restore 管不到）：
-        # tabgroup 那两张图会真的写进去，收尾必须按原样放回，出图不许改用户的标签记忆。
+        # 标签名、分组与标签栏那一条都写在 localStorage 里（不是 appdata 那几个文件，snapshot/restore 管不到）：
+        # tabgroup / strip 这几张图会真的写进去，收尾必须按原样放回，出图不许改用户的标签记忆。
         tabmem = cdp.eval("(()=>{try{return JSON.stringify({n:localStorage.getItem('portio.tabnames.v1'),"
-                          "g:localStorage.getItem('portio.tabgroups.v1')})}catch(_){return '{}'}})()")
+                          "g:localStorage.getItem('portio.tabgroups.v1'),"
+                          "s:localStorage.getItem('portio.strip.v1')})}catch(_){return '{}'}})()")
 
         for theme in ("light", "dark"):
             set_theme(cdp, theme)
@@ -452,7 +488,7 @@ def main(argv):
         try:
             cdp.eval("(()=>{const m=%s;const set=(k,v)=>v===null?localStorage.removeItem(k)"
                      ":localStorage.setItem(k,v);set('portio.tabnames.v1',m.n);"
-                     "set('portio.tabgroups.v1',m.g);return 1})()" % (tabmem or "{}"))
+                     "set('portio.tabgroups.v1',m.g);set('portio.strip.v1',m.s);return 1})()" % (tabmem or "{}"))
         except Exception:
             pass
         try:

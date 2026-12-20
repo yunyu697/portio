@@ -178,6 +178,16 @@ h1, h2 { margin: 0; font-weight: 600; }
 .tabgroup .gname { overflow: hidden; text-overflow: ellipsis; }
 .tabgroup .gc { font-size: 11px; color: var(--text-4); }
 .tabgroup .gn { font-size: 12px; color: var(--text-4); }
+/* 「上次开着」的一格：虚线边 + 淡文字，与连着的标签一眼分得开；点一下才握手 */
+.tab.pend {
+  color: var(--text-3);
+  border: 1px dashed var(--border-2);
+  padding: 0 9px;
+}
+.tab.pend:hover { color: var(--text-2); background: var(--fill); border-color: var(--border); }
+.tab.pend .name { font-style: italic; }
+/* 空心点：还没连，与「断开」那个红点（.dot.off）不是一回事 */
+.dot.pend { background: transparent; box-shadow: inset 0 0 0 1px var(--text-4); }
 /* 传输中的取消：贴在百分比后面的小方钮，命中区撑满 tab 高，不撑宽 tab */
 .xfer-x {
   flex: none;
