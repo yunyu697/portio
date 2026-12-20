@@ -38,6 +38,7 @@
 - `scripts/ssh_e2e.py` 新增 `SshServer.drop_clients()`——只掐已建连接、监听照留：要验「连回来」，对面就得还活着；回环测试口白名单加 2231。
 - `portio-ssh` 单测 +2（对面没应答不算密钥变更、真换了密钥照旧报），`cargo test -p portio-ssh --lib` 73 通过。
 - 截图 108 → 112：`scripts/shots.py` 新增 `recon`（提示条形态）与 `reconset`（设置·传输顶部那条带）两个场景 × 两套主题。
+- `scripts/merge_a146_artifacts.py`（本版发版前就位的一次性脚本）：把 `v1.4.2-Alpha1` 的四份 Release 资产按「只增不删、同名换新」并进 `docs/artifacts.json`，每份核 Release digest 与盘上字节后再落行。
 - `scripts/merge_a145_artifacts.py`（上一版发版后的一次性脚本）也在这一版里：把 `v1.4.1-Alpha5` 的四份 Release 资产按「只增不删、同名换新」并进 `docs/artifacts.json`（397 → 401 条），每份都核了 Release digest 与盘上字节。
 
 ## [1.4.1-Alpha5] - 2026-12-20
