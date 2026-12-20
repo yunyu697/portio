@@ -968,11 +968,12 @@ SCP 回退通道连长度都得自己数——而这条路正是 dropbear / Open
 
 **发版**
 
-- tag `v1.4.5-Alpha1` 打在 `90d274e`，CI 与 Release 各一次 success；四资产 setup 4,981,244 / dmg 14,435,884 /
-  deb 9,919,340 / AppImage 87,702,008 字节，`docs/artifacts.json` 413 → **417**，
-  `check_artifact_manifest.py` 盘上四份逐份核过（字节 + sha256 + 包内版本串）。
-- 完整 RC 两轮：发版前 **28 项 27 通过 / 0 失败 / 1 未验**（820.8 s，exit 3，未验是 A48 等资产）；
-  发版后首轮 A43 偶发红（第二次拉起提示条读成空，单跑即绿），重跑 **28/28 通过 / 0 未验**（742.4 s，exit 0）。
+- tag `v1.4.6-Alpha1` 打在 `f370bf2`，CI 与 Release 各一次 success；四资产 setup 4,984,400 / dmg 14,437,254 /
+  deb 9,919,918 / AppImage 87,710,200 字节，`docs/artifacts.json` 417 → **421**，
+  `check_artifact_manifest.py` 盘上四份逐份核过（字节 + sha256 + 包内版本串 1.4.6-Alpha1）。
+- 发版前完整 RC：**28 项 27 通过 / 0 失败 / 1 未验**（763.3 s，exit 3，未验是 A48 等资产）；首轮 A48 就绪后
+  A49 对表自动收口，第二轮全程 0 失败。
+- 发版后那一轮 RC 待补跑（本轮时间用尽），下一次开工第一件事。
 
 ## 同一台两格各自起名（1.4.6-Alpha1）
 
