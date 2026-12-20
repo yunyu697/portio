@@ -373,8 +373,15 @@ const ruleCool = new Map();
 function readUi() {
   try {
     const o = JSON.parse(localStorage.getItem(UI_KEY) || "{}");
-    return { cmdbar: !!(o && o.cmdbar), compose: !!(o && o.compose) };
-  } catch (_) { return { cmdbar: false, compose: false }; }
+    return {
+      cmdbar: !!(o && o.cmdbar),
+      compose: !!(o && o.compose),
+      // 关窗口留在托盘：默认退出——没有托盘习惯的人点了叉就该走
+      tray: !!(o && o.tray),
+      // 事件通知：默认开，但只在窗口不在前面时才发（见 notifEmit）
+      events: o && typeof o.events === "boolean" ? o.events : true,
+    };
+  } catch (_) { return { cmdbar: false, compose: false, tray: false, events: true }; }
 }
 function saveUi(patch) {
   const next = Object.assign(readUi(), patch);
@@ -388,9 +395,40 @@ function applyPaneUi(s) {
   if (s.composeEl) { s.composeEl.hidden = !ui.compose; paintCompose(s); }
   if (s.view && s.view.offsetParent !== null) requestAnimationFrame(() => { try { s.fit.fit(); } catch (_) {} });
 }
+/* ---- 事件出应用（1.4.3-Alpha1）：关窗留托盘 + 系统通知 ---- */
+
+// 用户正看着界面时再弹一条系统通知就是打扰：只在窗口不在前面时才发。
+function notifFront() {
+  try { return document.visibilityState === "visible" && document.hasFocus(); } catch (_) { return false; }
+}
+
+// 开关管「要不要发」，force 只用来在 e2e 里绕过「窗口在前台就不发」这条，
+// 不绕过开关——否则「关掉通知」这条断言永远是绿的。
+async function notifEmit(title, body, tag, force) {
+  if (!readUi().events) return null;
+  if (!force && notifFront()) return null;
+  try { return await call("notify_show", { title, body, tag: tag || "" }); } catch (_) { return null; }
+}
+
+// 关窗偏好要落到 Rust 那边才拦得住：窗口事件里没有前端可问。
+async function traySync() {
+  try { await call("tray_pref_set", { on: !!readUi().tray }); } catch (_) {}
+}
+
+// 后台页把两个开关画成当前值：分段控件用 .on，勾选直接用 checked。
+function bgPaint() {
+  const ui = readUi();
+  const tray = $("s-tray");
+  if (tray) for (const b of tray.children) {
+    const on = b.dataset.v === (ui.tray ? "tray" : "quit");
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  }
+  if ($("s-events")) $("s-events").checked = ui.events;
+}
+
 /* 命令栏入口在顶栏（Alpha11）：它是「一直亮着的一条」的开关，和「文件」同排；
-   有会话才出现，按下态用 aria-pressed 表达，颜色由 .bar-cmd[aria-pressed=true] 接管。 */
-function paintCmdbarBtn() {
+   有会话才出现，按下态用 aria-pressed 表达，颜色由 .bar-cmd[aria-pressed=true] 接管。 */function paintCmdbarBtn() {
   const b = $("btn-cmdbar");
   if (!b) return;
   b.hidden = !cur;
@@ -2834,6 +2872,7 @@ function arGiveUp(st) {
   ars.delete(st.k);
   if (st.timer) clearTimeout(st.timer);
   st.timer = null;
+  notifEmit(`${arName(st)} 断开了`, `自动重连试了 ${AR_MAX} 次都没连回来`, "recon");
   showAlert(`${arName(st)} 断了，自动重连试了 ${AR_MAX} 次都没连回来`, {
     label: "再试一轮",
     title: `站点 ${st.t.host}:${st.t.port || 22}`,
@@ -3697,6 +3736,16 @@ function qAfter(j) {
   } else if (j.state === "done" && !j.group) {
     note(`${j.name} 已${verb}`);
   }
+  // 一组跑完、队列空了才推一条系统通知：中途每条都推就是刷屏（和脚注同一套判据）。
+  if (!qActive().length) {
+    const total = g.length;
+    const badN = g.filter((x) => x.state !== "done").length;
+    notifEmit(
+      verb === "下载" ? "下载完成" : "上传完成",
+      badN ? `${total} 项里 ${total - badN} 项传完，${badN} 项没成` : `${total} 项已传完`,
+      "queue",
+    );
+  }
   qJobsSaveSoon();
   // 落点变了就刷新，不用用户自己按 F5
   const s = S.get(j.sid);
@@ -4207,6 +4256,20 @@ window.__portioAlpha3 = {
       items: [...$("q-capmenu").querySelectorAll("button")].map((b) => ({ v: Number(b.dataset.v), text: b.textContent })),
       target: qCapFor,
     };
+  },
+  // 1.4.3-Alpha1 事件出应用：托盘与通知。
+  // emit 走 force=true 只绕「窗口在前台就不发」这一条，开关（events）照样管着——
+  // 否则「关掉通知」这条断言永远是绿的。
+  evt: {
+    ui: () => readUi(),
+    setTray: (on) => { saveUi({ tray: !!on }); traySync(); bgPaint(); },
+    setEvents: (on) => { saveUi({ events: !!on }); bgPaint(); },
+    emit: (title, body, tag) => notifEmit(title, body, tag, true),
+    last: () => call("notify_last"),
+    clear: () => call("notify_clear"),
+    tray: () => call("tray_state"),
+    front: () => notifFront(),
+    paint: () => bgPaint(),
   },
 };
 
@@ -6010,6 +6073,8 @@ function applySettings(s) {
   if (core) call("prefetch_settings_set", { depth: pf }).catch(() => {});
   if ($("s-verify")) $("s-verify").checked = verifyPref();
   if ($("s-recon")) $("s-recon").checked = reconPref();
+  bgPaint();
+  traySync();
   syncSchemeName();
 
   // 终端跟着设置走：字号改 options 后重排，配色改 theme；自定义配色同时把 holder 底色压成同一色
@@ -7031,6 +7096,8 @@ async function updStart(mode = "auto") {
     upd.downloaded = { path: done?.path || "", sha256: done?.sha256 || sha, size: done?.size || asset.size };
     upd.checkedAt = Date.now();
     updPaint();
+    // 更新包落到下载目录、校验也过了——这时候人多半已经去干别的了，得推一条。
+    notifEmit("Portio 更新已就绪", `${asset.name || "更新包"} 下好了，回到界面点「安装」`, "update");
     toast("更新包已下载到系统下载目录，点「安装」继续");
     return;
   }
@@ -7119,7 +7186,7 @@ function updWire() {
 // 而不是只活在启动的那一秒里。
 /* 设置分组：左栏只决定「现在看见哪几行」，每行控件的 id、取值与存盘一个字没动。
    上次停在哪个分组记在本机，下次打开还停在那儿（1.2.10-Alpha3）。 */
-const SET_SECS = ["look", "keys", "term", "move", "site", "upd", "about"];
+const SET_SECS = ["look", "keys", "term", "move", "site", "upd", "bg", "about"];
 const SET_SEC_PREF = "portio.setsec.v1";
 /* 站点组两个子页：别名 / 同机。页只决定「看见哪一段」，两段里的控件 id 一个字没动。 */
 const SITE_PAGES = ["alias", "twin"];
@@ -7154,6 +7221,7 @@ function setSecGo(name, remember) {
   if (panes) for (const p of panes.querySelectorAll(".set-pane")) p.hidden = p.dataset.sec !== n;
   if (n === "site") setSitePage(sitePage, false);
   if (n === "move") vfyPaint().catch(() => {});
+  if (n === "bg") bgPaint();
   if (remember !== false) { try { localStorage.setItem(SET_SEC_PREF, n); } catch (_) {} }
   if (n === "about") aboutPaint().catch(() => {});
   return n;
@@ -7404,6 +7472,16 @@ for (const b of $("s-resume").children) b.addEventListener("click", () => saveSe
 for (const b of $("s-prefetch").children) b.addEventListener("click", () => saveSettings({ prefetchDepth: Number(b.dataset.v) }));
 $("s-verify").addEventListener("change", (e) => saveSettings({ verifyAfter: !!e.target.checked }));
 $("s-recon").addEventListener("change", (e) => { saveSettings({ recon: !!e.target.checked }); arToggle(!!e.target.checked); });
+/* 后台页两件：关窗去哪、要不要发系统通知。
+   勾选只写本机偏好；「留在托盘」还要落到 Rust 那边（关窗是窗口事件，前端接不到）。 */
+for (const b of $("s-tray").children) {
+  b.addEventListener("click", () => {
+    saveUi({ tray: b.dataset.v === "tray" });
+    traySync();
+    bgPaint();
+  });
+}
+$("s-events").addEventListener("change", (e) => { saveUi({ events: !!e.target.checked }); bgPaint(); });
 $("s-verify-export").addEventListener("click", verifyExport);
 $("s-resume-min").addEventListener("change", (e) => {
   const n = Number(e.target.value);

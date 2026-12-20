@@ -5,7 +5,41 @@
 
 ## [Unreleased]
 
-下一版在整理中；最近发布的改动见下方 `[1.4.2-Alpha1]`。
+下一版在整理中；最近发布的改动见下方 `[1.4.3-Alpha1]`。
+
+## [1.4.3-Alpha1] - 2026-12-20
+
+事件走出应用：关窗口留在托盘，传完 / 更新就绪 / 重连放弃时说一声。
+
+### Added
+
+- 托盘常驻：`crates/app/src/tray.rs` 用 `TrayIconBuilder` 建一个 `main` 托盘图标（`include_bytes!` 内嵌 `icons/32x32.png`），左键叫回主窗口、右键出菜单「显示 Portio」/「退出 Portio」，左键不弹菜单（`show_menu_on_left_click(false)`）。建不起来只记一行 `warn`，应用照常跑。
+- 关窗留托盘：设置里选「留在托盘」后，点叉走 `CloseRequested` → `w.hide()` 并 `prevent_close()`；偏好落在数据目录 `close_to_tray.txt`（`1`/`0`），读不到一律按退出处理——宁可多退一次，也不把窗口藏进一个没有托盘的应用里。
+- 桌面通知：`crates/app/src/notify.rs` 的 `notify_show(title, body, tag)` 走 `tauri-plugin-notification` 弹系统通知，发出去的结果（含失败原因）记进 `LastNote`，失败另写一行 `diag` 的 `notify` 记录。
+- 三条事件接上通知：队列跑空（「下载完成 / 上传完成」+「N 项已传完 / N 项里 M 项传完，K 项没成」，tag `queue`）、自动重连放弃（「<名> 断开了」+「自动重连试了 5 次都没连回来」，tag `recon`）、更新包下载完（「Portio 更新已就绪」，tag `update`）。
+- 设置新增左栏第八项「后台」（`data-sec="bg"`，编在「应用」组、更新与关于之间）：两段带「关窗口」（`#s-tray` 分段：退出程序 / 留在托盘）与「事件通知」（`#s-events` 勾选「传完、更新就绪、重连放弃时说一声」），各配一句说明。
+- 测试口 `__portioAlpha3.evt`：`ui()` / `setTray(on)` / `setEvents(on)` / `emit(title,body,tag)` / `last()` / `clear()` / `tray()` / `front()` / `paint()`。
+
+### Changed
+
+- 通知只在窗口不在前面时才发（`visibilityState !== "visible" || !hasFocus()`）：用户正看着界面时界面里已经有落脚句，再弹一条系统通知就是打扰。开关与前台判定是两道独立的闸。
+- `ui/main.js` 的 `readUi()` 多两项：`tray`（默认 `false`）与 `events`（默认 `true`）；设置初始化时调 `bgPaint()` + `traySync()`，切到后台页也重画一次。
+- `crates/app/Cargo.toml`：`tauri` 的 features 由 `[]` 改为 `["tray-icon", "image-png"]`，新增 `tauri-plugin-notification = "2"`。
+
+### Notes
+
+- 通知是旁路：发不出去只记一行 `warn`，不回错、不打断主流程。系统层面是否真弹 toast 依赖装机时建的开始菜单快捷方式（NSIS 装机有），e2e 只证到「前端叫了、后端发了」。
+- 托盘与关窗偏好同批做：没有托盘还把窗口藏起来等于失联，这两件事不能拆开上。
+- 用户自己关掉的会话、开关关掉的自动重连，仍然不进通知（`arGiveUp` 只在真放弃时才推）。
+
+### 验证方式
+
+- `scripts/alpha3_e2e.py` 新增 `evt` 组 7 条（442 → 450）：默认「退出 + 通知开」；托盘 `built === true` 且 `closeToTray === false`；后台页形态（shown `["bg"]`、两行、两段带、分段两项状态、通知勾选为真）；切「留在托盘」后本机偏好与后端同时为真且 `.on` 落在 tray；切回后后端为假；`clear → emit → last` 三字段一致；关掉通知后 emit 不产生记录；窗口在前台时 `front()` 为真且不带 `force` 的 `notifEmit` 不产生记录。
+- 既有 `setnav` 组跟着改成八项（`secs` 加 `bg`、`items` 7→8、`sn_rows` 加 `bg: 2`）；`layout` 组的「侧栏 7 项」改成 8 项。
+- 整跑 450/450 通过（exit 0）。
+- 截图 112 → 114：`scripts/shots.py` 新增 `bg`（设置 · 后台页）× 两套主题。
+- `scripts/merge_a147_artifacts.py`（本版发版前就位的一次性脚本）：把 `v1.4.3-Alpha1` 的四份 Release 资产按「只增不删、同名换新」并进 `docs/artifacts.json`，每份核 Release digest 与盘上字节后再落行。
+- `cargo fmt --check` 与 `cargo clippy --all-targets -- -D warnings` 全绿；安装包静默装机（`portio-app.exe` 20,170,752 字节）。
 
 ## [1.4.2-Alpha1] - 2026-12-20
 

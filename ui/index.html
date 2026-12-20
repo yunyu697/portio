@@ -63,7 +63,7 @@
 
       <div class="list-head"><span>最近连接</span><span class="muted" id="recent-count"></span></div>
       <ul class="list" id="recent"></ul>
-      <p class="verline"><span class="ver">1.4.2-Alpha1</span></p>
+      <p class="verline"><span class="ver">1.4.3-Alpha1</span></p>
     </div>
   </section>
 
@@ -434,6 +434,7 @@
         <button type="button" class="set-nav-item" role="tab" data-sec="site" id="setnav-site" aria-controls="setpane-site" aria-selected="false">站点</button>
         <p class="set-nav-group">应用</p>
         <button type="button" class="set-nav-item" role="tab" data-sec="upd" id="setnav-upd" aria-controls="setpane-upd" aria-selected="false">更新</button>
+        <button type="button" class="set-nav-item" role="tab" data-sec="bg" id="setnav-bg" aria-controls="setpane-bg" aria-selected="false">后台</button>
         <button type="button" class="set-nav-item" role="tab" data-sec="about" id="setnav-about" aria-controls="setpane-about" aria-selected="false">关于</button>
       </nav>
       <div class="set-panes" id="set-panes">
@@ -618,6 +619,24 @@
             <p class="upd-hint" id="u-hint" hidden></p>
             <button class="btn btn-text upd-page" id="u-page" type="button">打开项目主页</button>
           </div>
+        </section>
+        <section class="set-pane" id="setpane-bg" data-sec="bg" role="tabpanel" aria-labelledby="setnav-bg" hidden>
+          <!-- 后台（1.4.3-Alpha1）：两件事——关窗口去哪、什么事值得弹到系统里。
+               都是「应用在后台时的行为」，所以合成一页，不拆进外观或传输。 -->
+          <p class="set-band">关窗口</p>
+          <div class="setting-row">
+            <span class="label">关窗口时</span>
+            <div class="seg" id="s-tray">
+              <button type="button" data-v="quit">退出程序</button><button type="button" data-v="tray">留在托盘</button>
+            </div>
+          </div>
+          <p class="set-note">留在托盘时点叉只是把窗口收起来：托盘左键叫回来，右键菜单里有「退出 Portio」。托盘没建起来时这条不生效，点叉照旧退出。</p>
+          <p class="set-band">事件通知</p>
+          <div class="setting-row">
+            <span class="label">通知</span>
+            <label class="check"><input type="checkbox" id="s-events"><span>传完、更新就绪、重连放弃时说一声</span></label>
+          </div>
+          <p class="set-note">只在窗口不在前面时才发：你正看着界面，界面里已经有落脚句了，再弹一条就是打扰。</p>
         </section>
         <section class="set-pane" id="setpane-about" data-sec="about" role="tabpanel" aria-labelledby="setnav-about" hidden>
           <p class="set-band">本机</p>

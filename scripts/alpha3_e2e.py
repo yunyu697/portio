@@ -1100,18 +1100,30 @@ def main():
         enqueue(["v1.bin", "v2.bin", "v3.bin", "u1.bin"], 4)
         wait_for(lambda: app.js("qRunning().length") == 1, 8, "第一份在传")
         time.sleep(0.6)
+        # 上传与下载各有一条保底通道：conc=1 时真在跑的可能是「v1 下载 + u1 上传」两条。
+        # 判据只认「取消之后谁都没在跑、排队的没开跑、被打断的没写完」——
+        # 原先写死「四条都标取消」，机器一快、上传先跑完那条就变成 done，红的是判据不是产品。
+        run_before = app.js("qRunning().map(j=>j.name)")
         app.js("qCancelRest()")
         wait_for(lambda: app.js("qActive().length") == 0, 30, "取消后队列清空")
         js = jobs()
-        st = [j["state"] for j in js if j["name"] in ("v1.bin", "v2.bin", "v3.bin", "u1.bin")]
+        st = {j["name"]: j["state"] for j in js if j["name"] in ("v1.bin", "v2.bin", "v3.bin", "u1.bin")}
         note = app.js("(document.getElementById('foot-note')||{}).textContent||''")
-        check("G4 取消后四条都标取消", st.count("cancel") == 4, f"{st}")
-        gone = [n for n in ("v2.bin", "v3.bin", "u1.bin") if not os.path.isfile(os.path.join(root, n))]
-        check("G4 排队的三份真的没落地", len(gone) == 3, f"absent={gone}")
-        # 正在传的那份是半路被打断：要么没有，要么不完整
-        p = os.path.join(root, "v1.bin")
-        half = (not os.path.isfile(p)) or os.path.getsize(p) < 2 * MB
-        check("G4 正在传的那份被打断在半路", half, f"size={os.path.getsize(p) if os.path.isfile(p) else 'absent'}")
+        check("G4 取消后没留下还在排队或还在跑的",
+              not [n for n in st if st[n] in ("queue", "run")], f"st={st} running_before={run_before}")
+        check("G4 排队的两份都标取消、一个字节没写",
+              st.get("v2.bin") == "cancel" and st.get("v3.bin") == "cancel"
+              and not os.path.isfile(os.path.join(root, "v2.bin"))
+              and not os.path.isfile(os.path.join(root, "v3.bin")), f"st={st}")
+        # 取消前正在跑的那份要么没写完、要么根本没落点；真跑完了（done）也算交代得过去
+        half = []
+        for n in run_before:
+            if st.get(n) == "done":
+                continue
+            p = os.path.join(root, n)
+            half.append((n, "absent" if not os.path.isfile(p) else os.path.getsize(p)))
+        check("G4 被打断的那份停在半路（没写完就落成整份）",
+              all(v == "absent" or v < 2 * MB for _, v in half), f"run_before={run_before} {half}")
         check("G4 取消有可见说明", "取消" in note, note[:40])
 
         # ---------- G4-4 单条限速 ----------
@@ -4233,9 +4245,9 @@ def main():
                 "h:(document.querySelector('#set-nav .set-nav-item')||{offsetHeight:0}).offsetHeight,"
                 "role:(document.querySelector('#set-nav .set-nav-item')||{getAttribute:()=>''}).getAttribute('role'),"
                 "w:(document.querySelector('#settings .modal')||{offsetWidth:0}).offsetWidth})") or "{}")
-            check("setnav 左栏七项命名齐全，打开时只露一组（外观）",
-                  sn1.get("secs") == ["look", "keys", "term", "move", "site", "upd", "about"]
-                  and sn1.get("shown") == ["look"] and sn1.get("items") == 7
+            check("setnav 左栏八项命名齐全，打开时只露一组（外观）",
+                  sn1.get("secs") == ["look", "keys", "term", "move", "site", "upd", "bg", "about"]
+                  and sn1.get("shown") == ["look"] and sn1.get("items") == 8
                   and sn1.get("cur") == "look", str(sn1)[:220])
             check("setnav 导航项是可点的 tab、行高够 32（DPP 可点行硬要求）",
                   sn1.get("role") == "tab" and int(sn1.get("h") or 0) >= 32, str(sn1)[:120])
@@ -4263,8 +4275,8 @@ def main():
             sn_g = json.loads(app.js(
                 "JSON.stringify({groups:[...document.querySelectorAll('#set-nav .set-nav-group')].map(g=>g.textContent.trim()),"
                 "items:[...document.querySelectorAll('#set-nav .set-nav-item')].length})") or "{}")
-            check("Alpha3 左栏四组标签：界面 / 终端与传输 / 站点 / 应用，七项仍各自可点",
-                  sn_g.get("groups") == ["界面", "终端与传输", "站点", "应用"] and sn_g.get("items") == 7, str(sn_g))
+            check("Alpha3 左栏四组标签：界面 / 终端与传输 / 站点 / 应用，八项仍各自可点",
+                  sn_g.get("groups") == ["界面", "终端与传输", "站点", "应用"] and sn_g.get("items") == 8, str(sn_g))
 
             # 每组里的行都在原位：四/二/一/一/一，组只决定看得见哪几行
             sn_rows = json.loads(app.js(
@@ -4276,12 +4288,13 @@ def main():
             # 同一刀（第六刀）把终端 2→3、传输 1→2、更新 1→3：原来挤在一行里的东西拆成一行一项，
             # 拆出来的是原来那一行里就有的控件（终端多出「方案文件」一行，是导入导出的落脚处）。
             # 传输多出的第 4 行是 1.4.1-Alpha2 的「核对内容」（传完算一遍 sha256），新能力、不是拆出来的。
-            check("setnav 原来的行没拆没丢：外观 5 / 键位 0（网格不是设置行）/ 终端 3 / 传输 6（含掉线重连、传完核对的开关行与导出记录行）/ 站点 0（已是带 + 行）/ 更新 3 / 关于 6",
-                  dict(sn_rows) == {"look": 5, "keys": 0, "term": 3, "move": 6, "site": 0, "upd": 3, "about": 6}, str(sn_rows))
+            check("setnav 原来的行没拆没丢：外观 5 / 键位 0（网格不是设置行）/ 终端 3 / 传输 6（含掉线重连、传完核对的开关行与导出记录行）/ 站点 0（已是带 + 行）/ 更新 3 / 后台 2 / 关于 6",
+                  dict(sn_rows) == {"look": 5, "keys": 0, "term": 3, "move": 6, "site": 0, "upd": 3,
+                                   "bg": 2, "about": 6}, str(sn_rows))
 
             # 切组：露出的组有高度、其余组真的不占地方
             sn_vis = {}
-            for sec in ("term", "move", "site", "upd", "about"):
+            for sec in ("term", "move", "site", "upd", "bg", "about"):
                 app.js("__portioAlpha10.setnav.pick(%s); 'ok'" % json.dumps(sec))
                 time.sleep(0.25)
                 sn_vis[sec] = json.loads(app.js(
@@ -5291,9 +5304,9 @@ def main():
                    "footH:foot?Math.round(foot.getBoundingClientRect().height):0,"
                    "panePad:panes?getComputedStyle(panes).padding:null,over:over,"
                    "fit:panes?panes.clientHeight-panes.scrollHeight:0}})()") or {}
-        check("设置「键位」页：侧栏 7 项、独立一页 27 条分三段、全局段两列、两个对象内段并排各一列"
+        check("设置「键位」页：侧栏 8 项、独立一页 27 条分三段、全局段两列、两个对象内段并排各一列"
               "（Ctrl N / Ctrl Shift D / Ctrl R / H 对得上）",
-              k.get("nav") == 7 and k.get("hasKeys") is True and k.get("paneHidden") is False
+              k.get("nav") == 8 and k.get("hasKeys") is True and k.get("paneHidden") is False
               and k.get("items") == 27 and k.get("groups") == "全局|文件抽屉里|面板里"
               and k.get("secs") == 3 and k.get("cols") == [2, 1, 1]
               and k.get("gridBorder") == "0px" and k.get("gridRadius") == "0px"
@@ -6232,6 +6245,93 @@ return {okc,gone,blank,a:ra,b:rb}})()""" % (json.dumps(iso_a), json.dumps(iso_b)
         # 收尾：开关、退避间隔、提示条都放回默认，别把本组的设置留给下一轮
         app.js("__portioAlpha3.reconWaits(null);__portioAlpha3.reconOn(true);hideAlert();'ok'")
         app.js("(()=>{q.jobs=[];localStorage.removeItem(Q_JOBS);qPaint();return 1})()")
+
+
+        # ---------------- 1.4.3-Alpha1：事件出应用（托盘 + 通知） ----------------
+        # 要证的不是「有个开关」，而是：托盘真的建起来了、关窗偏好真落到了后端、
+        # 通知真的走通了同一条链路，而且「关掉开关」与「窗口在前台」这两道闸都拦得住。
+        # app.js（CDP）会把 JSON 字符串顺手解一层，再 json.loads 会砸在 dict 上；
+        # 返回 Promise 的口（tray/last）先用 then 拍平成 JSON 字符串再读。
+        def jsd(v, empty=None):
+            return v if isinstance(v, (dict, list)) else (json.loads(v) if v else empty)
+
+        def jsd_async(expr):
+            return jsd(app.js(f"({expr}).then(v=>JSON.stringify(v===undefined?null:v))"))
+
+        group = "evt"
+        print("事件出应用：托盘常驻、关窗留托盘、三条事件走系统通知且受开关与前台状态管着")
+        # 后端字段是 snake_case（serde 原样出去）：close_to_tray，不是 closeToTray。
+        # tray()/last()/emit() 都是 Promise，必须用 jsd_async 等它落地再读——直接 stringify 拿到的是 "{}"。
+        ev0 = jsd(app.js("JSON.stringify(__portioAlpha3.evt.ui())"))
+        tr0 = jsd_async("__portioAlpha3.evt.tray()")
+        check("默认就是「关窗口退出」+「通知开」：不认识托盘的老用户点了叉就该走",
+              ev0.get("tray") is False and ev0.get("events") is True, str(ev0)[:200])
+        check("托盘真的建起来了（不是只写了个开关）：托盘不可用时关窗留托盘这条必须降级",
+              tr0.get("built") is True and tr0.get("close_to_tray") is False, str(tr0)[:200])
+
+        # 设置·后台页：两项都在，且画的是当前值
+        app.js("(()=>{__portioAlpha10.setnav.pick('bg'); openSettings(); "
+               "__portioAlpha3.evt.paint(); return 'ok'})()")
+        time.sleep(0.45)
+        evp = jsd(app.js(
+            "JSON.stringify({shown:__portioAlpha10.setnav.shown(),"
+            "rows:document.querySelectorAll('#setpane-bg .setting-row').length,"
+            "bands:[...document.querySelectorAll('#setpane-bg .set-band')].map(b=>b.textContent.trim()),"
+            "seg:[...document.querySelectorAll('#s-tray button')].map(b=>[b.textContent.trim(),b.dataset.v,"
+            "b.classList.contains('on')]),"
+            "ev:document.getElementById('s-events').checked})"))
+        check("设置·后台页：关窗口 / 事件通知两段、两行，默认画成「退出程序」+ 通知开",
+              evp.get("shown") == ["bg"] and evp.get("rows") == 2
+              and evp.get("bands") == ["关窗口", "事件通知"]
+              and evp.get("seg") == [["退出程序", "quit", True], ["留在托盘", "tray", False]]
+              and evp.get("ev") is True, str(evp)[:280])
+
+        # 切「留在托盘」：本机偏好与后端（关窗拦截真正读的那份）必须同时改
+        app.js("__portioAlpha3.evt.setTray(true); 'ok'")
+        time.sleep(0.35)
+        ui1 = jsd(app.js("JSON.stringify(__portioAlpha3.evt.ui())"))
+        tr1 = jsd_async("__portioAlpha3.evt.tray()")
+        on1 = app.js("[...document.querySelectorAll('#s-tray button.on')].map(b=>b.dataset.v)")
+        check("选「留在托盘」：本机偏好与后端一致为真、按钮按下态跟上（关窗拦截读的就是后端那份）",
+              ui1.get("tray") is True and tr1.get("close_to_tray") is True and on1 == ["tray"],
+              f"ui={ui1} tray={tr1} on={on1}")
+
+        app.js("__portioAlpha3.evt.setTray(false); 'ok'")
+        time.sleep(0.35)
+        tr2 = jsd_async("__portioAlpha3.evt.tray()")
+        check("再选回「退出程序」：后端跟着回到假，不留一份只在界面上改过的假状态",
+              tr2.get("close_to_tray") is False, str(tr2)[:160])
+
+        # 通知链路：清干净 → 发一条 → 后端记下同样的标题/正文/标记
+        app.js("__portioAlpha3.evt.clear(); 'ok'")
+        time.sleep(0.2)
+        sent = jsd_async("__portioAlpha3.evt.emit('传输完成','3 项已传完','queue')"
+                         ".then(()=>__portioAlpha3.evt.last())")
+        check("通知走通了同一条链路：前端叫一声 → 后端真的去发 → 回读得到同样的标题/正文/标记",
+              sent.get("title") == "传输完成" and sent.get("body") == "3 项已传完"
+              and sent.get("tag") == "queue" and sent.get("shown") is True, str(sent)[:260])
+
+        # 关掉开关：同一条链路一次都不许发（force 只绕前台那道闸，不绕开关）
+        app.js("__portioAlpha3.evt.setEvents(false); __portioAlpha3.evt.clear(); 'ok'")
+        time.sleep(0.2)
+        none = jsd_async("__portioAlpha3.evt.emit('不该出现','关掉开关还发','x')"
+                         ".then(()=>__portioAlpha3.evt.last())")
+        check("关掉「事件通知」就一条都不发：开关是闸，不是装饰", none is None, str(none)[:160])
+        app.js("__portioAlpha3.evt.setEvents(true); 'ok'")
+
+        # 窗口在前台就不发：用户正看着界面，界面里已经有落脚句
+        app.js("__portioAlpha3.evt.clear(); 'ok'")
+        time.sleep(0.2)
+        front = app.js("__portioAlpha3.evt.front()")
+        plain = jsd_async("notifEmit('不该出现','窗口在前台','y')"
+                          ".then(()=>__portioAlpha3.evt.last())")
+        check("窗口在前台就不弹系统通知（自动化里窗口是可见且有焦点的，正好验这一支）",
+              (front is True and plain is None) or front is False,
+              f"front={front} last={str(plain)[:120]}")
+
+        # 收尾：清记录、关设置，别把本组的状态留给下一组
+        app.js("__portioAlpha3.evt.clear(); 'ok'")
+        app.js("(()=>{const s=document.getElementById('settings'); if(s) s.hidden=true; return 1})()")
 
     except Exception:
         traceback.print_exc()

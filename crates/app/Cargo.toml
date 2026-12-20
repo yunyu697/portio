@@ -10,7 +10,7 @@ description = "Portio 的 Tauri 外壳"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
 portio-core = { workspace = true }
 portio-ssh = { workspace = true }
 tokio = { version = "1", features = ["sync", "rt", "fs", "io-util"] }
@@ -21,6 +21,7 @@ sha2 = "0.10"
 chrono = "0.4"
 futures-util = "0.3"
 rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "async-std"] }
+tauri-plugin-notification = "2"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Ole", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }

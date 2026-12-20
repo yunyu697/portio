@@ -71,6 +71,7 @@ SCENES = [
     ("qresume", "传输队列：关掉再开没传完的还在——「待续」行写上次停在这里并给续传；取消后停在中途的行给「清半截」", "qresume"),
     ("recon", "掉线自动重连：提示条写明第几次、几秒后在试，动作是「停止重连」（不是先甩一个「重连」让人点）", "recon"),
     ("reconset", "设置 · 传输（顶部）：一段「掉线重连」带（自动连回 + 只在口令还在内存时才自动连的说明）", "reconset"),
+    ("bg", "设置 · 后台：两段带（关窗口 / 事件通知）——关窗留托盘的分段、三条事件的通知开关，各带一句说明", "bg"),
 ]
 
 
@@ -222,6 +223,16 @@ def open_scene(cdp, kind):
         cdp.eval("document.querySelector('#menu [data-act=settings]').click()")
         time.sleep(0.25)
         cdp.eval("document.getElementById('setnav-%s').click()" % kind)
+    elif kind == "bg":
+        # 后台页（1.4.3-Alpha1）：关窗留托盘 + 三条事件的通知开关。
+        # 图要能看出默认态是「退出程序 / 通知开」，所以这里不动任何开关，只摆默认。
+        cdp.click("#btn-more")
+        time.sleep(0.15)
+        cdp.eval("document.querySelector('#menu [data-act=settings]').click()")
+        time.sleep(0.25)
+        cdp.eval("document.getElementById('setnav-bg').click()")
+        time.sleep(0.2)
+        cdp.eval("$('set-panes').scrollTop=0")
     elif kind == "vfy":
         # 传输页底部（1.4.1-Alpha4）：传完核对带里的最近记录列表，滚到底给它单独一张
         cdp.click("#btn-more")

@@ -5,10 +5,12 @@ use tauri::{Manager, Window};
 mod credentials;
 mod diag;
 mod dragout;
+mod notify;
 mod session_log;
 mod session_store;
 mod sessions;
 mod testhooks;
+mod tray;
 mod updater;
 mod verify_ledger;
 
@@ -158,14 +160,23 @@ fn window_ready(window: Window) -> Result<(), String> {
 
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_notification::init())
         .manage(sessions::Registry::default())
         .manage(credentials::Credentials::default())
         .manage(updater::UpdateState::default())
+        .manage(notify::NotifyState::default())
+        .manage(tray::TrayState::default())
         .invoke_handler(tauri::generate_handler![
             window_control,
             window_state,
             window_ready,
             ui_theme_set,
+            notify::notify_show,
+            notify::notify_last,
+            notify::notify_clear,
+            tray::tray_pref_get,
+            tray::tray_pref_set,
+            tray::tray_state,
             diag::diag_log,
             diag::diag_info,
             diag::diag_tail,
@@ -358,6 +369,37 @@ pub fn run() {
             if std::env::var("PORTIO_DEVTOOLS").is_ok() {
                 win.open_devtools();
             }
+            // 托盘：先读用户上次的选择，再建图标。建失败只记日志——没有托盘时窗口照旧能用，
+            // 「关窗口留在托盘」这条偏好也会被关窗回调顺着「没建起来」降级成退出。
+            let close_to_tray = tray::read_pref(app.handle());
+            app.state::<tray::TrayState>()
+                .close_to_tray
+                .store(close_to_tray, std::sync::atomic::Ordering::Relaxed);
+            match tray::build(app.handle()) {
+                Ok(()) => {
+                    app.state::<tray::TrayState>()
+                        .built
+                        .store(true, std::sync::atomic::Ordering::Relaxed);
+                    diag::write_entry(
+                        app.handle(),
+                        "info",
+                        "tray",
+                        &format!("托盘已就绪（关窗留托盘：{close_to_tray}）"),
+                    );
+                }
+                Err(e) => {
+                    diag::write_entry(app.handle(), "warn", "tray", &format!("托盘没建起来：{e}"));
+                }
+            }
+            // 关窗拦截：用户选了「留在托盘」就藏窗口，不退出。托盘那边的「退出 Portio」才真退。
+            let handle = app.handle().clone();
+            win.on_window_event(move |event| {
+                if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                    if tray::intercept_close(&handle) {
+                        api.prevent_close();
+                    }
+                }
+            });
             Ok(())
         })
         .run(tauri::generate_context!())
