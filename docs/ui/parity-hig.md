@@ -1,0 +1,43 @@
+# 对稿账 · HIG 壳层（1.4.6 皮肤切换第一刀）
+
+口径：**对象 → 选择器 → 稿值 → 机值**。稿值是 Apple macOS 27 kit 的节点读数（登记与出处见
+`docs/ui/hig-skin.md`）或稿 `design/portio-hig.html` 里的同值注释；机值是**真安装版**（NSIS 包装出来的
+`portio-app.exe`）跑起来后用 CDP 读 `getBoundingClientRect()` / `getComputedStyle()` 得到的数，不是从 CSS 猜的。
+
+机值采集：2026-12-21，构建 `Portio_1.4.6-Alpha1_x64-setup.exe`（皮肤 `hig`，`ui/skins/ant.css` 已删）。
+
+| 对象 | 选择器 | 稿值（出处） | 机值 | 判据 |
+| --- | --- | --- | --- | --- |
+| 顶栏 | `.bar` | 高 52（kit `Toolbar Style=Default`） | 高 **52**，内距 `0 12 0 20`，底 `--bg-layout` + 1px `--border-2` | 一致 |
+| 窗口三钮 | `.lights` / `.bar .lights .icon-btn` | 68×14、间距 9、三颗 12 圆点（kit `Window Controls`） | 组宽 68、间距 9、每颗 **12×12 / r 50%**；顺序 红(关) 黄(最小化) 绿(最大化) | 一致 |
+| 标签 | `.tab` | 高 28、r 100（kit `Button` 胶囊） | 高 **28**、`border-radius 100px`、内距 `0 12`、13px | 一致 |
+| 选中标签 | `.tab.active` | 主色实底 + 白字（kit `Button` fill #0088ff） | `--primary` #0088ff 底、#fff 字、字重 500 | 一致 |
+| 工作区标签组 | `.tabgroup` | 高 28、r 100、虚线边区分「组」 | 高 **28**、`100px`、虚线 `--border-2` | 一致 |
+| 顶栏图标钮 | `.bar .icon-btn` | 36×36（kit `Toolbar > Button`） | **36×36**、r 6（窗口三钮另按上表 12 圆点） | 一致 |
+| 顶栏文字钮 | `.bar .btn` | 高 28、内距 10、13px | 高 **28**、内距 `0 10`、13px、r 6 | 一致 |
+| 门厅字段 | `.input-group` | 整条读作一个字段，高 36、r 6 | 高 **36**、r 6；`ssh` 前缀在本字段内、右侧分隔 1px | 一致（kit 无「门厅大字段」，取 `Text Field/Rounded 22` 的外形按 36 放大，已记偏离口径） |
+| 门厅主钮 | `#btn-connect` | 高 28、r 100、`#0088ff`（kit `Button`） | 高 **28**、`border-radius 100px`、`rgb(0,136,255)` | 一致 |
+| 最近连接行 | `.list li` | 视觉 24 + 命中 32（kit `List Item` 24；命中区记偏离） | 高 **32**（视觉 32 单层，命中层未拆） | **待修**：命中层未落地，见下「未对齐」 |
+| 设置左栏项 | `.set-nav-item` | 22–28 行、r 5、选中走淡主色底、无左条 | 高 **28**、r 5、选中 `color(srgb .04 .52 1 / .26)` + 字色 `--text` 500 | 一致（左条已删） |
+| 设置分组头 | `.set-nav-group` | 11/600、`--text-3` | 11px、600、`--text-3` | 一致 |
+| 分段控件 | `.seg` / `.seg button` | 轨道 r 5、钮 22–26、钮圆角比轨道小一档（kit `Segmented Control`） | 轨道 r 5、钮 r **4**、钮高 26 | 一致 |
+| 弹窗 | `.modal` | r 10（kit `Sheet/True`） | `border-radius 10px` | 一致 |
+| 菜单项 | `.menu button` | 行 24、r 5（kit `Menu > Item`） | 高 **24**、r 5、13px | 一致 |
+| 终端卡 | `.term-holder` | r 10、四边 12 留白（kit `Sheet/True` 的卡形；终端画布本身 kit 未覆盖） | `margin 12`、`border-radius 10px`、卡内 `10 12`、1px `--border-2`；卡底随主题（明 `#fff` / 暗 `#161616`，比画布 `#1e1e1e` 再低一档） | 一致（画布配色按偏离登记） |
+| 终端焦点 | `.view.active .term-holder` | 焦点环走卡外沿、3px、主色 14% 透明（kit 焦点环口径） | `box-shadow: 0 0 0 3px var(--primary-bg)` + 边框转 `--primary` | 一致（原为卡顶 2px 内条，已废） |
+
+## 未对齐（第三刀排队，不写「已完成」）
+
+1. **命中层**：`.list li` 现为单层 32，稿口径是「视觉 24 + 命中 32」。要落到「上下各 4px 透明层 + 24 视觉」，
+   需要把行内容包一层（`.list li` 改 `min-height:32` + 内层 `height:24`），属结构改动，与抽屉树行一起做。
+2. **面板行**：`.p-item` 36、`.q-row` 34、`.chip` 28、`.site-tab` 32、`.cmdbar` 30 仍是 ant 时代的数，
+   未进 HIG 档；这些在第二、三刀随面板一起改（面板不在本刀范围）。
+3. **表格行**：kit 20 vs 项目 28，已登记 `docs/DEVIATIONS.md`（2026-12-21 行），比较表 / 核对记录 / 队列共用 28。
+4. **暗色映射**：稿目前只有明色一帧；暗色是按下表反相推导（`--text` 92%/62%/42%/26%、`--bg-layout #1e1e1e`、
+   `--bg-container #252525`），**没有稿侧第二帧可比**，本表不把它算作「已对稿」。
+
+## 复现方式
+
+- 机值：装 `Portio_1.4.6-Alpha1_x64-setup.exe` 后跑 `python scripts/shots.py` 出图；几何读数用 CDP
+  `Runtime.evaluate` 读 `getBoundingClientRect()`（探针脚本不入仓库，口径见本表每行的选择器）。
+- 稿值：`design/portio-hig.html` 每条规则的注释写了 kit 节点名；kit 读数表见 `docs/ui/hig-skin.md` §2。

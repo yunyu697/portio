@@ -5,11 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Portio</title>
 <link rel="stylesheet" href="vendor/xterm.css">
-<link rel="stylesheet" href="skins/ant.css">
+<link rel="stylesheet" href="skins/hig.css">
 </head>
-<body data-skin="ant">
+<body data-skin="hig">
 
 <div class="bar" data-tauri-drag-region>
+  <div class="lights">
+    <button class="icon-btn" id="btn-close" title="关闭"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
+    <button class="icon-btn" id="btn-min" title="最小化"><svg viewBox="0 0 16 16"><path d="M3.5 8h9"/></svg></button>
+    <button class="icon-btn" id="btn-max" title="最大化"><svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg></button>
+  </div>
   <button class="icon-btn bar-plus" id="btn-new" title="新建连接（Ctrl+N）">
     <svg viewBox="0 0 16 16"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg>
   </button>
@@ -27,9 +32,6 @@
     <button class="icon-btn" id="btn-more" title="更多" aria-haspopup="menu" aria-expanded="false">
       <svg viewBox="0 0 16 16"><path d="M3.4 8h.01M8 8h.01M12.6 8h.01" stroke-width="2"/></svg>
     </button>
-    <button class="icon-btn" id="btn-min" title="最小化"><svg viewBox="0 0 16 16"><path d="M3.5 8h9"/></svg></button>
-    <button class="icon-btn" id="btn-max" title="最大化"><svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg></button>
-    <button class="icon-btn" id="btn-close" title="关闭"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
   </div>
 </div>
 

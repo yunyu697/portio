@@ -6496,7 +6496,7 @@ function schemePalette() {
     background: s.background,
     foreground: s.foreground,
     cursor: s.cursor || cssToken("--primary") || "#1677ff",
-    selectionBackground: s.selectionBackground || "rgba(22,119,255,.35)",
+    selectionBackground: s.selectionBackground || "rgba(0,136,255,.35)",
   };
   for (const k of SCHEME_STATUS) out[k] = s[k];
   return out;
@@ -6584,7 +6584,7 @@ function termPalette() {
     background: light ? "#ffffff" : "#000000",
     foreground: light ? "rgba(0,0,0,.88)" : "rgba(255,255,255,.85)",
     cursor: primary,
-    selectionBackground: light ? "rgba(22,119,255,.28)" : "rgba(22,119,255,.35)",
+    selectionBackground: light ? "rgba(0,136,255,.28)" : "rgba(0,136,255,.35)",
   };
 }
 

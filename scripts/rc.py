@@ -1514,7 +1514,7 @@ def webview_verdict(sig: dict | None, version: str, waited: float,
     # 重写后的界面在门厅态本来就没有终端（要点进一台机器才有），所以「终端对象在不在」
     # 这一条不再成立；换成三件真能说明问题的：样式表加载了、门厅在、提示符在。
     if not str(sig.get("cssVar") or "").strip():
-        return FAIL, ("样式表没加载（--primary 读到空）——CSS 路径错或 skins/ant.css 没打进包")
+        return FAIL, ("样式表没加载（--primary 读到空）——CSS 路径错或 skins/hig.css 没打进包")
     if not sig.get("gate") or not sig.get("go"):
         return FAIL, (f"门厅没画出来（#gate={sig.get('gate')!r}、#go={sig.get('go')!r}）"
                       "——前端脚本中途抛了东西")
