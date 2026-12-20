@@ -798,6 +798,18 @@ def main():
         checks.append((name, bool(ok), detail, group))
         print(("PASS " if ok else "FAIL ") + name + (f" · {detail}" if detail else ""))
 
+    def rmdir_soon(path, tries=8, pause=0.4):
+        """删远端建出来的那个空目录：Windows 上 SFTP 端可能还握着句柄，一次删不掉就等一会儿再删。
+        这只是收尾——删不掉不该把整轮 e2e 判红（临时根目录最后整体清），
+        但它也别静默成功：调用方能拿到 True/False。"""
+        for _ in range(tries):
+            try:
+                os.rmdir(path)
+                return True
+            except OSError:
+                time.sleep(pause)
+        return False
+
     def site_page(p):
         """站点组两个子页：截图 / 读可见高度之前先切到要的那一页（切页本身也是断言的一部分）。"""
         app.js("(()=>{setSitePage('%s'); return 'ok'})()" % p)
@@ -5671,7 +5683,7 @@ return {okc,gone,blank,a:ra,b:rb}})()""" % (json.dumps(iso_a), json.dumps(iso_b)
         # 新建文件夹：三个弹窗本来有三种头、三种脚。这一页 420 定宽、头三件、脚只剩「确定」。
         # 上一轮跑剩的目录先清掉，否则「关闭钮不建目录」验的是别人留下的目录。
         if os.path.isdir(os.path.join(root, "alpha12-dir")):
-            os.rmdir(os.path.join(root, "alpha12-dir"))
+            rmdir_soon(os.path.join(root, "alpha12-dir"))
         app.js("$('ft-mkdir').click(); 'ok'")
         n12 = app.js("(()=>{const m=$('namebox').querySelector('.modal');const h=m.querySelector('.modal-head');"
                      "const cs=el=>getComputedStyle(el);"
@@ -5697,7 +5709,7 @@ return {okc,gone,blank,a:ra,b:rb}})()""" % (json.dumps(iso_a), json.dumps(iso_b)
         wait_for(lambda: os.path.isdir(os.path.join(root, "alpha12-dir")), 12, "新建文件夹真的在远端建出来")
         check("Alpha12 脚部只剩「确定」也照样建得出来（减法没有把动作剪掉）",
               os.path.isdir(os.path.join(root, "alpha12-dir")), "dir exists")
-        os.rmdir(os.path.join(root, "alpha12-dir"))
+        rmdir_soon(os.path.join(root, "alpha12-dir"))
         app.js(f"applySettings(Object.assign(readSettings(),{{theme:{json.dumps(theme12)}}})); 'ok'")
 
         group = "scp"
@@ -6647,6 +6659,115 @@ return {okc,gone,blank,a:ra,b:rb}})()""" % (json.dumps(iso_a), json.dumps(iso_b)
 
         # 收尾：盘上的栏与分组都清掉，别把这一轮的记忆留给下一组
         app.js("__portioAlpha3.tabs.forget(); 'ok'")
+        clean_all()
+
+    # ---------------- 1.4.6-Alpha1：同一台开两格，各自起名 ----------------
+    # 要证的不是「多了一个键」，而是：名字分两层——「这一格叫什么」与「这台机器默认叫什么」。
+    # 两格时改名只动自己那一格；只剩一格时改名顺带写机器默认名（关掉重连还叫这个）。
+        group = "tabidname"
+        print("同机两标签各自起名：一格一个名、互不带着改，单格时仍沿用机器默认名")
+
+        def sids_here(port, host="127.0.0.1"):
+            return jsd(app.js("JSON.stringify([...S.values()].filter("
+                              "x=>x.t&&x.t.port===%d&&x.t.host===%r&&x.state!=='closed')"
+                              ".map(x=>x.id))" % (port, host))) or []
+
+        def rename(sid, name):
+            sjs("enter(%d)" % sid)
+            app.js("__portioAlpha3.tabs.type(%s); 'ok'" % json.dumps(name))
+            sjs("key('Enter')")
+            time.sleep(0.3)
+
+        clean_all()
+        app.js("__portioAlpha3.tabs.forget(); 'ok'")
+        app.js("connect({host:'127.0.0.1',port:%d,user:'demo'},'',%s,false)" % (PORT, json.dumps(ck)))
+        app.js("connect({host:'127.0.0.1',port:%d,user:'demo'},'',%s,false)" % (PORT, json.dumps(ck)))
+        app.js("connect({host:'127.0.0.1',port:%d,user:'demo'},'',%s,false)" % (SCP_PORT, json.dumps(ck)))
+        wait_for(lambda: app.js("(()=>{const n=[...S.values()].filter("
+                                "s=>s.id&&s.state!=='closed'&&s.t&&"
+                                "(s.t.port===%d||s.t.port===%d)).length;return n})()" % (PORT, SCP_PORT)),
+                 40, "三台连上（同机两格 + 另一台）")
+        time.sleep(0.5)
+        two = sids_here(PORT)
+        other = sid_on(SCP_PORT)
+        st0 = sjs("strip()") or {}
+        same_key = [e for e in (st0.get("list") or []) if e.get("key") == "demo@127.0.0.1:%d" % PORT]
+        check("同一台开两格：盘上就是两条，键撞在一起但格子号不同（id 才是身份）",
+              len(two) == 2 and len(same_key) == 2
+              and same_key[0].get("id") != same_key[1].get("id"), str(st0)[:260])
+
+        a_sid, b_sid = two[0], two[1]
+        rename(a_sid, "生产 DB")
+        names1 = sjs("names()") or {}
+        ids1 = sjs("idNames()") or {}
+        ai = [e.get("id") for e in same_key if e.get("sid") == a_sid]
+        check("同机两格时改名只落在这一格上：按格记，不写机器默认名（另一格不该跟着变）",
+              bool(ai) and ids1.get(ai[0]) == "生产 DB"
+              and "demo@127.0.0.1:%d" % PORT not in names1, str(ids1)[:200] + str(names1)[:160])
+
+        rename(b_sid, "生产 DB 备用")
+        lst1 = {x["sid"]: x for x in (sjs("list()") or [])}
+        ids2 = sjs("idNames()") or {}
+        check("同机的第二格另起一个名：两格两个名，谁也不带着谁改",
+              lst1.get(a_sid, {}).get("label") == "生产 DB"
+              and lst1.get(b_sid, {}).get("label") == "生产 DB 备用"
+              and len([k for k, v in ids2.items() if v.startswith("生产 DB")]) == 2, str(ids2)[:220])
+
+        bi = [e.get("id") for e in same_key if e.get("sid") == b_sid]
+        app.js("(()=>{const s=S.get(%d); if(s) closeSession(s); return S.size})()" % a_sid)
+        time.sleep(0.5)
+        ids3 = sjs("idNames()") or {}
+        check("关掉其中一格：它的名字跟着格一起从盘上走，另一格的名字一个字没动",
+              (ai[0] not in ids3) and bool(bi) and ids3.get(bi[0]) == "生产 DB 备用", str(ids3)[:220])
+
+        rename(b_sid, "生产 主")
+        names2 = sjs("names()") or {}
+        ids4 = sjs("idNames()") or {}
+        check("只剩一格时改名，顺带写机器默认名：关掉再连回来还叫这个（1.4.4 的老承诺不走样）",
+              names2.get("demo@127.0.0.1:%d" % PORT) == "生产 主"
+              and ids4.get(bi[0]) == "生产 主", str(names2)[:200] + str(ids4)[:200])
+
+        rename(b_sid, "")
+        names4 = sjs("names()") or {}
+        ids5 = sjs("idNames()") or {}
+        lst4b = {x["sid"]: x for x in (sjs("list()") or [])}
+        check("清空名字：这一格与机器默认名一起删干净，标签退回 user@host",
+              "demo@127.0.0.1:%d" % PORT not in names4
+              and not [k for k, v in ids5.items() if v]
+              and lst4b.get(b_sid, {}).get("label") == "demo@127.0.0.1", str(names4)[:160] + str(lst4b)[:200])
+
+        rename(b_sid, "生产 主")
+        rs = sjs("restart()") or {}
+        time.sleep(0.4)
+        pend = sjs("strip()") or {}
+        b_lab = [e.get("label") for e in (pend.get("list") or []) if e.get("id") == bi[0]]
+        check("重开窗口：那一格按「生产 主」摆回来，不是退回 user@host",
+              b_lab == ["生产 主"] and rs.get("pend") == 2, f"labels={b_lab} restart={rs}")
+
+        app.js("connect({host:'127.0.0.1',port:%d,user:'demo'},'',%s,false)" % (PORT, json.dumps(ck)))
+        wait_for(lambda: app.js("(()=>{const n=[...S.values()].filter("
+                                "s=>s.id&&s.state!=='closed'&&s.t&&s.t.port===%d).length;return n})()" % PORT),
+                 40, "同机再开一格")
+        time.sleep(0.4)
+        new_sid = [x for x in sids_here(PORT) if x != b_sid]
+        new_sid = new_sid[0] if new_sid else 0
+        lst2 = {x["sid"]: x for x in (sjs("list()") or [])}
+        check("新开的那一格接机器默认名上来：同一台第二格默认跟这台走，用户想分开再改",
+              lst2.get(new_sid, {}).get("label") == "生产 主", str(lst2)[:260])
+
+        rename(new_sid, "生产 从")
+        names3 = sjs("names()") or {}
+        lst3b = {x["sid"]: x for x in (sjs("list()") or [])}
+        check("两格又分开之后：新格叫「生产 从」，默认名还停在「生产 主」，互不牵连",
+              lst3b.get(new_sid, {}).get("label") == "生产 从"
+              and names3.get("demo@127.0.0.1:%d" % PORT) == "生产 主",
+              str(lst3b)[:260] + str(names3)[:160])
+
+        app.js("__portioAlpha3.tabs.forget(); 'ok'")
+        rf = sjs("reread()") or {}
+        check("清盘：两层的名字都清掉，重读回 0（不会把上一组的名字带给下一组）",
+              rf.get("names") == 0 and rf.get("idNames") == 0, str(rf)[:160])
+
         clean_all()
 
     except Exception:

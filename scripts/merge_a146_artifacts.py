@@ -1,11 +1,11 @@
-"""把 v1.4.2-Alpha1 的四份 Release 资产并进 docs/artifacts.json。
+"""把 v1.4.6-Alpha1 的四份 Release 资产并进 docs/artifacts.json。
 
-与 merge_a145_artifacts.py 同一形态：digest 不走 `gh release view`（gh 在这台机上会卡在
+与 merge_a149_artifacts.py 同一形态：digest 不走 `gh release view`（gh 在这台机上会卡在
 凭据交互），改读 `alpha14-6-assets/release.json`——那是 fetch_release_assets.py 用
 GitHub REST API 取下来的 `assets` 数组，字段名与 gh 的 `--json assets` 一致。
 
 用法：
-    python scripts/fetch_release_assets.py v1.4.2-Alpha1 alpha14-6-assets
+    python scripts/fetch_release_assets.py v1.4.6-Alpha1 alpha14-6-assets
     python scripts/merge_a146_artifacts.py
 """
 
@@ -16,8 +16,8 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAN = os.path.join(ROOT, "docs", "artifacts.json")
 DIR = "alpha14-6-assets"
-TAG = "v1.4.2-Alpha1"
-VER = "1.4.2-Alpha1"
+TAG = "v1.4.6-Alpha1"
+VER = "1.4.6-Alpha1"
 
 # 平台名只许用 check_artifact_manifest.py 的枚举：windows-x64 / macos-universal / linux-deb / linux-appimage
 PLATFORMS = {

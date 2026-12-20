@@ -2696,6 +2696,10 @@ BROKEN_PLANT = b'{"version":1,"records":[{"id":'
 BROKEN_COPY_GLOB = "sessions.json.broken-*"
 BROKEN_TOAST_HINT = "另存为"
 BROKEN_COPY_WAIT = 8.0
+# 第二次拉起是「刚收掉上一趟、webview2 子进程被 reap 过」之后的一次冷启动，比第一趟慢；
+# 8s 的窗口在 1.4.5 发版后那轮里读到了空提示条（同一份坏档、副本没涨、也没换名，单跑就绿）。
+# 判据不放宽——报的还得是同一份副本，只是把等它的时间按冷启动给够，并把等到的秒数写进记录。
+BROKEN_REUSE_WAIT = 24.0
 BROKEN_SETTLE = 2.0
 BROKEN_EXPR = ("JSON.stringify({title:document.title,"
                "toast:(document.getElementById('toast')||{}).textContent||''})")
@@ -2779,7 +2783,8 @@ def broken_store_verdict(facts: dict | None) -> tuple[str, str]:
                       + "、".join(facts["reuse_new"])
                       + "——每启动一次拷一份，app-data 里会越堆越多")
     if copies[0] not in str(facts.get("reuse_toast") or ""):
-        return FAIL, (f"第二次拉起没说复用的是哪份副本（提示条原话：{facts.get('reuse_toast') or '空'}）"
+        waited = f"{BROKEN_REUSE_WAIT:.0f}s 内" if facts.get("reuse_toast_at") is None else ""
+        return FAIL, (f"第二次拉起没说复用的是哪份副本（{waited}提示条原话：{facts.get('reuse_toast') or '空'}）"
                       f"——该报的还是 {copies[0]}，别悄悄换个地方")
     if not facts.get("control_ok"):
         return FAIL, f"好档那一趟没进到界面：{facts.get('control_err') or '没说原因'}"
@@ -2791,7 +2796,9 @@ def broken_store_verdict(facts: dict | None) -> tuple[str, str]:
                       + "——要么急救把好文件也当坏档了，要么上一趟种下去的没收拾干净")
     return PASS, (f"坏档：真后端另存出 {copies[0]}，跟种下去那份逐字节一致；原文件一个字没动；"
                   f"提示条原话「{str(facts.get('toast')).strip()}」；"
-                  f"同一份坏档再拉一次没再冒新副本（报的还是 {copies[0]}）；"
+                  f"同一份坏档再拉一次没再冒新副本（报的还是 {copies[0]}"
+                  + (f"，提示条 {facts['reuse_toast_at']:.1f}s 才出来" if facts.get("reuse_toast_at") else "")
+                  + "）；"
                   "好档对照那趟一个副本都没冒；跑完按跑前状态收回、独立复量一致")
 
 
@@ -2826,7 +2833,8 @@ def probe_broken_store(exe: Path, version: str, wait: float = WEBVIEW_WAIT,
     before_copies = [p.name for p in broken_copies(root)]
     facts: dict = {"copies": [], "control_new": [], "toast": "", "load_err": "",
                    "copy_bytes_ok": None, "original_intact": None,
-                   "reuse_new": [], "reuse_toast": "", "reuse_ok": None, "reuse_err": ""}
+                   "reuse_new": [], "reuse_toast": "", "reuse_toast_at": None,
+                   "reuse_ok": None, "reuse_err": ""}
     proc = None
     err: Exception | None = None
 
@@ -2912,7 +2920,8 @@ def probe_broken_store(exe: Path, version: str, wait: float = WEBVIEW_WAIT,
         facts["reuse_ok"] = ws3 is not None
         if ws3 is not None:
             ver3 = ""
-            deadline = time.time() + BROKEN_COPY_WAIT
+            t0 = time.time()
+            deadline = t0 + BROKEN_REUSE_WAIT
             while time.time() < deadline:
                 try:
                     sig3 = json.loads(value(ws3, BROKEN_EXPR) or "{}")
@@ -2921,13 +2930,14 @@ def probe_broken_store(exe: Path, version: str, wait: float = WEBVIEW_WAIT,
                 toast3 = str(sig3.get("toast") or "")
                 if len(toast3) > len(facts["reuse_toast"]):
                     facts["reuse_toast"] = toast3
+                    facts["reuse_toast_at"] = round(time.time() - t0, 1)
                 if not ver3:
                     ver3 = str(value(ws3, VER_EXPR) or "").strip()
                 if ver3 and BROKEN_TOAST_HINT in facts["reuse_toast"]:
                     break
                 sleep(0.2)
             if version and not ver3:
-                return FAIL, (f"第二次拉起后 {BROKEN_COPY_WAIT:.0f}s 内版本串还没出现——"
+                return FAIL, (f"第二次拉起后 {BROKEN_REUSE_WAIT:.0f}s 内版本串还没出现——"
                               "这一趟没进到本应用，复用没核到")
             facts["reuse_new"] = [p.name for p in broken_copies(root)
                                   if p.name not in again_before]

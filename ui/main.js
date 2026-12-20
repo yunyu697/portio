@@ -2427,6 +2427,8 @@ function newSession(id, t, demoMode, stripReuse) {
   // 从「上次开着」那条连回来的，占回它原来的位子（连完不在栏尾重排一次）；
   // 演示会话不落盘——它不是一个真站点，下次开窗不该冒出来
   s.stripId = demoMode ? "" : (stripReuse && stripHas(stripReuse) ? stripReuse : stripPush(t));
+  // 名字三层：这一格自己的名字（同一台开两格时用）→ 这台机器默认的名字 → 连接配置里的名字
+  if (s.stripId) s.label = tabIdNameOf(s.stripId) || s.label;
   S.set(id, s);
   ensureTerm(s);
   setActive(s);
@@ -2470,6 +2472,9 @@ function setActive(s) {
    会话是临时的：关掉标签，用户起过的名字不该跟着没。所以名字和归属都按
    ckey(t)（user@host:port）记在本机，同一台再连回来时自动套上。 */
 const TABNAME_KEY = "portio.tabnames.v1";
+// 名字的两层：tabnames 记「这台机器默认叫什么」（关掉重连沿用），tabidnames 记「这一格单独叫什么」
+// （同一台开两格才用得上；格号来自 strip 条目 id，删格即删名）
+const TABIDNAME_KEY = "portio.tabidnames.v1";
 const TABGROUP_KEY = "portio.tabgroups.v1";
 
 let tabNameCache = null;
@@ -2485,6 +2490,29 @@ function tabNameWrite(map) {
   try { localStorage.setItem(TABNAME_KEY, JSON.stringify(map)); } catch (_) {}
 }
 function tabNameOf(t) { return (t && tabNameAll()[ckey(t)]) || ""; }
+
+let tabIdNameCache = null;
+function tabIdNameAll() {
+  if (tabIdNameCache) return tabIdNameCache;
+  let o = null;
+  try { o = JSON.parse(localStorage.getItem(TABIDNAME_KEY) || "{}"); } catch (_) { o = null; }
+  tabIdNameCache = o && typeof o === "object" && !Array.isArray(o) ? o : {};
+  return tabIdNameCache;
+}
+function tabIdNameWrite(map) {
+  // 只留还摆在栏上的格：格被删 / 被上限挤掉，名字跟着一起走，别在盘上攒孤名
+  const live = new Set(stripAll().list.map((e) => e.id));
+  const out = {};
+  for (const k of Object.keys(map)) if (live.has(k) && map[k]) out[k] = map[k];
+  tabIdNameCache = out;
+  try { localStorage.setItem(TABIDNAME_KEY, JSON.stringify(out)); } catch (_) {}
+}
+function tabIdNameOf(id) { return (id && tabIdNameAll()[id]) || ""; }
+// 这一台在栏上摆了几格：一格时要顺带写机器默认名（关掉重连还叫这个）
+function stripCountOf(t) {
+  const k = ckey(t);
+  return stripAll().list.filter((e) => e.key === k).length;
+}
 
 // 显示名三层：本次改的名字 → 连接配置里的名字 → user@host
 function tabLabelOf(s) { return s.label || s.t.name || `${s.t.user}@${s.t.host}`; }
@@ -2589,6 +2617,8 @@ function stripAll() {
 function stripWrite(d) {
   stripCache = d;
   try { localStorage.setItem(STRIP_KEY, JSON.stringify(d)); } catch (_) {}
+  // 格被删 / 被上限挤掉，按格记的名字一起清（tabIdNameWrite 只留还在栏上的格）
+  if (tabIdNameCache && Object.keys(tabIdNameCache).length) tabIdNameWrite(tabIdNameCache);
   barSig = "";
 }
 function stripPush(t) {
@@ -2612,6 +2642,7 @@ function stripDrop(id) {
   if (d.list.length !== n) {
     if (d.active === id) d.active = "";
     stripWrite(d);
+    tabIdNameWrite(tabIdNameAll());
   }
 }
 function stripActive(id) {
@@ -2631,7 +2662,7 @@ function stripPend() {
   return stripAll().list.filter((e) => !live.has(e.id));
 }
 function stripLabel(e) {
-  return tabNameOf(e.cfg) || `${e.cfg.user || ""}@${e.cfg.host}`;
+  return tabIdNameOf(e.id) || tabNameOf(e.cfg) || `${e.cfg.user || ""}@${e.cfg.host}`;
 }
 function tabGroupToggle(g) {
   const d = tabGroupAll();
@@ -2648,14 +2679,26 @@ function tabGroupDrop(g) {
 }
 
 // 改名写盘不写界面：调用方负责重建（Esc 取消也要把输入框换回名字）
-// 名字记的是「哪台机器」，同一台开着的其它标签一起改——不然同一个 host 两个名字
+// 改的是「这一格」：同一台开两格时，各叫各的，谁也不带着谁改。
+// 只有这台在栏上就一格时，才顺带写机器默认名——那样关掉再连回来还叫这个（1.4.4 的老承诺）。
 function tabRename(s, raw) {
   const v = String(raw || "").replace(/\s+/g, " ").trim().slice(0, 24);
-  const map = { ...tabNameAll() };
   const key = ckey(s.t);
-  if (v) map[key] = v; else delete map[key];
-  tabNameWrite(map);
-  for (const x of S.values()) if (x.t && ckey(x.t) === key) x.label = v;
+  const solo = !s.stripId || stripCountOf(s.t) <= 1;
+  if (s.stripId) {
+    const ids = { ...tabIdNameAll() };
+    if (v) ids[s.stripId] = v; else delete ids[s.stripId];
+    tabIdNameWrite(ids);
+  }
+  if (solo || !s.stripId) {
+    const map = { ...tabNameAll() };
+    if (v) map[key] = v; else delete map[key];
+    tabNameWrite(map);
+    // 只剩一格（或演示会话）时，同机的活会话一起改：此时它们本就该同名
+    for (const x of S.values()) if (x.t && ckey(x.t) === key) x.label = v;
+    if (s.stripId === "" && !v) s.label = "";
+  }
+  s.label = v;
 }
 
 let tabEditSid = 0;
@@ -4779,6 +4822,8 @@ window.__portioAlpha3 = {
     },
     run: (k) => { tabMenuRun(k); return $("tabmenu").hidden; },
     names: () => tabNameAll(),
+    // 按格的名字（1.4.6）：键是 strip 条目的格子号
+    idNames: () => ({ ...tabIdNameAll() }),
     groups: () => { const d = tabGroupAll(); return { order: d.order.slice(), collapsed: { ...d.collapsed }, members: { ...d.members } }; },
     groupOf: (sid) => {
       const s = [...S.values()].find((x) => x.id === Number(sid));
@@ -4820,7 +4865,7 @@ window.__portioAlpha3 = {
         S.delete(s.id);
       }
       cur = null;
-      stripCache = null; tabNameCache = null; tabGroupCache = null;
+      stripCache = null; tabNameCache = null; tabIdNameCache = null; tabGroupCache = null;
       barSig = "";
       renderBar();
       try { mkReload(); } catch (_) {}
@@ -4844,11 +4889,13 @@ window.__portioAlpha3 = {
     },
     forgetTab: (id) => { stripForget(id); return stripAll().list.length; },
     // 模拟重启：清掉两张内存表，只从 localStorage 重建
-    reread: () => { tabNameCache = null; tabGroupCache = null; stripCache = null; barSig = ""; renderBar(); return { names: Object.keys(tabNameAll()).length, groups: tabGroupAll().order.length, strip: stripAll().list.length }; },
+    reread: () => { tabNameCache = null; tabIdNameCache = null; tabGroupCache = null; stripCache = null; barSig = ""; renderBar(); return { names: Object.keys(tabNameAll()).length, idNames: Object.keys(tabIdNameAll()).length, groups: tabGroupAll().order.length, strip: stripAll().list.length }; },
     forget: () => {
-      tabNameCache = {}; tabGroupCache = { order: [], collapsed: {}, members: {} }; stripCache = { seq: 0, list: [], active: "" };
+      tabNameCache = {}; tabIdNameCache = {}; tabGroupCache = { order: [], collapsed: {}, members: {} }; stripCache = { seq: 0, list: [], active: "" };
       try { localStorage.removeItem(TABNAME_KEY); } catch (_) {}
+      try { localStorage.removeItem(TABIDNAME_KEY); } catch (_) {}
       try { localStorage.removeItem(TABGROUP_KEY); } catch (_) {}
+      try { localStorage.removeItem(STRIP_KEY); } catch (_) {}
       try { localStorage.removeItem(STRIP_KEY); } catch (_) {}
       for (const s of S.values()) s.label = "";
       barSig = "";

@@ -74,6 +74,7 @@ SCENES = [
     ("bg", "设置 · 后台：两段带（关窗口 / 事件通知）——关窗留托盘的分段、三条事件的通知开关，各带一句说明", "bg"),
     ("tabgroup", "标签栏：改过名的「生产 DB」、一个展开组「生产」里的两台、一个收起组「测试」的芯片、一台没归组的", "tabgroup"),
     ("strip", "标签栏（重开窗口后）：组「生产」的两台还连着，另两台以虚线斜体的「上次开着」摆回原位——点一下才连", "strip"),
+    ("tabidname", "同一台开两个标签、各自起名：「生产 DB」与「生产 DB 备用」同在一组里，另一台仍是机器默认名，待连那格也带着自己的名字", "tabidname"),
 ]
 
 
@@ -359,6 +360,41 @@ def open_scene(cdp, kind):
           return 1;
         })()""")
         time.sleep(0.6)
+    elif kind == "tabidname":
+        # 同机两标签各自起名（1.4.6-Alpha1）：这张图要说清的是「名字分两层」——
+        # 同一台 10.0.8.12 开两格、各叫各的；另一个站点的格子仍是机器默认名；待连那一格也带着自己的名字。
+        cdp.eval("""(()=>{
+          for (const id of [9001,9002,9003,9004,9005,9006]) {
+            const s = S.get(id);
+            if (!s) continue;
+            try { s.view && s.view.remove(); } catch(_) {}
+            try { s.term && s.term.dispose(); } catch(_) {}
+            S.delete(id);
+          }
+          localStorage.setItem('portio.strip.v1', JSON.stringify({seq:5, active:'t1', list:[
+            {id:'t1', key:'deploy@10.0.8.12:22', cfg:{name:'', user:'deploy', host:'10.0.8.12', port:22}},
+            {id:'t2', key:'deploy@10.0.8.12:22', cfg:{name:'', user:'deploy', host:'10.0.8.12', port:22}},
+            {id:'t3', key:'qa@10.0.2.7:22', cfg:{name:'', user:'qa', host:'10.0.2.7', port:22}},
+            {id:'t4', key:'ops@10.0.8.30:22', cfg:{name:'', user:'ops', host:'10.0.8.30', port:22}}
+          ]}));
+          // 两层名字：t1 / t2 同机各自的名字；t3 只有机器默认名；t4 还没连，名字只挂在这一格上
+          localStorage.setItem('portio.tabidnames.v1', JSON.stringify({'t1':'生产 DB','t2':'生产 DB 备用','t4':'发布机'}));
+          localStorage.setItem('portio.tabnames.v1', JSON.stringify({'qa@10.0.2.7:22':'冒烟机'}));
+          localStorage.setItem('portio.tabgroups.v1', JSON.stringify({order:['生产'],
+            members:{'deploy@10.0.8.12:22':'生产','qa@10.0.2.7:22':'生产'}, collapsed:{}}));
+          stripCache = null; tabNameCache = null; tabIdNameCache = null; tabGroupCache = null;
+          const a = newSession(9001, {host:'10.0.8.12',port:22,user:'deploy'}, true); a.stripId = 't1'; a.label = tabIdNameOf('t1') || a.label;
+          const b = newSession(9002, {host:'10.0.8.12',port:22,user:'deploy'}, true); b.stripId = 't2'; b.label = tabIdNameOf('t2') || b.label;
+          const c = newSession(9003, {host:'10.0.2.7',port:22,user:'qa'}, true); c.stripId = 't3';
+          setTimeout(() => a.term.write('deploy@10-0-8-12:~$ uptime\\r\\n 18:20:11 up 12 days,  3:40\\r\\n'), 90);
+          setTimeout(() => b.term.write('deploy@10-0-8-12:~$ psql -c "select count(*) from orders"\\r\\n count \\r\\n 128431\\r\\n'), 120);
+          setTimeout(() => c.term.write('qa@10-0-2-7:~$ ./run-smoke.sh\\r\\n24 passed\\r\\n'), 150);
+          setActive(a);
+          barSig = ''; renderBar();
+          for (const s of S.values()) if (s.cmdbarEl) s.cmdbarEl.hidden = true;
+          return 1;
+        })()""")
+        time.sleep(0.6)
     time.sleep(0.5)
 
 
@@ -466,10 +502,12 @@ def main(argv):
         if str(shown).strip() != ver:
             raise SystemExit(f"界面里的版本串和 ui/index.html 对不上：界面「{shown}」 / 文件「{ver}」")
 
-        # 标签名、分组与标签栏那一条都写在 localStorage 里（不是 appdata 那几个文件，snapshot/restore 管不到）：
-        # tabgroup / strip 这几张图会真的写进去，收尾必须按原样放回，出图不许改用户的标签记忆。
+        # 标签名（机器默认名 / 这一格自己的名字）、分组与标签栏那一条都写在 localStorage 里
+        # （不是 appdata 那几个文件，snapshot/restore 管不到）：
+        # tabgroup / strip / tabidname 这几张图会真的写进去，收尾必须按原样放回，出图不许改用户的标签记忆。
         tabmem = cdp.eval("(()=>{try{return JSON.stringify({n:localStorage.getItem('portio.tabnames.v1'),"
                           "g:localStorage.getItem('portio.tabgroups.v1'),"
+                          "i:localStorage.getItem('portio.tabidnames.v1'),"
                           "s:localStorage.getItem('portio.strip.v1')})}catch(_){return '{}'}})()")
 
         for theme in ("light", "dark"):
@@ -488,7 +526,8 @@ def main(argv):
         try:
             cdp.eval("(()=>{const m=%s;const set=(k,v)=>v===null?localStorage.removeItem(k)"
                      ":localStorage.setItem(k,v);set('portio.tabnames.v1',m.n);"
-                     "set('portio.tabgroups.v1',m.g);set('portio.strip.v1',m.s);return 1})()" % (tabmem or "{}"))
+                     "set('portio.tabgroups.v1',m.g);set('portio.tabidnames.v1',m.i);"
+                     "set('portio.strip.v1',m.s);return 1})()" % (tabmem or "{}"))
         except Exception:
             pass
         try:
