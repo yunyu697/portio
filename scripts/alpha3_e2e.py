@@ -89,7 +89,7 @@ def sync_manifest_bytes(name, size=None):
     doc["shots"] = rows
     with open(path, "w", encoding="utf-8") as f:
         json.dump(doc, f, ensure_ascii=False, indent=2)
-from ssh_e2e import free_port, wait_for  # noqa: E402
+from ssh_e2e import free_port, scrub_loopback_hosts, wait_for  # noqa: E402
 from ux_smoke import Cdp, wait_target  # noqa: E402
 
 # ux_smoke.EXE 默认取安装目录那份（版本串对不上，验的其实是旧包）；
@@ -657,6 +657,9 @@ class App:
 
 def saved_bytes():
     keep = {}
+    # 上一次跑挂了会把 mock 服务器那轮的密钥留在 known_hosts，这一轮换新密钥就被
+    # HOSTKEY_CHANGED 拦下；开跑前清掉回环测试口的残留，并把清完的字节当基线。
+    scrub_loopback_hosts()
     for name in KEEP:
         p = os.path.join(APP_DATA, name)
         if os.path.isfile(p):
@@ -1306,10 +1309,23 @@ def main():
         def open_on(port):
             app.js("connect({host:'127.0.0.1',port:%d,user:'demo'},'',%s,false)"
                    % (port, json.dumps(ck)))
-            wait_for(lambda: app.js(
-                "(typeof S!=='undefined')?[...S.values()].filter("
-                "s=>s.id&&s.state!=='closed'&&s.t&&s.t.port==%d).length:0" % port),
-                25, "会话打开 :%d" % port)
+            try:
+                wait_for(lambda: app.js(
+                    "(typeof S!=='undefined')?[...S.values()].filter("
+                    "s=>s.id&&s.state!=='closed'&&s.t&&s.t.port==%d).length:0" % port),
+                    25, "会话打开 :%d" % port)
+            except RuntimeError:
+                # 只说「25s 没等到」等于没说：把会话表原样带出来，才知道是没连上、
+                # 连上了没进 ready，还是端口压根不是这个数。
+                dump = app.js(
+                    "JSON.stringify({all:[...S.values()].map("
+                    "s=>({id:s.id,st:s.state,port:s.t&&s.t.port,err:s.err||'',"
+                    "note:(s.note||'').slice(0,60),t:(s.t?{h:s.t.host,p:s.t.port}:null)})),"
+                    "alert:(document.getElementById('alert')||{}).textContent||''})") or ""
+                errs = app.js("JSON.stringify(window.__e2eErrs||[])") or ""
+                go = app.js("(document.getElementById('a-go')||{}).textContent||''") or ""
+                raise RuntimeError("会话没开 :%d · S=%s · 按钮=%s · 异常=%s"
+                                   % (port, dump[:400], go, errs[:400]))
 
         def one_cell(tag, chunk):
             """换档 → 空落点 → 下 4 MB ×3 取最快 → 量墙钟。返回 (秒, 落盘字节, 换档回读值)。
@@ -1351,6 +1367,11 @@ def main():
                 applied.append(got)
             # 三条垫片一次全起、各自一条端口一条会话：
             # 中途掐断再来会把「掉线重连」混进测量，也让后面几格吃到不同的会话状态。
+            # 页面里的异常不能沉在 console 里：接住一次，报错时连它一起带出来
+            app.js("window.__e2eErrs=[];"
+                   "addEventListener('error',e=>__e2eErrs.push('err:'+e.message));"
+                   "addEventListener('unhandledrejection',e=>__e2eErrs.push('rej:'+String(e.reason)));"
+                   "'ok'")
             for rtt, port in ((30, 2228), (50, 2229), (100, 2230)):
                 shims[rtt] = shim_start(rtt, port)
                 open_on(port)
@@ -5048,6 +5069,10 @@ def main():
         # 设置 · 站点（2026-12-19）：页签已经说明这页是什么，行里不再重复一个左标签（那个标签白占 68 宽，
         # 把内容压到 352，说明句折成 4 行，一行里还并存 22 / 24 / 26 三种控件高度）。
         # 现在内容是全宽 396 的「带 + 行」：列表一段、添加（同机页是恢复动作）一段。
+        # 这几条量的是"一行别名的几何"，列表空着就什么都量不到（上一轮跑完表是空的，
+        # 这一条就整片红：siteL 0 / cols [] / chipH 0）。量之前自己种一条，量完按原样写回。
+        al_before = app.js("localStorage.getItem('portio.sitalias.v1')")
+        app.js("__portioAlpha10.alias.add('e2e-layout.test','site-e2e.test'); 'ok'")
         dm6 = json.loads(app.js(
             "(()=>{__portioAlpha10.setnav.pick('site');__portioAlpha10.setnav.pageGo('alias');openSettings();"
             "const ap=$('site-pane-alias');"
@@ -5075,6 +5100,13 @@ def main():
         check("站点·别名说明句 12px 取 --text-2",
               dm6.get("noteFs") == "12px"
               and dm6.get("noteColor") in ("rgba(0, 0, 0, 0.65)", "rgba(255, 255, 255, 0.65)"), str(dm6)[:160])
+        # 种的那条按原样退回：后面的用例不该看见 e2e-layout.test
+        if al_before is None:
+            app.js("localStorage.removeItem('portio.sitalias.v1');"
+                   "__portioAlpha10.setnav.pageGo('alias'); 'ok'")
+        else:
+            app.js("localStorage.setItem('portio.sitalias.v1',%s);"
+                   "__portioAlpha10.setnav.pageGo('alias'); 'ok'" % json.dumps(al_before))
         dm7 = json.loads(app.js(
             "(()=>{__portioAlpha10.setnav.pageGo('twin');"
             "const p=$('site-pane-twin');const b=p.querySelector('.set-band');const clr=$('twin-off-clear');"
@@ -5853,6 +5885,211 @@ return {okc,gone,blank,a:ra,b:rb}})()""" % (json.dumps(iso_a), json.dumps(iso_b)
         check("重画两次结果一样（列表是台账的投影，前端不另攒一份状态）",
               again[:3] == [len(recs8)] * 3, str(again)[:160])
         app.js("$('settings').hidden=true; 'ok'")
+
+        # ---------------- 1.4.1-Alpha5：队列跨重启可续 / 半截文件可见与清理 ----------------
+        # 这一组要证的不是"界面画了待续行"，而是：落盘只收没传完的、重启读回一律待续、
+        # 连回那台真的接着把字节传完、半截文件在列表和队列里都说得清、清掉后磁盘上真的没有。
+        group = "qresume"
+        print("队列可续：关掉应用再开，没传完的还在；连回那台就接着传")
+        sid = app.js("(()=>{const s=[...S.values()].find(x=>x.id&&x.state!=='closed');return s?s.id:0})()") or 0
+        site = app.js("(()=>{const s=S.get(%d);return s?qSite(s.t):''})()" % sid) or ""
+        qkey = "portio.queue.jobs.v1"
+        qkeep = app.js("localStorage.getItem(%s)" % json.dumps(qkey))
+
+        def qjs(body):
+            """把要注入的 JSON 值塞进 JS：先占位再替换，别在字符串字面量里拼 Windows 路径。"""
+            return (body.replace("__SID__", str(sid))
+                        .replace("__SITE__", json.dumps(site))
+                        .replace("__LOCAL__", json.dumps(ldir))
+                        .replace("__T__", json.dumps({"name": "e2e", "host": "127.0.0.1",
+                                                      "port": PORT, "user": "demo"})))
+
+        def qrow(dir_, name, done, size, state="queue", base='""', to="L"):
+            r"""一行落盘记录（形状与 qJobsSave 写出去的一致）。本机路径一律走 JS 变量 L，
+            免得反斜杠在字面量里被当成转义（`\u1` 这种会直接 SyntaxError）。"""
+            frm = json.dumps("/" + name) if dir_ == "down" else "L+'/'+" + json.dumps(name)
+            return ("{dir:%s,name:%s,from:%s,base:%s,to:%s,is_dir:false,size:%d,done:%d,"
+                    "state:%s,site:__SITE__,t:__T__}"
+                    % (json.dumps(dir_), json.dumps(name), frm, base, to, size, done, json.dumps(state)))
+
+        # 起跑前清空：上一轮遗留的落盘不该参与本轮判断
+        app.js("(()=>{q.jobs=[];q.stopAll=false;q.paused=false;"
+               "localStorage.removeItem(%s);qPaint();return 1})()" % json.dumps(qkey))
+
+        # 1) 落盘只收「没传完的」：跑完的、失败的一概不写，站点与记住的连接信息随行带走
+        one = app.js(qjs("""(()=>{const L=__LOCAL__;
+          const mk=(name,state,done)=>({uid:q.seq++,sid:__SID__,sname:'e2e',dir:'down',isDir:false,
+            name,from:'/'+name,base:'',to:L,then:null,size:4194304,done,total:4194304,
+            state,err:'',group:0,started:0,pausedRun:false,queuedAt:Date.now(),rate:0,avg:0,samples:[],cap:0});
+          q.jobs=[mk('r4.bin','run',1048576),mk('q1.bin','queue',0),
+                  mk('d1.bin','done',4194304),mk('f1.bin','fail',0),mk('c1.bin','cancel',0)];
+          qJobsSave();
+          return {names:qSavedRows().map(r=>r.name),site:qSavedRows()[0]&&qSavedRows()[0].site,
+                  t:qSavedRows()[0]&&qSavedRows()[0].t,
+                  raw:(localStorage.getItem(__KEY__)||'').length};
+        })()""".replace("__KEY__", json.dumps(qkey)))) or {}
+        check("落盘只收没传完的三档（排队/传输中/已暂停/待续）：完成、失败、取消一概不写",
+              one.get("names") == ["r4.bin", "q1.bin"], str(one)[:220])
+        check("每行带站点身份与记住的连接信息（重启后靠这个认领回哪台）",
+              one.get("site") == site and "@127.0.0.1" in (one.get("t") or ""),
+              f"site={one.get('site')!r} t={one.get('t')!r}")
+
+        # 2) 读回一律待续：重复的并成一条、坏行丢掉，待续排在队列最前
+        two = app.js(qjs("""(()=>{const L=__LOCAL__;
+          const good=__G__,dup=__G__,up=__U__;
+          const rows=[good,dup,up,
+            {dir:'down',name:'',from:'/x',base:'',to:L,size:1,done:0,site:__SITE__},
+            {dir:'nope',name:'z.bin',from:'/z',base:'',to:L,size:1,done:0,site:__SITE__},
+            {dir:'down',name:'nos.com',from:'/q',base:'',to:L,size:1,done:0}];
+          localStorage.setItem(__KEY__,JSON.stringify({v:1,at:0,jobs:rows}));
+          q.jobs=[];const n=qJobsRead();qPaint();
+          const r=document.querySelectorAll('#q-list .q-row');
+          return {n,states:q.jobs.map(j=>j.state),names:q.jobs.map(j=>j.name),
+                  rows:r.length,waits:document.querySelectorAll('#q-list .q-row[data-s="wait"]').length,
+                  resume:document.querySelectorAll('#q-list .q-resume').length,
+                  sub:(document.querySelector('#q-list .q-row .q-sub')||{}).textContent||'',
+                  badge:($('q-badge').hidden?'':$('q-badge').textContent),
+                  sum:$('q-sum').textContent,
+                  nospd:$('q-list').classList.contains('q-nospd'),
+                  subCut:[...document.querySelectorAll('.q-row .q-sub')]
+                    .filter((e)=>e.scrollWidth>e.clientWidth+1).length,
+                  nameCut:[...document.querySelectorAll('.q-row .q-name')]
+                    .filter((e)=>e.scrollWidth>e.clientWidth+1).length,
+                  cancelOff:$('q-cancel').disabled};
+        })()""".replace("__KEY__", json.dumps(qkey))
+                 .replace("__G__", qrow("down", "r4.bin", 1048576, 4194304))
+                 .replace("__U__", qrow("up", "u1.bin", 262144, 1048576, base='"/"', to='""')))) or {}
+        check("读回一律先进「待续」：同一条（方向+站点+源+落点+名字）只认一次，坏行直接丢",
+              two.get("n") == 2 and two.get("states") == ["wait", "wait"]
+              and two.get("names") == ["r4.bin", "u1.bin"], str(two)[:240])
+        check("待续行在队列里看得见：2 行全是「待续」、各有「续传」钮、角标算它们、头部取消可点",
+              two.get("rows") == 2 and two.get("waits") == 2 and two.get("resume") == 2
+              and two.get("badge") == "2" and two.get("cancelOff") is False, str(two)[:240])
+        check("头部不说「空闲」：没有活跃任务但有待续时写「待续 2 项 · 连回那台就接着传」",
+              "待续 2 项" in (two.get("sum") or "") and "空闲" not in (two.get("sum") or ""),
+              str(two.get("sum"))[:80])
+        # 抽屉只有 420：一条都不在跑时要收起 72px 的速率空列，否则名字与「上次停在这里」被吃掉
+        check("待续行不被截断：没人跑时收起速率列，四行名字与副行都不出省略号",
+              two.get("nospd") is True and two.get("subCut") == 0 and two.get("nameCut") == 0,
+              f"nospd={two.get('nospd')} subCut={two.get('subCut')} nameCut={two.get('nameCut')}")
+        # 半截多大就是「已传多少」，所以待续行只说「X / Y · 上次停在这里」，不再叠一句「· 半截 X」
+        check("副行写「上次停在这里」并给出已传 / 总共，不拿百分比糊过去、也不重复一遍半截大小",
+              "上次停在这里" in (two.get("sub") or "") and "%" not in (two.get("sub") or "")
+              and "/" in (two.get("sub") or "") and "半截" not in (two.get("sub") or ""),
+              str(two.get("sub"))[:120])
+
+        # 3) 连回那台就接着传：重启后的待续行放回队列，真的把 4 MB 传完、落地字节对得上
+        app.js(qjs("""(()=>{const L=__LOCAL__;q.jobs=[];localStorage.removeItem(__KEY__);
+          localStorage.setItem(__KEY__,JSON.stringify({v:1,at:0,jobs:[__ROW__]}));
+          qJobsRead();qPaint();return qWait().length;
+        })()""".replace("__KEY__", json.dumps(qkey))
+                 .replace("__ROW__", qrow("down", "r4.bin", 1048576, 4194304))))
+        app.shot("portio-light-qresume.png")
+        app.js("closeQueue();'ok'")
+        resumed = app.js("qResumeSite(S.get(%d))" % sid)
+        check("连回这台就把上次没传完的放回队列（待续 → 排队），不是让用户再点一遍",
+              resumed == 1 and app.js("q.jobs[0]&&q.jobs[0].state") in ("queue", "run"), str(resumed))
+        wait_for(lambda: app.js("(q.jobs[0]&&q.jobs[0].state)||''") == "done", 120, "续传跑完")
+        local_r4 = os.path.join(ldir, "r4.bin")
+        got = os.path.getsize(local_r4) if os.path.isfile(local_r4) else -1
+        part_left = os.path.isfile(local_r4 + ".portio-part")
+        check("续传真的把文件传完：本机落地 4 MB、半截文件收掉（不是把待续行画成完成）",
+              got == 4 * MB and not part_left, f"size={got} part_left={part_left}")
+        time.sleep(0.7)
+        left = app.js("(JSON.parse(localStorage.getItem(__K__)||'{\"jobs\":[]}').jobs||[]).length"
+                      .replace("__K__", json.dumps(qkey)))
+        check("传完之后队列里不留这一条落盘（下个开机不该再冒出来）", left == 0, str(left))
+
+        # 4) 半截文件：停在中途的行给「清半截」，确认框写清是哪一条路径，点了磁盘上真的没有
+        half = os.path.join(ldir, "c2.bin.portio-part")
+        with open(half, "wb") as f:
+            f.write(b"half" * (1024 * 256))
+        four = app.js(qjs("""(async()=>{const L=__LOCAL__;
+          q.jobs=[];localStorage.removeItem(__KEY__);
+          localStorage.setItem(__KEY__,JSON.stringify({v:1,at:0,jobs:[__ROW__]}));
+          qJobsRead();qPaint();
+          // 待续行本身只有「续传」；取消掉才变成"停在中途"的那一行，行尾才给「清半截」
+          q.stopAll=false;q.paused=false;
+          await qCancelRest();qPaint();
+          const li=document.querySelector('#q-list .q-row');
+          const b=document.querySelector('#q-list .q-row .q-part');
+          const res={state:li?li.dataset.s:'',uid:li?Number(li.dataset.uid):0,has:!!b,
+                     label:b?b.textContent.trim():'',title:b?b.title:'',
+                     sub:(li?li.querySelector('.q-sub'):{}).textContent||''};
+          if(b) b.click();
+          res.dlg=$('confirm').hidden===false;
+          res.msg=$('cf-msg').textContent;
+          res.note=$('cf-note').textContent;
+          return res;
+        })()""".replace("__KEY__", json.dumps(qkey))
+                 .replace("__ROW__", qrow("down", "c2.bin", 1048576, 8 * 1048576, state="wait")))) or {}
+        check("取消掉一条待续行后行尾变成「清半截」，title 直接写出要删的路径",
+              four.get("state") == "cancel" and four.get("has") is True
+              and four.get("label") == "清半截"
+              and "c2.bin.portio-part" in (four.get("title") or ""), str(four)[:260])
+        check("确认框先报路径再说后果：不可恢复、不进回收站，清掉只能从头传",
+              four.get("dlg") is True and (four.get("msg") or "").replace("\\", "/").endswith("c2.bin.portio-part")
+              and "不可恢复" in (four.get("note") or ""), str(four.get("note"))[:160])
+        app.js("$('cf-ok').click();'ok'")
+        wait_for(lambda: not os.path.isfile(half), 20, "半截文件被清掉")
+        check("点确认之后磁盘上真的没有这个 .portio-part（不是只把按钮藏起来）",
+              not os.path.isfile(half) and app.js("$('confirm').hidden") is True,
+              f"exists={os.path.isfile(half)}")
+
+        # 5) 文件列表也认得出半截：名字后面挂「半截」，title 说明它是什么
+        with open(half, "wb") as f:
+            f.write(b"half" * 1024)
+        # 单栏时本机那栏不画（renderPane 只画当前那一栏），先切过去再列
+        app.js("setMode('local');'ok'")
+        app.js("lsLocal(%s);'ok'" % json.dumps(ldir))
+        time.sleep(0.8)
+        five = app.js("(()=>{const li=[...document.querySelectorAll('#files-l li')]"
+                      ".find(x=>x.textContent.indexOf('c2.bin.portio-part')>=0);"
+                      "const t=li?li.querySelector('.f-tag'):null;"
+                      "return {found:!!li,tag:t?t.textContent:'',title:li?li.title:''}})()") or {}
+        check("本机栏里半截文件自己说出来：名字后有「半截」，title 说清续传会接着写它",
+              five.get("found") is True and five.get("tag") == "半截"
+              and "半截文件" in (five.get("title") or ""), str(five)[:200])
+
+        # 6) 取消剩余要能一次清掉待续：否则重启后那几条永远钉在队列顶上
+        six = app.js(qjs("""(()=>{const L=__LOCAL__;
+          q.jobs=[];localStorage.removeItem(__KEY__);
+          localStorage.setItem(__KEY__,JSON.stringify({v:1,at:0,jobs:[__A__,__B__]}));
+          qJobsRead();qPaint();
+          const before=qWait().length;
+          qCancelRest();
+          return {before,states:q.jobs.map(j=>j.state),waits:qWait().length};
+        })()""".replace("__KEY__", json.dumps(qkey))
+                 .replace("__A__", qrow("down", "c2.bin", 1, 8 * 1048576, state="wait"))
+                 .replace("__B__", qrow("up", "u2.bin", 1, 1048576, state="wait", base='"/"', to='""')))) or {}
+        time.sleep(0.8)
+        saved_after = app.js("(JSON.parse(localStorage.getItem(__K__)||'{\"jobs\":[]}').jobs||[]).length"
+                             .replace("__K__", json.dumps(qkey)))
+        check("「取消剩余」也清待续：待续归零、落盘跟着空（取消是结论，不该在下次开机时回来）",
+              six.get("before") == 2 and six.get("waits") == 0
+              and all(x == "cancel" for x in (six.get("states") or [])) and saved_after == 0,
+              f"before={six.get('before')} states={six.get('states')} saved={saved_after}")
+
+        # 7) 开机那一下：读回 + 画出来，不替用户建连接
+        seven = app.js(qjs("""(()=>{const L=__LOCAL__;
+          q.jobs=[];localStorage.setItem(__KEY__,JSON.stringify({v:1,at:0,jobs:[__ROW__]}));
+          const pre=[...S.values()].filter(s=>s.id&&s.state!=='closed').length;
+          const n=qRestoreBoot();
+          const rows=document.querySelectorAll('#q-list .q-row').length;
+          const post=[...S.values()].filter(s=>s.id&&s.state!=='closed').length;
+          return {n,rows,pre,post,waits:qWait().length,
+                  asks:($('ask').hidden===false)};
+        })()""".replace("__KEY__", json.dumps(qkey))
+                 .replace("__ROW__", qrow("down", "r4.bin", 1048576, 4194304)))) or {}
+        check("开机读回不偷偷连机器：行进队列、数为 1，会话数不变、也不弹连接框",
+              seven.get("n") == 1 and seven.get("rows") == 1 and seven.get("waits") == 1
+              and seven.get("post") == seven.get("pre") and seven.get("asks") is False,
+              str(seven)[:220])
+
+        # 收尾：本组写进去的落盘不留给下一轮
+        app.js("(()=>{localStorage.removeItem(%s);q.jobs=[];qPaint();return 1})()" % json.dumps(qkey))
+        if qkeep:
+            app.js("localStorage.setItem(%s,%s);'ok'" % (json.dumps(qkey), json.dumps(qkeep)))
 
 
     except Exception:

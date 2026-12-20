@@ -2682,6 +2682,8 @@ async function connect(t, password, keyfile, keep, jump, rememberPass) {
     try { s.logPath = await call("session_log_path", { id }) || ""; } catch (_) { s.logPath = ""; }
     if (s.logPath) toast(`本次会话记日志：${s.logPath}`);
     try { s.home = await call("sftp_home", { id }); } catch (_) { s.home = ""; }
+    // 连回这台就把上次没传完的放回队列：队列落盘的落点就在这一句
+    qResumeSite(s);
     if (keep) await remember(t, keyfile);
     if (rememberPass && password) {
       call("cred_set", { key: ckey(t), password }).catch(() => {});
@@ -2985,8 +2987,11 @@ function fill(rows, kind) {
   rows.forEach((f, idx) => {
     const li = document.createElement("li");
     li.dataset.idx = idx;
+    // 半截文件在列表里要自己说出来：不然它看起来就是个怪名字的垃圾文件
+    const half = !f.is_dir && String(f.name).endsWith(".portio-part");
+    if (half) li.title = "半截文件：上次没传完的数据，续传会接着写它；确认不要了再删";
     li.innerHTML = `<span class="f-ico ${f.is_dir ? "dir" : ""}">${f.is_dir ? ICO_DIR : ICO_FILE}</span>
-      <span class="f-name">${esc(f.name)}</span><span class="f-size">${f.is_dir ? "" : size(f.size)}</span>`;
+      <span class="f-name">${esc(f.name)}</span>${half ? '<span class="f-tag">半截</span>' : ""}<span class="f-size">${f.is_dir ? "" : size(f.size)}</span>`;
     li.addEventListener("click", (e) => clickRow(idx, e, k));
     li.addEventListener("dblclick", () => {
       if (f.is_dir) { remote ? ls(f.path) : lsLocal(f.path); return; }
@@ -3251,6 +3256,132 @@ function qCapRemember(j, v) {
   qPrefWrite();
 }
 
+// 队列也要活过重启：关掉应用、下次开还在，连回那台就接着传。
+//
+// 只落「没传完的」：排队 / 传输中 / 已暂停 / 待续。完成、失败、取消一概不落——
+// 那三种是结论，不该在下次开机时又冒出来。
+//
+// 认领规则（重启后凭什么认定是"同一条"）：站点 host:port:user + 方向 + 源 + 落点 + 名字。
+// 同一条只认一次；站点对不上就停在「待续」，不替用户悄悄建连接——口令与私钥不在磁盘上，
+// 静默连一台机器比丢一条队列危险得多。
+const Q_JOBS = "portio.queue.jobs.v1";
+const Q_JOBS_MAX = 60;
+const qSite = (t) => `${t.host}:${t.port || 22}:${t.user}`;
+const qJobSite = (j) => {
+  if (j.site) return j.site;
+  const s = S.get(j.sid);
+  return s && s.t ? qSite(s.t) : "";
+};
+const qSiteOf = (t) => (t && t.host ? { name: t.name || "", host: t.host, port: t.port || 22, user: t.user } : null);
+const qWait = () => q.jobs.filter((j) => j.state === "wait");
+
+let qSaveTimer = 0;
+function qJobsSaveSoon() {
+  if (qSaveTimer) return;
+  qSaveTimer = setTimeout(() => { qSaveTimer = 0; qJobsSave(); }, 400);
+}
+function qJobsSave() {
+  try {
+    const rows = [];
+    for (const j of q.jobs) {
+      if (j.state !== "queue" && j.state !== "run" && j.state !== "paused" && j.state !== "wait") continue;
+      rows.push({
+        dir: j.dir, name: j.name, from: j.from, base: j.base || "", to: j.to || "",
+        isDir: !!j.isDir, size: j.size || 0, done: j.done || 0, cap: j.cap || 0,
+        group: j.group || 0, queuedAt: j.queuedAt || 0, sname: j.sname || "",
+        site: qJobSite(j),
+        t: j.t || qSiteOf((S.get(j.sid) || {}).t),
+      });
+    }
+    // 只留最近 60 条：这条队列是"没传完的清单"，不是历史
+    localStorage.setItem(Q_JOBS, JSON.stringify({ v: 1, at: Date.now(), jobs: rows.slice(-Q_JOBS_MAX) }));
+  } catch (_) {}
+}
+
+/** 读回上次没传完的队列：一律先进「待续」，连回对应站点才真正排队（见 qResumeSite）。 */
+function qJobsRead() {
+  let p = null;
+  try { p = JSON.parse(localStorage.getItem(Q_JOBS) || "null"); } catch (_) {}
+  if (!p || !Array.isArray(p.jobs)) return 0;
+  const seen = new Set();
+  const back = [];
+  for (const r of p.jobs.slice(-Q_JOBS_MAX)) {
+    if (!r || typeof r !== "object") continue;
+    if (r.dir !== "up" && r.dir !== "down") continue;
+    if (!r.name || !r.from || !r.site) continue;
+    const k = `${r.dir}|${r.site}|${r.base || ""}|${r.from}|${r.name}`;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    const size = Number(r.size) || 0;
+    back.push({
+      uid: q.seq++, sid: 0, sname: String(r.sname || r.site),
+      dir: r.dir, isDir: !!r.isDir, name: String(r.name), from: String(r.from),
+      base: String(r.base || ""), to: String(r.to || ""), then: null,
+      size, done: Math.min(Number(r.done) || 0, size || Number(r.done) || 0), total: size,
+      state: "wait", err: "", group: 0, started: 0, pausedRun: false,
+      queuedAt: Date.now(), rate: 0, avg: 0, samples: [],
+      cap: Q_CAPS.includes(Number(r.cap)) ? Number(r.cap) : 0,
+      site: String(r.site), t: qSiteOf(r.t), restored: true,
+    });
+  }
+  if (!back.length) return 0;
+  // 待续的排在最前：开机第一眼就该看见"上次还有东西没传完"
+  q.jobs = back.concat(q.jobs.filter((x) => x.state !== "wait"));
+  return back.length;
+}
+
+/** 开机那一下：读回上次没传完的队列，画出来，并说一句。 */
+function qRestoreBoot() {
+  const n = qJobsRead();
+  if (n) {
+    qPaint();
+    note(`上次有 ${n} 条没传完：连回那台就接着传`);
+  }
+  return n;
+}
+
+/** 落盘那几行原样交出去（e2e 用它核"写进去的到底是什么"）。 */
+function qSavedRows() {
+  try {
+    const p = JSON.parse(localStorage.getItem(Q_JOBS) || "null");
+    return p && Array.isArray(p.jobs) ? p.jobs.map((r) => ({
+      dir: r.dir, name: r.name, from: r.from, site: r.site, done: r.done, size: r.size,
+      cap: r.cap, t: r.t ? `${r.t.user}@${r.t.host}:${r.t.port}` : "",
+    })) : [];
+  } catch (_) { return []; }
+}
+
+/** 连回一台之后把它的待续条目放回队列；返回放回去几条。 */
+function qResumeSite(s) {
+  if (!s || s.demo || !s.t) return 0;
+  const site = qSite(s.t);
+  const hit = q.jobs.filter((j) => j.state === "wait" && qJobSite(j) === site);
+  if (!hit.length) return 0;
+  for (const j of hit) {
+    j.sid = s.id;
+    j.state = "queue";
+    j.err = "";
+    j.queuedAt = Date.now();
+    j.samples = [];
+    j.rate = 0;
+  }
+  qPaint();
+  qJobsSaveSoon();
+  note(`连回 ${s.t.name || site}：上次没传完的 ${hit.length} 条接着传`);
+  qPump();
+  return hit.length;
+}
+
+/** 行尾「续传」：这台已经连着就立刻排队；没连着就拿记住的站点把连接框填好，不静默连接。 */
+function qResumeRow(j) {
+  if (!j || j.state !== "wait") return;
+  const live = [...S.values()].find((x) => x.state !== "closed" && x.t && qSite(x.t) === qJobSite(j));
+  if (live) { qResumeSite(live); return; }
+  if (!j.t || !j.t.host) { showAlert("这条没记住站点，连回原站点后会自动接着传"); return; }
+  hideAlert();
+  ask({ ...j.t, keyfile: "" });
+}
+
 const qActive = () => q.jobs.filter((j) => j.state === "queue" || j.state === "run" || j.state === "paused");
 const qRunning = () => q.jobs.filter((j) => j.state === "run");
 // 暂停中的「已开跑」那条还占着一条 SFTP 通道与一个并发位；排队时按的暂停不占位
@@ -3275,6 +3406,8 @@ function qAdd(spec) {
     // cap = 这一条的上限（0 = 跟随，只受会话合计约束）；排队时只记着，开跑时随 bps 带给后端
     // 调用方没显式给 cap 时，先查这张表里记过的「同一条」——关应用再传同一份还记得
     cap: 0,
+    // 站点身份要跟任务一起活过重启：重启后没有会话，只能靠它认出"这是哪台"
+    site: qSite(s.t), t: qSiteOf(s.t), restored: false,
   };
   j.cap = spec.cap === undefined ? (q.caps[qCapKey(j)] || 0) : (Number(spec.cap) || 0);
   q.jobs.push(j);
@@ -3286,6 +3419,7 @@ function qAdd(spec) {
   }
   q.stopAll = false;
   qPaint();
+  qJobsSaveSoon();
   // 整批入队时先别派活：要等一批都进来之后，才看得见哪条最小（见 uploadMany / downloadMany）。
   if (!q.batch) qPump();
   return j.uid;
@@ -3393,7 +3527,7 @@ async function qRun(j) {
     }
   }
   j.state = "run"; j.started = Date.now(); j.pausedRun = false;
-  qPaint(); qSyncProg();
+  qPaint(); qSyncProg(); qJobsSaveSoon();
   try {
     if (s.demo) {
       // 演示态：分成几拍把进度走完，截图与录屏才有东西看
@@ -3457,6 +3591,7 @@ function qAfter(j) {
   } else if (j.state === "done" && !j.group) {
     note(`${j.name} 已${verb}`);
   }
+  qJobsSaveSoon();
   // 落点变了就刷新，不用用户自己按 F5
   const s = S.get(j.sid);
   if (s && s === cur) {
@@ -3488,7 +3623,7 @@ function qPct(j) {
   return Math.max(0, Math.min(100, Math.round((j.done / j.total) * 100)));
 }
 
-const Q_STATE = { queue: "等待", run: "传输中", paused: "已暂停", done: "完成", fail: "失败", cancel: "取消" };
+const Q_STATE = { queue: "等待", run: "传输中", paused: "已暂停", wait: "待续", done: "完成", fail: "失败", cancel: "取消" };
 
 // 速率只从传输事件推：后端 64 KB 一条事件，慢链路上相邻两条能隔好几秒。
 // 拿相邻两帧相除会一会儿掉到 0、一会儿又爆表，所以取最近 2 秒窗口的两端来算；
@@ -3535,8 +3670,12 @@ function qHeadPaint() {
   const run = qRunning().length, queued = q.jobs.filter((j) => j.state === "queue").length;
   const paused = q.jobs.filter((j) => j.state === "paused").length;
   const rsum = qRateNow();
+  // 待续不是"空闲"：没在传，但也还没传完，头部必须说出来
+  const wait = qWait().length;
   $("q-sum").textContent = act
     ? (q.paused ? `队列暂停 · 剩 ${act} 项` : `${run} 进行 / ${paused} 暂停 / ${queued} 等待${rsum > 0 ? ` · 合计 ${size(rsum)}/s` : ""}`)
+    : wait
+    ? `待续 ${wait} 项 · 连回那台就接着传`
     : "空闲";
 }
 
@@ -3582,19 +3721,22 @@ function qVfyText(j) {
 
 function qPaint() {
   const act = qActive().length;
+  const wait = qWait().length;
   const badge = $("q-badge");
-  badge.hidden = !act;
-  badge.textContent = act > 99 ? "99+" : String(act);
-  $("d-queue").dataset.active = act ? "1" : "0";
+  badge.hidden = !(act + wait);
+  badge.textContent = act + wait > 99 ? "99+" : String(act + wait);
+  $("d-queue").dataset.active = act + wait ? "1" : "0";
   qHeadPaint();
   $("q-pause").textContent = q.paused ? "继续" : "暂停";
   $("q-pause").disabled = !act && !q.paused;
-  $("q-cancel").disabled = !act;
+  $("q-cancel").disabled = !(act + wait);
   $("q-clear").disabled = !q.jobs.some((j) => j.state === "done" || j.state === "fail" || j.state === "cancel");
   for (const b of $("q-conc").children) b.classList.toggle("on", Number(b.dataset.v) === q.conc);
   for (const b of $("q-rate").children) b.classList.toggle("on", Number(b.dataset.v) === q.rate);
 
   const ul = $("q-list");
+  // 一条都没在跑时收起速率列：那不是"留白"，是 72px 的死空位（见 .q-list.q-nospd）
+  ul.classList.toggle("q-nospd", !qRunning().length);
   ul.textContent = "";
   if (!q.jobs.length) {
     const li = document.createElement("li");
@@ -3614,8 +3756,13 @@ function qPaint() {
     li.title = j.err ? `${j.sname} · ${j.err}` : j.sname;
     const pct = qPct(j);
     const active = j.state === "queue" || j.state === "run" || j.state === "paused";
-    const act = active
+    // 待续行不给暂停：它还没开跑；行尾那颗是「续传」——连着就排队，没连着把连接框填好
+    const act = j.state === "wait"
+      ? `<button class="q-act q-resume" type="button" data-uid="${j.uid}" title="连回 ${esc(j.t ? (j.t.name || j.t.host) : "原站点")} 后接着传">续传</button>`
+      : active
       ? `<button class="q-act" type="button" data-uid="${j.uid}" title="${j.state === "paused" ? "继续这一条" : "暂停这一条"}">${j.state === "paused" ? "继续" : "暂停"}</button>`
+      : qHasPart(j)
+      ? `<button class="q-act q-part" type="button" data-uid="${j.uid}" title="清掉 ${esc(qPartOf(j).path)}（上次没传完的半截文件）">清半截</button>`
       : `<span class="q-act" aria-hidden="true"></span>`;
     // 核对结论只加在「传完之后」：一致、不一致、没法核对三句话，不占新的一行
     const vf = qVfyText(j);
@@ -3625,7 +3772,9 @@ function qPaint() {
     }
     li.innerHTML = `<span class="q-dir">${j.dir === "up" ? "↑" : "↓"}</span>
       <span class="q-main"><span class="q-name">${esc(j.name)}${j.isDir ? "/" : ""}</span>
-      <span class="q-sub">${j.total ? `${size(j.done)} / ${size(j.total)} · ${pct}%` : (j.err ? esc(j.err) : "大小未知")}${vf ? ` · ${vf.short}` : ""}</span>
+      <span class="q-sub">${j.state === "wait"
+        ? (j.total ? `${size(j.done)} / ${size(j.total)} · 上次停在这里` : "上次没传完")
+        : (j.total ? `${size(j.done)} / ${size(j.total)} · ${pct}%` : (j.err ? esc(j.err) : "大小未知"))}${j.state !== "wait" && qHasPart(j) ? " · 半截 " + size(j.done) : ""}${vf ? ` · ${vf.short}` : ""}</span>
       <span class="q-bar"><i style="width:${pct}%"></i></span></span>
       <span class="q-spd">${qRateCell(j)}</span>
       <button class="q-capbtn${j.cap ? " on" : ""}" type="button" data-uid="${j.uid}" title="这一条的上限（头部「限速」那行是同一会话的合计，两道串联取更紧的）">${qCapLabel(j.cap)}</button>
@@ -3778,14 +3927,59 @@ async function qToggleJob(j) {
   }
 }
 
+// 半截文件（`.portio-part`）在哪儿：命名规则只有一份，在 crates/ssh/src/resume.rs，
+// 本地与远端都是"原名后面接 .portio-part"。这里只复述这条规则，不另起花名。
+const Q_PART = ".portio-part";
+function qPartOf(j) {
+  if (!j || j.isDir) return null;
+  if (j.dir === "down") {
+    const s = S.get(j.sid);
+    const base = j.to || (s && s.localDir) || "";
+    return base ? { side: "local", path: joinLocal(base, j.name) + Q_PART } : null;
+  }
+  return j.base ? { side: "remote", id: j.sid, path: joinRemote(j.base, j.name) + Q_PART } : null;
+}
+// 行尾「清半截」只给"已经停下、且停在中途"的行：失败、取消，且已传>0 未传完。
+// 还在跑、还在等的行不出现——那时候半截文件是活着的，清掉等于把续传的底料扔掉。
+function qHasPart(j) {
+  if (j.state !== "fail" && j.state !== "cancel") return false;
+  if (!(j.done > 0)) return false;
+  if (j.size && j.done >= j.size) return false;
+  return !!qPartOf(j);
+}
+
+function qCleanPart(j) {
+  const p = qPartOf(j);
+  if (!p) return toast("这条找不到半截文件的位置");
+  askConfirm({
+    title: "清掉半截文件",
+    message: p.path,
+    note: "上次没传完留下的 .portio-part：清掉后这一条只能从头再传。删除后不可恢复，不进回收站。",
+    okText: "清掉",
+  }, async () => {
+    try {
+      if (p.side === "local") await call("local_remove", { path: p.path, isDir: false });
+      else await call("sftp_remove", { id: p.id, path: p.path, isDir: false });
+    } catch (err) {
+      // 文件本来就不在，也算清干净了：用户要的结果是"别留着"，不是"必须删到东西"
+      if (!/no such|not found|不存在|找不到/i.test(String(err))) throw err;
+    }
+    note(`已清掉 ${p.path}`);
+    qPaint();
+  });
+}
+
 async function qCancelRest() {
-  if (!qActive().length) return;
+  if (!qActive().length && !qWait().length) return;
   q.stopAll = true;
   q.paused = false;
+  // 待续的不在传，但「取消剩余」也得能一次清掉：否则重启后那几条永远钉在队列顶上
   for (const j of q.jobs) {
-    if (j.state === "queue" || (j.state === "paused" && !j.pausedRun)) j.state = "cancel";
+    if (j.state === "queue" || j.state === "wait" || (j.state === "paused" && !j.pausedRun)) j.state = "cancel";
   }
   qPaint(); qSyncProg();
+  // 取消是结论：落盘跟着收，别让下次开机又把它们读成待续
+  qJobsSaveSoon();
   // 正在传的那几条：逐条掐自己的闸（传完当前分片就停，不硬断通道），
   // 也不连累同会话里排队找取回播放的那一条
   for (const j of qOccupied()) {
@@ -3797,8 +3991,10 @@ async function qCancelRest() {
 }
 
 function qClearDone() {
-  q.jobs = q.jobs.filter((j) => j.state === "queue" || j.state === "run");
+  // 「待续」也是活的：它没传完，只是这台还没连回来，不能被"清除已完成"顺手抹掉
+  q.jobs = q.jobs.filter((j) => j.state === "queue" || j.state === "run" || j.state === "wait");
   qPaint();
+  qJobsSaveSoon();
 }
 
 // 测试口：单条限速直接指挥，不靠点坐标
@@ -3823,7 +4019,25 @@ window.__portioAlpha3 = {
   prefetchGet: () => call("test_prefetch_get"),
   jobs: () => q.jobs.map((j) => ({
     uid: j.uid, name: j.name, dir: j.dir, state: j.state, cap: j.cap, label: qCapLabel(j.cap),
+    site: j.site || "", done: j.done || 0, size: j.size || 0,
   })),
+  // 队列落盘：立即写一次、读回一份原始 JSON、模拟重启（清内存 + 只从 localStorage 重建）
+  qSave: () => { qJobsSave(); return qSavedRows(); },
+  qSaved: () => qSavedRows(),
+  qForget: () => { try { localStorage.removeItem(Q_JOBS); } catch (_) {} return 0; },
+  qRestore: () => { const n = qJobsRead(); qPaint(); return n; },
+  qWait: () => qWait().map((j) => ({ uid: j.uid, name: j.name, dir: j.dir, site: j.site || "", done: j.done || 0 })),
+  // 站点的会话 id（待续行要连的那台）；没连着给 0
+  siteOf: (site) => {
+    const s = [...S.values()].find((x) => x.state !== "closed" && x.t && qSite(x.t) === site);
+    return s ? s.id : 0;
+  },
+  qResumeRow: (uid) => {
+    const j = q.jobs.find((x) => x.uid === Number(uid));
+    if (!j) return 0;
+    qResumeRow(j);
+    return j.state;
+  },
   // 小文件优先的防饿阈值（毫秒）：只给 e2e 把「等满 8 秒」压到 0 来验原顺序那条分支，
   // 界面上没有入口，传 0 以外的非数就恢复默认。
   fairWait: (ms) => { qFairWait = Number(ms) >= 0 ? Number(ms) : Q_FAIR_WAIT; return qFairWait; },
@@ -7199,7 +7413,10 @@ $("q-list").addEventListener("click", (e) => {
   const b = e.target.closest(".q-act");
   if (!b || !b.dataset.uid) return;
   const j = q.jobs.find((x) => x.uid === Number(b.dataset.uid));
-  if (j) qToggleJob(j);
+  if (!j) return;
+  if (j.state === "wait") { qResumeRow(j); return; }
+  if (b.classList.contains("q-part")) { qCleanPart(j); return; }
+  qToggleJob(j);
 });
 $("q-capmenu").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-v]");
@@ -8059,6 +8276,8 @@ if (demo) {
 }
 
 applySettings(readSettings());
+// 开机先把上次没传完的队列读回来（一律待续，连回那台才动）
+qRestoreBoot();
 loadRecent();
 $("go").focus();
 renderBar();

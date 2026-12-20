@@ -68,6 +68,7 @@ SCENES = [
     ("move", "设置 · 传输：一段「断点续传」带（策略 / 小于此值重传 + 说明），阈值只在「自动」档可填", "move"),
     ("upd", "设置 · 更新：一段「更新检查」带（检查更新挂带右）+ 当前版本 / 渠道 / 检查周期三行，动作与进度排在全宽行下（此刻无可点动作，是空态）", "upd"),
     ("vfy", "设置 · 传输（底部）：传完核对带——开关 / 核对记录（导出 CSV）+ 最近 8 条只读列表，行 24 高、四列（时间 / 方向 / 结论 / 文件名）", "vfy"),
+    ("qresume", "传输队列：关掉再开没传完的还在——「待续」行写上次停在这里并给续传；取消后停在中途的行给「清半截」", "qresume"),
 ]
 
 
@@ -228,6 +229,27 @@ def open_scene(cdp, kind):
         cdp.eval("document.getElementById('setnav-move').click()")
         time.sleep(0.2)
         cdp.eval("$('set-panes').scrollTop=1e6")
+    elif kind == "qresume":
+        # 队列可续（1.4.1-Alpha5）：两张行形态摆在一起——待续（续传）与取消后停在中途（清半截）。
+        # 只造内存里的行，不写落盘：这张图是界面形态，不是"本机真有一条没传完"。
+        cdp.eval("""(()=>{
+          const t={name:'demo-run',host:'10.0.8.12',port:22,user:'deploy'};
+          const site='10.0.8.12:22:deploy';
+          const mk=(o)=>Object.assign({uid:q.seq++,sid:0,sname:'10.0.8.12',dir:'down',isDir:false,
+            base:'',to:'C:\\Users\\you\\Downloads\\Portio\\10.0.8.12',then:null,err:'',group:0,
+            started:0,pausedRun:false,queuedAt:Date.now(),rate:0,avg:0,samples:[],cap:0,
+            site,t,restored:true,state:'wait'},o);
+          q.jobs=[
+            mk({name:'releases-2026-12.tar.gz',from:'/srv/app/releases/releases-2026-12.tar.gz',
+                size:734003200,total:734003200,done:298844160}),
+            mk({name:'backup-full.sql',dir:'up',base:'/home/deploy',from:'C:\\Users\\you\\backup-full.sql',
+                size:268435456,total:268435456,done:92274688}),
+            mk({name:'app.log',state:'cancel',from:'/var/log/app.log',
+                size:104857600,total:104857600,done:31457280}),
+          ];
+          qPaint();openQueue();return 1;
+        })()""")
+        time.sleep(0.4)
     elif kind == "hosts":
         cdp.click("#btn-more")
         time.sleep(0.15)

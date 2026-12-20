@@ -494,6 +494,10 @@ h1, h2 { margin: 0; font-weight: 600; }
 .f-ico.dir { color: var(--primary-ink); }
 .f-name { flex: 1; min-width: 0; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .f-size { flex: none; font-family: var(--mono); font-size: 12px; color: var(--text-3); }
+/* 半截文件（.portio-part）的标签：让它在列表里自己说出来，不靠名字猜 */
+.f-tag { flex: none; font-size: 11px; line-height: 16px; padding: 0 4px; border-radius: var(--r-sm);
+  color: var(--primary-ink); background: var(--primary-bg); border: 1px solid transparent; }
+
 .drawer-foot {
   height: 44px; flex: none;
   display: flex; align-items: center; justify-content: flex-end; gap: 8px;
@@ -1431,7 +1435,7 @@ h1, h2 { margin: 0; font-weight: 600; }
 .q-sub { font-size: 12px; line-height: 1.25; color: var(--text-3); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .q-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; border-radius: 1px; background: var(--fill); overflow: hidden; }
 .q-bar i { display: block; height: 100%; width: 0; background: var(--primary); transition: width .16s linear; }
-.q-state { flex: none; width: 52px; text-align: right; font-size: 12px; color: var(--text-3); }
+.q-state { flex: none; width: 44px; text-align: right; font-size: 12px; color: var(--text-3); }
 /* 速率右栏：两行（速率 11 / 剩余时间 10），右对齐、等宽数字。
    它必须自成一块——挂到进度句尾巴上时，抽屉这个宽度到「12%」就被省略号吃掉。 */
 .q-spd {
@@ -1439,11 +1443,17 @@ h1, h2 { margin: 0; font-weight: 600; }
   display: flex; flex-direction: column; align-items: flex-end; justify-content: center;
   line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap;
 }
+/* 整列都没人跑的时候（开机读回的待续、全取消后的清单），速率列占 72 却整片空白：
+   抽屉只有 420，名字与副行就靠这 72 活着——没人跑就把整列收起，同一列人为空白不算对齐。 */
+.q-list.q-nospd .q-spd { display: none; }
 .q-spd b { font-size: 11px; font-weight: 500; color: var(--text-2); }
 .q-spd i { font-style: normal; font-size: 10px; color: var(--text-3); }
 .q-state[data-s="done"] { color: var(--success); }
 .q-state[data-s="fail"], .q-state[data-s="cancel"] { color: var(--error); }
 .q-state[data-s="paused"] { color: var(--warning); }
+/* 待续：还没开跑，用主色标"等你连回来"，不跟传输中的灰字混 */
+.q-state[data-s="wait"] { color: var(--primary-ink); }
+
 .q-row[data-s="fail"] .q-name { color: var(--error); }
 /* 核对结论：一致保持副行的弱色（别抢进度句），不一致才升成错误色——那是真要看的一句 */
 .q-row[data-vfy="bad"] .q-sub { color: var(--error); }

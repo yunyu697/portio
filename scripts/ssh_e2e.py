@@ -274,7 +274,37 @@ class App:
                 pass
 
 
+# e2e 自己用的回环口：垫片与 mock 服务器每一轮都现生成主机密钥，端口却是固定的
+# （2223 是 ssh_e2e 自己的 mock，2225–2230 是 alpha3_e2e 的主机 / SCP / 垫片）
+LOOPBACK_TEST_PORTS = (2223, 2225, 2226, 2227, 2228, 2229, 2230)
+
+
+def scrub_loopback_hosts():
+    """把回环测试口在 known_hosts 里的残留行清掉，并返回清完的字节当基线。
+
+    这两个口上的「主机」是每轮现起、密钥每轮新生成的 mock 服务器：上一次跑挂了没走
+    收尾还原，就会把那一轮的密钥留在产品的 known_hosts 里，下一次连接直接被
+    HOSTKEY_CHANGED 拦下——测试自己的脏数据变成「这台机器指纹变了」。
+    只清 127.0.0.1 / localhost 且端口在我们这几个测试口上的行，真机记录一行不动。
+    """
+    p = os.path.join(APP_DATA, "known_hosts")
+    if not os.path.isfile(p):
+        return
+    with open(p, "rb") as f:
+        raw = f.read()
+    lines = raw.decode("utf-8", "replace").splitlines(True)
+    bad = set()
+    for port in LOOPBACK_TEST_PORTS:
+        bad |= {"127.0.0.1:%d" % port, "localhost:%d" % port, "[127.0.0.1]:%d" % port}
+    keep = [ln for ln in lines
+            if not any(ln.split(" ", 1)[0].strip() == host for host in bad)]
+    if len(keep) != len(lines):
+        with open(p, "wb") as f:
+            f.write("".join(keep).encode("utf-8"))
+
+
 def saved_bytes():
+    scrub_loopback_hosts()
     keep = {}
     for name in ("sessions.json", "credentials.json", "known_hosts"):
         p = os.path.join(APP_DATA, name)
