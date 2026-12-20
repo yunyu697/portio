@@ -2422,6 +2422,8 @@ async function pasteTerm(s) {
 
 function newSession(id, t, demoMode) {
   const s = { id, t, demo: !!demoMode, home: "", cwd: "", rows: [], sel: new Set(), anchor: -1, xfer: null, cmdBuf: "" };
+  // 这一台以前改过名就沿用它：重连不该把「生产 DB」变回 user@host
+  s.label = tabNameOf(t);
   S.set(id, s);
   ensureTerm(s);
   setActive(s);
@@ -2459,14 +2461,290 @@ function setActive(s) {
   requestAnimationFrame(() => { try { s.fit.fit(); } catch (_) {} s.term.focus(); });
 }
 
+/* ---- 标签名与工作区标签组（1.4.4-Alpha1）----
+   会话是临时的：关掉标签，用户起过的名字不该跟着没。所以名字和归属都按
+   ckey(t)（user@host:port）记在本机，同一台再连回来时自动套上。 */
+const TABNAME_KEY = "portio.tabnames.v1";
+const TABGROUP_KEY = "portio.tabgroups.v1";
+
+let tabNameCache = null;
+function tabNameAll() {
+  if (tabNameCache) return tabNameCache;
+  let o = null;
+  try { o = JSON.parse(localStorage.getItem(TABNAME_KEY) || "{}"); } catch (_) { o = null; }
+  tabNameCache = o && typeof o === "object" && !Array.isArray(o) ? o : {};
+  return tabNameCache;
+}
+function tabNameWrite(map) {
+  tabNameCache = map;
+  try { localStorage.setItem(TABNAME_KEY, JSON.stringify(map)); } catch (_) {}
+}
+function tabNameOf(t) { return (t && tabNameAll()[ckey(t)]) || ""; }
+
+// 显示名三层：本次改的名字 → 连接配置里的名字 → user@host
+function tabLabelOf(s) { return s.label || s.t.name || `${s.t.user}@${s.t.host}`; }
+
+let tabGroupCache = null;
+function tabGroupAll() {
+  if (tabGroupCache) return tabGroupCache;
+  let o = null;
+  try { o = JSON.parse(localStorage.getItem(TABGROUP_KEY) || "null"); } catch (_) { o = null; }
+  const d = { order: [], collapsed: {}, members: {} };
+  if (o && typeof o === "object" && !Array.isArray(o)) {
+    if (Array.isArray(o.order)) d.order = o.order.filter((x) => typeof x === "string" && x.trim()).slice(0, 20);
+    if (o.collapsed && typeof o.collapsed === "object" && !Array.isArray(o.collapsed)) d.collapsed = o.collapsed;
+    if (o.members && typeof o.members === "object" && !Array.isArray(o.members)) d.members = o.members;
+  }
+  tabGroupCache = d;
+  return d;
+}
+function tabGroupWrite(d) {
+  tabGroupCache = d;
+  try { localStorage.setItem(TABGROUP_KEY, JSON.stringify(d)); } catch (_) {}
+  barSig = "";
+  renderBar();
+}
+
+function tabGroupOf(s) {
+  if (!s || !s.t) return "";
+  const d = tabGroupAll();
+  const g = d.members[ckey(s.t)];
+  return g && d.order.includes(g) ? g : "";
+}
+function tabMembers(g) { return [...S.values()].filter((s) => tabGroupOf(s) === g); }
+// 标签栏上只出「这一轮还有活口」的组：组里最后一台关掉，芯片随之消失，不占位；
+// 成员按站点记着，那台再连回来，芯片自己回来——不用重新分一次组。
+function tabGroupNames() {
+  const d = tabGroupAll();
+  const live = new Set([...S.values()].filter((s) => s.t).map((s) => ckey(s.t)));
+  return d.order.filter((g) => Object.keys(d.members).some((k) => d.members[k] === g && live.has(k)));
+}
+// 组里一个标签都不剩就撤掉：空壳组只会在标签栏上白占一格
+function tabGroupPrune(d) {
+  const used = Object.values(d.members);
+  for (const g of [...d.order]) {
+    if (used.includes(g)) continue;
+    d.order = d.order.filter((x) => x !== g);
+    delete d.collapsed[g];
+  }
+  return d;
+}
+function tabGroupSweep() {
+  const d = tabGroupAll();
+  const before = d.order.length + Object.keys(d.collapsed).length;
+  tabGroupPrune(d);
+  if (d.order.length + Object.keys(d.collapsed).length !== before) tabGroupWrite(d);
+}
+function tabGroupAssign(s, raw) {
+  const name = String(raw || "").replace(/\s+/g, " ").trim().slice(0, 12);
+  const d = tabGroupAll();
+  const key = ckey(s.t);
+  if (!name) delete d.members[key];
+  else {
+    d.members[key] = name;
+    if (!d.order.includes(name)) d.order.push(name);
+  }
+  tabGroupPrune(d);
+  tabGroupWrite(d);
+}
+function tabGroupToggle(g) {
+  const d = tabGroupAll();
+  if (!d.order.includes(g)) return;
+  d.collapsed[g] = !d.collapsed[g];
+  tabGroupWrite(d);
+}
+function tabGroupDrop(g) {
+  const d = tabGroupAll();
+  for (const k of Object.keys(d.members)) if (d.members[k] === g) delete d.members[k];
+  d.order = d.order.filter((x) => x !== g);
+  delete d.collapsed[g];
+  tabGroupWrite(d);
+}
+
+// 改名写盘不写界面：调用方负责重建（Esc 取消也要把输入框换回名字）
+// 名字记的是「哪台机器」，同一台开着的其它标签一起改——不然同一个 host 两个名字
+function tabRename(s, raw) {
+  const v = String(raw || "").replace(/\s+/g, " ").trim().slice(0, 24);
+  const map = { ...tabNameAll() };
+  const key = ckey(s.t);
+  if (v) map[key] = v; else delete map[key];
+  tabNameWrite(map);
+  for (const x of S.values()) if (x.t && ckey(x.t) === key) x.label = v;
+}
+
+let tabEditSid = 0;
+function tabEdit(s) {
+  const el = document.querySelector(`#tabs .tab[data-sid="${s.id}"]`);
+  if (!el || el.querySelector(".tab-edit")) return;
+  const name = el.querySelector(".name");
+  if (!name) return;
+  tabEditSid = s.id;
+  const inp = document.createElement("input");
+  inp.className = "tab-edit";
+  inp.setAttribute("aria-label", "标签名");
+  inp.maxLength = 24;
+  inp.value = tabLabelOf(s);
+  name.replaceWith(inp);
+  inp.focus();
+  inp.select();
+  let done = false;
+  const finish = (ok) => {
+    if (done) return;
+    done = true;
+    tabEditSid = 0;
+    if (ok) tabRename(s, inp.value);
+    barSig = "";
+    renderBar();
+  };
+  inp.addEventListener("click", (e) => e.stopPropagation());
+  inp.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); finish(true); }
+    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); finish(false); }
+  });
+  // 点到别处也算确认：改名不该因为手滑丢字，取消有 Esc 这条明路
+  inp.addEventListener("blur", () => finish(true));
+}
+
+/* 标签栏的菜单和文件那套分开：文件菜单认的是「当前会话 + 行」，标签认的是 sid */
+let tabMenuSid = 0;
+let tabMenuGroup = "";
+function menuFill(box, items) {
+  box.textContent = "";
+  for (const it of items) {
+    if (it.sep) {
+      const s = document.createElement("div");
+      s.className = "menu-sep";
+      box.append(s);
+      continue;
+    }
+    const b = document.createElement("button");
+    b.type = "button";
+    b.dataset.k = it.k;
+    b.innerHTML = `<span>${esc(it.label)}</span>${it.kbd ? `<span class="kbd">${esc(it.kbd)}</span>` : ""}`;
+    box.append(b);
+  }
+}
+function menuAt(box, x, y) {
+  box.style.left = "0px";
+  box.style.top = "0px";
+  box.style.right = "auto";
+  box.hidden = false;
+  const r = box.getBoundingClientRect();
+  box.style.left = Math.max(8, Math.min(x, window.innerWidth - r.width - 8)) + "px";
+  box.style.top = Math.max(8, Math.min(y, window.innerHeight - r.height - 8)) + "px";
+}
+function tabMenuOpen(ev, s) {
+  tabMenuSid = s.id;
+  tabMenuGroup = "";
+  const mine = tabGroupOf(s);
+  const items = [{ k: "name", label: "重命名", kbd: "双击" }, { sep: true }];
+  for (const g of tabGroupNames()) if (g !== mine) items.push({ k: `to:${g}`, label: `移入「${g}」` });
+  items.push({ k: "new", label: "移入新组…" });
+  if (mine) items.push({ k: "out", label: `移出「${mine}」` });
+  const box = $("tabmenu");
+  menuFill(box, items);
+  const br = ev.currentTarget.getBoundingClientRect();
+  menuAt(box, br.left, br.bottom + 4);
+}
+function tabGroupMenu(ev, g) {
+  tabMenuSid = 0;
+  tabMenuGroup = g;
+  const d = tabGroupAll();
+  const box = $("tabmenu");
+  menuFill(box, [
+    { k: "toggle", label: d.collapsed[g] ? "展开这个组" : "收起这个组" },
+    { sep: true },
+    { k: "drop", label: `解散「${g}」` },
+  ]);
+  const br = ev.currentTarget.getBoundingClientRect();
+  menuAt(box, br.left, br.bottom + 4);
+}
+function tabMenuClose() { $("tabmenu").hidden = true; tabMenuSid = 0; tabMenuGroup = ""; }
+
+function tabMenuRun(k) {
+  const g = tabMenuGroup;
+  const s = [...S.values()].find((x) => x.id === tabMenuSid);
+  tabMenuClose();
+  if (g) {
+    if (k === "toggle") return tabGroupToggle(g);
+    if (k === "drop") return tabGroupDrop(g);
+    return;
+  }
+  if (!s) return;
+  if (k === "name") return tabEdit(s);
+  if (k === "new") {
+    return askName({
+      title: "新建标签组",
+      label: "组名",
+      value: "",
+      where: `${tabLabelOf(s)} 移进去；同一台再连回来时还回这个组`,
+      okText: "建组",
+    }, (raw) => {
+      const name = String(raw || "").replace(/\s+/g, " ").trim();
+      if (!name) return "组名不能是空的";
+      if (name.length > 12) return "组名最多 12 个字";
+      tabGroupAssign(s, name);
+      return "";
+    });
+  }
+  if (k.startsWith("to:")) return tabGroupAssign(s, k.slice(3));
+  if (k === "out") return tabGroupAssign(s, "");
+}
+
+function tabEl(s) {
+  const el = document.createElement("div");
+  const on = s === cur;
+  el.className = "tab" + (on ? " active" : "");
+  el.dataset.sid = String(s.id);
+  el.title = `${s.t.user || ""}@${s.t.host}:${s.t.port || 22}（双击改名）`;
+  el.innerHTML = `<i class="dot ${s.state === "closed" ? "off" : "on"}"></i>
+        <span class="name">${esc(tabLabelOf(s))}</span>
+        ${s.xfer != null ? `<span class="pct">${s.xfer}%</span>` : ""}
+        ${s.xfer != null && !s.demo ? `<button class="xfer-x" title="取消这次传输">×</button>` : ""}`;
+  el.addEventListener("click", () => setActive(s));
+  el.addEventListener("dblclick", (ev) => {
+    if (ev.target.closest(".tab-edit, .xfer-x")) return;
+    ev.preventDefault();
+    tabEdit(s);
+  });
+  el.addEventListener("contextmenu", (ev) => {
+    ev.preventDefault();
+    tabMenuOpen(ev, s);
+  });
+  const x = el.querySelector(".xfer-x");
+  if (x) x.addEventListener("click", (ev) => { ev.stopPropagation(); cancelTransfer(s); });
+  return el;
+}
+
+// 收起来的组只留一颗芯片：正在看的标签在里面时把名字带出来，否则只剩组名与台数
+function groupChip(g, mem, col) {
+  const el = document.createElement("div");
+  const here = mem.includes(cur);
+  el.className = "tabgroup" + (col ? " collapsed" : "") + (here ? " active" : "");
+  el.dataset.g = g;
+  el.title = col ? `${g}：${mem.length} 台，点一下展开` : `${g}：${mem.length} 台，点一下收起来`;
+  const text = col && here ? `${g} · ${tabLabelOf(cur)}` : g;
+  // 芯片上带一个开合箭头：收起和展开得看得出区别，否则两颗芯片长得一样
+  el.innerHTML = `<span class="gc">${col ? "▸" : "▾"}</span>` +
+    `<span class="gname">${esc(text)}</span><span class="gn">${mem.length}</span>`;
+  el.addEventListener("click", () => tabGroupToggle(g));
+  el.addEventListener("contextmenu", (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    tabGroupMenu(ev, g);
+  });
+  return el;
+}
+
 // 进度是 64 KB 一步刷的，几 MB/s 下每秒要刷上百次。骨架没变就只改文本，
 // 整条 tab 重建会让按下和松开落在不同的节点上，取消钮点不动。
 let barSig = "";
 function renderBar() {
   const tabs = $("tabs");
-  const sig = !S.size ? "empty" : [...S.values()].map((s) =>
-    `${s.id}:${s.t.name || ""}:${s.t.host}:${s.t.user}:${s.state || ""}:${s.xfer != null && !s.demo ? 1 : 0}:${s === cur ? 1 : 0}`
-  ).join("|");
+  const gd = tabGroupAll();
+  const sig = (!S.size ? "empty" : [...S.values()].map((s) =>
+    `${s.id}:${s.t.name || ""}:${s.t.host}:${s.t.user}:${tabLabelOf(s)}:${tabGroupOf(s)}:${s.state || ""}:${s.xfer != null && !s.demo ? 1 : 0}:${s === cur ? 1 : 0}`
+  ).join("|")) + `#${gd.order.join("\u0001")}#${Object.keys(gd.collapsed).filter((g) => gd.collapsed[g]).join("\u0001")}`;
   if (sig !== barSig) {
     barSig = sig;
     tabs.textContent = "";
@@ -2476,19 +2754,17 @@ function renderBar() {
       el.innerHTML = `<i class="dot"></i><span class="name">未连接</span>`;
       tabs.append(el);
     } else {
+      // 组占它第一个成员原来的位子：归组只是把同组的挪到一起，不把整条栏重排
+      const seen = new Set();
       for (const s of S.values()) {
-        const el = document.createElement("div");
-        const on = s === cur;
-        el.className = "tab" + (on ? " active" : "");
-        el.dataset.sid = String(s.id);
-        el.innerHTML = `<i class="dot ${s.state === "closed" ? "off" : "on"}"></i>
-        <span class="name">${esc(s.t.name || `${s.t.user}@${s.t.host}`)}</span>
-        ${s.xfer != null ? `<span class="pct">${s.xfer}%</span>` : ""}
-        ${s.xfer != null && !s.demo ? `<button class="xfer-x" title="取消这次传输">×</button>` : ""}`;
-        el.addEventListener("click", () => setActive(s));
-        const x = el.querySelector(".xfer-x");
-        if (x) x.addEventListener("click", (ev) => { ev.stopPropagation(); cancelTransfer(s); });
-        tabs.append(el);
+        const g = tabGroupOf(s);
+        if (!g) { tabs.append(tabEl(s)); continue; }
+        if (seen.has(g)) continue;
+        seen.add(g);
+        const mem = tabMembers(g);
+        const col = !!gd.collapsed[g];
+        tabs.append(groupChip(g, mem, col));
+        if (!col) for (const m of mem) tabs.append(tabEl(m));
       }
     }
   } else {
@@ -2524,6 +2800,8 @@ function closeSession(s) {
   try { s.term?.dispose(); } catch (_) {}
   s.view?.remove();
   S.delete(s.id);
+  // 组里最后一台走了，组跟着撤：空壳组留在标签栏上没有任何可做的事
+  tabGroupSweep();
   if ($("drawer").dataset.sid === String(s.id)) closeFiles();
   // 关掉的是分屏里的一栏：另一栏还在就退出分屏、独占整块；两栏都没了就回门厅
   if (split.on && (split.a === s.id || split.b === s.id)) splitOff();
@@ -4270,6 +4548,86 @@ window.__portioAlpha3 = {
     tray: () => call("tray_state"),
     front: () => notifFront(),
     paint: () => bgPaint(),
+  },
+  // 1.4.4-Alpha1 标签名与工作区标签组：改名/建组/收组都只走界面上那几条路，
+  // 这里只是把手换成参数，供 e2e 逐条对；界面入口是双击标签与标签右键。
+  tabs: {
+    list: () => [...S.values()].map((s) => ({
+      sid: s.id, label: tabLabelOf(s), group: tabGroupOf(s), active: s === cur,
+    })),
+    bar: () => [...$("tabs").children].map((el) =>
+      el.dataset.g ? { g: el.dataset.g, n: Number(el.querySelector(".gn")?.textContent || 0), collapsed: el.classList.contains("collapsed") }
+        : { sid: Number(el.dataset.sid || 0), text: el.querySelector(".name")?.textContent || "" }
+    ),
+    rename: (sid, v) => {
+      const s = [...S.values()].find((x) => x.id === Number(sid));
+      if (!s) return null;
+      tabRename(s, v);
+      barSig = "";
+      renderBar();
+      return tabLabelOf(s);
+    },
+    enter: (sid) => {
+      const s = [...S.values()].find((x) => x.id === Number(sid));
+      if (!s) return null;
+      tabEdit(s);
+      return { editing: !!document.querySelector("#tabs .tab-edit"), editingSid: tabEditSid };
+    },
+    // 只按输入框里的键走与界面同一条路：Enter 提交 / Escape 撤销
+    key: (key) => {
+      const inp = document.querySelector("#tabs .tab-edit");
+      if (!inp) return null;
+      inp.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+      return { editing: !!document.querySelector("#tabs .tab-edit") };
+    },
+    type: (v) => {
+      const inp = document.querySelector("#tabs .tab-edit");
+      if (!inp) return null;
+      inp.value = v;
+      return inp.value;
+    },
+    menu: (sid) => {
+      const s = [...S.values()].find((x) => x.id === Number(sid));
+      const el = s && document.querySelector(`#tabs .tab[data-sid="${s.id}"]`);
+      if (!el) return null;
+      el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
+      return {
+        hidden: $("tabmenu").hidden,
+        items: [...$("tabmenu").querySelectorAll("button")].map((b) => ({ k: b.dataset.k, text: b.textContent })),
+      };
+    },
+    run: (k) => { tabMenuRun(k); return $("tabmenu").hidden; },
+    names: () => tabNameAll(),
+    groups: () => { const d = tabGroupAll(); return { order: d.order.slice(), collapsed: { ...d.collapsed }, members: { ...d.members } }; },
+    groupOf: (sid) => {
+      const s = [...S.values()].find((x) => x.id === Number(sid));
+      return s ? tabGroupOf(s) : null;
+    },
+    assign: (sid, g) => {
+      const s = [...S.values()].find((x) => x.id === Number(sid));
+      if (!s) return null;
+      tabGroupAssign(s, g);
+      return tabGroupOf(s);
+    },
+    collapse: (g, on) => {
+      const d = tabGroupAll();
+      if (!d.order.includes(g)) return null;
+      d.collapsed[g] = !!on;
+      tabGroupWrite(d);
+      return !!tabGroupAll().collapsed[g];
+    },
+    drop: (g) => { tabGroupDrop(g); return tabGroupAll().order.slice(); },
+    // 模拟重启：清掉两张内存表，只从 localStorage 重建
+    reread: () => { tabNameCache = null; tabGroupCache = null; barSig = ""; renderBar(); return { names: Object.keys(tabNameAll()).length, groups: tabGroupAll().order.length }; },
+    forget: () => {
+      tabNameCache = {}; tabGroupCache = { order: [], collapsed: {}, members: {} };
+      try { localStorage.removeItem(TABNAME_KEY); } catch (_) {}
+      try { localStorage.removeItem(TABGROUP_KEY); } catch (_) {}
+      for (const s of S.values()) s.label = "";
+      barSig = "";
+      renderBar();
+      return 0;
+    },
   },
 };
 
@@ -7453,6 +7811,7 @@ document.addEventListener("click", (e) => {
   if (!$("p-import-menu").hidden && !e.target.closest("#p-import-menu, #p-import")) closeImportMenu();
   if (!$("ctxmenu").hidden && !e.target.closest("#ctxmenu")) ctxClose();
   if (!$("q-capmenu").hidden && !e.target.closest("#q-capmenu, .q-capbtn")) qCapClose();
+  if (!$("tabmenu").hidden && !e.target.closest("#tabmenu, #tabs .tab, #tabs .tabgroup")) tabMenuClose();
 });
 
 // 设置
@@ -7625,6 +7984,12 @@ $("q-capmenu").addEventListener("click", (e) => {
   const j = q.jobs.find((x) => x.uid === qCapFor);
   qCapClose();
   if (j) qSetJobCap(j, Number(b.dataset.v));
+});
+// 标签栏菜单：改名 / 移入组 / 收组，两种菜单共用一颗按钮流
+$("tabmenu").addEventListener("click", (e) => {
+  const k = e.target.closest("button[data-k]")?.dataset.k;
+  if (!k) return;
+  tabMenuRun(k);
 });
 
 // 同步面板：方向 / 路径 / 扫描 / 开始 / 取消 / 守护上传
@@ -8353,6 +8718,7 @@ window.addEventListener("keydown", (e) => {
     else if (!$("syncbox").hidden) closeSync();
     else if (!$("queue").hidden) closeQueue();
     else if (!$("q-capmenu").hidden) qCapClose();
+    else if (!$("tabmenu").hidden) tabMenuClose();
     else if (!$("ctxmenu").hidden) ctxClose();
     else if (!$("edit").hidden) closeEditor(false);
     else if (!$("confirm").hidden) closeConfirm();

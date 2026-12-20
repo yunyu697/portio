@@ -142,6 +142,42 @@ h1, h2 { margin: 0; font-weight: 600; }
 .tab.active { color: var(--text); background: var(--fill); font-weight: 500; }
 .tab .name { overflow: hidden; text-overflow: ellipsis; }
 .tab .pct { font-size: 12px; color: var(--primary-ink); }
+/* 标签改名：行内输入框，尺寸贴着标签走，不改标签栏高度 */
+.tab-edit {
+  width: 120px;
+  min-width: 64px;
+  height: 20px;
+  padding: 0 4px;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg-container);
+  border: 1px solid var(--primary);
+  border-radius: var(--r);
+  outline: none;
+}
+/* 工作区标签组：一颗芯片占位，收起时组内标签不画。虚线边区分「组」和「一台会话」 */
+.tabgroup {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  margin: 0 2px;
+  padding: 0 8px 0 10px;
+  font-size: 14px;
+  color: var(--text-2);
+  background: transparent;
+  border: 1px dashed var(--border-2);
+  border-radius: var(--r);
+  white-space: nowrap;
+  cursor: pointer;
+  max-width: 260px;
+}
+.tabgroup:hover { color: var(--text); background: var(--fill); }
+.tabgroup.active { color: var(--text); background: var(--fill); border-color: var(--border); font-weight: 500; }
+.tabgroup .gname { overflow: hidden; text-overflow: ellipsis; }
+.tabgroup .gc { font-size: 11px; color: var(--text-4); }
+.tabgroup .gn { font-size: 12px; color: var(--text-4); }
 /* 传输中的取消：贴在百分比后面的小方钮，命中区撑满 tab 高，不撑宽 tab */
 .xfer-x {
   flex: none;
@@ -1069,16 +1105,16 @@ h1, h2 { margin: 0; font-weight: 600; }
 :root[data-density="loose"] { --h: 36px; --h-sm: 28px; --h-lg: 44px; }
 :root[data-density="compact"] .list li { height: 34px; }
 :root[data-density="loose"] .list li { height: 46px; }
-:root[data-density="compact"] .bar, :root[data-density="compact"] .tab { height: 30px; }
-:root[data-density="loose"] .bar, :root[data-density="loose"] .tab { height: 36px; }
+:root[data-density="compact"] .bar, :root[data-density="compact"] .tab, :root[data-density="compact"] .tabgroup { height: 30px; }
+:root[data-density="loose"] .bar, :root[data-density="loose"] .tab, :root[data-density="loose"] .tabgroup { height: 36px; }
 
 /* ---------- 界面字号（只放大文字，结构性高度走密度档） ---------- */
 :root[data-ui-size="13"] body { font-size: 13px; }
-:root[data-ui-size="13"] .tab, :root[data-ui-size="13"] .btn,
+:root[data-ui-size="13"] .tab, :root[data-ui-size="13"] .tabgroup, :root[data-ui-size="13"] .btn,
 :root[data-ui-size="13"] .list li, :root[data-ui-size="13"] .field input,
 :root[data-ui-size="13"] .menu button, :root[data-ui-size="13"] .find input { font-size: 12px; }
 :root[data-ui-size="16"] body { font-size: 16px; }
-:root[data-ui-size="16"] .tab, :root[data-ui-size="16"] .btn,
+:root[data-ui-size="16"] .tab, :root[data-ui-size="16"] .tabgroup, :root[data-ui-size="16"] .btn,
 :root[data-ui-size="16"] .list li, :root[data-ui-size="16"] .field input,
 :root[data-ui-size="16"] .menu button, :root[data-ui-size="16"] .find input { font-size: 15px; }
 :root[data-ui-size="16"] .r-name { font-size: 16px; }

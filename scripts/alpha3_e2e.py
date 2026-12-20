@@ -6333,6 +6333,179 @@ return {okc,gone,blank,a:ra,b:rb}})()""" % (json.dumps(iso_a), json.dumps(iso_b)
         app.js("__portioAlpha3.evt.clear(); 'ok'")
         app.js("(()=>{const s=document.getElementById('settings'); if(s) s.hidden=true; return 1})()")
 
+        # ---------------- 1.4.4-Alpha1：标签改名 + 工作区标签组 ----------------
+        # 要证的不是「有个输入框」，而是：名字跟着机器走（关掉标签、重新连回来还叫这个）、
+        # 组能建能收能展开，而且组里最后一台走掉时组自己撤。
+        group = "tabs"
+        print("标签名与工作区标签组：双击改名按站点记、关掉重连沿用、组能建能收能展、空组自撤")
+
+        def tjs(expr):
+            return jsd(app.js("JSON.stringify(__portioAlpha3.tabs.%s)" % expr))
+
+        def close_sid(n):
+            app.js("(()=>{const s=[...S.values()].find(x=>x.id===%d);"
+                   "if(s){try{closeSession(s)}catch(_){}}return S.size})()" % n)
+
+        def sid_at(port, host="127.0.0.1"):
+            return app.js("(()=>{const s=[...S.values()].find("
+                          "x=>x.t&&x.t.port===%d&&x.t.host===%r&&x.state!=='closed');"
+                          "return s?s.id:0})()" % (port, host))
+
+        # 这一组只认自己开的三台：前面几组留下的会话会混进标签栏，先把它们收干净
+        app.js("(()=>{for(const [k,s] of [...S.entries()]){"
+               "try{call('ssh_disconnect',{id:s.id})}catch(_){}"
+               "try{s.view&&s.view.remove()}catch(_){}try{s.term&&s.term.dispose()}catch(_){}"
+               "S.delete(k);}cur=null;hideAlert();renderBar();return S.size})()")
+        app.js("__portioAlpha3.tabs.forget(); 'ok'")
+        app.js("connect({host:'127.0.0.1',port:%d,user:'demo'},'',%s,false)" % (PORT, json.dumps(ck)))
+        app.js("connect({host:'localhost',port:%d,user:'demo'},'',%s,false)" % (PORT, json.dumps(ck)))
+        app.js("connect({host:'127.0.0.1',port:%d,user:'demo'},'',%s,false)" % (SCP_PORT, json.dumps(ck)))
+        wait_for(lambda: app.js("(()=>{const n=[...S.values()].filter("
+                                "s=>s.id&&s.state!=='closed'&&s.t&&s.t.port===%d).length;return n})()" % PORT),
+                 40, "两台 mock 连上")
+        wait_for(lambda: app.js("(()=>{const n=[...S.values()].filter("
+                                "s=>s.id&&s.state!=='closed'&&s.t&&s.t.port===%d).length;return n})()" % SCP_PORT),
+                 40, "SCP 那台连上")
+        ids = {"a": sid_at(PORT, "127.0.0.1"), "b": sid_at(PORT, "localhost"), "c": sid_at(SCP_PORT, "127.0.0.1")}
+        time.sleep(0.3)
+
+        tl = tjs("list()") or []
+        check("三台开出来时标签只写「user@host」，谁都没归组：也没多出第四颗组芯片",
+              [x.get("label") for x in tl] == ["demo@127.0.0.1", "demo@localhost", "demo@127.0.0.1"]
+              and all(x.get("group") == "" for x in tl), str(tl)[:240])
+
+        ed = tjs("enter(%d)" % ids["a"])
+        check("双击标签进的是行内输入框，不是弹窗：改名就在标签原位改",
+              ed.get("editing") is True and ed.get("editingSid") == ids["a"], str(ed)[:160])
+
+        app.js("__portioAlpha3.tabs.type('生产 DB'); 'ok'")
+        tjs("key('Enter')")
+        time.sleep(0.25)
+        now = {x["sid"]: x for x in (tjs("list()") or [])}
+        nm = tjs("names()") or {}
+        check("回车提交：标签直接叫「生产 DB」，名字按 user@host:port 记在本机",
+              now.get(ids["a"], {}).get("label") == "生产 DB"
+              and nm.get("demo@127.0.0.1:%d" % PORT) == "生产 DB", str(nm)[:200])
+
+        tt = app.js("(()=>{const el=document.querySelector('#tabs .tab[data-sid=\"%d\"]');"
+                    "return el?el.title:''})()" % ids["a"])
+        check("改了名也不藏真实地址：悬停仍给 user@host:port",
+              ("demo@127.0.0.1:%d" % PORT) in (tt or ""), str(tt)[:120])
+
+        tjs("enter(%d)" % ids["b"])
+        tjs("key('Escape')")
+        time.sleep(0.25)
+        after_esc = {x["sid"]: x for x in (tjs("list()") or [])}
+        nm2 = tjs("names()") or {}
+        check("Esc 撤销：输入框收回、名字一个字节都没写进去",
+              after_esc.get(ids["b"], {}).get("label") == "demo@localhost"
+              and ("demo@localhost:%d" % PORT) not in nm2, str(nm2)[:200])
+
+        tjs("enter(%d)" % ids["b"])
+        app.js("(()=>{const el=document.querySelector('#tabs .tab-edit');"
+               "if(!el) return 'no-edit'; el.value='测试机';"
+               "el.dispatchEvent(new FocusEvent('blur')); return el.value})()")
+        time.sleep(0.25)
+        after_blur = {x["sid"]: x for x in (tjs("list()") or [])}
+        check("点到别处也算确认：失焦就把名字留住（取消只有 Esc 一条明路）",
+              after_blur.get(ids["b"], {}).get("label") == "测试机", str(after_blur.get(ids["b"]))[:160])
+
+        # 关掉再连回来：名字是记在「这台机器」上的，不该跟着会话一起没
+        close_sid(ids["b"])
+        time.sleep(0.4)
+        app.js("connect({host:'localhost',port:%d,user:'demo'},'',%s,false)" % (PORT, json.dumps(ck)))
+        wait_for(lambda: app.js("(()=>{const s=[...S.values()].find("
+                                "x=>x.t&&x.t.host==='localhost'&&x.t.port===%d&&x.state!=='closed');"
+                                "return s?1:0})()" % PORT), 40, "同站点重新连回来")
+        time.sleep(0.3)
+        ids["b"] = sid_at(PORT, "localhost")
+        again = {x["sid"]: x for x in (tjs("list()") or [])}
+        check("关掉标签再连回来，上来还叫「测试机」：名字记在机器上，不是会话上",
+              again.get(ids["b"], {}).get("label") == "测试机", str(again.get(ids["b"]))[:160])
+
+        mn = tjs("menu(%d)" % ids["a"]) or {}
+        ks = [i.get("k") for i in (mn.get("items") or [])]
+        check("右键标签给的是这个标签的菜单：改名 + 移入组，不是文件那套",
+              mn.get("hidden") is False and ks[:1] == ["name"] and "new" in ks, str(mn)[:220])
+
+        # 建组走的是那个改名弹窗：WebView 里没有 window.prompt
+        tjs("run('new')")
+        time.sleep(0.35)
+        app.js("(()=>{const i=document.getElementById('name-input'); i.value='生产';"
+               "document.getElementById('name-form').requestSubmit(); return i.value})()")
+        time.sleep(0.5)
+        gp = tjs("groups()") or {}
+        check("建组走的是那个改名弹窗（WebView 里没有 prompt）：组名落盘、这一台已归组",
+              gp.get("order") == ["生产"]
+              and (gp.get("members") or {}).get("demo@127.0.0.1:%d" % PORT) == "生产", str(gp)[:240])
+
+        tjs("assign(%d,'生产')" % ids["b"])
+        time.sleep(0.3)
+        bar = tjs("bar()") or []
+        at = [i for i, b in enumerate(bar) if b.get("g") == "生产"]
+        check("组占它第一个成员原来的位子：芯片后面紧跟组内两台，组外那台仍在原处",
+              bool(at) and bar[at[0]].get("n") == 2
+              and bar[at[0] + 1].get("sid") == ids["a"] and bar[at[0] + 2].get("sid") == ids["b"]
+              and any(b.get("sid") == ids["c"] for b in bar), str(bar)[:260])
+
+        tjs("collapse('生产', true)")
+        time.sleep(0.3)
+        bar2 = tjs("bar()") or []
+        sids2 = [b.get("sid") for b in bar2 if b.get("sid")]
+        chip = [b for b in bar2 if b.get("g") == "生产"]
+        check("收起：组内两台从标签栏上消失，只剩一颗芯片记着台数",
+              bool(chip) and chip[0].get("collapsed") is True and chip[0].get("n") == 2
+              and ids["a"] not in sids2 and ids["b"] not in sids2 and ids["c"] in sids2, str(bar2)[:260])
+
+        txt = app.js("(()=>{const el=document.querySelector('#tabs .tabgroup .gname');"
+                     "return el?el.textContent:''})()")
+        check("正在看的那台在收起的组里：芯片把名字带出来，不让人找不到自己在哪",
+              (txt or "").startswith("生产 · "), str(txt)[:120])
+
+        tjs("collapse('生产', false)")
+        time.sleep(0.3)
+        bar3 = tjs("bar()") or []
+        sids3 = [b.get("sid") for b in bar3 if b.get("sid")]
+        check("点开就回来：组内两台重新出现在标签栏上", ids["a"] in sids3 and ids["b"] in sids3, str(sids3)[:160])
+
+        tjs("collapse('生产', true)")
+        rr = tjs("reread()") or {}
+        gp2 = tjs("groups()") or {}
+        nm3 = tjs("names()") or {}
+        check("重启读回：名字、组、收拢态都从盘上重建，不是只活在内存里",
+              gp2.get("order") == ["生产"] and (gp2.get("collapsed") or {}).get("生产") is True
+              and nm3.get("demo@127.0.0.1:%d" % PORT) == "生产 DB" and rr.get("groups") == 1, str(gp2)[:220])
+
+        tjs("collapse('生产', false)")
+        close_sid(ids["a"])
+        time.sleep(0.4)
+        keep = tjs("bar()") or []
+        keep_chip = [b for b in keep if b.get("g") == "生产"]
+        close_sid(ids["b"])
+        time.sleep(0.4)
+        gone = tjs("bar()") or []
+        check("组里最后一台走了，芯片跟着消失：空组不在标签栏上白占一格",
+              bool(keep_chip) and keep_chip[0].get("n") == 1
+              and not [b for b in gone if b.get("g") == "生产"], f"keep={str(keep)[:120]} gone={str(gone)[:120]}")
+
+        # 芯片消失不等于记忆丢了：成员按站点记着，那台再连回来组自己回来
+        app.js("connect({host:'127.0.0.1',port:%d,user:'demo'},'',%s,false)" % (PORT, json.dumps(ck)))
+        wait_for(lambda: app.js("(()=>{const s=[...S.values()].find("
+                                "x=>x.t&&x.t.host==='127.0.0.1'&&x.t.port===%d&&x.state!=='closed');"
+                                "return s?1:0})()" % PORT), 40, "组里的那台连回来")
+        time.sleep(0.45)
+        back = tjs("bar()") or []
+        back_chip = [b for b in back if b.get("g") == "生产"]
+        check("那台再连回来，芯片自己回来：归属按站点记着，不用重新分一次组",
+              bool(back_chip) and back_chip[0].get("n") == 1, str(back)[:200])
+
+        # 收尾：名字与组都清掉，别把这一组的记忆留给下一轮
+        app.js("__portioAlpha3.tabs.forget(); 'ok'")
+        app.js("(()=>{for(const [k,s] of [...S.entries()]){"
+               "try{call('ssh_disconnect',{id:s.id})}catch(_){}"
+               "try{s.view&&s.view.remove()}catch(_){}try{s.term&&s.term.dispose()}catch(_){}"
+               "S.delete(k);}cur=null;renderBar();return S.size})()")
+
     except Exception:
         traceback.print_exc()
         try:

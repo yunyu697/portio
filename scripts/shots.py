@@ -72,6 +72,7 @@ SCENES = [
     ("recon", "掉线自动重连：提示条写明第几次、几秒后在试，动作是「停止重连」（不是先甩一个「重连」让人点）", "recon"),
     ("reconset", "设置 · 传输（顶部）：一段「掉线重连」带（自动连回 + 只在口令还在内存时才自动连的说明）", "reconset"),
     ("bg", "设置 · 后台：两段带（关窗口 / 事件通知）——关窗留托盘的分段、三条事件的通知开关，各带一句说明", "bg"),
+    ("tabgroup", "标签栏：改过名的「生产 DB」、一个展开组「生产」里的两台、一个收起组「测试」的芯片、一台没归组的", "tabgroup"),
 ]
 
 
@@ -287,6 +288,42 @@ def open_scene(cdp, kind):
         cdp.eval("document.querySelector('#menu [data-act=hosts]').click()")
     elif kind == "palette":
         cdp.click("#btn-sessions")
+    elif kind == "tabgroup":
+        # 标签改名 + 工作区标签组（1.4.4-Alpha1）。只造演示会话，不连真机：
+        # 这张图要说清的是「组是一颗芯片 + 组内标签」，以及收起时组内标签不画。
+        cdp.eval("""(()=>{
+          for (const id of [9001,9002,9003,9004]) {
+            const s = S.get(id);
+            if (!s) continue;
+            try { s.view && s.view.remove(); } catch(_) {}
+            try { s.term && s.term.dispose(); } catch(_) {}
+            S.delete(id);
+          }
+          const mk = (id, t, line) => {
+            const s = newSession(id, t, true);
+            setTimeout(() => s.term.write(line), 90);
+            return s;
+          };
+          const a = mk(9001, {host:'10.0.8.12',port:22,user:'deploy'},
+            'deploy@10-0-8-12:~$ uptime\\r\\n 18:20:11 up 12 days,  3:40\\r\\n');
+          mk(9002, {host:'10.0.8.13',port:22,user:'deploy'},
+            'deploy@10-0-8-13:~$ df -h /srv\\r\\n/dev/sdb1  200G  131G   59G  70% /srv\\r\\n');
+          mk(9003, {host:'10.0.2.7',port:22,user:'qa'},
+            'qa@10-0-2-7:~$ ./run-smoke.sh\\r\\n24 passed\\r\\n');
+          mk(9004, {host:'172.16.5.9',port:2222,user:'root'},
+            'root@172-16-5-9:~# tail -f /var/log/app.log\\r\\n');
+          __portioAlpha3.tabs.rename(9001, '生产 DB');
+          __portioAlpha3.tabs.rename(9002, '缓存');
+          __portioAlpha3.tabs.assign(9001, '生产');
+          __portioAlpha3.tabs.assign(9002, '生产');
+          __portioAlpha3.tabs.assign(9003, '测试');
+          __portioAlpha3.tabs.collapse('测试', true);
+          setActive(a);
+          // 命令栏是这台机器上留着的命令库，与这张图要说的无关：递进来只会抢视线
+          for (const s of S.values()) if (s.cmdbarEl) s.cmdbarEl.hidden = true;
+          return 1;
+        })()""")
+        time.sleep(0.6)
     time.sleep(0.5)
 
 
@@ -394,6 +431,11 @@ def main(argv):
         if str(shown).strip() != ver:
             raise SystemExit(f"界面里的版本串和 ui/index.html 对不上：界面「{shown}」 / 文件「{ver}」")
 
+        # 标签名与分组是写在 localStorage 里的（不是 appdata 那几个文件，snapshot/restore 管不到）：
+        # tabgroup 那两张图会真的写进去，收尾必须按原样放回，出图不许改用户的标签记忆。
+        tabmem = cdp.eval("(()=>{try{return JSON.stringify({n:localStorage.getItem('portio.tabnames.v1'),"
+                          "g:localStorage.getItem('portio.tabgroups.v1')})}catch(_){return '{}'}})()")
+
         for theme in ("light", "dark"):
             set_theme(cdp, theme)
             for name, label, kind in SCENES:
@@ -407,6 +449,12 @@ def main(argv):
                               "width": w, "height": h, "bytes": len(data)})
                 print(f"  {file}  {w}×{h}  {len(data)} B  {label}")
     finally:
+        try:
+            cdp.eval("(()=>{const m=%s;const set=(k,v)=>v===null?localStorage.removeItem(k)"
+                     ":localStorage.setItem(k,v);set('portio.tabnames.v1',m.n);"
+                     "set('portio.tabgroups.v1',m.g);return 1})()" % (tabmem or "{}"))
+        except Exception:
+            pass
         try:
             proc.terminate()
             proc.wait(timeout=10)
