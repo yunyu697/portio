@@ -40,6 +40,8 @@
 - 截图 112 → 114：`scripts/shots.py` 新增 `bg`（设置 · 后台页）× 两套主题。
 - `scripts/merge_a147_artifacts.py`（本版发版前就位的一次性脚本）：把 `v1.4.3-Alpha1` 的四份 Release 资产按「只增不删、同名换新」并进 `docs/artifacts.json`，每份核 Release digest 与盘上字节后再落行。
 - `cargo fmt --check` 与 `cargo clippy --all-targets -- -D warnings` 全绿；安装包静默装机（`portio-app.exe` 20,170,752 字节）。
+- 完整 RC 28 项：发版前 26 通过 / 1 失败 / 1 未验（A46 要「新增脚本在更新内容里点名」，补一句后单跑通过；A48 要发版后才有得核），发版后整跑 **28 项 / 28 通过 / 0 失败 / 0 未验**（退出码 0）。
+- `scripts/merge_a147_artifacts.py` 回填后 `docs/artifacts.json` 405 → 409 条，`check_artifact_manifest.py` 盘上四份逐份核过 sha256 与 Release 大小；六门禁全绿。
 
 ## [1.4.2-Alpha1] - 2026-12-20
 
