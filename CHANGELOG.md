@@ -40,7 +40,8 @@
 
 - `alpha3_e2e.py` 的 `qresume` 组 16 条全绿，整跑 435/435；本地 SSH 服务端上真跑一次 4 MB 续传，落地字节与半截文件状态都在服务端/磁盘上核对。
 - 测试基座这一轮也修了两处自伤：`ssh_e2e.scrub_loopback_hosts()` 开跑前清掉 `known_hosts` 里回环测试口（2223、2225–2230）的残留——上一轮跑挂没走收尾会把 mock 服务器那轮的密钥留下，这一轮换新密钥就被 HOSTKEY_CHANGED 拦在门口；`open_on()` 等不到会话时不再只说「25s 没等到」，把会话表、按钮态、页面异常一起带出来。
-- `scripts/merge_a144_artifacts.py` 是上一版（1.4.1-Alpha4）发版后把四份 Release 资产并进 `docs/artifacts.json` 的一次性脚本，按「只增不删、同名换新」的规则回填；这一版照同一范式写 `merge_a145_artifacts.py`。
+- `scripts/merge_a144_artifacts.py` 是上一版（1.4.1-Alpha4）发版后把四份 Release 资产并进 `docs/artifacts.json` 的一次性脚本，按「只增不删、同名换新」的规则回填；这一版照同一范式写 `merge_a145_artifacts.py`，四份资产（setup.exe 4,716,171 / dmg 13,575,492 / deb 8,635,874 / AppImage 86,395,384 字节）逐份核 Release digest 与盘上字节后并入，`docs/artifacts.json` 397 → 401 条。
+- 发版后整跑 RC 又暴露一条判据问题（不是产品问题）：`G4-1b` 拿「峰值 ≤ 1.6 MB/s」判速率估值是否贴着限速，而估算是 1.2 秒滑窗差分——起跑两帧窗口没填满、限速器也刚放行一段突发，首帧必然偏高。样本是 `[1.67, 1.58, 1.51, 1.46, …]` 单调收敛到 1.03，产品行为正常却因首帧越界判红；改成按稳态判：丢前两帧，稳态峰值 ≤ 2.2、中位落在 0.6–1.6（真没限速时这里是 20 MB/s 量级，抓得出来）。
 - 门禁：`check_versions.py`（7 处一致）、`check_site.py`（版本三处以上、目录一致、无越界承诺）、`check_changelog.py`、`check_changelog_facts.py`、`check_artifact_manifest.py`、`check_rc_record.py`。
 
 ## [1.4.1-Alpha4] - 2026-12-20

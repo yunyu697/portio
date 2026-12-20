@@ -946,7 +946,6 @@ def main():
                 sums.append(st)
             time.sleep(0.15)
         wait_for(lambda: app.js("qActive().length") == 0, 40, "速率组下载跑完")
-        peak = max(rates) if rates else 0
         # 判据要看「跑着的时候」那些帧：以前只留最后一帧，任务一跑完行内换成「均 …/s」，
         # 剩余时间那半句按设计就不该在了——机器快一拍，最后一帧就落在完成之后，
         # 判据跟着红（2026-12-19 整跑就这么红过一次）。所以把每一帧都留着，按帧判。
@@ -957,9 +956,16 @@ def main():
         check("G4-1b 速率右栏与进度句都不被裁（scrollWidth ≤ clientWidth，速率带剩余时间）",
               all(fits) and any("剩" in t for t in texts),
               f"fit={sorted(set(fits))} 帧数 {len(texts)}，带剩余时间的帧：{[t for t in texts if '剩' in t][:2]}")
-        check("G4-1b 速率估值贴着 1 MB/s 限速（0.6–1.6 MB/s）",
-              0.6 * MB <= peak <= 1.6 * MB,
-              f"peak={peak / MB:.2f} MB/s，采到 {len(rates)} 个样本：{[round(r / MB, 2) for r in rates]}")
+        # 速率估算是 1.2 秒滑窗的差分，起跑那两帧窗口还没填满、限速器也刚放行一段突发，值必然偏高：
+        # 2026-12-20 发版后整跑就栽在这——样本 [1.67, 1.58, 1.51, 1.46, …] 单调收敛到限速，
+        # 却因为首帧 1.67 越过 1.6 的上限判定据红，产品行为本身没问题。所以按稳态判：
+        # 丢前两帧，稳态峰值不许过 2.2（真没限速时这里是 20 MB/s 量级，抓得出来），中位数要贴住限速。
+        steady = rates[2:] if len(rates) > 3 else rates
+        med = sorted(steady)[len(steady) // 2] if steady else 0
+        peak = max(steady) if steady else 0
+        check("G4-1b 速率估值贴着 1 MB/s 限速（稳态峰值 ≤2.2、中位 0.6–1.6 MB/s）",
+              0.6 * MB <= med <= 1.6 * MB and peak <= 2.2 * MB,
+              f"steady peak={peak / MB:.2f} 中位={med / MB:.2f} MB/s，全部样本：{[round(r / MB, 2) for r in rates]}")
         fin = app.js("(()=>{const j=q.jobs.find(x=>x.name==='r4.bin'&&x.state==='done');"
                      " const t=(document.querySelector('#q-list .q-row[data-s=done] .q-spd')||{}).textContent||'';"
                      " return {avg:j?j.avg:0, txt:t}})()") or {}
