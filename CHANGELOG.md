@@ -33,6 +33,10 @@
 - e2e 新增 rhythm 组三条：空态文案指到 `+`、界面全文不出现「右上角 / 右下角」、分段控件宽度小于面板宽的六成。
 - 面板层稿侧帧：`design/portio-panels-hig.html`（文件抽屉 / 设置 / 比较目录三屏，明暗同一份稿），
   渲染出 `design/render/hig-panels.png` 与 `hig-panels-dark.png`。此前 HIG 稿只画壳层，面板层连明色都没有。
+- 面板层稿侧帧第二批：`design/portio-panels2-hig.html`（会话面板 / 命令库 / 队列侧栏 / 确认弹窗四屏）。
+  四帧叠一张 @2x 会到 6480 px 高，改用 `?part=1|2` 拆两张：`hig-panels2a.png` / `hig-panels2b.png`
+  与各自暗色帧，均 2480×3288。帧里标出三处代码口径问题（面板内分段选中态无边界、队列行 32 装不下 37.5、
+  队列脚注五行说明文），已记入 `docs/backlog.md`。
 
 ## [1.4.6-Alpha3] - 2026-12-21
 

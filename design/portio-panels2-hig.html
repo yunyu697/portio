@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="zh-CN" data-skin="hig">
+<head>
+<meta charset="utf-8">
+<script>/* 同一份稿出两帧：?theme=dark 换暗色令牌，明色不带参数；?part=1|2 把四帧拆成两张图（单图 @2x 会高过 6000px 的上限） */
+var _q=new URLSearchParams(location.search),_t=_q.get("theme"),_p=_q.get("part");
+if(_t)document.documentElement.dataset.theme=_t;
+if(_p)document.documentElement.dataset.part=_p;</script>
+<title>Portio · HIG 面板层稿 2</title>
+<style>
+/* ===== 稿件：HIG 面板层 第二批（会话面板 / 命令库 / 队列侧栏 / 确认弹窗） =====
+   与 design/portio-panels-hig.html 同源：令牌逐条同值，这里只补这四块。
+   数值出处三档，每条注释都写明：
+     [kit]   Apple Design Resources macOS 27，节点名见注释（登记表 docs/ui/hig-skin.md §3）
+     [注册]  ui/skins/hig.spec.json 的注册值（唯一事实源）
+     [偏离]  已在 docs/DEVIATIONS.md 登记的项目口径，稿按登记值画，不按 kit 画
+     [代码]  该块还没有注册值，取 ui/skins/hig.css 现文本值（注释里带行号），不当判据
+   壳层（顶栏 / 侧栏 / 终端卡 / 状态栏）只当背景，取值同壳层稿。 */
+:root{
+  --label:#000000d9;   /* [kit] List Item>Label 85% */
+  --label-2:#0000008c; /* [kit] Tab Bar Item>Label 55% */
+  --label-3:#0000005c; /* --text-3 */
+  --label-4:#00000040; /* [kit] Text Field>Placeholder 25% */
+  --sep:#0000001a;     /* [kit] List Item>Separator 10% */
+  --border:#00000029;  /* --border 16% */
+  --fill:#0000000d;    /* [kit] Table Rows>BG 5% */
+  --spot:#00000005;
+  --accent:#0088ff;    /* [kit] Button fill */
+  --accent-bg:#0088ff24;
+  --success:#52c41a;   /* --success */
+  --warning:#faad14;   /* --warning */
+  --error:#ff4d4f;     /* --error */
+  --surface:#ffffff;   /* [kit] Sheet fill */
+  --chrome:#ececec;
+  --side:rgba(255,255,255,.55);
+  --term-bg:#1e1e1e; --term-fg:#e6e6e6;
+  --side-hover:#0000000d;
+  --page:#f4f4f4;
+  --card-shadow:0 0 0 1px var(--sep),0 1px 3px #00000014;
+  --font:"SF Pro Text","SF Pro Display",-apple-system,"Segoe UI",system-ui,sans-serif;
+  --mono:"SF Mono",ui-monospace,Consolas,monospace;
+  --fs-body:13px; --lh-body:16px; --fs-cap:11px; --lh-cap:14px;
+  --h-bar:52px; --sz-tool:36px; --h-pill:28px; --h-row:24px; --w-side:220px;
+}
+html[data-theme="dark"]{
+  --label:#ffffffeb;
+  --label-2:#ffffff9e;
+  --label-3:#ffffff8a;
+  --label-4:#ffffff42;
+  --sep:#ffffff17;
+  --border:#ffffff29;
+  --fill:#ffffff12;
+  --spot:#ffffff0f;
+  --accent:#0a84ff;
+  --accent-bg:#0a84ff38;
+  --success:#73d13d;
+  --warning:#ffc53d;
+  --error:#ff7875;
+  --surface:#252525;
+  --chrome:#1e1e1e;
+  --side:rgba(255,255,255,.06);
+  --term-bg:#161616; --term-fg:#e6e6e6;
+  --side-hover:#ffffff12;
+  --page:#141414;
+  --card-shadow:0 0 0 1px var(--sep),0 1px 3px rgba(0,0,0,.45);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:var(--fs-body)/var(--lh-body) var(--font);color:var(--label);background:var(--page);
+     -webkit-font-smoothing:antialiased;padding:24px}
+.fig{width:1180px;margin-bottom:32px}
+/* 拆图：part=1 出 D+E，part=2 出 F+G，窗口高度按两帧给（24 + (24+742+32)×2 + 24 = 1644） */
+html[data-part="1"] .fig:nth-of-type(n+3){display:none}
+html[data-part="2"] .fig:nth-of-type(-n+2){display:none}
+.cap{font-size:12px;line-height:18px;color:var(--label-2);padding:0 0 6px}
+.cap b{color:var(--label);font-weight:600}
+.win{position:relative;width:1180px;height:742px;display:flex;flex-direction:column;overflow:hidden;
+     background:var(--chrome);border-radius:0}
+
+/* ---------- 壳层（只当背景，取值同壳层稿） ---------- */
+.bar{height:var(--h-bar);display:flex;align-items:center;gap:12px;padding:0 12px 0 18px;flex:none;
+     border-bottom:1px solid var(--sep)}
+.lights{display:flex;gap:8px;align-items:center;width:68px;flex:none}
+.lights i{width:12px;height:12px;border-radius:50%;display:block}
+.lights i:nth-child(1){background:#ff5f57}.lights i:nth-child(2){background:#febc2e}.lights i:nth-child(3){background:#28c840}
+.tabs{display:flex;align-items:center;gap:6px;min-width:0;flex:1}
+.tab{height:var(--h-pill);display:flex;align-items:center;gap:6px;padding:0 12px;border-radius:100px;
+     background:var(--fill);white-space:nowrap}
+.tab.on{background:var(--accent);color:#fff}
+.tab .dot{width:6px;height:6px;border-radius:50%;background:#28c840;flex:none}
+.tab.on .dot{background:#fff}
+.tools{display:flex;align-items:center;gap:4px;flex:none}
+.tool{width:var(--sz-tool);height:var(--sz-tool);border-radius:8px;display:grid;place-items:center;color:var(--label-2)}
+.tool svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.body{flex:1;display:flex;min-height:0}
+.side{width:var(--w-side);flex:none;display:flex;flex-direction:column;gap:10px;padding:8px;min-height:0;
+      background:var(--side);border-right:1px solid var(--sep)}
+.search{height:22px;border-radius:5px;background:var(--surface);border:1px solid var(--sep);
+        display:flex;align-items:center;gap:5px;padding:0 7px;color:var(--label-4);font-size:var(--fs-body)}
+.search svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.5}
+.grp{font-size:var(--fs-cap);line-height:var(--lh-cap);color:var(--label-2);padding:6px 8px 2px;font-weight:600}
+.row-s{height:var(--h-row);display:flex;align-items:center;gap:8px;padding:0 8px;border-radius:5px}
+.row-s.on{background:var(--accent);color:#fff}
+.row-s .pod{width:7px;height:7px;border-radius:50%;background:#28c840;flex:none}
+.row-s .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row-s .meta{font-size:var(--fs-cap);color:var(--label-4)}
+.row-s.on .meta{color:#ffffffb3}
+.main{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden;margin:12px;
+      border-radius:10px;background:var(--surface);box-shadow:var(--card-shadow)}
+.pane-head-bg{height:28px;display:flex;align-items:center;gap:8px;padding:0 12px;flex:none;border-bottom:1px solid var(--sep)}
+.pane-head-bg .t{font-weight:600}
+.pane-head-bg .sub{font-size:var(--fs-cap);color:var(--label-2)}
+.term{flex:1;background:var(--term-bg);color:var(--term-fg);font:12px/18px var(--mono);padding:10px 12px;white-space:pre;overflow:hidden}
+.term b{color:#7ee787;font-weight:400}.term i{color:#8b949e;font-style:normal}.term u{color:#58a6ff;text-decoration:none}
+.status{height:22px;display:flex;align-items:center;gap:12px;padding:0 14px;flex:none;font-size:var(--fs-cap);
+        line-height:var(--lh-cap);color:var(--label-2);border-top:1px solid var(--sep)}
+.status .right{margin-left:auto;display:flex;gap:12px}
+
+/* ---------- 通用控件 ---------- */
+.icon-btn{width:24px;height:24px;flex:none;display:grid;place-items:center;border:0;border-radius:5px;
+          background:transparent;color:var(--label-2);cursor:pointer}
+.icon-btn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+/* 分段：容器 32 内钮 28 —— [注册] seg=32 / segBtn=28 */
+.seg{display:inline-flex;flex:none;height:32px;padding:2px;border-radius:5px;background:var(--fill)}
+.seg button{height:28px;padding:0 12px;border:0;border-radius:4px;background:transparent;
+            color:var(--label-2);font:inherit;font-size:13px;cursor:pointer}
+.seg button.on{background:var(--surface);color:var(--label);box-shadow:0 1px 2px rgba(0,0,0,.06)}
+/* 队列这类窄栏里的分段：高度不变，只收窄 —— [代码] hig.css L1543 seg-sm */
+.seg-sm button{min-width:32px;padding:0 8px;font-size:12px}
+.btn{height:28px;padding:0 14px;border:1px solid var(--border);border-radius:6px;background:var(--surface);
+     color:var(--label);font:inherit;font-size:13px;cursor:pointer}
+.btn-sm{height:22px;padding:0 9px;font-size:12px;border-radius:5px}
+.btn-text{border-color:transparent;background:transparent;color:var(--label-2)}
+.btn-primary{border:0;border-radius:100px;background:var(--accent);color:#fff;font-weight:500;white-space:nowrap}
+.btn-danger-strong{border:0;border-radius:100px;background:var(--error);color:#fff;font-weight:500;white-space:nowrap}
+.kbd{font-family:var(--mono);font-weight:400}
+
+/* ============ D 会话面板 .palette ============ */
+/* 遮罩 .palette-wrap：唯一一个「贴着顶」而不是居中的遮罩（面板长得像命令面板）—— [代码] L1245 */
+.veil{position:absolute;inset:0;background:rgba(0,0,0,.38);display:flex;justify-content:center;
+      align-items:flex-start;padding:64px 16px 16px}
+.palette{width:560px;display:flex;flex-direction:column;overflow:hidden;
+         background:var(--surface);border:1px solid var(--border);border-radius:8px;
+         box-shadow:0 16px 48px rgba(0,0,0,.28)}
+/* 面板头 40，内距 0 8 0 14 —— [代码] L1260 */
+.p-head{flex:none;height:40px;display:flex;align-items:center;gap:8px;padding:0 8px 0 14px;
+        border-bottom:1px solid var(--sep)}
+.p-title{flex:none;font-size:14px;font-weight:600;color:var(--label)}
+.p-title .kbd{margin-left:6px;font-size:11px;color:var(--label-4)}
+.p-count{flex:1 1 auto;font-size:12px;color:var(--label-4);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 面板自己的分段：32/28，且 align-self:flex-start —— [注册] seg=32 / segBtn=28、segTabsAlign="flex-start" */
+.p-tabs{flex:none;display:inline-flex;align-self:flex-start;height:32px;padding:2px;margin:0 10px 6px;
+        border-radius:5px;background:var(--fill)}
+.p-tabs button{height:28px;padding:0 12px;border:0;border-radius:4px;background:transparent;
+               color:var(--label-2);font:inherit;font-size:13px;cursor:pointer}
+/* [建议] 面板内的分段：代码现值的 on 态是「面板底色 + 一层 .06 阴影」，而面板底色就是 surface，
+   两态差一层几乎看不见的阴影（明暗都一样看不出边界）。稿里补一圈 1px --border 描边，只改这一处。 */
+.p-tabs button.on{background:var(--surface);color:var(--label);font-weight:500;box-shadow:0 0 0 1px var(--border),0 1px 2px rgba(0,0,0,.06)}
+/* 搜索框 32，内外距 6 10 8 —— [代码] L1273 */
+.p-search{flex:none;display:flex;align-items:center;gap:7px;margin:6px 10px 8px;height:32px;padding:0 10px;
+          border:1px solid var(--border);border-radius:5px;background:var(--surface);color:var(--label-4);font-size:14px}
+.p-search svg{flex:none;width:13px;height:13px;fill:none;stroke:var(--label-4);stroke-width:1.5;stroke-linecap:round}
+.p-list{flex:1 1 auto;list-style:none;padding:2px 8px 8px;overflow:hidden}
+/* 组标题 12 —— [代码] L1292；行 32、内距 8 —— [注册] row=32 */
+.p-group{padding:8px 8px 4px;font-size:12px;color:var(--label-4);letter-spacing:.3px}
+.p-item{position:relative;display:flex;align-items:center;gap:8px;height:32px;padding:0 8px;border-radius:5px}
+.p-item.sel{background:var(--fill)}
+.p-item .p-name{flex:0 1 auto;min-width:0;font-size:14px;color:var(--label);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.p-item .p-addr{flex:0 1 auto;min-width:0;font-family:var(--mono);font-size:12px;color:var(--label-3);
+                overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.p-item .p-right{flex:none;margin-left:auto;display:flex;align-items:center;gap:6px}
+.p-item .p-meta{flex:none;font-size:12px;color:var(--label-4);white-space:nowrap}
+.p-item.sel .p-meta{opacity:0}
+/* 行尾动作浮层：选中/悬停才显形，24 命中区 —— [代码] L1313 */
+.p-ops{position:absolute;right:6px;top:50%;transform:translateY(-50%);display:flex;gap:2px;padding:0 2px;
+       background:var(--fill);border-radius:5px}
+.p-ops .icon-btn{width:24px;height:24px}
+/* 面板脚 44、铺 --fill —— [代码] L1326 */
+.p-foot{flex:none;height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px;
+        padding:0 8px 0 14px;border-top:1px solid var(--sep);background:var(--fill)}
+.p-note{font-size:12px;color:var(--label-4)}
+
+/* ============ E 命令库 .palette-lib ============ */
+/* 宽 680 —— [代码] L1841 */
+.palette-lib{width:680px}
+/* 全库搜索 26 —— [代码] L1873 */
+.lib-search{flex:none;display:flex;align-items:center;gap:6px;margin:0 12px 6px;padding:0 4px 0 8px;height:26px;
+            border:1px solid var(--border);border-radius:5px;background:var(--surface);color:var(--label-4);font-size:12px}
+.lib-search svg{flex:none;width:13px;height:13px;fill:none;stroke:var(--label-4);stroke-width:1.5;stroke-linejoin:round}
+.lib-search .ph{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 体：上边线，左组栏 176 + 右命令栏 —— [代码] L1842 */
+.lib-body{flex:1 1 auto;display:flex;min-height:220px;overflow:hidden;border-top:1px solid var(--sep)}
+.lib-groups{flex:none;width:176px;display:flex;flex-direction:column;border-right:1px solid var(--sep);padding:2px 6px 6px}
+/* 组行 30；选中 = 淡主色底 + 主色字（同设置左栏，不铺灰底） —— [代码] L1854 */
+.lib-group{height:30px;display:flex;align-items:center;gap:6px;padding:0 8px;border-radius:5px;font-size:14px}
+.lib-group.on{background:var(--accent-bg)}
+.lib-group.on .p-name{color:var(--accent);font-weight:500}
+.lib-group .p-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--label)}
+.lib-group .lib-n{flex:none;margin-left:auto;font-size:12px;color:var(--label-4)}
+/* 站点标签：别的机器灰着，本站描主色 —— [代码] L1862 */
+.lib-site{flex:0 1 auto;min-width:0;max-width:64px;margin-left:6px;padding:0 5px;
+          border:1px solid var(--border);border-radius:5px;font-size:12px;line-height:15px;color:var(--label-4);
+          overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lib-site.here{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
+.lib-group.offsite{opacity:.55}
+.lib-cmds{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
+/* 命令栏顶的说明带：12 号字、右侧图标钮 22 —— [代码] L1845 */
+.lib-sub{flex:none;display:flex;align-items:center;gap:6px;padding:6px 8px 4px 12px;font-size:12px;color:var(--label-4)}
+.lib-sub .icon-btn{margin-left:auto;width:22px;height:22px}
+.lib-cmd{height:38px;display:flex;align-items:center;gap:8px;padding:0 8px;border-radius:5px;overflow:hidden}
+.lib-cmd.on{background:var(--fill)}
+.lib-cmd .p-name{flex:0 0 auto;max-width:38%;font-size:14px;color:var(--label);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lib-cmd .lib-cmd-text{flex:1 1 auto;min-width:0;font-family:var(--mono);font-size:12px;color:var(--label-3);
+                       overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 命中行的小徽标「分组 · 站点」 —— [代码] L1893 */
+.lib-where{flex:none;max-width:34%;margin-left:8px;padding:0 5px;border:1px solid var(--border);border-radius:5px;
+           font-size:12px;line-height:15px;color:var(--label-4);white-space:nowrap}
+/* 组栏底部的新建行 —— [代码] L1868 */
+.lib-group-form{flex:none;display:flex;gap:6px;padding:6px 8px 8px;border-top:1px solid var(--sep)}
+.lib-group-form input{flex:1 1 auto;min-width:0;height:26px;padding:0 6px;border:1px solid var(--border);
+                      border-radius:5px;background:var(--surface);font-size:12px;color:var(--label)}
+.lib-group-form input.ph{color:var(--label-4)}
+
+/* ============ F 队列侧栏 .side-panel ============ */
+/* 宽 420、贴右上、左边线 + 左投影 —— [代码] L1517 */
+.side-panel{position:absolute;top:var(--h-bar);right:0;bottom:0;width:420px;display:flex;flex-direction:column;
+            background:var(--surface);border-left:1px solid var(--sep);
+            box-shadow:-6px 0 16px -8px rgba(0,0,0,.18);z-index:26}
+/* 侧栏头 40，内距 0 4 0 12 —— [代码] L1527 */
+.side-head{flex:none;height:40px;display:flex;align-items:center;gap:8px;padding:0 4px 0 12px;border-bottom:1px solid var(--sep)}
+.side-head h2{font-size:15px;font-weight:600}
+.q-sum{flex:1 1 auto;text-align:right;font-size:12px;color:var(--label-3);font-variant-numeric:tabular-nums;
+       overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.side-close{flex:none;width:32px;height:32px;font-size:16px;line-height:1;display:grid;place-items:center;
+            border:0;border-radius:5px;background:transparent;color:var(--label-2)}
+.side-body{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;padding:8px 12px 12px}
+.q-tools{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
+.q-line{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.q-line .label{font-size:12px;color:var(--label-3)}
+.q-gap{margin-left:4px}
+.q-list{list-style:none;padding:2px 0 8px;flex:1 1 auto;min-height:0;overflow:hidden}
+/* 队列行 40、内距 8 —— 代码现值 32（hig.css L1553）装不下两行字：
+   名 14×1.25 + 副 12×1.25 + gap 1 + padding-bottom 4 = 37.5 > 32，注释自己写的 36 也不够。
+   稿按 40 画、副行下留 6（[待注册] qRow=40 / qMainPadBottom=6），代码待改；这不是自估：17.5+1+15+6=39.5，32 装不下。 */
+.q-row{display:flex;align-items:center;gap:8px;height:40px;padding:0 8px;border-radius:5px}
+.q-dir{flex:none;width:14px;font-size:12px;color:var(--label-3);text-align:center}
+.q-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px;position:relative;padding-bottom:6px}
+.q-name{font-size:14px;line-height:1.25;color:var(--label);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.q-sub{font-size:12px;line-height:1.25;color:var(--label-3);font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 进度条 2px，贴行底 —— [代码] L1563 */
+.q-bar{position:absolute;left:0;right:0;bottom:0;height:2px;border-radius:1px;background:var(--fill);overflow:hidden}
+.q-bar i{display:block;height:100%;background:var(--accent)}
+/* 状态列 44 —— [代码] L1565；四色按 data-s —— [代码] L1578 */
+.q-state{flex:none;width:44px;text-align:right;font-size:12px;color:var(--label-3)}
+.q-state[data-s="done"]{color:var(--success)}
+.q-state[data-s="fail"]{color:var(--error)}
+.q-state[data-s="wait"]{color:var(--accent)}
+.q-row[data-s="fail"] .q-name{color:var(--error)}
+/* 速率列 72（速率 11 / 剩余 10，右对齐等宽） —— [代码] L1568 */
+.q-spd{flex:none;width:72px;min-height:26px;display:flex;flex-direction:column;align-items:flex-end;justify-content:center;
+       line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap}
+.q-spd b{font-size:11px;font-weight:500;color:var(--label-2)}
+.q-spd i{font-style:normal;font-size:10px;color:var(--label-3)}
+/* 行内动作 40×24 无边；单条上限最小 44，选中态淡主色底 —— [代码] L1590 / L1600 */
+.q-act{flex:none;width:40px;height:24px;border:0;border-radius:5px;background:transparent;color:var(--label-2);
+       font:inherit;font-size:12px;line-height:24px;text-align:center}
+.q-capbtn{flex:none;min-width:44px;height:24px;padding:0 6px;border:0;border-radius:5px;background:transparent;
+          color:var(--label-3);font:inherit;font-size:12px;line-height:24px;text-align:center;font-variant-numeric:tabular-nums}
+.q-capbtn.on{color:var(--accent);background:var(--accent-bg)}
+/* 脚注：11 号、铺满、行高 1.6 —— [代码] #q-note 用 .small.muted */
+.q-note{flex:none;margin:8px 0 0;font-size:11px;line-height:1.6;color:var(--label-3)}
+
+/* ============ G 确认弹窗 .modal ============ */
+/* 遮罩 .45、居中 —— [代码] L662；框 416、r10、shadow-2 —— [代码] L663 */
+.veil-c{position:absolute;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center}
+.modal{display:flex;flex-direction:column;width:416px;background:var(--surface);border-radius:10px;
+       box-shadow:0 6px 16px rgba(0,0,0,.08),0 3px 6px -4px rgba(0,0,0,.12),0 9px 28px 8px rgba(0,0,0,.05)}
+/* 头 57，内距 0 24，标题 16/600 —— [注册] modalHead=57 */
+.modal-head{flex:none;display:flex;align-items:center;gap:8px;min-height:57px;padding:0 24px;border-bottom:1px solid var(--border)}
+.modal-head h2{flex:none;font-size:16px;font-weight:600;line-height:1.5}
+.modal-head .icon-btn{flex:none;width:22px;height:22px;margin-left:auto}
+/* 体：横 24 竖 16 —— [代码] L678 */
+.modal-body{padding:16px 24px;overflow:auto}
+.modal-body p{font-size:14px;line-height:1.6;color:var(--label)}
+.modal-body .small{font-size:11px;line-height:1.7;color:var(--label-3);margin-top:6px}
+.modal-body .mono{font-family:var(--mono)}
+/* 脚 53、右对齐、gap 8、内距 10 24、上边线 —— [注册] modalFoot=53 */
+.modal-foot{flex:none;display:flex;justify-content:flex-end;gap:8px;min-height:53px;padding:10px 24px;
+            align-items:center;border-top:1px solid var(--border)}
+</style>
+</head>
+<body>
+
+<!-- ================= D 会话面板 ================= -->
+<div class="fig">
+  <div class="cap"><b>D · 会话面板（Ctrl+K）</b>：头 40 / 分段 32（内钮 28，靠左不拉满）/ 搜索 32 / 行 32 / 脚 44。行尾「编辑 · 删除」只在悬停与选中时浮出，不占位。</div>
+  <div class="win">
+    <div class="bar">
+      <div class="lights"><i></i><i></i><i></i></div>
+      <div class="tabs"><span class="tab on"><span class="dot"></span>web-01</span><span class="tab"><span class="dot"></span>db-02</span></div>
+      <div class="tools"><span class="tool"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg></span></div>
+    </div>
+    <div class="body">
+      <div class="side">
+        <div class="search"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.4"/><path d="M10.3 10.3L14 14"/></svg>筛选会话</div>
+        <div class="grp">已打开</div>
+        <div class="row-s on"><span class="pod"></span><span class="nm">web-01</span><span class="meta">2</span></div>
+        <div class="row-s"><span class="pod"></span><span class="nm">db-02</span></div>
+        <div class="grp">已保存</div>
+        <div class="row-s"><span class="nm">staging</span></div>
+        <div class="row-s"><span class="nm">bastion</span></div>
+      </div>
+      <div class="main">
+        <div class="pane-head-bg"><span class="t">web-01</span><span class="sub">root@10.0.3.21 · /srv/app</span></div>
+        <div class="term">root@web-01:~# <b>systemctl status nginx</b>
+● nginx.service - A high performance web server
+     Active: <b>active (running)</b> since Tue 2026-12-22 09:14:02 CST
+root@web-01:~# <i>_</i></div>
+      </div>
+    </div>
+    <div class="status"><span>已连接</span><span>UTF-8</span><span>10.0.3.21:22</span><span class="right"><span>延迟 18 ms</span><span>1.4.6-Alpha4</span></span></div>
+
+    <div class="veil">
+      <div class="palette">
+        <div class="p-head">
+          <h2 class="p-title">会话<span class="kbd">Ctrl+K</span></h2>
+          <span class="p-count">2 个已打开 · 4 个已保存</span>
+          <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
+        </div>
+        <div class="p-tabs"><button class="on">会话</button><button>转发</button></div>
+        <div class="p-search"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.4"/><path d="M10.3 10.3L14 14"/></svg>搜索名字、主机或用户名</div>
+        <ul class="p-list">
+          <li class="p-group">已打开</li>
+          <li class="p-item sel"><span class="p-name">web-01</span><span class="p-addr">root@10.0.3.21:22</span>
+            <span class="p-right"><span class="p-meta">密钥 · 3 天前</span></span>
+            <span class="p-ops"><span class="icon-btn"><svg viewBox="0 0 16 16"><path d="M3 11.5V13h1.5l6-6L9 5.5l-6 6zM10.6 4.4l1 1"/></svg></span><span class="icon-btn"><svg viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M5 4.5l.7 8.5h4.6L11 4.5"/></svg></span></span>
+          </li>
+          <li class="p-item"><span class="p-name">db-02</span><span class="p-addr">deploy@10.0.3.44:22</span><span class="p-right"><span class="p-meta">密码 · 昨天</span></span></li>
+          <li class="p-group">已保存</li>
+          <li class="p-item"><span class="p-name">staging</span><span class="p-addr">ubuntu@172.16.8.9:22</span><span class="p-right"><span class="p-meta">密钥 · 5 天前</span></span></li>
+          <li class="p-item"><span class="p-name">bastion</span><span class="p-addr">ops@203.0.113.7:22022</span><span class="p-right"><span class="p-meta">密钥 · 2 周前</span></span></li>
+          <li class="p-item"><span class="p-name">nas</span><span class="p-addr">admin@192.168.1.20:22</span><span class="p-right"><span class="p-meta">密钥 · 1 个月前</span></span></li>
+        </ul>
+        <div class="p-foot"><span class="p-note">↑↓ 选 · Enter 打开 · Ctrl+N 新建</span><button class="btn btn-sm btn-text">导入</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= E 命令库 ================= -->
+<div class="fig">
+  <div class="cap"><b>E · 命令库</b>：宽 680 / 搜索 26 / 左组栏 176（组行 30，选中淡主色底）/ 命令行 38（名 14 + 等宽命令 12）/ 底部新建行 26。</div>
+  <div class="win">
+    <div class="bar">
+      <div class="lights"><i></i><i></i><i></i></div>
+      <div class="tabs"><span class="tab on"><span class="dot"></span>web-01</span><span class="tab"><span class="dot"></span>db-02</span></div>
+      <div class="tools"><span class="tool"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg></span></div>
+    </div>
+    <div class="body">
+      <div class="side">
+        <div class="search"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.4"/><path d="M10.3 10.3L14 14"/></svg>筛选会话</div>
+        <div class="grp">已打开</div>
+        <div class="row-s on"><span class="pod"></span><span class="nm">web-01</span><span class="meta">2</span></div>
+        <div class="row-s"><span class="pod"></span><span class="nm">db-02</span></div>
+      </div>
+      <div class="main">
+        <div class="pane-head-bg"><span class="t">web-01</span><span class="sub">root@10.0.3.21 · /srv/app</span></div>
+        <div class="term">root@web-01:~# <b>journalctl -u nginx -n 2 --no-pager</b>
+Dec 22 09:14:02 web-01 systemd[1]: Started nginx.
+root@web-01:~# <i>_</i></div>
+      </div>
+    </div>
+    <div class="status"><span>已连接</span><span>UTF-8</span><span>10.0.3.21:22</span><span class="right"><span>延迟 18 ms</span><span>1.4.6-Alpha4</span></span></div>
+
+    <div class="veil">
+      <div class="palette palette-lib">
+        <div class="p-head">
+          <h2 class="p-title">命令库</h2>
+          <span class="p-count">本站 web-01 · 12 组 · 86 条</span>
+          <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
+        </div>
+        <div class="lib-search"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.4"/><path d="M10.3 10.3L14 14"/></svg><span class="ph">搜索命令或分组，按 site: 只看别的机器</span></div>
+        <div class="lib-body">
+          <div class="lib-groups">
+            <div class="lib-group on"><span class="p-name">本机命令</span><span class="lib-n">42</span></div>
+            <div class="lib-group"><span class="p-name">部署</span><span class="lib-n">18</span></div>
+            <div class="lib-group"><span class="p-name">日志</span><span class="lib-n">12</span></div>
+            <div class="lib-group"><span class="p-name">网络</span><span class="lib-n">9</span></div>
+            <div class="lib-group offsite"><span class="p-name">预发机</span><span class="lib-site">staging</span><span class="lib-n">5</span></div>
+            <div class="lib-group-form"><input class="ph" value="新分组名"></div>
+          </div>
+          <div class="lib-cmds">
+            <div class="lib-sub">本机命令 · 日志<span class="icon-btn"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg></span></div>
+            <div class="lib-cmd on"><span class="p-name">看最近错误</span><span class="lib-cmd-text">journalctl -u nginx -n 200 --no-pager</span></div>
+            <div class="lib-cmd"><span class="p-name">跟日志</span><span class="lib-cmd-text">tail -f /var/log/nginx/error.log</span></div>
+            <div class="lib-cmd"><span class="p-name">重启服务</span><span class="lib-cmd-text">sudo systemctl restart nginx</span><span class="lib-where">日志 · web-01</span></div>
+            <div class="lib-cmd"><span class="p-name">磁盘占用</span><span class="lib-cmd-text">du -sh /var/log/* | sort -h | tail</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= F 队列侧栏 ================= -->
+<div class="fig">
+  <div class="cap"><b>F · 队列侧栏</b>：宽 420、贴顶栏下沿。头 40 / 工具两行（分段 32 收窄不降高）/ 行 40（名 14 + 进度 12 + 2px 进度条）/ 状态 44 + 速率 72 + 单条上限 44。</div>
+  <div class="win">
+    <div class="bar">
+      <div class="lights"><i></i><i></i><i></i></div>
+      <div class="tabs"><span class="tab on"><span class="dot"></span>web-01</span><span class="tab"><span class="dot"></span>db-02</span></div>
+      <div class="tools"><span class="tool"><svg viewBox="0 0 16 16"><path d="M3 8h10"/></svg></span></div>
+    </div>
+    <div class="body">
+      <div class="side">
+        <div class="search"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.4"/><path d="M10.3 10.3L14 14"/></svg>筛选会话</div>
+        <div class="grp">已打开</div>
+        <div class="row-s on"><span class="pod"></span><span class="nm">web-01</span><span class="meta">2</span></div>
+      </div>
+      <div class="main">
+        <div class="pane-head-bg"><span class="t">web-01</span><span class="sub">root@10.0.3.21 · /srv/app</span></div>
+        <div class="term">root@web-01:/srv/app# <b>tar czf app-2026-12-22.tar.gz .</b>
+root@web-01:/srv/app# <i>_</i></div>
+      </div>
+    </div>
+    <div class="status"><span>已连接</span><span>UTF-8</span><span>10.0.3.21:22</span><span class="right"><span>2 个传输中</span><span>1.4.6-Alpha4</span></span></div>
+
+    <aside class="side-panel">
+      <div class="side-head">
+        <h2>传输队列</h2>
+        <span class="q-sum">2 跑 · 1 等 · 1 失败</span>
+        <button class="side-close">×</button>
+      </div>
+      <div class="side-body">
+        <div class="q-tools">
+          <div class="q-line">
+            <span class="label">同时</span>
+            <div class="seg seg-sm"><button>1</button><button class="on">2</button><button>4</button></div>
+            <span class="label q-gap">限速</span>
+            <div class="seg seg-sm"><button class="on">不限</button><button>1M</button><button>5M</button><button>10M</button></div>
+          </div>
+          <div class="q-line">
+            <button class="btn btn-sm">暂停</button>
+            <button class="btn btn-sm btn-text">取消剩余</button>
+            <button class="btn btn-sm btn-text">清空已完成</button>
+          </div>
+        </div>
+        <ul class="q-list">
+          <li class="q-row">
+            <span class="q-dir">↓</span>
+            <span class="q-main">
+              <span class="q-name">app-2026-12-22.tar.gz</span>
+              <span class="q-sub">1.4 MB / 3.3 MB · 42%</span>
+              <span class="q-bar"><i style="width:42%"></i></span>
+            </span>
+            <span class="q-spd"><b>3.2 MB/s</b><i>剩 12 秒</i></span>
+            <span class="q-state"></span>
+            <button class="q-capbtn on">≤1M</button>
+          </li>
+          <li class="q-row">
+            <span class="q-dir">↓</span>
+            <span class="q-main">
+              <span class="q-name">nginx-error.log</span>
+              <span class="q-sub">核对一致 · sha256</span>
+              <span class="q-bar"><i style="width:100%"></i></span>
+            </span>
+            <span class="q-spd"></span>
+            <span class="q-state" data-s="done">完成</span>
+            <button class="q-capbtn">跟随</button>
+          </li>
+          <li class="q-row" data-s="fail">
+            <span class="q-dir">↑</span>
+            <span class="q-main">
+              <span class="q-name">deploy.sh</span>
+              <span class="q-sub">权限被拒 · /srv/app/deploy.sh</span>
+            </span>
+            <span class="q-spd"></span>
+            <span class="q-state" data-s="fail">失败</span>
+            <button class="q-capbtn">跟随</button>
+          </li>
+          <li class="q-row">
+            <span class="q-dir">↓</span>
+            <span class="q-main">
+              <span class="q-name">backup-12-21.tar</span>
+              <span class="q-sub">等你连回来 · 断点已记</span>
+            </span>
+            <span class="q-spd"></span>
+            <span class="q-state" data-s="wait">待续</span>
+            <button class="q-capbtn">跟随</button>
+          </li>
+        </ul>
+        <p class="q-note">队列暂停只停新任务；要冻住正在传的这一条，用行尾「暂停」——SFTP 会在 32 KB 分片边界停住。空出来的并发位先给小文件（同大小按加入顺序），大文件等满 8 秒就按原顺序放行。行内「跟随 / ≤1M」管这一条：上面「同时 / 限速」那行是同一会话的合计，两道串联，实际速度取更紧的那条。</p>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<!-- ================= G 确认弹窗 ================= -->
+<div class="fig">
+  <div class="cap"><b>G · 确认弹窗</b>：框 416 / r10 / 头 57 / 体 16·24 / 脚 53（右对齐、上边线）。所有确认框共用这套头脚，只有按钮语义不同；这里画唯一带危险色的「删除」。</div>
+  <div class="win">
+    <div class="bar">
+      <div class="lights"><i></i><i></i><i></i></div>
+      <div class="tabs"><span class="tab on"><span class="dot"></span>web-01</span></div>
+      <div class="tools"><span class="tool"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg></span></div>
+    </div>
+    <div class="body">
+      <div class="side">
+        <div class="grp">已打开</div>
+        <div class="row-s on"><span class="pod"></span><span class="nm">web-01</span><span class="meta">2</span></div>
+      </div>
+      <div class="main">
+        <div class="pane-head-bg"><span class="t">web-01</span><span class="sub">root@10.0.3.21 · /srv/app/logs</span></div>
+        <div class="term">root@web-01:/srv/app/logs# <i>_</i></div>
+      </div>
+    </div>
+    <div class="status"><span>已连接</span><span>UTF-8</span><span class="right"><span>1.4.6-Alpha4</span></span></div>
+
+    <div class="veil-c">
+      <div class="modal">
+        <div class="modal-head"><h2>删除</h2><button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button></div>
+        <div class="modal-body">
+          <p>将删除 <span class="mono">/srv/app/logs</span> 下的 2 项，共 41.2 MB。</p>
+          <p class="small">删除后不可恢复，不进回收站。</p>
+        </div>
+        <div class="modal-foot"><button class="btn">取消</button><button class="btn btn-danger-strong">删除</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
