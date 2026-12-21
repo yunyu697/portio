@@ -30,7 +30,19 @@
 | 行内动作 | `.cmp-act` / `.q-act` / `.q-capbtn` | 24 高、无框、悬停铺一层淡底（kit 行内次级动作） | 高 24、`border:0`、hover `--fill`；单条上限的当前档用淡主色底 | 一致（原为描边小方钮） |
 | 抽屉页签 | `.p-tabs` | 二选一用分段控件（轨道 32 / 钮 28） | 轨道 32、钮 28、选中容器色 + 1px 阴影 | 一致（机侧图 `portio-light-drawertabs.png` / `portio-dark-drawertabs.png`） |
 | 命令库左栏 | `.lib-group.on` | 侧栏选中 = 淡主色底 + 主色字（kit `Sidebar > Selected`） | `--primary-bg` 底、名字转 `--primary-ink` 500 | 一致（机侧图 `portio-light-cmds.png` / `portio-dark-cmds.png`） |
-| 皮肤注册值 | `ui/skins/hig.spec.json` | 每个几何档位只登记一次，CSS 与 e2e 都从它取数 | `scripts/skin_spec_check.py` 复核 22 项（4 个令牌 + 18 个选择器）全部一致 | 一致（e2e 已无几何字面量） |
+| 皮肤注册值 | `ui/skins/hig.spec.json` | 每个几何档位只登记一次，CSS 与 e2e 都从它取数 | `scripts/skin_spec_check.py` 复核 24 项（4 个令牌 + 20 个选择器）全部一致 | 一致（e2e 已无几何字面量） |
+
+### 稿侧两帧（同一份稿，`?theme=dark` 换令牌）
+
+| 帧 | 文件 | 规格 |
+| --- | --- | --- |
+| 明色 | `design/render/hig-shell.png` | 2360×1484（1180×742 @2x）、96,152 B |
+| 暗色 | `design/render/hig-shell-dark.png` | 2360×1484（1180×742 @2x）、96,594 B |
+
+暗色不是另画一版：`design/portio-hig.html` 里加了一段 `html[data-theme="dark"]` 令牌覆盖，取值逐条对上
+`ui/skins/hig.css` 的 `:root[data-theme="dark"]`——`--text` 92/62/26%、`--border-2` 9%、`--fill` 7%、
+`--border` 16%、`--primary #0a84ff`、`--bg-layout #1e1e1e`、`--bg-container #252525`、`--bg-spot` 6%、
+`--term-bg #161616`、`--shadow` 45%。明色帧重出后与原图逐字节一致（哈希相同），说明这次只加了暗色、没动明色。
 
 ### 图证对应（本版构建）
 
@@ -52,8 +64,8 @@
 2. **面板行**：已进档——`.p-item` / `.q-row` 32、`.chip` 26、`.cmdbar` 40、`.site-tab` 改分段 28（轨道 32），
    注册值见 `ui/skins/hig.spec.json`；剩余的是面板内部间距与分区方式（第三刀）。
 3. **表格行**：kit 20 vs 项目 28，已登记 `docs/DEVIATIONS.md`（2026-12-21 行），比较表 / 核对记录 / 队列共用 28。
-4. **暗色映射**：稿目前只有明色一帧；暗色是按下表反相推导（`--text` 92%/62%/42%/26%、`--bg-layout #1e1e1e`、
-   `--bg-container #252525`），**没有稿侧第二帧可比**，本表不把它算作「已对稿」。
+4. **暗色映射**：已有稿侧暗色帧（`design/render/hig-shell-dark.png`），壳层（顶栏 / 标签 / 侧栏 / 终端卡 / 状态栏）
+   的暗色现在有帧可比；**面板层**（抽屉、设置、比较表这些）稿只画了明色，暗色仍按令牌推导，这一部分本表不算「已对稿」。
 
 ## 复现方式
 

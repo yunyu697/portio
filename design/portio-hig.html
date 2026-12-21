@@ -2,6 +2,7 @@
 <html lang="zh-CN" data-skin="hig">
 <head>
 <meta charset="utf-8">
+<script>/* 同一份稿出两帧：?theme=dark 换暗色令牌，明色不带参数 */var _t=new URLSearchParams(location.search).get("theme");if(_t)document.documentElement.dataset.theme=_t;</script>
 <title>Portio · HIG 壳层稿</title>
 <style>
 /* ===== 稿件：HIG 壳层（macOS 27 取值，来源见每条注释的 kit 节点名） =====
@@ -20,6 +21,9 @@
   --accent:#0088ff;           /* kit Buttons capsule fill */
   --surface:#ffffff;          /* kit Sheet fill */
   --chrome:#ececec;           /* 窗口底：macOS 窗口背景（kit 窗口帧同族） */
+  --side:rgba(255,255,255,.55);                       /* 侧栏 vibrancy（明色） */
+  --card-shadow:0 0 0 1px var(--sep),0 1px 3px #00000014;
+  --term-bg:#1e1e1e; --term-fg:#e6e6e6;               /* 终端画布（应用自有面） */
   /* 字：kit 正文 13/16 SF Pro Regular；副标 11/14；符号 17/22 */
   --font:"SF Pro Text","SF Pro Display",-apple-system,"Segoe UI",system-ui,sans-serif;
   --mono:"SF Mono",ui-monospace,Consolas,monospace;
@@ -29,6 +33,23 @@
      Button 胶囊 28 高 r=100；List Item 24 高；Sidebar 200 宽；Sheet r=10；Text Field 22 高 r=5。 */
   --h-bar:52px; --sz-tool:36px; --h-seg:36px; --h-pill:28px;
   --h-row:24px; --w-side:220px; --r-sheet:10px; --h-field:22px;
+}
+/* 暗色帧：取值与 ui/skins/hig.css 的 `:root[data-theme="dark"]` 一一对应，不是另起的审美。
+   --text 92/62/42、--text-4 26、--border-2 9%、--fill 7%、--border 16%、
+   --primary #0a84ff、--bg-layout #1e1e1e、--bg-container #252525、--bg-spot 6%、--term-bg #161616、--shadow 45%。 */
+html[data-theme="dark"]{
+  --label:#ffffffeb;          /* --text rgba(255,255,255,.92) */
+  --label-2:#ffffff9e;        /* --text-2 .62 */
+  --label-3:#ffffff42;        /* --text-4 .26（placeholder 位） */
+  --sep:#ffffff17;            /* --border-2 .09 */
+  --row:#ffffff12;            /* --fill .07 */
+  --divider:#ffffff29;        /* --border .16 */
+  --accent:#0a84ff;           /* --primary */
+  --surface:#252525;          /* --bg-container */
+  --chrome:#1e1e1e;           /* --bg-layout */
+  --side:rgba(255,255,255,.06);                        /* --bg-spot */
+  --card-shadow:0 0 0 1px var(--sep),0 1px 3px rgba(0,0,0,.45);  /* --shadow */
+  --term-bg:#161616; --term-fg:#e6e6e6;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
@@ -67,7 +88,7 @@ body{
 .body{flex:1;display:flex;min-height:0}
 /* 侧栏：kit Sidebar 200 宽、半透明浅底（vibrancy），右侧 1px 分隔 */
 .side{width:var(--w-side);flex:none;display:flex;flex-direction:column;gap:10px;padding:8px;
-      min-height:0;background:rgba(255,255,255,.55);border-right:1px solid var(--sep)}
+      min-height:0;background:var(--side);border-right:1px solid var(--sep)}
 /* 搜索框：kit Text Field/Rounded 22 高、r=5、白底、placeholder 25% */
 .search{height:var(--h-field);border-radius:5px;background:var(--surface);border:1px solid var(--sep);
         display:flex;align-items:center;gap:5px;padding:0 7px;color:var(--label-3);font-size:var(--fs-body)}
@@ -84,16 +105,17 @@ body{
 
 /* 内容：终端卡（应用自有面），卡头 28、正文深底 */
 .main{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden;margin:12px;
-      border-radius:var(--r-sheet);background:var(--surface);box-shadow:0 0 0 1px var(--sep),0 1px 3px #00000014}
+      border-radius:var(--r-sheet);background:var(--surface);box-shadow:var(--card-shadow)}
 .pane-head{height:28px;display:flex;align-items:center;gap:8px;padding:0 12px;flex:none;border-bottom:1px solid var(--sep)}
 .pane-head .t{font-size:var(--fs-body);font-weight:600}
 .pane-head .sub{font-size:var(--fs-cap);color:var(--label-2)}
 .pane-head .right{margin-left:auto;display:flex;gap:6px;align-items:center;color:var(--label-2)}
 .pane-head .right svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round}
-.term{flex:1;background:#1e1e1e;color:#e6e6e6;font:12px/18px var(--mono);padding:10px 12px;white-space:pre;overflow:hidden}
+.term{flex:1;background:var(--term-bg);color:var(--term-fg);font:12px/18px var(--mono);padding:10px 12px;white-space:pre;overflow:hidden}
 .term b{color:#7ee787;font-weight:400}
 .term i{color:#8b949e;font-style:normal}
 .term u{color:#58a6ff;text-decoration:none}
+.term .caret{background:var(--term-fg);color:var(--term-bg)}
 /* 状态栏：应用自有 22 高、11/14 */
 .status{height:22px;display:flex;align-items:center;gap:12px;padding:0 14px;flex:none;
         font-size:var(--fs-cap);line-height:var(--lh-cap);color:var(--label-2);border-top:1px solid var(--sep)}
@@ -143,7 +165,7 @@ body{
  01:14:02 up 41 days,  3:22,  2 users,  load average: 0.14, 0.09, 0.08
 <b>root@prod-db</b>:<u>~</u># df -h / | tail -1
 /dev/vda1        98G   41G   52G  45% /
-<b>root@prod-db</b>:<u>~</u># <span style="background:#e6e6e6;color:#1e1e1e"> </span></div>
+<b>root@prod-db</b>:<u>~</u># <span class="caret"> </span></div>
     </div>
   </div>
 

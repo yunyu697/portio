@@ -20,6 +20,9 @@
   以及内缩 calc 里的那个 24，两处都必须是同一个注册值（防半改：带子 26 而行 32）。
 - **验的**：e2e 490/490；截图 124 张按 Alpha3 重出（44 张换新）；完整 RC 发版后整轮 **28 通过 / 0 失败 / 0 未验**
   （`docs/rc-last-run.json`，2026-12-21 16:24）。
+- **稿侧暗色帧**：`design/portio-hig.html` 加 `html[data-theme="dark"]` 令牌覆盖（逐条对 `hig.css` 暗色块），
+  `?theme=dark` 出 `design/render/hig-shell-dark.png`（2360×1484、96,594 B）；明色帧重出后逐字节不变。
+  壳层暗色自此有帧可比；面板层暗色仍无稿侧帧，`parity-hig.md` 照旧不把它算「已对稿」。
 - **已发版**：tag `v1.4.6-Alpha3`，CI 四资产全 success，`docs/artifacts.json` 记 429 条（exe 4,983,153 B / dmg 14,440,987 B /
   deb 9,920,552 B / AppImage 87,706,104 B），A48 单跑 PASS。
 
