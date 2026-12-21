@@ -27,6 +27,9 @@
   （灯组 9 本就是注册值 `lightGap`）；17 处不进 `spacingScale` 那道门禁，避免把视觉补偿当成脏值洗掉。
 - **验的**：`skin_spec_check` 43 项 0 不一致；e2e **493/493**；截图 124 张按 Alpha4 重出（44 张换新、沿用 80）；
   完整 RC 发版前 28 项 → **27 通过 / 0 失败 / 1 未验**（A48 要等资产上去才可核）。
+- **发的**：tag `v1.4.6-Alpha4` 已推，CI 四 job 全 success（macos 首轮被 runner 排队取消，`rerun-failed-jobs` 后转 success）；
+  Release 四资产回填进 `docs/artifacts.json` 共 **433 条**（exe 4,979,793 / dmg 14,440,947 / deb 9,920,532 / AppImage 87,697,912 字节）；
+  发版后整轮 RC 28 项 → **28 通过 / 0 失败 / 0 未验**。
 
 ## 列表行热区与高亮分层（1.4.6-Alpha3）
 
