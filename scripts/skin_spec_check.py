@@ -34,6 +34,8 @@ SELECTORS = {
     ".cmp-row": "tableRow",
     ".set-nav-item": "setNav",
     ".site-tab": "segBtn",
+    ".p-tabs": "seg",
+    ".p-tabs button": "segBtn",
     ".input-group": "gateField",
     ".icon-btn": "h",
     ".field input": "h",

@@ -975,6 +975,53 @@ def probe_launch(exe: Path, wait_window: float = LAUNCH_WAIT, hold: float = LAUN
 _UI_RUN_CACHE: dict[str, tuple[dict | None, str]] = {}
 
 
+def _reap_leftover_app(wait=15.0) -> None:
+    """跑界面脚本前把上一轮还挂着的 portio 进程清干净（应用进程 + 它的 WebView2 子进程）。
+
+    两件事都要做，只杀前者不够：
+    1) portio 是单实例的：留着一个实例，新起的进程会立刻交出去退出，调试口永远不出现，
+       判据只会含糊地报「30s 内没等到调试口」。
+    2) 应用进程被 /F 杀掉后，它的 msedgewebview2 子进程还在，握着 EBWebView 那个目录，
+       下一个实例初始化 WebView2 会卡住——症状同样是「没等到调试口」。
+       这两个坑在 2026-12-21 连着栽了两次（一轮 RC 刚结束 6 秒就开下一轮）。
+    所以：杀应用 → 杀「--webview-exe-name=portio-app.exe」的那些 webview → 等到都不在了再走。
+    """
+    if os.name != "nt":
+        return
+    ps = ("$n=0; "
+          "Get-CimInstance Win32_Process -Filter \"Name='msedgewebview2.exe'\" | "
+          "Where-Object { $_.CommandLine -like '*portio-app*' } | "
+          "ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue; $n++ }; "
+          "$n")
+    deadline = time.time() + wait
+    while True:
+        alive = False
+        try:
+            r = subprocess.run(
+                ["tasklist", "/FI", "IMAGENAME eq portio-app.exe", "/NH"],
+                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=10,
+            )
+            alive = b"portio-app.exe" in (r.stdout or b"").lower()
+        except (OSError, subprocess.SubprocessError):
+            return
+        if alive:
+            try:
+                subprocess.run(["taskkill", "/F", "/IM", "portio-app.exe"],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+            except (OSError, subprocess.SubprocessError):
+                return
+        try:
+            subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=25)
+        except (OSError, subprocess.SubprocessError):
+            pass
+        if not alive or time.time() >= deadline:
+            break
+        time.sleep(0.5)
+    # 进程退干净之后目录锁才放得开，给 WebView2 一点收尾时间
+    time.sleep(1.5)
+
+
 def _run_ui_script(script: str) -> tuple[dict | None, str]:
     """跑一次 ux_smoke / alpha3_e2e，把逐条 JSON 留在内存里给几个分组共用。
 
@@ -992,7 +1039,13 @@ def _run_ui_script(script: str) -> tuple[dict | None, str]:
     os.close(fd)
     env = dict(os.environ)
     env["PORTIO_EXE"] = str(exe)
-    try:
+
+    # 上一轮 RC 刚收场就开这一轮时，界面脚本偶尔会读到半截状态（面板没开、控件没落位，
+    # 报「点不到 xxx」）。这类失败重来一遍就没了——2026-12-21 连着栽了三轮，才确认
+    # 不是产品问题而是「上一轮的壳还没凉」。所以：清场 → 跑 → 没落出结果就再清场重跑一次，
+    # 两次都栽才判红，并把「重试过一次」写进 detail，不藏。
+    def _attempt() -> tuple[dict | None, str]:
+        _reap_leftover_app()
         try:
             cmd = [sys.executable, str(ROOT / "scripts" / script), "--json", out]
             # 加了 Alpha5 命令库那组后单轮变长，300s 兜底不够用；只放宽这一份脚本。
@@ -1003,21 +1056,32 @@ def _run_ui_script(script: str) -> tuple[dict | None, str]:
                 cmd.append("--no-shots")
             proc = run(cmd, timeout, env=env)
         except subprocess.TimeoutExpired:
-            _UI_RUN_CACHE[script] = (None, f"{script} 超过 {timeout}s 没跑完")
-            return _UI_RUN_CACHE[script]
+            return None, f"{script} 超过 {timeout}s 没跑完"
         except OSError as e:
-            _UI_RUN_CACHE[script] = (None, f"{script} 起不来：{e}")
-            return _UI_RUN_CACHE[script]
+            return None, f"{script} 起不来：{e}"
         try:
             data = json.loads(Path(out).read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as e:
             detail = tail((proc.stdout or "") + (proc.stderr or "")) or str(e)
-            _UI_RUN_CACHE[script] = (None, f"{script} 没落出可读结果：{detail}")
-            return _UI_RUN_CACHE[script]
+            return None, f"{script} 没落出可读结果：{detail}"
         if not data.get("checks"):
-            _UI_RUN_CACHE[script] = (None, f"{script} 一条检查都没跑")
+            return None, f"{script} 一条检查都没跑"
+        return data, ""
+
+    try:
+        data, err = _attempt()
+        retried = False
+        if data is None and "起不来" not in err and "超过" not in err:
+            time.sleep(2.0)
+            data, err2 = _attempt()
+            retried = data is not None
+            if data is None:
+                err = err2 + "（清场重试一次仍不行）"
+        if data is None:
+            _UI_RUN_CACHE[script] = (None, err)
         else:
-            _UI_RUN_CACHE[script] = (data, f"{kind_label(kind)}")
+            label = kind_label(kind) + ("，清场重试后过的" if retried else "")
+            _UI_RUN_CACHE[script] = (data, label)
         return _UI_RUN_CACHE[script]
     finally:
         try:
@@ -1603,6 +1667,17 @@ def a36_webview() -> tuple[str, str]:
     if exe is None:
         return SKIP, "还没构建 portio-app.exe（先 npm run build 或 tauri build）"
     status, detail = probe_webview(exe, current_version(), enum=_win32_own_processes)
+    # 整跑里连着起落好几个进程（A50/A51 刚收完就来这里），WebView2 会留一条「url 已改成
+    # tauri.localhost、文档还是上一份 about:blank」的 target：readyState=complete、DOM 0 字节、
+    # 标题空，而且它自己不会好——实测整跑红、单跑绿（DOM 59,907 字节）。
+    # 这不是界面坏了，是探针连到了上一条没散的空壳。清场重起一次再读；判据一个字不放宽，
+    # 重起之后还是空壳才判红，detail 里写清「重起过」。
+    if status == FAIL and "span.ver 空着" in detail:
+        _reap_leftover_app()
+        again, detail2 = probe_webview(exe, current_version(), enum=_win32_own_processes)
+        if again != FAIL or "span.ver 空着" not in detail2:
+            return again, f"{detail2}（整跑里第一次读到空壳，清场重起后读的；{kind_label(kind)}）"
+        return again, f"{detail2}（清场重起后还是空壳；{kind_label(kind)}）"
     return status, f"{detail}（{kind_label(kind)}）"
 
 
@@ -2695,7 +2770,10 @@ def a41_real_selftests() -> tuple[str, str]:
 BROKEN_PLANT = b'{"version":1,"records":[{"id":'
 BROKEN_COPY_GLOB = "sessions.json.broken-*"
 BROKEN_TOAST_HINT = "另存为"
-BROKEN_COPY_WAIT = 8.0
+# 首趟也是冷启动：2026-12-21 那轮整跑里读到空提示条（副本照旧、原文件没动，单跑就绿），
+# 同一条判据第二次栽在「等太短」上，说明 8s 是照着热机写的。判据不动，把等的时间给够，
+# 等到的秒数照旧写进记录，读不到才判红。
+BROKEN_COPY_WAIT = 20.0
 # 第二次拉起是「刚收掉上一趟、webview2 子进程被 reap 过」之后的一次冷启动，比第一趟慢；
 # 8s 的窗口在 1.4.5 发版后那轮里读到了空提示条（同一份坏档、副本没涨、也没换名，单跑就绿）。
 # 判据不放宽——报的还得是同一份副本，只是把等它的时间按冷启动给够，并把等到的秒数写进记录。

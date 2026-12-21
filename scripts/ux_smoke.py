@@ -55,8 +55,19 @@ class Cdp:
             "const r=el.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2];})()" % selector
         )
 
-    def click(self, selector):
-        box = self.rect(selector)
+    def click(self, selector, wait=2.5):
+        """点之前先等控件真的落位：面板有过渡，冷启动时 0.6s 的固定等待会点空。
+
+        等的是 offsetParent 非空（置灰、隐藏、过渡中的那一刻都算没落位），
+        超过 wait 秒还没落位才判「点不到」——原来一测就抛，冷启动下会误红。
+        """
+        box = None
+        deadline = time.time() + wait
+        while True:
+            box = self.rect(selector)
+            if box or time.time() >= deadline:
+                break
+            time.sleep(0.05)
         if not box:
             raise RuntimeError(f"点不到 {selector}")
         for kind in ("mousePressed", "mouseReleased"):

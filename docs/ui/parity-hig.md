@@ -25,9 +25,23 @@
 | 菜单项 | `.menu button` | 行 24、r 5（kit `Menu > Item`） | 高 **24**、r 5、13px | 一致 |
 | 终端卡 | `.term-holder` | r 10、四边 12 留白（kit `Sheet/True` 的卡形；终端画布本身 kit 未覆盖） | `margin 12`、`border-radius 10px`、卡内 `10 12`、1px `--border-2`；卡底随主题（明 `#fff` / 暗 `#161616`，比画布 `#1e1e1e` 再低一档） | 一致（画布配色按偏离登记） |
 | 终端焦点 | `.view.active .term-holder` | 焦点环走卡外沿、3px、主色 14% 透明（kit 焦点环口径） | `box-shadow: 0 0 0 3px var(--primary-bg)` + 边框转 `--primary` | 一致（原为卡顶 2px 内条，已废） |
-
 | 站点子页 | `.site-tabs` / `.site-tab` | 二选一用分段控件（轨道 32 / 钮 28、选中容器色 + 1px 阴影，kit `Segmented Control`） | 轨道 **32**（padding 2）、钮 **28**、r 5/4、选中 `--bg-container` + `0 1px 2px rgba(0,0,0,.06)` | 一致（原为下划线页签） |
-| 皮肤注册值 | `ui/skins/hig.spec.json` | 每个几何档位只登记一次，CSS 与 e2e 都从它取数 | `scripts/skin_spec_check.py` 复核 20 项（4 个令牌 + 16 个选择器）全部一致 | 一致（e2e 已无几何字面量） |
+| 比较表 | `.cmp-row` / `.cmp-tag` | 表格行 32，状态用文字色，不画侧条（kit 列表不挂色条） | 行 32、无 border-left、状态色走 `--primary-ink` / `--warning` / `--error` | 已改，**待机侧图**（见下「图证对应」） |
+| 行内动作 | `.cmp-act` / `.q-act` / `.q-capbtn` | 24 高、无框、悬停铺一层淡底（kit 行内次级动作） | 高 24、`border:0`、hover `--fill`；单条上限的当前档用淡主色底 | 一致（原为描边小方钮） |
+| 抽屉页签 | `.p-tabs` | 二选一用分段控件（轨道 32 / 钮 28） | 轨道 32、钮 28、选中容器色 + 1px 阴影 | 已改，**待机侧图**（见下「图证对应」） |
+| 命令库左栏 | `.lib-group.on` | 侧栏选中 = 淡主色底 + 主色字（kit `Sidebar > Selected`） | `--primary-bg` 底、名字转 `--primary-ink` 500 | 已改，**待机侧图**（见下「图证对应」） |
+| 皮肤注册值 | `ui/skins/hig.spec.json` | 每个几何档位只登记一次，CSS 与 e2e 都从它取数 | `scripts/skin_spec_check.py` 复核 22 项（4 个令牌 + 18 个选择器）全部一致 | 一致（e2e 已无几何字面量） |
+
+### 图证对应（本版构建）
+
+| 本版改动 | 机侧图 | 状态 |
+| --- | --- | --- |
+| 行内动作去框（队列暂停 / 继续 / 单条上限 / 跟随） | `portio-light-qresume.png` / `portio-dark-qresume.png` | 有图 |
+| 比较表去侧色条 | 无 | `scripts/shots.py` 的 `SCENES` 只剩 19 个场景，比较面板自 12-19 后没再拍；`docs/shots/` 里那份 `portio-light-compare.png` 是旧皮肤，不能当本版证据 |
+| 抽屉「会话 / 转发」改分段 | 无 | 同上，抽屉页签场景未覆盖 |
+| 命令库左栏选中改淡主色 | 无 | 同上，`cmd-lib` 场景已从表里撤掉 |
+
+这三项要补，得先把场景写回 `scripts/shots.py`（比较要真连一台、命令库要造分组），不是重跑一次就有的。
 
 ## 未对齐（第三刀排队，不写「已完成」）
 
@@ -36,6 +50,7 @@
 2. **面板行**：已进档——`.p-item` / `.q-row` 32、`.chip` 26、`.cmdbar` 40、`.site-tab` 改分段 28（轨道 32），
    注册值见 `ui/skins/hig.spec.json`；剩余的是面板内部间距与分区方式（第三刀）。
 3. **表格行**：kit 20 vs 项目 28，已登记 `docs/DEVIATIONS.md`（2026-12-21 行），比较表 / 核对记录 / 队列共用 28。
+5. **缺图场景**：比较面板 / 抽屉页签 / 命令库左栏这三处本版已改，但截图场景表未覆盖，机侧图待补（见上「图证对应」）。
 4. **暗色映射**：稿目前只有明色一帧；暗色是按下表反相推导（`--text` 92%/62%/42%/26%、`--bg-layout #1e1e1e`、
    `--bg-container #252525`），**没有稿侧第二帧可比**，本表不把它算作「已对稿」。
 

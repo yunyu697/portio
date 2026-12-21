@@ -1,6 +1,6 @@
 {
   "version": "1.4.6-Alpha2",
-  "generated": "2026-12-21T07:29:41+08:00",
+  "generated": "2026-12-21T07:56:25+08:00",
   "window": [
     1180,
     690
@@ -59,7 +59,7 @@
       "label": "会话面板：已打开 / 已保存 + 脚部「导入」",
       "width": 2360,
       "height": 1380,
-      "bytes": 95013
+      "bytes": 90745
     },
     {
       "file": "portio-dark-main.png",
@@ -113,7 +113,7 @@
       "label": "会话面板：已打开 / 已保存 + 脚部「导入」",
       "width": 2360,
       "height": 1380,
-      "bytes": 88259
+      "bytes": 88399
     },
     {
       "file": "portio-light-queue.png",
@@ -950,7 +950,7 @@
       "label": "设置 · 传输（底部）：传完核对带——开关 / 核对记录（导出 CSV）+ 最近 8 条只读列表，行 24 高、四列（时间 / 方向 / 结论 / 文件名）",
       "width": 2360,
       "height": 1380,
-      "bytes": 178510
+      "bytes": 178969
     },
     {
       "file": "portio-dark-vfy.png",
@@ -959,7 +959,7 @@
       "label": "设置 · 传输（底部）：传完核对带——开关 / 核对记录（导出 CSV）+ 最近 8 条只读列表，行 24 高、四列（时间 / 方向 / 结论 / 文件名）",
       "width": 2360,
       "height": 1380,
-      "bytes": 202282
+      "bytes": 202613
     },
     {
       "file": "portio-light-qresume.png",
@@ -968,7 +968,7 @@
       "label": "传输队列：关掉再开没传完的还在——「待续」行写上次停在这里并给续传；取消后停在中途的行给「清半截」",
       "width": 2360,
       "height": 1380,
-      "bytes": 175248
+      "bytes": 173647
     },
     {
       "file": "portio-dark-qresume.png",
@@ -977,7 +977,7 @@
       "label": "传输队列：关掉再开没传完的还在——「待续」行写上次停在这里并给续传；取消后停在中途的行给「清半截」",
       "width": 2360,
       "height": 1380,
-      "bytes": 159679
+      "bytes": 158081
     },
     {
       "file": "portio-light-recon.png",
