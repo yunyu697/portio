@@ -28,6 +28,7 @@ SELECTORS = {
     ".cmdbar": "cmdbar",
     ".menu button": "menuItem",
     ".list li": "row",
+    ".list li::before": "listBand",
     ".p-item": "row",
     ".q-row": "row",
     ".cmp-head": "tableHead",
@@ -101,6 +102,15 @@ def main():
         ok = (num == float(spec[key])) if num is not None else False
         rows.append((sel, key, spec[key], got, ok))
         bad += 0 if ok else 1
+
+    # 高亮带自己也要对得上：高度与垂直内缩用的必须是同一个注册值，
+    # 否则「视觉 24 + 热区 32」会悄悄退化成「带子 26、行 32」（文字会压到带子边）。
+    band = block(css, ".list li::before")
+    m = re.search(r"top:\s*calc\(\(100%\s*-\s*(\d+(?:\.\d+)?)px\)\s*/\s*2\)", band or "")
+    got = (m.group(1) + "px") if m else None
+    ok = got is not None and px(got) == float(spec["listBand"])
+    rows.append((".list li::before 内缩", "listBand", spec["listBand"], got, ok))
+    bad += 0 if ok else 1
 
     for sel, key, want, got, ok in rows:
         print("%-18s %-10s 注册 %-5s CSS %-10s %s" % (sel, key, want, got, "OK" if ok else "MISMATCH"))

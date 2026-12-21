@@ -5,10 +5,20 @@
 `docs/ui/parity-alpha11.md`（抽屉头与「更多」）、`docs/ui/parity-alpha12.md`（四个入口面板）、`docs/ui/feature-audit-a2.md`（功能 · 入口 · 展示 · 步数自查），
 这里只留结论与口径。
 
-- 当前版本：**1.4.6-Alpha1**
+- 当前版本：**1.4.6-Alpha3**
 - 远端：<https://github.com/yunyu697/portio>　分支 `main`
 - 真链路门禁：`scripts/alpha3_e2e.py` 整份 **490 条**（起 SSH/SFTP 服务端、开真窗口、走 CDP 断言）
 - 安装包：NSIS x64（`Portio_<version>_x64-setup.exe`）+ AppImage / deb / dmg，tag 触发 CI 出四资产
+
+## 列表行热区与高亮分层（1.4.6-Alpha3）
+
+- **做了什么**：`.list li` 行盒仍是 32（命中区不变），悬停/选中的高亮带改由 `::before` 只铺 24，上下各让 4。
+  内缩写成 `calc((100% - 24px) / 2)`，密度切到紧凑 28 / 宽松 38 时自动变成 2 / 7，不用各写一份。
+- **连带**：文件面板选中（`.files li.sel`）与拖出源（`.files li.drag-src`）一起改成带子着色；
+  主机名录（`.hosts li`，44 双行只读）显式关掉，那里没有可点语义。
+- **门禁**：`hig.spec.json` 注册 `listBand: 24`；`skin_spec_check.py` 从 22 项加到 24 项——带子高度、
+  以及内缩 calc 里的那个 24，两处都必须是同一个注册值（防半改：带子 26 而行 32）。
+- **验的**：e2e 490/490；截图 124 张按 Alpha3 重出（44 张换新）；完整 RC 见 `docs/rc-last-run.json`。
 
 ## 皮肤换成 HIG（1.4.6-Alpha2，第二刀已落）
 
