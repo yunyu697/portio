@@ -18,7 +18,10 @@
   主机名录（`.hosts li`，44 双行只读）显式关掉，那里没有可点语义。
 - **门禁**：`hig.spec.json` 注册 `listBand: 24`；`skin_spec_check.py` 从 22 项加到 24 项——带子高度、
   以及内缩 calc 里的那个 24，两处都必须是同一个注册值（防半改：带子 26 而行 32）。
-- **验的**：e2e 490/490；截图 124 张按 Alpha3 重出（44 张换新）；完整 RC 见 `docs/rc-last-run.json`。
+- **验的**：e2e 490/490；截图 124 张按 Alpha3 重出（44 张换新）；完整 RC 发版后整轮 **28 通过 / 0 失败 / 0 未验**
+  （`docs/rc-last-run.json`，2026-12-21 16:24）。
+- **已发版**：tag `v1.4.6-Alpha3`，CI 四资产全 success，`docs/artifacts.json` 记 429 条（exe 4,983,153 B / dmg 14,440,987 B /
+  deb 9,920,552 B / AppImage 87,706,104 B），A48 单跑 PASS。
 
 ## 皮肤换成 HIG（1.4.6-Alpha2，第二刀已落）
 
