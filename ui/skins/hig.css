@@ -1548,16 +1548,17 @@ h1, h2 { margin: 0; font-weight: 600; }
 }
 #q-note { flex: none; margin: 8px 0 0; }
 .q-list:empty { display: none; }
-/* 队列行与 p-list 同一行语法：36 高、内距 8、无分隔线、hover 用 --fill（不再自成一圈描边）。
-   行里有两行字（名 + 进度），所以按 tight 行高排：14×1.25 + 12×1.25 ≈ 33，36 装得下。 */
+/* 队列行：40 高、内距 8、无分隔线、hover 用 --fill（不再自成一圈描边）。
+   行里有两行字（名 + 进度）再贴一条 2px 进度条：14×1.25 + gap 1 + 12×1.25 + 副行下留 6 = 39.5。
+   32 装不下（此前注释写「36 装得下」，把副行下那 4 留白漏算了），注册值 qRow = 40。 */
 .q-row {
   display: flex; align-items: center; gap: 8px;
-  height: 32px; padding: 0 8px;
+  height: 40px; padding: 0 8px;
   border-radius: var(--r-sm);
 }
 .q-row:hover { background: var(--fill); }
 .q-dir { flex: none; width: 14px; font-size: 12px; color: var(--text-3); text-align: center; }
-.q-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; position: relative; padding-bottom: 4px; }
+.q-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; position: relative; padding-bottom: 6px; }
 .q-name { font-size: 14px; line-height: 1.25; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .q-sub { font-size: 12px; line-height: 1.25; color: var(--text-3); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .q-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; border-radius: 1px; background: var(--fill); overflow: hidden; }
@@ -1680,7 +1681,10 @@ button.q-act:focus-visible { outline: 2px solid var(--primary); outline-offset: 
 .p-tabs button:hover { color: var(--text); }
 .p-tabs button.on {
   background: var(--bg-container); color: var(--text); font-weight: 500;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .06);
+  /* 选中钮的底色就是面板底色，只剩一层 .06 阴影时两态几乎无差（明暗都一样看不出边界）——
+     补一圈 1px 描边，把它画成一个实体钮。只加在这里，.seg 的通用档不动：
+     抽屉里那组坐在 --fill 轨道上，本来就分得开。 */
+  box-shadow: 0 0 0 1px var(--border), 0 1px 2px rgba(0, 0, 0, .06);
 }
 
 /* 转发列表：头部与 .p-head 同形（40 高 + 下分隔线），行与 .p-item 同形（36 高、内距 8、hover --fill） */

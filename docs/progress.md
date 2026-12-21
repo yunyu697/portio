@@ -5,10 +5,24 @@
 `docs/ui/parity-alpha11.md`（抽屉头与「更多」）、`docs/ui/parity-alpha12.md`（四个入口面板）、`docs/ui/feature-audit-a2.md`（功能 · 入口 · 展示 · 步数自查），
 这里只留结论与口径。
 
-- 当前版本：**1.4.6-Alpha4**
+- 当前版本：**1.4.7-Alpha1**
 - 远端：<https://github.com/yunyu697/portio>　分支 `main`
-- 真链路门禁：`scripts/alpha3_e2e.py` 整份 **493 条**（起 SSH/SFTP 服务端、开真窗口、走 CDP 断言）
+- 真链路门禁：`scripts/alpha3_e2e.py` 整份 **496 条**（起 SSH/SFTP 服务端、开真窗口、走 CDP 断言）
 - 安装包：NSIS x64（`Portio_<version>_x64-setup.exe`）+ AppImage / deb / dmg，tag 触发 CI 出四资产
+
+## 面板层三处口径收口（1.4.7-Alpha1）
+- **做了什么**：把第二批稿侧帧顺出来的三处冲突落成代码，帧里的建议值现在是实现值。
+  ① 会话面板分段选中钮补一圈 1px `--border` 描边（选中底色 = 面板底色，只留 `.06` 阴影两态看不出边界），
+  只加在 `.p-tabs button.on`，`.seg` 通用档不动；② 队列行 32 → **注册 `qRow = 40`**，
+  算式 14×1.25 + gap 1 + 12×1.25 + 副行下留 6 = 39.5，`.q-main` 副行下留 4→6；
+  ③ 队列脚注五行说明文收成 36 字一句状态 + 出口，细则（32 KB 分片边界、并发位分配、两道限速串联）
+  搬进设置「传输」页新增的「队列与限速」带。
+- **门禁**：`hig.spec.json` 增 `qRow: 40`；`skin_spec_check.py` 的 `.q-row` 改读 `qRow`（仍 43 项、0 不一致）；
+  e2e 整份 493 → **496**（描边 / 行高 40 不溢出 / 脚注 ≤40 字）。两条旧断言随新口径改写：
+  「队列行高 36（同一档）」→「队列行高 40（注册 qRow）」、「传输页四段带」→「五段带」。
+- **验的**：e2e **496/496**；安装包 `Portio_1.4.7-Alpha1_x64-setup.exe`（4,994,052 B，`npx tauri build --bundles nsis`）。
+- **一处踩空**：首跑 e2e 报「40s 内没等到调试口」，是上一轮残留的 `portio-app.exe` 与它拉起的 WebView2 占着端口，
+  `taskkill /F /T /IM portio-app.exe` 后正常（本机其它 34 个 `msedgewebview2.exe` 属别的应用，不动）。
 
 ## 面板层稿侧帧（2026-12-22）
 - **补的**：面板层此前没有任何 HIG 稿——壳层稿 `design/portio-hig.html` 只画顶栏 / 标签 / 侧栏 / 终端卡 / 状态栏，

@@ -65,7 +65,7 @@
 
       <div class="list-head"><span>最近连接</span><span class="muted" id="recent-count"></span></div>
       <ul class="list" id="recent"></ul>
-      <p class="verline"><span class="ver">1.4.6-Alpha4</span></p>
+      <p class="verline"><span class="ver">1.4.7-Alpha1</span></p>
     </div>
   </section>
 
@@ -537,6 +537,10 @@
             </div>
           </div>
           <p class="set-note">只管下载。6 是本机实测的拐点（100 ms 往返下 1 片 1.77、6 片 2.65 MB/s）；远端只给一两个句柄的机器选「逐片」或 4，句柄不够时也会按实际拿到的条数自动降级。上传固定 2 个句柄——实测 4、6 都比 2 慢两三成，这一档不影响上传。</p>
+          <!-- 队列的机制说明原来整段铺在侧栏脚上（420 宽里是一堵五行灰字墙，而且常驻），
+               挪到这里：侧栏脚只留一句状态 + 出口，细则归设置。 -->
+          <p class="set-band">队列与限速</p>
+          <p class="set-note">队列「暂停」只停新任务；要冻住正在传的那一条，用行尾「暂停」——SFTP 会在 32 KB 分片边界停住。空出来的并发位先给小文件（同大小按加入顺序），大文件等满 8 秒按原顺序放行。侧栏的「同时 / 限速」是这条会话的合计，行尾「跟随 / ≤1M」是单条上限，两道串联，实际速度取更紧的那条。</p>
           <p class="set-band">传完核对</p>
           <div class="setting-row">
             <span class="label">核对内容</span>
@@ -904,7 +908,7 @@
       </div>
     </div>
     <ul class="q-list" id="q-list"></ul>
-    <p class="small muted" id="q-note">队列暂停只停新任务；要冻住正在传的这一条，用行尾「暂停」——SFTP 会在 32 KB 分片边界停住。空出来的并发位先给小文件（同大小按加入顺序），大文件等满 8 秒就按原顺序放行。行内「跟随 / ≤1M」管这一条：上面「同时 / 限速」那行是同一会话的合计，两道串联，实际速度取更紧的那条。</p>
+    <p class="small muted" id="q-note">暂停只停新任务；单条变速用行尾档位。机制与并发口径见「设置 · 传输」。</p>
   </div>
 </aside>
 

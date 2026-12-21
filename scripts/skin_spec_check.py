@@ -30,7 +30,7 @@ SELECTORS = {
     ".list li": "row",
     ".list li::before": "listBand",
     ".p-item": "row",
-    ".q-row": "row",
+    ".q-row": "qRow",
     ".cmp-head": "tableHead",
     ".cmp-row": "tableRow",
     ".set-nav-item": "setNav",

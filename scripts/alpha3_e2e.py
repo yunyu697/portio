@@ -867,6 +867,11 @@ def main():
         check("会话面板分段控件只占内容宽：不再被拉满成横跨面板的空轨道",
               seg_w.get("tab", 1e9) < max(140, (seg_w.get("pane") or 0) * 0.6),
               json.dumps(seg_w))
+        # 选中钮底色与面板同色，只留 .06 阴影时两态在明暗下都看不出边界（1.4.7-Alpha1 补 1px 描边）。
+        ring = app.js("(()=>{const b=document.querySelector('.p-tabs button.on');"
+                      "return b?getComputedStyle(b).boxShadow:''})()") or ""
+        check("会话面板分段选中钮带 1px 描边：两态不靠一层看不见的阴影区分",
+              "0px 0px 0px 1px" in ring, ring[:70] or "（无 box-shadow）")
         app.js("closeSessions()")
         app.js(f"connect({{host:'127.0.0.1',port:{PORT},user:'demo'}},'',{json.dumps(ck)},false)")
         wait_for(lambda: app.js("(typeof S!=='undefined')?[...S.values()].filter(s=>s.id&&s.state!=='closed').length:0"), 30, "会话打开")
@@ -1057,6 +1062,17 @@ def main():
         check("G4-1b 队列头挂合计速率（几条同时跑时读得出总带宽）",
               any("合计" in s for s in sums),
               f"采样 {len(sums)} 条，例：{sums[len(sums) // 2] if sums else '（无）'}")
+        # 行高旧值 32 装不下「名 + 进度 + 贴底 2px 条」（14×1.25 + gap 1 + 12×1.25 + 副行下留 6 = 39.5），
+        # 1.4.7-Alpha1 注册 qRow = 40；顺带核脚注已收成一句（原来五行说明文常铺在列表底下）。
+        qh = app.js("(()=>{const r=document.querySelector('#q-list .q-row');if(!r) return null;"
+                    "const m=r.querySelector('.q-main');"
+                    "return {row:Math.round(r.getBoundingClientRect().height),"
+                    "main:Math.round(m.getBoundingClientRect().height)}})()") or {}
+        check("G4-1b 队列行 40 装得下两行字（行高 = 注册 40，内容 39.5 不溢出）",
+              qh.get("row") == 40 and 0 < (qh.get("main") or 0) <= 40, json.dumps(qh))
+        note_len = len(app.js("(document.getElementById('q-note')||{}).textContent||''") or "")
+        check("G4-1b 队列脚注收成一句状态 + 出口（≤40 字，细则归设置 · 传输）",
+              0 < note_len <= 40, f"{note_len} 字")
 
         # ---------- G4-1c 上传下载各保底一条 ----------
         # 两条上传排在前面、下载排后面，并发位只有 1 个：第一条上传跑起来后放开到 2 个位，
@@ -4913,9 +4929,10 @@ def main():
                   "crumb-row:", app.js("!!document.getElementById('crumb-row')"),
                   "queue.hidden:", app.js("document.getElementById('queue').hidden"))
         check("§7.4 SP5 队列入口命中区 >= 32", dims["q"][0] >= SK["row"] and dims["q"][1] >= SK["row"], str(dims))
-        # Alpha10 把队列行与其它列表行归到同一档 36（原来是 40，与 .p-item 的 36 分裂）。
-        # 队列行是两行字（名 14 + 进度 12，行高 1.25），内容 33，所以 36 装得下、也不该再高。
-        check("队列行高 36（与其它列表行同一档，不压 P0）", dims["row"] == SK["row"] or dims["row"] == 0, str(dims["row"]))
+        # Alpha10 把队列行与其它列表行归到同一档 36；1.4.7-Alpha1 又发现 36 也装不下：
+        # 名 14×1.25 + gap 1 + 进度 12×1.25 + 副行下留 6 = 39.5，于是单独立档 qRow = 40（不进 [row]）。
+        check("队列行高 40（注册 qRow，不跟着 .list li 的 32 走）",
+              dims["row"] == SK["qRow"] or dims["row"] == 0, str(dims["row"]))
         # 抽屉 crumb 行 40：分段控件 32 之后必须跟着抬（2026-12-19）。32 的控件贴死在 32 的行里
         # 上下各 0 呼吸，段器的底色会跟行的上下边框粘在一起。
         check("抽屉 crumb 行 40（装 32 的分段 + 上下各 4 呼吸）", 39.5 <= dims["crumb"] <= 40.5, str(dims["crumb"]))
@@ -5284,8 +5301,8 @@ def main():
             "noteFs:ns.fontSize,noteColor:ns.color,"
             "noteL:Math.round(note.getBoundingClientRect().left+parseFloat(ns.paddingLeft)),"
             "noteTxt:note.textContent.trim()})})()") or "{}")
-        check("传输页四段带（掉线重连 / 断点续传 / 读前取 / 传完核对），六行各一项（阈值不再和档位并排；核对段两行：开关 + 导出记录）",
-              dm9.get("bands") == ["掉线重连", "断点续传", "读前取", "传完核对"]
+        check("传输页五段带（掉线重连 / 断点续传 / 读前取 / 队列与限速 / 传完核对），六行各一项（阈值不再和档位并排；核对段两行：开关 + 导出记录）",
+              dm9.get("bands") == ["掉线重连", "断点续传", "读前取", "队列与限速", "传完核对"]
               and dm9.get("rows") == ["自动连回", "策略", "小于此值重传", "并发读片", "核对内容", "核对记录"]
               and abs((dm9.get("bandL") or 0) - (dm9.get("labelL") or 0)) < 1.5
               and dm9.get("hs") == [32, 32, 32, 32, 32, 32], str(dm9)[:240])
