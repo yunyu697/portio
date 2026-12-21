@@ -2242,7 +2242,7 @@ async function loadRecent() {
   ul.textContent = "";
   $("recent-count").textContent = recs.length ? `${recs.length} 台` : "";
   if (!recs.length) {
-    ul.innerHTML = `<li class="empty">还没有连过任何机器，点右上角「新建连接」填一台</li>`;
+    ul.innerHTML = `<li class="empty">还没有连过任何机器，点左上角「+」填一台</li>`;
     return;
   }
   for (const r of recs.slice(0, 20)) {
@@ -7177,7 +7177,7 @@ function renderSessions(q) {
   if (!palRows.length) {
     const li = document.createElement("li");
     li.className = "p-empty";
-    li.textContent = needle ? `没有匹配「${q}」的会话` : "还没有保存过任何机器，点右下角「新建连接」";
+    li.textContent = needle ? `没有匹配「${q}」的会话` : "还没有保存过任何机器，点左上角「+」新建";
     ul.append(li);
   }
 }

@@ -845,6 +845,29 @@ def main():
         group = "layout"
         check("Alpha3 入口层：连接前顶栏只露 新建 / 会话 / 更多（分屏 · 命令栏 · 文件 · 断开都在藏）",
               tb_pre == ["btn-new", "btn-sessions", "btn-more"], str(tb_pre))
+        # 版面节奏与空态文案：入口只有一个（顶栏左侧 +），文案不能指向别的角；
+        # 分段控件当页签时不许被 flex 列拉满（拉满后两个词的轨道横跨整张面板）。
+        group = "rhythm"
+        gate_txt = app.js("(()=>{const li=document.querySelector('#recent li.empty');"
+                          "return li?li.textContent.trim():'（最近连接非空）'})()") or ""
+        check("门厅最近连接空态：指到顶栏左侧的 +，不再说「右上角/右下角新建连接」",
+              gate_txt == "（最近连接非空）" or ("左上角" in gate_txt and "「+」" in gate_txt),
+              gate_txt)
+        app.js("openSessions()")
+        wait_for(lambda: app.js("!document.getElementById('palette').hidden"), 6, "会话面板")
+        body_txt = app.js("document.body.innerText") or ""
+        check("空态文案全局口径：界面上没有「右下角」「右上角」这类错指（存量文案两处已纠）",
+              ("右下角" not in body_txt) and ("右上角" not in body_txt),
+              ("含右下角" if "右下角" in body_txt else ("含右上角" if "右上角" in body_txt else "干净")))
+        seg_w = app.js("(()=>{const t=document.querySelector('.p-tabs');"
+                       "const p=document.getElementById('p-sess');"
+                       "if(!t||!p) return null;"
+                       "const tb=t.getBoundingClientRect(), pb=p.getBoundingClientRect();"
+                       "return {tab:Math.round(tb.width),pane:Math.round(pb.width)}})()") or {}
+        check("会话面板分段控件只占内容宽：不再被拉满成横跨面板的空轨道",
+              seg_w.get("tab", 1e9) < max(140, (seg_w.get("pane") or 0) * 0.6),
+              json.dumps(seg_w))
+        app.js("closeSessions()")
         app.js(f"connect({{host:'127.0.0.1',port:{PORT},user:'demo'}},'',{json.dumps(ck)},false)")
         wait_for(lambda: app.js("(typeof S!=='undefined')?[...S.values()].filter(s=>s.id&&s.state!=='closed').length:0"), 30, "会话打开")
         tb_post = app.js(tb_js) or []

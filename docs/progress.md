@@ -5,10 +5,28 @@
 `docs/ui/parity-alpha11.md`（抽屉头与「更多」）、`docs/ui/parity-alpha12.md`（四个入口面板）、`docs/ui/feature-audit-a2.md`（功能 · 入口 · 展示 · 步数自查），
 这里只留结论与口径。
 
-- 当前版本：**1.4.6-Alpha3**
+- 当前版本：**1.4.6-Alpha4**
 - 远端：<https://github.com/yunyu697/portio>　分支 `main`
-- 真链路门禁：`scripts/alpha3_e2e.py` 整份 **490 条**（起 SSH/SFTP 服务端、开真窗口、走 CDP 断言）
+- 真链路门禁：`scripts/alpha3_e2e.py` 整份 **493 条**（起 SSH/SFTP 服务端、开真窗口、走 CDP 断言）
 - 安装包：NSIS x64（`Portio_<version>_x64-setup.exe`）+ AppImage / deb / dmg，tag 触发 CI 出四资产
+
+## 版面节奏归刻度（1.4.6-Alpha4）
+
+- **做了什么**：块级间距（分区 margin、容器 padding、元素 gap）全部落回 4px 刻度——`.list-head` 26→24、
+  `.field`/`.set-note`/`.set-nav-group`/`.site-tabs` 的 14→16、`.brandline` 18→20、`.gate .muted` 22→24、
+  `.alert-row` 7→8、`.alert-more` 底 9→8、`.alias-group`/`.twin-off-list` 5→6、`.alias-empty` 7→8、
+  `.p-group`/`.q-main` 的 3→4、`.bar-sess` gap 3→4、`.upd-freq` 22→24、`#fwd-list .p-empty` 18→16。
+- **一条形态问题**：会话面板「会话 / 转发」分段控件被 flex 列拉满，两个词的轨道横跨整张面板（选中白块只占四分之一）；
+  改 `align-self: flex-start` 后宽随内容，与站点子页、设置里的二选一一致。
+- **一处事实错误**：门厅「最近连接」空态说「点右上角新建连接」、会话面板空态说「点右下角新建连接」，
+  而新建入口是顶栏左侧的 `+`；两处改成「点左上角「+」」。
+- **门禁**：`hig.spec.json` 增 `spacingScale` 与 `segTabsAlign`；`skin_spec_check.py` 24 → **43 项**
+  （18 处块级节奏必须在刻度上 + `.p-tabs` 必须 flex-start）；e2e 新增 rhythm 组 **3 条**
+  （空态指到 `+`、全文不出现「右上角/右下角」、分段控件宽度 < 面板宽六成）。
+- **不动的**：按钮 14/18、字段 11、徽标 5、灯组 9 这类行内光学内距保留原值，理由登记在 `docs/DEVIATIONS.md`
+  （灯组 9 本就是注册值 `lightGap`）；17 处不进 `spacingScale` 那道门禁，避免把视觉补偿当成脏值洗掉。
+- **验的**：`skin_spec_check` 43 项 0 不一致；e2e **493/493**；截图 124 张按 Alpha4 重出（44 张换新、沿用 80）；
+  完整 RC 发版前 28 项 → **27 通过 / 0 失败 / 1 未验**（A48 要等资产上去才可核）。
 
 ## 列表行热区与高亮分层（1.4.6-Alpha3）
 

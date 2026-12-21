@@ -44,6 +44,30 @@ SELECTORS = {
 # CSS 变量 → spec 键
 TOKENS = {"--bar-h": "bar", "--h": "h", "--h-sm": "hSm", "--h-lg": "hLg"}
 
+# 版面节奏：这些选择器的「块级」间距决定分区的呼吸，值必须落在 spec.spacingScale 上。
+# 只管块级（margin / 容器 padding / 元素 gap）；按钮与输入框的水平内距、徽标内距、
+# 灯组 9px 这类光学值不进这张表，各自的理由写在 docs/DEVIATIONS.md。
+RHYTHM = {
+    ".brandline": "margin",
+    ".gate .muted": "margin",
+    ".list-head": "margin",
+    ".field": "margin-bottom",
+    ".set-note": "margin",
+    ".set-nav-group": "margin",
+    ".site-tabs": "margin",
+    ".p-tabs": "margin",
+    ".p-group": "padding",
+    ".q-main": "padding-bottom",
+    ".bar-sess": "gap",
+    ".alert-row": "padding",
+    ".alert-more": "padding",
+    ".alias-empty": "padding",
+    ".alias-group": "padding",
+    ".twin-off-list": "padding",
+    ".upd-freq": "padding",
+    "#fwd-list .p-empty": "padding",
+}
+
 
 def strip_comments(css):
     return re.sub(r"/\*.*?\*/", "", css, flags=re.S)
@@ -110,6 +134,28 @@ def main():
     got = (m.group(1) + "px") if m else None
     ok = got is not None and px(got) == float(spec["listBand"])
     rows.append((".list li::before 内缩", "listBand", spec["listBand"], got, ok))
+    bad += 0 if ok else 1
+
+    # 版面节奏：块级间距必须在注册的刻度上，否则 14/18/22/26 这类半格值会一点点把版面拉散
+    scale = [float(v) for v in spec["spacingScale"]]
+    for sel, prop in RHYTHM.items():
+        body = block(css, sel)
+        m = re.search(r"(?<![\w-])" + re.escape(prop) + r":\s*([^;]+);", body or "")
+        val = m.group(1).strip() if m else None
+        nums = [float(x) for x in re.findall(r"(\d+(?:\.\d+)?)px", val or "")]
+        off = [n for n in nums if n not in scale]
+        ok = bool(nums) and not off
+        rows.append((sel + " " + prop, "spacingScale",
+                     "/".join(str(int(v)) for v in scale[-4:]) + "…",
+                     val if val else "缺失", ok))
+        bad += 0 if ok else 1
+
+    # 分段控件当页签时不能被 flex 列拉满（拉满后两个词的轨道能横跨整张面板）
+    body = block(css, ".p-tabs")
+    m = re.search(r"align-self:\s*([^;]+);", body or "")
+    got = m.group(1).strip() if m else None
+    ok = got == spec["segTabsAlign"]
+    rows.append((".p-tabs align-self", "segTabsAlign", spec["segTabsAlign"], got or "缺失", ok))
     bad += 0 if ok else 1
 
     for sel, key, want, got, ok in rows:

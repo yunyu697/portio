@@ -7,6 +7,31 @@
 
 下一版在整理中；最近发布的改动见下方 `[1.4.6-Alpha3]`。
 
+## [1.4.6-Alpha4] - 2026-12-21
+
+版面节奏归 4px 刻度、会话面板的分段控件不再被拉满，空态里两处指错入口的文案纠回。
+
+### Changed
+
+- 块级间距全部落到注册刻度（4/8/12/16/20/24…）：`.list-head` 26→24、`.field` 与 `.set-note`、
+  `.set-nav-group`、`.site-tabs` 的 14→16、`.brandline` 18→20、`.gate .muted` 22→24、
+  `.alert-row` 7→8、`.alert-more` 底 9→8、`.alias-group` 与 `.twin-off-list` 5→6、
+  `.alias-empty` 7→8、`.p-group` 与 `.q-main` 的 3→4、`.bar-sess` gap 3→4、`.upd-freq` 22→24、
+  `#fwd-list .p-empty` 18→16。按钮/输入框/徽标的水平内距这类光学值不动，理由登记在 `docs/DEVIATIONS.md`。
+- 会话面板的「会话 / 转发」分段控件改 `align-self: flex-start`：两个词的轨道不再被 flex 列拉满成
+  横跨整张面板的空槽，与站点子页、设置里的二选一形态一致。
+
+### Fixed
+
+- 门厅「最近连接」空态与会话面板空态都在教用户「点右上角 / 右下角「新建连接」」，而新建入口实际是
+  顶栏左侧的 `+`；两处文案改成「点左上角「+」」，方向与真实入口一致。
+
+### Added
+
+- `hig.spec.json` 增 `spacingScale` 与 `segTabsAlign`；`scripts/skin_spec_check.py` 从 24 项增到 43 项：
+  18 处块级节奏必须落在刻度上、`.p-tabs` 必须是 `align-self: flex-start`。
+- e2e 新增 rhythm 组三条：空态文案指到 `+`、界面全文不出现「右上角 / 右下角」、分段控件宽度小于面板宽的六成。
+
 ## [1.4.6-Alpha3] - 2026-12-21
 
 列表行的热区与高亮分层：整行 32 仍然都能点，看得见的高亮带只铺 24（上下各让 4）。

@@ -62,7 +62,11 @@
    垂直内缩 `calc((100% - 24px) / 2)` 按行高自适应（紧凑 28 → 2、宽松 38 → 7）。
    文件面板选中/拖出源同步改带子着色；主机名录（44 双行只读）显式关掉。带子值与内缩值都由 `skin_spec_check.py` 盯着。
 2. **面板行**：已进档——`.p-item` / `.q-row` 32、`.chip` 26、`.cmdbar` 40、`.site-tab` 改分段 28（轨道 32），
-   注册值见 `ui/skins/hig.spec.json`；剩余的是面板内部间距与分区方式（第三刀）。
+   注册值见 `ui/skins/hig.spec.json`。面板内部间距（2026-12-21 补）：块级间距已全部归 4px 刻度
+   （`.list-head` 24、`.field`/`.set-note`/`.set-nav-group`/`.site-tabs` 16、`.brandline` 20、`.gate .muted` 24…），
+   18 项由 `skin_spec_check.py` 的 `spacingScale` 看住；行内光学内距（按钮 14/18、字段 11、徽标 5、灯组 9）
+   登记在 `docs/DEVIATIONS.md`，不进那道门禁。分区方式仍是「分区线 + 分组带名」，不分卡片。
+   会话面板的「会话 / 转发」不再被 flex 列拉满（`align-self: flex-start`，注册 `segTabsAlign`）。
 3. **表格行**：kit 20 vs 项目 28，已登记 `docs/DEVIATIONS.md`（2026-12-21 行），比较表 / 核对记录 / 队列共用 28。
 4. **暗色映射**：已有稿侧暗色帧（`design/render/hig-shell-dark.png`），壳层（顶栏 / 标签 / 侧栏 / 终端卡 / 状态栏）
    的暗色现在有帧可比；**面板层**（抽屉、设置、比较表这些）稿只画了明色，暗色仍按令牌推导，这一部分本表不算「已对稿」。

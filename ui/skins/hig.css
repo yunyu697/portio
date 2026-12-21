@@ -328,7 +328,7 @@ h1, h2 { margin: 0; font-weight: 600; }
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 7px 6px 7px 12px;
+  padding: 8px 6px 8px 12px;
 }
 #alert-msg {
   flex: 1 1 auto;
@@ -371,7 +371,7 @@ h1, h2 { margin: 0; font-weight: 600; }
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  padding: 0 12px 9px;
+  padding: 0 12px 8px;
 }
 .alert-more dl {
   flex: 1 1 auto;
@@ -414,13 +414,13 @@ h1, h2 { margin: 0; font-weight: 600; }
 }
 .gate-inner { width: 520px; max-width: 100%; padding-bottom: 8px; }
 .brandline {
-  margin: 0 0 18px;
+  margin: 0 0 20px;
   font-size: 12px;
   letter-spacing: 3px;
   color: var(--text-3);
 }
 .gate h1 { font-size: 20px; line-height: 1.25; letter-spacing: -.2px; }
-.gate .muted { margin: 6px 0 22px; font-size: 13px; line-height: 1.45; }
+.gate .muted { margin: 6px 0 24px; font-size: 13px; line-height: 1.45; }
 
 /* 门厅那条输入：整条读作一个字段（kit: Text Field/Rounded 22 的外形按门厅放大到 36），
    「ssh」是字段内的前缀，不是独立方块；右侧「连接」是胶囊，与字段留 8 缝。 */
@@ -466,7 +466,7 @@ h1, h2 { margin: 0; font-weight: 600; }
 
 .list-head {
   display: flex; align-items: center; justify-content: space-between;
-  margin: 26px 0 2px;
+  margin: 24px 0 2px;
   font-size: 12px; color: var(--text-3);
 }
 .list { list-style: none; margin: 0; padding: 0; }
@@ -680,8 +680,8 @@ h1, h2 { margin: 0; font-weight: 600; }
    否则 .modal 的子项只有「头 + 一个块级 form」，form 不参与收缩，420 高的窗口里体不滚、
    脚被顶到窗底以下（2026-12-19 机侧实测 footBottom 767 > modalBottom 396）。 */
 .modal > form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
-.modal-body > p { margin: 0 0 14px; }
-.field { display: block; margin-bottom: 14px; }
+.modal-body > p { margin: 0 0 16px; }
+.field { display: block; margin-bottom: 16px; }
 .field .label { display: block; margin-bottom: 4px; font-size: 14px; }
 .field input {
   width: 100%; height: var(--h); padding: 4px 11px;
@@ -813,7 +813,7 @@ h1, h2 { margin: 0; font-weight: 600; }
 /* 组标题降一档、组间拉开：4 组 7 项的层级靠字号/字重/字距和 14px 间距成立。
    左缘与导航项文字同一条竖线（12），组标题不会比项更靠左。 */
 .set-nav-group {
-  flex: none; margin: 14px 0 2px; padding: 0 12px;
+  flex: none; margin: 16px 0 2px; padding: 0 12px;
   font-size: 11px; line-height: 14px; letter-spacing: .08em;
   color: var(--text-3); font-weight: 600;
 }
@@ -821,7 +821,7 @@ h1, h2 { margin: 0; font-weight: 600; }
 /* 站点组两个子页：用 kit 的分段控件（容器 32 / 钮 28），跟设置里其它二选一同一个形态；
    页签文字左缘 12 = 下面分区带名的左缘 12，一条竖线下来；分段下 14 才起第一段。 */
 .site-tabs {
-  display: inline-flex; gap: 0; margin: 0 0 14px; padding: 2px; height: 32px;
+  display: inline-flex; gap: 0; margin: 0 0 16px; padding: 2px; height: 32px;
   border-radius: var(--r-sm); background: var(--fill);
 }
 .site-tab {
@@ -839,7 +839,7 @@ h1, h2 { margin: 0; font-weight: 600; }
 .site-pane[hidden] { display: none; }
 .set-panes { padding: 16px 24px 12px; max-height: calc(100vh - 200px); overflow: auto; min-width: 0; }
 .set-pane[hidden] { display: none; }
-.set-note { margin: 4px 0 14px; }
+.set-note { margin: 4px 0 16px; }
 /* 说明句统一 12/18 + text-2：12px 配 25% 灰在浅底上只有 1.9:1（DPP §7.14 R2 要求 4.5:1）。
    直接挂在面板下的说明（传输 / 键位）补 12 内距：说明是行的注，左缘要跟行名、带名同一条竖线，
    不然说明比整页往左突出 12，放大后一眼能看出「注贴着弹窗边」。 */
@@ -869,7 +869,7 @@ h1, h2 { margin: 0; font-weight: 600; }
 /* 关于（1.2.10-Alpha4）：版本一行、两个路径、一排导入导出。
    右列宽 360 跟别名表同口径；路径只占一行、末尾省略、悬停看全，读长路径不把弹窗撑宽。 */
 .setting-row.about-row { align-items: flex-start; }
-.about-row > .label { padding-top: 7px; }
+.about-row > .label { padding-top: 6px; }
 .about-box { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; width: 360px; max-width: 100%; min-width: 0; }
 .about-box p { margin: 0; }
 .about-line { display: flex; align-items: baseline; gap: 6px; font-size: 14px; color: var(--text); }
@@ -991,7 +991,7 @@ h1, h2 { margin: 0; font-weight: 600; }
 .upd-page:hover { color: var(--primary-ink); background: transparent; }
 /* 检查周期：跟同排按钮同高同字号，不另起一行 */
 .upd-freq {
-  height: var(--h); padding: 0 22px 0 8px; font: inherit; font-size: 12px;
+  height: var(--h); padding: 0 24px 0 8px; font: inherit; font-size: 12px;
   color: var(--text); background: var(--bg-container); border: 1px solid var(--border);
   border-radius: var(--r); cursor: pointer; appearance: none;
   background-image: linear-gradient(45deg, transparent 50%, var(--text-3) 50%), linear-gradient(135deg, var(--text-3) 50%, transparent 50%);
@@ -1013,7 +1013,7 @@ h1, h2 { margin: 0; font-weight: 600; }
 .alias-list { display: flex; flex-direction: column; min-width: 0; }
 .alias-group {
   display: grid; grid-template-columns: 120px minmax(0, 1fr); align-items: center; gap: 4px 10px;
-  min-height: 32px; padding: 5px 12px; min-width: 0;
+  min-height: 32px; padding: 6px 12px; min-width: 0;
   border-bottom: 1px solid var(--border-2);
 }
 .alias-group:last-child { border-bottom: 0; }
@@ -1035,7 +1035,7 @@ h1, h2 { margin: 0; font-weight: 600; }
   font-family: var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 /* 同机提示的忽略项（1.2.10-Alpha7）：一行芯片一个对照对，跟别名同一套 22 高/4 圆角 */
-.twin-off-list { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; padding: 5px 12px; min-height: 32px; }
+.twin-off-list { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; padding: 6px 12px; min-height: 32px; }
 .twin-off-list:empty { display: none; }
 .twin-off-chip {
   display: flex; align-items: center; gap: 4px; max-width: 100%; height: 22px;
@@ -1065,7 +1065,7 @@ h1, h2 { margin: 0; font-weight: 600; }
 .alias-count.full { color: var(--warning); }
 .alias-del { flex: none; width: 18px; height: 18px; margin: 0; font-size: 12px; color: var(--text-3); }
 .alias-del:hover { color: var(--error); }
-.alias-empty { margin: 0; padding: 7px 12px; font-size: 12px; line-height: 18px; color: var(--text-2); }
+.alias-empty { margin: 0; padding: 8px 12px; font-size: 12px; line-height: 18px; color: var(--text-2); }
 .twin-off-empty { margin: 0; }
 /* 添加一组写法：两个输入与按钮同高 32，输入等分剩余宽度（352 时各 140 的旧尺寸在 396 里各 155） */
 .alias-add { display: flex; align-items: center; gap: 6px; padding: 0 12px; min-width: 0; }
@@ -1097,7 +1097,7 @@ h1, h2 { margin: 0; font-weight: 600; }
 .resume-min input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 
 /* 折叠的跳板机字段：summary 也是一行 32 */
-.more-fields { margin: 2px 0 14px; }
+.more-fields { margin: 2px 0 16px; }
 .more-fields summary {
   height: var(--h); line-height: var(--h);
   font-size: 14px; color: var(--primary-ink); cursor: pointer;
@@ -1230,7 +1230,7 @@ h1, h2 { margin: 0; font-weight: 600; }
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   height: 32px;
   padding: 0 6px 0 8px;
   font-size: 14px;
@@ -1289,7 +1289,7 @@ h1, h2 { margin: 0; font-weight: 600; }
 }
 #p-q::placeholder { color: var(--text-4); }
 .p-list { flex: 1 1 auto; list-style: none; margin: 0; padding: 2px 8px 8px; overflow: auto; }
-.p-group { padding: 8px 8px 3px; font-size: 12px; color: var(--text-4); letter-spacing: .3px; }
+.p-group { padding: 8px 8px 4px; font-size: 12px; color: var(--text-4); letter-spacing: .3px; }
 .p-item {
   position: relative;
   display: flex; align-items: center; gap: 8px;
@@ -1557,7 +1557,7 @@ h1, h2 { margin: 0; font-weight: 600; }
 }
 .q-row:hover { background: var(--fill); }
 .q-dir { flex: none; width: 14px; font-size: 12px; color: var(--text-3); text-align: center; }
-.q-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; position: relative; padding-bottom: 3px; }
+.q-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; position: relative; padding-bottom: 4px; }
 .q-name { font-size: 14px; line-height: 1.25; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .q-sub { font-size: 12px; line-height: 1.25; color: var(--text-3); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .q-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; border-radius: 1px; background: var(--fill); overflow: hidden; }
@@ -1667,7 +1667,7 @@ button.q-act:focus-visible { outline: 2px solid var(--primary); outline-offset: 
 #p-sess, #p-fwd { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
 /* 会话 / 转发：二选一，跟站点子页、设置里的二选一同一个形态（分段控件，轨道 32 / 钮 28） */
 .p-tabs {
-  flex: none; display: inline-flex; gap: 0; height: 32px; padding: 2px; margin: 0 10px 6px;
+  flex: none; display: inline-flex; align-self: flex-start; gap: 0; height: 32px; padding: 2px; margin: 0 10px 6px;
   border-radius: var(--r-sm); background: var(--fill);
 }
 .p-tabs button {
@@ -1709,7 +1709,7 @@ button.q-act:focus-visible { outline: 2px solid var(--primary); outline-offset: 
 .fwd-top { display: flex; align-items: center; gap: 8px; }
 .fwd-lan { margin-left: auto; font-size: 12px; white-space: nowrap; }
 .fwd-lan input { width: 13px; height: 13px; }
-#fwd-list .p-empty { padding: 18px 12px; }
+#fwd-list .p-empty { padding: 16px 12px; }
 
 /* 权限弹窗：3×3 勾选矩阵 + 三位八进制 */
 .modal-perm { width: 460px; max-width: calc(100vw - 32px); }
@@ -1871,7 +1871,7 @@ button.q-act:focus-visible { outline: 2px solid var(--primary); outline-offset: 
 /* 全库搜索（1.2.8-Alpha9）：26px 高、圆角 4、放大镜 13px，跟分组表单的输入框同一套数值 */
 .lib-search {
   flex: none; display: flex; align-items: center; gap: 6px;
-  margin: 0 12px 6px; padding: 0 4px 0 7px; height: 26px;
+  margin: 0 12px 6px; padding: 0 4px 0 8px; height: 26px;
   border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--bg-container);
 }
 .lib-search:focus-within { border-color: var(--primary); }
