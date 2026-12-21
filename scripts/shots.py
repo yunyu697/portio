@@ -75,6 +75,9 @@ SCENES = [
     ("tabgroup", "标签栏：改过名的「生产 DB」、一个展开组「生产」里的两台、一个收起组「测试」的芯片、一台没归组的", "tabgroup"),
     ("strip", "标签栏（重开窗口后）：组「生产」的两台还连着，另两台以虚线斜体的「上次开着」摆回原位——点一下才连", "strip"),
     ("tabidname", "同一台开两个标签、各自起名：「生产 DB」与「生产 DB 备用」同在一组里，另一台仍是机器默认名，待连那格也带着自己的名字", "tabidname"),
+("cmp", "比较目录：八种状态只落在「状态」列的文字色，行里没有侧色条；有方向的行尾才给一键按钮", "cmp"),
+("cmds", "命令库：左栏分组、选中那组是淡主色底 + 主色字，右栏是该组的命令", "cmds"),
+("drawertabs", "抽屉「会话 / 转发」：分段控件（轨道 32 / 钮 28），选中项容器色 + 1px 阴影", "drawertabs"),
 ]
 
 
@@ -395,6 +398,60 @@ def open_scene(cdp, kind):
           return 1;
         })()""")
         time.sleep(0.6)
+    elif kind == "cmp":
+        # 比较目录（1.4.6-Alpha2）：八种状态只落在「状态」列的文字色，行里不再画侧色条。
+        # 行是造出来的（跟 qresume 造队列行同一口径）：这张图说的是形态，不是「我真比过一棵树」。
+        cdp.eval("""(()=>{
+          $('cmp').hidden = false;
+          $('cmp-who').textContent = '10.0.8.12';
+          $('cmp-local').value = 'C:\\\\Users\\\\you\\\\Downloads\\\\Portio\\\\10.0.8.12';
+          $('cmp-remote').value = '/srv/app/releases';
+          cmpPaintBy();
+          $('cmp-diff').checked = false;
+          const mk=(name,status,a,b,isDir)=>Object.assign({name,status,isDir:!!isDir,
+            localSize:a?a[0]:null,localModified:a?a[1]:'—',
+            remoteSize:b?b[0]:null,remoteModified:b?b[1]:'—'});
+          renderCompare({total:9,same:1,dirs:1,localOnly:1,remoteOnly:1,localNewer:1,remoteNewer:1,
+            sizeDiffer:1,typeMismatch:0,by:'size-time',onlyDiff:false,rows:[
+              mk('releases','dir',null,null,true),
+              mk('build.tar.gz','same',[1048576,'10:20'],[1048576,'10:20']),
+              mk('app.log','size-differ',[31457280,'09:41'],[33554432,'10:02']),
+              mk('deploy.sh','local-newer',[4096,'10:31'],[4096,'09:12']),
+              mk('nginx.conf','remote-newer',[2048,'08:55'],[2048,'10:18']),
+              mk('seed.sql','local-only',[8388608,'07:10'],null),
+              mk('cache.idx','remote-only',null,[65536,'06:44']),
+              mk('README.md','type-mismatch',[1024,'09:12'],[1024,'09:12'])
+            ]});
+          return 1;
+        })()""")
+        time.sleep(0.35)
+    elif kind == "cmds":
+        # 命令库（1.4.6-Alpha2）：左栏分组选中态 = 淡主色底 + 主色字（原来是灰底，压在白面板上看不见）。
+        # 库是喂进去的一份演示库，只在内存里替掉 readLib，一个字节都不落盘；close_scene 里换回原函数。
+        cdp.eval("""(()=>{
+          const demo = {groups:[{id:'g-default',name:'默认',site:''},
+                                {id:'g-web',name:'Web 机',site:'10.0.8.12'},
+                                {id:'g-db',name:'数据库',site:''}],
+            cmds:[{id:'c1',group:'g-default',name:'看磁盘',cmd:'df -h',star:true},
+                  {id:'c2',group:'g-default',name:'看负载',cmd:'uptime',star:true},
+                  {id:'c3',group:'g-default',name:'重启服务',cmd:'systemctl restart {{svc=nginx}}',star:false},
+                  {id:'c4',group:'g-web',name:'看错误日志',cmd:'tail -n 200 /var/log/nginx/error.log',star:false},
+                  {id:'c5',group:'g-db',name:'进库',cmd:'psql -U postgres',star:false}]};
+          if (!window.__libOrigRead) window.__libOrigRead = readLib;
+          readLib = () => demo;
+          libGroupSel = 'g-default';
+          try { openQuick(); } catch (_) { const q = $('quick'); if (q) q.hidden = false; }
+          renderLib();
+          return 1;
+        })()""")
+        time.sleep(0.4)
+    elif kind == "drawertabs":
+        # 抽屉「会话 / 转发」（1.4.6-Alpha2）：从下划线页签改成分段控件，跟站点子页、设置里二选一同一个形态。
+        # 摆到「转发」那一页：两页都在，选中的那个是容器色 + 1px 阴影。
+        cdp.click("#btn-sessions")
+        time.sleep(0.3)
+        cdp.eval("(()=>{try{palTab('fwd')}catch(_){ const b=[...$('p-tabs').children].find(x=>x.dataset.t==='fwd'); if(b) b.click(); } return 1})()")
+        time.sleep(0.35)
     time.sleep(0.5)
 
 
@@ -449,6 +506,21 @@ def merge_manifest(old, shots, ver, stamp, window, scale, out_dir):
     doc = {"version": ver, "generated": stamp, "window": list(window), "scale": scale,
            "shots": merged}
     return doc, replaced, len(prev), missing
+
+
+def close_scene(cdp, kind):
+    """拍完把这一场借来的东西还回去：比较弹窗、命令库那份演示库、抽屉别留给下一场。"""
+    try:
+        if kind == "cmp":
+            cdp.eval("(()=>{closeCompare();return 1})()")
+        elif kind == "cmds":
+            # 换回真的 readLib（演示库只活在内存里），顺手把命令库面板收掉
+            cdp.eval("(()=>{if(window.__libOrigRead){readLib=window.__libOrigRead;"
+                     "delete window.__libOrigRead;}try{closeQuick()}catch(_){ }return 1})()")
+        elif kind == "drawertabs":
+            cdp.esc(1)
+    except Exception:  # noqa: BLE001 - 收尾失败不该把整轮出图带崩
+        pass
 
 
 def main(argv):
@@ -515,6 +587,7 @@ def main(argv):
             for name, label, kind in SCENES:
                 open_scene(cdp, kind)
                 data = cdp.shot()
+                close_scene(cdp, kind)
                 file = f"portio-{theme}-{name}.png"
                 with open(os.path.join(OUT, file), "wb") as f:
                     f.write(data)

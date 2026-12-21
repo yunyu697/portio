@@ -1,6 +1,6 @@
 {
   "version": "1.4.6-Alpha2",
-  "generated": "2026-12-21T07:56:25+08:00",
+  "generated": "2026-12-21T15:15:48+08:00",
   "window": [
     1180,
     690
@@ -486,21 +486,21 @@
     },
     {
       "file": "portio-light-cmds.png",
-      "scene": "cmd-lib",
+      "scene": "cmds",
       "theme": "light",
-      "label": "自定义命令：左分组右命令，命令栏星标 2/20、库 2/120 条，旧命令栏已迁入",
+      "label": "命令库：左栏分组、选中那组是淡主色底 + 主色字，右栏是该组的命令",
       "width": 2360,
       "height": 1380,
-      "bytes": 110813
+      "bytes": 141368
     },
     {
       "file": "portio-dark-cmds.png",
-      "scene": "cmd-lib",
+      "scene": "cmds",
       "theme": "dark",
-      "label": "自定义命令（深色）",
+      "label": "命令库：左栏分组、选中那组是淡主色底 + 主色字，右栏是该组的命令",
       "width": 2360,
       "height": 1380,
-      "bytes": 107325
+      "bytes": 129938
     },
     {
       "file": "portio-light-cmdrun.png",
@@ -914,7 +914,7 @@
       "label": "设置 · 更新：一段「更新检查」带（检查更新挂带右）+ 当前版本 / 渠道 / 检查周期三行，动作与进度排在全宽行下（此刻无可点动作，是空态）",
       "width": 2360,
       "height": 1380,
-      "bytes": 102986
+      "bytes": 101574
     },
     {
       "file": "portio-dark-term.png",
@@ -941,7 +941,7 @@
       "label": "设置 · 更新：一段「更新检查」带（检查更新挂带右）+ 当前版本 / 渠道 / 检查周期三行，动作与进度排在全宽行下（此刻无可点动作，是空态）",
       "width": 2360,
       "height": 1380,
-      "bytes": 127160
+      "bytes": 125893
     },
     {
       "file": "portio-light-vfy.png",
@@ -950,7 +950,7 @@
       "label": "设置 · 传输（底部）：传完核对带——开关 / 核对记录（导出 CSV）+ 最近 8 条只读列表，行 24 高、四列（时间 / 方向 / 结论 / 文件名）",
       "width": 2360,
       "height": 1380,
-      "bytes": 178969
+      "bytes": 177302
     },
     {
       "file": "portio-dark-vfy.png",
@@ -959,7 +959,7 @@
       "label": "设置 · 传输（底部）：传完核对带——开关 / 核对记录（导出 CSV）+ 最近 8 条只读列表，行 24 高、四列（时间 / 方向 / 结论 / 文件名）",
       "width": 2360,
       "height": 1380,
-      "bytes": 202613
+      "bytes": 201240
     },
     {
       "file": "portio-light-qresume.png",
@@ -1086,6 +1086,42 @@
       "width": 2360,
       "height": 1380,
       "bytes": 49603
+    },
+    {
+      "file": "portio-light-cmp.png",
+      "scene": "cmp",
+      "theme": "light",
+      "label": "比较目录：八种状态只落在「状态」列的文字色，行里没有侧色条；有方向的行尾才给一键按钮",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 179046
+    },
+    {
+      "file": "portio-light-drawertabs.png",
+      "scene": "drawertabs",
+      "theme": "light",
+      "label": "抽屉「会话 / 转发」：分段控件（轨道 32 / 钮 28），选中项容器色 + 1px 阴影",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 117837
+    },
+    {
+      "file": "portio-dark-cmp.png",
+      "scene": "cmp",
+      "theme": "dark",
+      "label": "比较目录：八种状态只落在「状态」列的文字色，行里没有侧色条；有方向的行尾才给一键按钮",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 174634
+    },
+    {
+      "file": "portio-dark-drawertabs.png",
+      "scene": "drawertabs",
+      "theme": "dark",
+      "label": "抽屉「会话 / 转发」：分段控件（轨道 32 / 钮 28），选中项容器色 + 1px 阴影",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 106228
     }
   ]
 }
