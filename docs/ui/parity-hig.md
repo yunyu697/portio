@@ -32,12 +32,17 @@
 | 命令库左栏 | `.lib-group.on` | 侧栏选中 = 淡主色底 + 主色字（kit `Sidebar > Selected`） | `--primary-bg` 底、名字转 `--primary-ink` 500 | 一致（机侧图 `portio-light-cmds.png` / `portio-dark-cmds.png`） |
 | 皮肤注册值 | `ui/skins/hig.spec.json` | 每个几何档位只登记一次，CSS 与 e2e 都从它取数 | `scripts/skin_spec_check.py` 复核 24 项（4 个令牌 + 20 个选择器）全部一致 | 一致（e2e 已无几何字面量） |
 
-### 稿侧两帧（同一份稿，`?theme=dark` 换令牌）
+### 稿侧帧（同一份稿，`?theme=dark` 换令牌）
 
 | 帧 | 文件 | 规格 |
 | --- | --- | --- |
-| 明色 | `design/render/hig-shell.png` | 2360×1484（1180×742 @2x）、96,152 B |
-| 暗色 | `design/render/hig-shell-dark.png` | 2360×1484（1180×742 @2x）、96,594 B |
+| 明色 · 壳层 | `design/render/hig-shell.png` | 2360×1484（1180×742 @2x）、96,152 B |
+| 暗色 · 壳层 | `design/render/hig-shell-dark.png` | 2360×1484（1180×742 @2x）、96,594 B |
+| 明色 · 面板层 | `design/render/hig-panels.png` | 2480×4820（1240×2410 @2x，三帧叠排）、434,858 B |
+| 暗色 · 面板层 | `design/render/hig-panels-dark.png` | 2480×4820（1240×2410 @2x，三帧叠排）、448,795 B |
+
+面板层三帧出自 `design/portio-panels-hig.html`（文件抽屉 / 设置 / 比较目录，各 1180×742），
+token 与壳层稿逐条同值，多出来的是面板规则；每条规则后面都标了出处（`[kit]` 节点名 / `[注册]` spec 值 / `[偏离]` 登记项）。
 
 暗色不是另画一版：`design/portio-hig.html` 里加了一段 `html[data-theme="dark"]` 令牌覆盖，取值逐条对上
 `ui/skins/hig.css` 的 `:root[data-theme="dark"]`——`--text` 92/62/26%、`--border-2` 9%、`--fill` 7%、
@@ -68,8 +73,10 @@
    登记在 `docs/DEVIATIONS.md`，不进那道门禁。分区方式仍是「分区线 + 分组带名」，不分卡片。
    会话面板的「会话 / 转发」不再被 flex 列拉满（`align-self: flex-start`，注册 `segTabsAlign`）。
 3. **表格行**：kit 20 vs 项目 28，已登记 `docs/DEVIATIONS.md`（2026-12-21 行），比较表 / 核对记录 / 队列共用 28。
-4. **暗色映射**：已有稿侧暗色帧（`design/render/hig-shell-dark.png`），壳层（顶栏 / 标签 / 侧栏 / 终端卡 / 状态栏）
-   的暗色现在有帧可比；**面板层**（抽屉、设置、比较表这些）稿只画了明色，暗色仍按令牌推导，这一部分本表不算「已对稿」。
+4. **暗色映射**：壳层与面板层都有稿侧暗色帧（`hig-shell-dark.png` / `hig-panels-dark.png`），暗色这一层不再只有令牌推导。
+   面板层帧覆盖文件抽屉、设置、比较目录三屏；抽屉的远端/本机段、选中带 24、设置左栏分组导航与分区带、
+   比较表五列与状态字色都在帧里。仍未进帧的是会话面板、命令库、队列侧栏与各类确认弹窗——它们的暗色按令牌推导，
+   这一部分本表不算「已对稿」。
 
 ## 复现方式
 

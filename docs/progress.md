@@ -10,8 +10,17 @@
 - 真链路门禁：`scripts/alpha3_e2e.py` 整份 **493 条**（起 SSH/SFTP 服务端、开真窗口、走 CDP 断言）
 - 安装包：NSIS x64（`Portio_<version>_x64-setup.exe`）+ AppImage / deb / dmg，tag 触发 CI 出四资产
 
-## 版面节奏归刻度（1.4.6-Alpha4）
+## 面板层稿侧帧（2026-12-22）
+- **补的**：面板层此前没有任何 HIG 稿——壳层稿 `design/portio-hig.html` 只画顶栏 / 标签 / 侧栏 / 终端卡 / 状态栏，
+  唯一画过面板内部的是 `design/portio-shell.html`（1.4.0-Alpha2 的 antd token 稿），换皮肤后已作废。
+  新增 `design/portio-panels-hig.html`：文件抽屉 / 设置 / 比较目录三屏，各 1180×742，明暗同一份稿（`?theme=dark` 换令牌）。
+- **取值口径**：每条规则标注 `[kit]`（macOS 27 节点名）/ `[注册]`（`hig.spec.json`）/ `[偏离]`（`DEVIATIONS.md`）三档出处，
+  没有一条自估值：段器 32/28、字段 28、chip 26、设置导航 32、弹窗头 57 脚 53 走注册值；树行 32、表格行 32 走登记偏离。
+- **产物**：`design/render/hig-panels.png`（434,858 B）、`hig-panels-dark.png`（448,795 B），均 2480×4820（1240×2410 @2x）。
+- **对稿账**：`docs/ui/parity-hig.md` 第 4 条改写——暗色壳层与面板层都有帧可比；仍未进帧的是会话面板、命令库、
+  队列侧栏与确认弹窗，那一块继续按「未对稿」记。
 
+## 版面节奏归刻度（1.4.6-Alpha4）
 - **做了什么**：块级间距（分区 margin、容器 padding、元素 gap）全部落回 4px 刻度——`.list-head` 26→24、
   `.field`/`.set-note`/`.set-nav-group`/`.site-tabs` 的 14→16、`.brandline` 18→20、`.gate .muted` 22→24、
   `.alert-row` 7→8、`.alert-more` 底 9→8、`.alias-group`/`.twin-off-list` 5→6、`.alias-empty` 7→8、

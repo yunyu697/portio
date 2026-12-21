@@ -31,6 +31,8 @@
 - `hig.spec.json` 增 `spacingScale` 与 `segTabsAlign`；`scripts/skin_spec_check.py` 从 24 项增到 43 项：
   18 处块级节奏必须落在刻度上、`.p-tabs` 必须是 `align-self: flex-start`。
 - e2e 新增 rhythm 组三条：空态文案指到 `+`、界面全文不出现「右上角 / 右下角」、分段控件宽度小于面板宽的六成。
+- 面板层稿侧帧：`design/portio-panels-hig.html`（文件抽屉 / 设置 / 比较目录三屏，明暗同一份稿），
+  渲染出 `design/render/hig-panels.png` 与 `hig-panels-dark.png`。此前 HIG 稿只画壳层，面板层连明色都没有。
 
 ## [1.4.6-Alpha3] - 2026-12-21
 
