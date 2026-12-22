@@ -5,7 +5,7 @@
 `docs/ui/parity-alpha11.md`（抽屉头与「更多」）、`docs/ui/parity-alpha12.md`（四个入口面板）、`docs/ui/feature-audit-a2.md`（功能 · 入口 · 展示 · 步数自查），
 这里只留结论与口径。
 
-- 当前版本：**1.4.7-Alpha1**
+- 当前版本：**1.4.7-Alpha2**
 - 远端：<https://github.com/yunyu697/portio>　分支 `main`
 - 真链路门禁：`scripts/alpha3_e2e.py` 整份 **501 条**（起 SSH/SFTP 服务端、开真窗口、走 CDP 断言）
 - 安装包：NSIS x64（`Portio_<version>_x64-setup.exe`）+ AppImage / deb / dmg，tag 触发 CI 出四资产

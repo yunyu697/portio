@@ -5,7 +5,9 @@
 
 ## [Unreleased]
 
-下一版在整理中；最近发布的改动见下方 `[1.4.7-Alpha1]`。
+下一版在整理中；最近发布的改动见下方 `[1.4.7-Alpha2]`。
+
+## [1.4.7-Alpha2] - 2026-12-23
 
 ### Added
 
@@ -31,9 +33,13 @@
   对上 `hig.css` L683）。
 - `scripts/alpha3_e2e.py` 再补两条管这一屏的断言（499 → **501**）：正文两段 `margin-bottom` 都是 16px；主钮底色 =
   `--error`、白字、圆角 6px（危险动作不跟主色胶囊）。
+- `scripts/merge_a1470_artifacts.py` 改成通吃任一本版：tag 与下载目录走参数（省略时取 `package.json` 当前版本、`assets-<版本>`），
+  四份资产的 sha256 与字节数必须与 Release 上的 digest 一一对上才写 `docs/artifacts.json`，对不上就整套退出。
 
 ### Changed
 
+- 版本进位 **1.4.7-Alpha2**：`Cargo.toml` / `package.json` / `crates/app/tauri.conf.json` / `ui/index.html` 标题栏 / `Cargo.lock` 三个 crate
+  七处一致（`check_versions.py`）；机侧 146 张按新版本整轮重拍（`shots.py` 70 张 + e2e 自带 76 张），清单换成本版。
 - `docs/DEVIATIONS.md` 补一行「双行列表行 `.q-row` 40」（合同 kit `List Item` 24；32 装不下两行字 + 进度条）。
 - `docs/ui/parity-hig.md`：稿侧帧表补弹窗层六行（含 `hig-modals3` 明暗两行），第 4 条「暗色映射」把九屏从「按令牌推导、
   不算已对稿」改为已进帧且成对，图证对应表补机侧 12 张与另三屏 6 张。
