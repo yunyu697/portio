@@ -7,8 +7,19 @@
 
 - 当前版本：**1.4.7-Alpha1**
 - 远端：<https://github.com/yunyu697/portio>　分支 `main`
-- 真链路门禁：`scripts/alpha3_e2e.py` 整份 **496 条**（起 SSH/SFTP 服务端、开真窗口、走 CDP 断言）
+- 真链路门禁：`scripts/alpha3_e2e.py` 整份 **497 条**（起 SSH/SFTP 服务端、开真窗口、走 CDP 断言）
 - 安装包：NSIS x64（`Portio_<version>_x64-setup.exe`）+ AppImage / deb / dmg，tag 触发 CI 出四资产
+
+## 弹窗层补满九屏（2026-12-22，承接 1.4.7-Alpha1）
+- **做了什么**：剩下三屏也成对了——掩码（`.modal-mask` 560）、同机提示满 40 对（`#twinpick` 416）、
+  站点别名满 40 条（`#aliaspick` 416）。稿 `design/portio-modals-hig.html` 增 G/H/I 三屏与 `?part=3`，
+  出 `hig-modals3` 明暗两帧（2456×2442 @2x）；机侧 `shots.py` 增三场，弹窗层九屏至此不再有「只有令牌推导」的项。
+- **怎么验的**：掩码那屏把值塞进 `msk` 再走 `openMask()`，摘要与「按哪台记」由 `mkSum()` 自己算；两个「挑谁退场」
+  用 `twinOffPickOpen()` / `aliasPickOpen()` 真建候选行（22 高芯片抬到 26 整行可点、首条「最早」都在码里），
+  `localStorage` 与 `aliasMap` 拍完还原。稿帧按「没连会话」的真实状态摆，与机侧读到同一句。
+- **产物**：稿两帧；机侧 `portio-{light,dark}-{mask,twinpick,aliaspick}.png` 六张，清单 138 → **140 张**。
+- **顺手补的工具**：`shots.py` 增 `--only a,b`，补一两屏不必整跑全量。
+- **没动的**：代码零改动，没重打包；机侧图采自 1.4.7-Alpha1 安装版。
 
 ## 弹窗层六屏进帧（2026-12-22，承接 1.4.7-Alpha1）
 - **做了什么**：对稿表里一直算「未进帧」的六个确认弹窗（补全连接 / 改名 / 新建文件夹 / 同步 / 权限 / 编辑器）

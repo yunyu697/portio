@@ -85,6 +85,11 @@ SCENES = [
     ("modalsync", "同步：方向分段 + 两个路径 + 计划列表（新增 / 覆盖 / 冲突）+ 守护上传", "modalsync"),
     ("modalperm", "权限：3×3 勾选格 + 三位八进制与 rwx 反解 + 三个常用档位", "modalperm"),
     ("modaledit", "编辑器：路径 + 等宽正文 + 脚部键位提示", "modaledit"),
+    # 掩码 / 挑谁退场这两处早就有 light 图（12-19 那批），所以名字沿用 mask / twinpick / aliaspick：
+    # 这一轮起连同暗色一起成对，不再出现「同一屏两个文件名」。
+    ("mask", "掩码：一句语法说明（*/?/集合/包含排除）+ 本机与远端两栏 + 生效摘要与「按哪台记」，脚里先给清空再是应用", "modalmask"),
+    ("twinpick", "同机提示记满 40 对：按加入先后列出、第一条标「最早」，点谁谁退场，新的一对随即记上；「先不记」原样不动", "modaltwinpick"),
+    ("aliaspick", "站点别名记满 40 条：同一套候选行与同一句「先不记」，候选换成「写法 → 站点」", "modalaliaspick"),
 ]
 
 
@@ -547,6 +552,50 @@ def open_scene(cdp, kind):
           $('edit-meta').textContent='1.4 K · UTF-8 · LF';
           return 1})()""")
         time.sleep(0.35)
+    elif kind == "modalmask":
+        # 掩码（1.4.7-Alpha2 起按站点分桶）：值先塞进 msk 再走 openMask，摘要与「按哪台记」由 mkSum 自己算，
+        # 不手写那两行文案。msk 只改内存、不调 mkSave，所以 close_scene 里换回去就一个字节没动。
+        cdp.eval(r"""(()=>{
+          window.__shotsMask={local:msk.local,remote:msk.remote};
+          msk.local='*.log;*.txt|debug*';
+          msk.remote='*.conf|*.bak';
+          openMask();
+          return 1})()""")
+        time.sleep(0.35)
+    elif kind == "modaltwinpick":
+        # 同机提示满 40 对：候选行必须由 twinOffPickOpen 自己建（行距、22 高芯片抬到 26、首条「最早」都在码里），
+        # 所以先往 localStorage 灌 40 对，再拿一个假会话（host + twin.key）把它打开；原值存在 window 上，收尾还回去。
+        cdp.eval(r"""(()=>{
+          const K='portio.twin.off.v1';
+          window.__shotsTwin=localStorage.getItem(K);
+          const hosts=['10.0.8.13','10.0.8.14','10.0.2.7','10.0.8.20','172.16.5.9','10.0.8.41',
+                       '10.0.8.42','10.0.8.43','10.0.8.44','10.0.8.45'];
+          const list=[];
+          for(let i=0;i<40;i++){
+            const a='10.0.8.'+(100+(i%7)), b=hosts[i%hosts.length];
+            const k=twinOffKey(a,b); if(k&&!list.includes(k)) list.push(k);
+            else list.push(twinOffKey('10.0.9.'+i,'10.0.7.'+i));
+          }
+          localStorage.setItem(K, JSON.stringify(list.slice(0,40)));
+          twinOffPickOpen({t:{host:'10.0.8.12'}, twin:{key:'10.0.8.13'}});
+          return 1})()""")
+        time.sleep(0.4)
+    elif kind == "modalaliaspick":
+        # 别名表满 40 条：同样让 aliasPickOpen 自己建候选行；aliasMap 换进去再换回来（不调 aliasSave，不落盘）。
+        cdp.eval(r"""(()=>{
+          window.__shotsAlias=aliasMap;
+          const m={};
+          ['web-01','web-02','web-03','db-01','db-02','cache','jump','qa-smoke',
+           'build','proxy','gateway','registry','monitor','backup','staging','prod-edge',
+           'ci-runner','log-sink','redis-01','mysql-01','etcd-01','kafka-01','nginx-01',
+           'app-01','app-02','app-03','worker-01','worker-02','mail','dns-01','dns-02',
+           'vpn','bastion','nas','s3-gw','mq-01','mq-02','scheduler','cron-01','tmp-vm']
+            .forEach((n,i)=>{ m[n]='10.0.8.'+(30+i); });
+          aliasMap=m;
+          aliasPickOpen(['web-01.internal'],'10.0.8.30');
+          aliasMap=window.__shotsAlias;
+          return 1})()""")
+        time.sleep(0.4)
     time.sleep(0.5)
 
 
@@ -614,17 +663,27 @@ def close_scene(cdp, kind):
                      "delete window.__libOrigRead;}try{closeQuick()}catch(_){ }return 1})()")
         elif kind == "drawertabs":
             cdp.esc(1)
-        elif kind in ("modalask", "modalname", "modalnew", "modalsync", "modalperm", "modaledit"):
+        elif kind in ("modalask", "modalname", "modalnew", "modalsync", "modalperm", "modaledit",
+                      "modalmask", "modaltwinpick", "modalaliaspick"):
             # 弹窗层：拍完把窗收掉；同步那屏还顺手把计划清回「还没扫描」，
             # 免得后面哪张图里留着一份假计划（真状态 sy.plan 本来就没动过）。
             hid = {"modalask": "ask", "modalname": "namebox", "modalnew": "namebox",
-                   "modalsync": "syncbox", "modalperm": "perm", "modaledit": "edit"}[kind]
+                   "modalsync": "syncbox", "modalperm": "perm", "modaledit": "edit",
+                   "modalmask": "mask", "modaltwinpick": "twinpick",
+                   "modalaliaspick": "aliaspick"}[kind]
             cdp.eval("(()=>{const w=document.getElementById('%s');if(w)w.hidden=true;"
                      "if('%s'==='syncbox'){const s=document.getElementById('sy-sum');"
                      "if(s)s.textContent='还没扫描';const l=document.getElementById('sy-list');"
                      "if(l)l.textContent='';const c=document.getElementById('sy-count');"
                      "if(c)c.textContent='';const a=document.getElementById('sy-apply');"
-                     "if(a){a.disabled=true;a.textContent='开始同步'}}return 1})()" % (hid, hid))
+                     "if(a){a.disabled=true;a.textContent='开始同步'}}"
+                     "if('%s'==='mask'&&window.__shotsMask){msk.local=window.__shotsMask.local;"
+                     "msk.remote=window.__shotsMask.remote;delete window.__shotsMask;}"
+                     "if('%s'==='twinpick'){const K='portio.twin.off.v1';"
+                     "if(window.__shotsTwin===null)localStorage.removeItem(K);"
+                     "else if(window.__shotsTwin!=null)localStorage.setItem(K,window.__shotsTwin);"
+                     "delete window.__shotsTwin;}"
+                     "return 1})()" % (hid, hid, hid, hid))
     except Exception:  # noqa: BLE001 - 收尾失败不该把整轮出图带崩
         pass
 
@@ -635,6 +694,16 @@ def main(argv):
         for name, label, kind in SCENES:
             print(f"{name:9} {label}  →  {kind}")
         return 0
+    # --only a,b：只重拍这几场（补一两屏时不必整跑 144 张；清单里别的行一条不动）
+    only = set()
+    for i, a in enumerate(argv):
+        if a == "--only" and i + 1 < len(argv):
+            only = {x.strip() for x in argv[i + 1].split(",") if x.strip()}
+        elif a.startswith("--only="):
+            only = {x.strip() for x in a.split("=", 1)[1].split(",") if x.strip()}
+    scenes = [s for s in SCENES if not only or s[0] in only]
+    if only and not scenes:
+        raise SystemExit(f"--only 里没有一场叫这个名字：{','.join(sorted(only))}")
     if "--sync" in argv:
         # 只把清单里的字节数跟上盘上的图，不重拍：e2e 自己重拍的图（队列那两张，进度是活的）
         # 由 e2e 在写完时就记账，这里兜底对齐一次（A31 核的就是「清单与盘上逐张对得上」）。
@@ -690,7 +759,7 @@ def main(argv):
 
         for theme in ("light", "dark"):
             set_theme(cdp, theme)
-            for name, label, kind in SCENES:
+            for name, label, kind in scenes:
                 open_scene(cdp, kind)
                 data = cdp.shot()
                 close_scene(cdp, kind)

@@ -50,16 +50,20 @@
 | 明色 · 弹窗层（同步 / 权限 / 编辑器） | `design/render/hig-modals2.png` | 2456×4884（1228×2442 @2x，三帧叠排）、403,874 B |
 | 暗色 · 弹窗层（补全连接 / 改名 / 新建文件夹） | `design/render/hig-modals1-dark.png` | 2456×4884、380,046 B |
 | 暗色 · 弹窗层（同步 / 权限 / 编辑器） | `design/render/hig-modals2-dark.png` | 2456×4884、418,033 B |
+| 明色 · 弹窗层（掩码 / 同机满 40 对 / 别名满 40 条） | `design/render/hig-modals3.png` | 2456×2442（1228×2442 @2x，三帧叠排）、379,402 B |
+| 暗色 · 弹窗层（掩码 / 同机满 40 对 / 别名满 40 条） | `design/render/hig-modals3-dark.png` | 2456×2442、392,345 B |
 
 第二批四帧出自 `design/portio-panels2-hig.html`（会话面板 / 命令库 / 队列侧栏 / 确认弹窗，各 1180×742），
 四帧叠一张 @2x 会到 6480 px 高、超过看图上限，所以用 `?part=1|2` 拆成两张图，明暗各两张。
 还没进注册表的行高（`.lib-group` 30、`.lib-cmd` 38、`.q-row` 40）在稿里标 `[代码]` 并带行号，只当现状、不当判据。
 
-弹窗层四帧出自 `design/portio-modals-hig.html`（六屏各 1180×742：补全连接 `.modal` 416 / 改名与新建文件夹
-`.modal-name` 420 / 同步 `.modal-sync` 620 / 权限 `.modal-perm` 460 / 编辑器 `.modal-editor` 720），
-同样 `?part=1|2` 拆两张、`?theme=dark` 换令牌。骨架一律头 57（kit header 56 + 1px 线）、脚 53（52 + 1px 线）、
-体 `16 24` 且只有体滚动；六屏的 DOM 结构照 `ui/index.html` 现行节点（`#ask` / `#namebox` / `#syncbox` / `#perm` / `#edit`）
-摆，十个宽度取自 `hig.css` 现文本值并标 `[代码]` 行号——宽度还没有注册值，不当判据。
+弹窗层六帧出自 `design/portio-modals-hig.html`（九屏各 1180×742：补全连接 `.modal` 416 / 改名与新建文件夹
+`.modal-name` 420 / 同步 `.modal-sync` 620 / 权限 `.modal-perm` 460 / 编辑器 `.modal-editor` 720 /
+掩码 `.modal-mask` 560 / 同机满 40 对与别名满 40 条 `.modal` 416），
+用 `?part=1|2|3` 拆三张、`?theme=dark` 换令牌。骨架一律头 57（kit header 56 + 1px 线）、脚 53（52 + 1px 线）、
+体 `16 24` 且只有体滚动；九屏的 DOM 结构照 `ui/index.html` 现行节点（`#ask` / `#namebox` / `#syncbox` / `#perm` /
+`#edit` / `#mask` / `#twinpick` / `#aliaspick`）摆，宽度取 `hig.spec.json` 的 `modalW…modalMask` 注册值
+（2026-12-22 起入注册表，`skin_spec_check.py` 逐档核，稿里不再标「暂无注册值」）。
 
 面板层三帧出自 `design/portio-panels-hig.html`（文件抽屉 / 设置 / 比较目录，各 1180×742），
 token 与壳层稿逐条同值，多出来的是面板规则；每条规则后面都标了出处（`[kit]` 节点名 / `[注册]` spec 值 / `[偏离]` 登记项）。
@@ -78,6 +82,7 @@ token 与壳层稿逐条同值，多出来的是面板规则；每条规则后�
 | 抽屉「会话 / 转发」改分段 | `portio-light-drawertabs.png` / `portio-dark-drawertabs.png` | 有图（场景 `drawertabs`，停在「转发」页看得出选中态） |
 | 命令库左栏选中改淡主色 | `portio-light-cmds.png` / `portio-dark-cmds.png` | 有图（场景 `cmds`，演示库只活在内存、一个字节不落盘） |
 | 弹窗层六屏进帧（补全连接 / 改名 / 新建文件夹 / 同步 / 权限 / 编辑器） | `portio-light-modal{ask,name,new,sync,perm,edit}.png` / 同各 `-dark` | 有图（场景 `modal*`：字段、计划列表都是摆出来的形态，不连真机；同步那屏用 `paintSyPlan` 摆计划，跟真扫描同一套渲染） |
+| 弹窗层另三屏进帧（掩码 / 同机满 40 对 / 别名满 40 条） | `portio-{light,dark}-{mask,twinpick,aliaspick}.png` | 有图（掩码那屏把值塞进 `msk` 再走 `openMask`，摘要与「按哪台记」由 `mkSum` 自己算；两个「挑谁退场」用 `twinOffPickOpen` / `aliasPickOpen` 真建候选行，`localStorage` 与 `aliasMap` 拍完还原） |
 
 三个场景都是造数据摆形态（比较行、演示命令库），拍完在 `close_scene` 里把弹窗与函数还原——
 它们说明「组件长什么样」，不代表「我真比过一棵树 / 真的加过这些命令」。
@@ -104,7 +109,10 @@ token 与壳层稿逐条同值，多出来的是面板规则；每条规则后�
    （2026-12-22 补：这六屏已进帧，见上表 `hig-modals1/2` 与 `-dark` 四行；对象 → 稿值一栏逐屏对到
    `#ask` 416 / `#namebox` 420 / `#syncbox` 620 / `#perm` 460 / `#edit` 720，暗色帧同源出图，不再只是令牌推导。
    同一天补了机侧原图：`shots.py` 新增 `modalask` / `modalname` / `modalnew` / `modalsync` / `modalperm` / `modaledit`
-   六场，明暗共 12 张（`docs/shots/portio-{light,dark}-modal*.png`），六屏因此从「有稿」变成「成对」。）
+   六场，明暗共 12 张（`docs/shots/portio-{light,dark}-modal*.png`），六屏因此从「有稿」变成「成对」。
+   另一批三屏（掩码 `.modal-mask` 560 / 同机满 40 对 `.modal` 416 / 别名满 40 条 `.modal` 416）同日补进 `?part=3`
+   稿帧与机侧原图，弹窗层九屏至此全部成对；掩码帧按「没连会话」的真实状态摆（`mask-who` 空、
+   `mask-scope` 走通用那条那句），机侧读到的正是同一句。）
 5. **第二批帧顺手抓到的两处代码口径问题 —— 1.4.7-Alpha1 已落，帧与实现现已同值**：
    - `.p-tabs button.on` 的选中态是「面板底色 + 一层 .06 阴影」，而面板底色就是 surface，两态差一层几乎看不见的
      阴影，明暗都看不出边界 → 已补 `box-shadow: 0 0 0 1px var(--border)`，e2e 读 computedStyle 断言这圈描边。

@@ -1,6 +1,6 @@
 {
   "version": "1.4.7-Alpha1",
-  "generated": "2026-12-22T10:27:20+08:00",
+  "generated": "2026-12-22T10:38:08+08:00",
   "window": [
     1180,
     690
@@ -470,19 +470,19 @@
       "file": "portio-light-mask.png",
       "scene": "mask",
       "theme": "light",
-      "label": "掩码：本机 / 远端各一条，照 WinSCP 的 file mask；抽屉脚「已按掩码隐藏 4 项」",
+      "label": "掩码：一句语法说明（*/?/集合/包含排除）+ 本机与远端两栏 + 生效摘要与「按哪台记」，脚里先给清空再是应用",
       "width": 2360,
       "height": 1380,
-      "bytes": 136600
+      "bytes": 90637
     },
     {
       "file": "portio-dark-mask.png",
       "scene": "mask",
       "theme": "dark",
-      "label": "掩码（深色）：两侧掩码与隐藏计数同框",
+      "label": "掩码：一句语法说明（*/?/集合/包含排除）+ 本机与远端两栏 + 生效摘要与「按哪台记」，脚里先给清空再是应用",
       "width": 2360,
       "height": 1380,
-      "bytes": 130356
+      "bytes": 87686
     },
     {
       "file": "portio-light-cmds.png",
@@ -738,12 +738,12 @@
     },
     {
       "file": "portio-light-twinpick.png",
-      "scene": "settings",
+      "scene": "twinpick",
       "theme": "light",
-      "label": "同机提示已满时的候选面板（浅色）：40 条按加入先后列出、只有第一条标「最早」，点谁谁退场，底部「先不记」",
+      "label": "同机提示记满 40 对：按加入先后列出、第一条标「最早」，点谁谁退场，新的一对随即记上；「先不记」原样不动",
       "width": 2360,
       "height": 1380,
-      "bytes": 146027
+      "bytes": 128055
     },
     {
       "file": "portio-light-aliasfull.png",
@@ -765,12 +765,12 @@
     },
     {
       "file": "portio-light-aliaspick.png",
-      "scene": "settings",
+      "scene": "aliaspick",
       "theme": "light",
-      "label": "站点别名已满时的候选面板（浅色）：40 条按加入先后列出、只有第一条标「最早」，点谁谁退场，底部「先不记」",
+      "label": "站点别名记满 40 条：同一套候选行与同一句「先不记」，候选换成「写法 → 站点」",
       "width": 2360,
       "height": 1380,
-      "bytes": 150605
+      "bytes": 139828
     },
     {
       "file": "portio-light-queue-cap.png",
@@ -1248,6 +1248,24 @@
       "width": 2360,
       "height": 1380,
       "bytes": 91689
+    },
+    {
+      "file": "portio-dark-twinpick.png",
+      "scene": "twinpick",
+      "theme": "dark",
+      "label": "同机提示记满 40 对：按加入先后列出、第一条标「最早」，点谁谁退场，新的一对随即记上；「先不记」原样不动",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 124134
+    },
+    {
+      "file": "portio-dark-aliaspick.png",
+      "scene": "aliaspick",
+      "theme": "dark",
+      "label": "站点别名记满 40 条：同一套候选行与同一句「先不记」，候选换成「写法 → 站点」",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 135741
     }
   ]
 }

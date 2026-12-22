@@ -18,12 +18,16 @@
 - `hig.spec.json` 注册九个弹窗宽度：`modalW 416` / `modalWide 520` / `modalSet 600` / `modalName 420` /
   `modalSync 620` / `modalPerm 460` / `modalEditor 720` / `modalCmp 720` / `modalMask 560`；
   `skin_spec_check.py` 按选择器逐档复核（43 → **52 项**，0 不一致）。
+- 弹窗层另三屏进帧：掩码（`.modal-mask` 560）/ 同机提示满 40 对（`#twinpick` 416）/ 站点别名满 40 条
+  （`#aliaspick` 416）。稿 `design/portio-modals-hig.html` 增 G/H/I 三屏与 `?part=3`，出 `hig-modals3.png`
+  与 `-dark`（各 2456×2442 @2x）；机侧 `shots.py` 增 `mask` / `twinpick` / `aliaspick` 三场，清单 138 → **140 张**。
+- `shots.py` 增 `--only a,b`：只重拍点名的几场，补一两屏不必整跑（清单里别的行一条不动）。
 
 ### Changed
 
 - `docs/DEVIATIONS.md` 补一行「双行列表行 `.q-row` 40」（合同 kit `List Item` 24；32 装不下两行字 + 进度条）。
-- `docs/ui/parity-hig.md`：稿侧帧表补弹窗层四行，第 4 条「暗色映射」把六屏从「按令牌推导、不算已对稿」改为已进帧，
-  图证对应表补机侧 12 张。
+- `docs/ui/parity-hig.md`：稿侧帧表补弹窗层六行（含 `hig-modals3` 明暗两行），第 4 条「暗色映射」把九屏从「按令牌推导、
+  不算已对稿」改为已进帧且成对，图证对应表补机侧 12 张与另三屏 6 张。
 - `scripts/alpha3_e2e.py`：弹窗骨架那组顺手读宽度，新增一条「十个弹窗宽度 = 注册值」断言（496 → **497**）。
 
 ## [1.4.7-Alpha1] - 2026-12-22

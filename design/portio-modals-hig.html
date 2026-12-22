@@ -50,9 +50,11 @@ html[data-theme="dark"]{
 body{font:var(--fs-body)/var(--lh-body) var(--font);color:var(--label);background:var(--page);
      -webkit-font-smoothing:antialiased;padding:24px}
 .fig{width:1180px;margin-bottom:32px}
-/* 拆图：part=1 出前三屏、part=2 出后三屏（24 + (24+742+32)×3 + 24 = 2442） */
+/* 拆图：part=1 出前三屏、part=2 出中三屏、part=3 出后三屏（24 + (24+742+32)×3 + 24 = 2442） */
 html[data-part="1"] .fig:nth-of-type(n+4){display:none}
-html[data-part="2"] .fig:nth-of-type(-n+3){display:none}
+html[data-part="2"] .fig:nth-of-type(-n+3),
+html[data-part="2"] .fig:nth-of-type(n+7){display:none}
+html[data-part="3"] .fig:nth-of-type(-n+6){display:none}
 .cap{font-size:12px;line-height:18px;color:var(--label-2);padding:0 0 6px}
 .cap b{color:var(--label);font-weight:600}
 .win{position:relative;width:1180px;height:742px;display:flex;flex-direction:column;overflow:hidden;
@@ -192,6 +194,27 @@ html[data-part="2"] .fig:nth-of-type(-n+3){display:none}
 .edit-text{width:100%;height:420px;padding:10px 12px;border:1px solid var(--border);border-radius:6px;  /* [注册] r = 6 */
            background:var(--surface);color:var(--label);font:12px/1.6 var(--mono);overflow:hidden;white-space:pre}
 .edit-meta{margin:8px 0 0;color:var(--label-2)}
+
+/* ---------- G 掩码 ---------- */
+.modal-mask{width:560px}   /* [代码] hig.css L1830 */
+.mask-hint{margin:0 0 12px;font-size:11px;line-height:1.5;color:var(--label-2)}   /* [代码] L1835 */
+.mask-hint b{color:var(--label);font-weight:600;font-family:var(--mono)}           /* [代码] L1836 */
+.mask-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;margin:0 0 4px}   /* [代码] L1837 */
+.mask-grid .field{margin:0}
+.mask-sum{margin:0 0 2px;line-height:1.5;color:var(--label-2)}
+.mask-scope{margin:0 0 12px;line-height:1.5;color:var(--label-3)}
+.btn-text.danger{color:var(--label-2)}
+
+/* ---------- H/I 挑一条退场（同机 40 对 / 别名 40 条） ---------- */
+.twin-pick-list{display:flex;flex-direction:column;gap:4px;max-height:300px;overflow:hidden}  /* [代码] L1051 */
+/* 候选行：芯片外形（22 高、1px --sep 边框、r 5）被 .twin-pick-row 抬到 26 整行可点（[代码] L1040/1056） */
+.twin-pick-row{width:100%;height:26px;padding:0 8px;display:flex;align-items:center;gap:4px;
+               border:1px solid var(--sep);border-radius:5px;background:var(--surface);
+               font-size:12px;color:var(--label-2);text-align:left}
+.twin-off-k{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+            font-family:var(--mono)}
+.twin-off-old{flex:none;font-size:11px;line-height:1;color:var(--warning);padding:0 1px}
+.pick-why{margin:0 0 12px;line-height:1.5;color:var(--label-2)}
 </style>
 </head>
 <body>
@@ -482,6 +505,131 @@ exec ./portio-app "$@"
       <button class="btn">取消</button>
       <button class="btn btn-primary">保存</button>
     </div>
+  </div>
+</div>
+</div>
+
+<!-- ============ G 掩码 ============ -->
+<div class="fig">
+<p class="cap"><b>G · 掩码</b>（`#mask`，560 定宽）——一句语法说明（`*` / `?` / 集合 / 分隔 / 包含排除），两个并排输入，
+下面两行说清「现在生效的是什么」与「这份按哪台记」；脚里先给「两侧都清空」这个出口，再是主按钮</p>
+<div class="win">
+  <div class="bar">
+    <div class="lights"><i></i><i></i><i></i></div>
+    <div class="tabs"><span class="tab on"><span class="dot"></span>10.0.8.12 · deploy</span></div>
+    <div class="tools">
+      <span class="tool"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg></span>
+      <span class="tool"><svg viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="10" rx="2"/><path d="M2.5 6.5h11"/></svg></span>
+    </div>
+  </div>
+  <div class="stage"><pre class="term">deploy@10.0.8.12:/srv/app$ <b>ls -la</b>
+total 96
+drwxr-xr-x 5 deploy deploy 4096 Dec 22 09:12 .
+-rwxr-xr-x 1 deploy deploy 1402 Dec 20 18:33 run.sh
+-rw-r--r-- 1 deploy deploy 3174 Dec 22 08:55 config/app.toml
+-rw-r--r-- 1 deploy deploy 6144 Dec 22 09:02 logs/app.log
+deploy@10.0.8.12:/srv/app$</pre></div>
+  <div class="scrim"></div>
+  <div class="modal modal-mask">
+    <div class="modal-head">
+      <h2>掩码</h2>
+      <span class="p-count"></span>
+      <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <p class="mask-hint"><b>*</b> 任意个字符　<b>?</b> 恰好一个　<b>[abc]</b> / <b>[a-z]</b> 字符集；
+        <b>;</b> 或 <b>,</b> 分隔多条；<b>|</b> 前为包含、后为排除。留空即全部显示。<b>*</b> 显示全部（<b>*.*</b> 按字面规则只匹配带点的名字）。</p>
+      <div class="mask-grid">
+        <label class="field"><span class="label">本机</span><input class="mono" value="*.log;*.txt|debug*"></label>
+        <label class="field"><span class="label">远端</span><input class="mono" value="*.conf|*.bak"></label>
+      </div>
+      <p class="small mask-sum">本机 *.log;*.txt|debug* · 远端 *.conf|*.bak</p>
+      <p class="small mask-scope">没连会话：现在编辑的是通用那条（其它机器设过按机器的就按机器的）</p>
+    </div>
+    <div class="modal-foot">
+      <span class="foot-hint">掩码只管看得见什么，不动任何文件</span>
+      <button class="btn btn-text">两侧都清空</button>
+      <button class="btn btn-primary">应用</button>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ============ H 同机提示已满 40 对 ============ -->
+<div class="fig">
+<p class="cap"><b>H · 同机提示已满 40 对</b>（`#twinpick`，416 定宽）——不替人决定丢哪一对：按加入先后列出来，
+第一条标「最早」，点谁谁退场、新的一对随即记上；「先不记」就原样不动</p>
+<div class="win">
+  <div class="bar">
+    <div class="lights"><i></i><i></i><i></i></div>
+    <div class="tabs"><span class="tab on"><span class="dot"></span>10.0.8.12 · deploy</span></div>
+    <div class="tools">
+      <span class="tool"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg></span>
+    </div>
+  </div>
+  <div class="stage"><pre class="term">deploy@10.0.8.12:~$ <b>hostname -I</b>
+10.0.8.12 10.0.8.13
+deploy@10.0.8.12:~$</pre></div>
+  <div class="scrim"></div>
+  <div class="modal">
+    <div class="modal-head"><h2>同机提示已满 40 对</h2></div>
+    <div class="modal-body">
+      <p class="small pick-why">要记「10.0.8.12」与「10.0.8.13」，但已经记满 40 对。点下面任意一对让它退场，这对随即记上；点「先不记」就原样不动。</p>
+      <div class="twin-pick-list">
+        <button class="twin-pick-row"><span class="twin-off-k">10.0.8.100 ↔ 10.0.8.13</span><span class="twin-off-old">最早</span></button>
+        <button class="twin-pick-row"><span class="twin-off-k">10.0.8.101 ↔ 10.0.8.14</span></button>
+        <button class="twin-pick-row"><span class="twin-off-k">10.0.2.7 ↔ 10.0.8.102</span></button>
+        <button class="twin-pick-row"><span class="twin-off-k">10.0.8.103 ↔ 10.0.8.20</span></button>
+        <button class="twin-pick-row"><span class="twin-off-k">10.0.8.104 ↔ 172.16.5.9</span></button>
+        <button class="twin-pick-row"><span class="twin-off-k">10.0.8.105 ↔ 10.0.8.41</span></button>
+        <button class="twin-pick-row"><span class="twin-off-k">10.0.8.106 ↔ 10.0.8.42</span></button>
+        <button class="twin-pick-row"><span class="twin-off-k">10.0.8.100 ↔ 10.0.8.43</span></button>
+        <button class="twin-pick-row"><span class="twin-off-k">10.0.8.101 ↔ 10.0.8.44</span></button>
+        <button class="twin-pick-row"><span class="twin-off-k">10.0.8.102 ↔ 10.0.8.45</span></button>
+        <button class="twin-pick-row"><span class="twin-off-k">10.0.8.103 ↔ 10.0.8.13</span></button>
+        <button class="twin-pick-row"><span class="twin-off-k">10.0.8.104 ↔ 10.0.8.14</span></button>
+      </div>
+    </div>
+    <div class="modal-foot"><button class="btn">先不记</button></div>
+  </div>
+</div>
+</div>
+
+<!-- ============ I 站点别名已满 40 条 ============ -->
+<div class="fig">
+<p class="cap"><b>I · 站点别名已满 40 条</b>（`#aliaspick`，416 定宽）——与 H 同一套候选行与同一句「先不记」，
+区别只在候选是「写法 → 站点」；漏记一对比静默挤掉一条更可接受</p>
+<div class="win">
+  <div class="bar">
+    <div class="lights"><i></i><i></i><i></i></div>
+    <div class="tabs"><span class="tab on"><span class="dot"></span>10.0.8.12 · deploy</span></div>
+    <div class="tools">
+      <span class="tool"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg></span>
+    </div>
+  </div>
+  <div class="stage"><pre class="term">deploy@10.0.8.12:~$ <b>ssh ops@web-01.internal</b>
+The authenticity of host 'web-01.internal' can't be established.</pre></div>
+  <div class="scrim"></div>
+  <div class="modal">
+    <div class="modal-head"><h2>站点别名已满 40 条</h2></div>
+    <div class="modal-body">
+      <p class="small pick-why">要记「web-01.internal」到「10.0.8.30」，但已经记满 40 条写法。点下面任意一条让它退场，这条随即换上新写法；点「先不记」就原样不动。</p>
+      <div class="twin-pick-list">
+        <button class="twin-pick-row"><span class="twin-off-k">web-01 → 10.0.8.30</span><span class="twin-off-old">最早</span></button>
+        <button class="twin-pick-row"><span class="twin-off-k">web-02 → 10.0.8.31</span></button>
+        <button class="twin-pick-row"><span class="twin-off-k">web-03 → 10.0.8.32</span></button>
+        <button class="twin-pick-row"><span class="twin-off-k">db-01 → 10.0.8.33</span></button>
+        <button class="twin-pick-row"><span class="twin-off-k">db-02 → 10.0.8.34</span></button>
+        <button class="twin-pick-row"><span class="twin-off-k">cache → 10.0.8.35</span></button>
+        <button class="twin-pick-row"><span class="twin-off-k">jump → 10.0.8.36</span></button>
+        <button class="twin-pick-row"><span class="twin-off-k">qa-smoke → 10.0.8.37</span></button>
+        <button class="twin-pick-row"><span class="twin-off-k">build → 10.0.8.38</span></button>
+        <button class="twin-pick-row"><span class="twin-off-k">proxy → 10.0.8.39</span></button>
+        <button class="twin-pick-row"><span class="twin-off-k">gateway → 10.0.8.40</span></button>
+        <button class="twin-pick-row"><span class="twin-off-k">registry → 10.0.8.41</span></button>
+      </div>
+    </div>
+    <div class="modal-foot"><button class="btn">先不记</button></div>
   </div>
 </div>
 </div>
