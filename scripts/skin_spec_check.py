@@ -44,6 +44,20 @@ SELECTORS = {
 # CSS 变量 → spec 键
 TOKENS = {"--bar-h": "bar", "--h": "h", "--h-sm": "hSm", "--h-lg": "hLg"}
 
+# 弹窗宽度 → spec 键。宽度此前是散在 CSS 里的字面量（416/420/460/520/560/600/620/720），
+# 换版本时最容易悄悄漂的一处；这里按选择器把每一档钉到注册值上。
+WIDTHS = {
+    ".modal": "modalW",
+    ".modal-wide": "modalWide",
+    ".modal-set": "modalSet",
+    ".modal-name": "modalName",
+    ".modal-sync": "modalSync",
+    ".modal-perm": "modalPerm",
+    ".modal-editor": "modalEditor",
+    ".modal-cmp": "modalCmp",
+    ".modal-mask": "modalMask",
+}
+
 # 版面节奏：这些选择器的「块级」间距决定分区的呼吸，值必须落在 spec.spacingScale 上。
 # 只管块级（margin / 容器 padding / 元素 gap）；按钮与输入框的水平内距、徽标内距、
 # 灯组 9px 这类光学值不进这张表，各自的理由写在 docs/DEVIATIONS.md。
@@ -90,6 +104,15 @@ def px(v):
     return float(m.group(1)) if m else None
 
 
+def last_decl(body, prop):
+    """同一块里同一属性可能写了多次，以最后一次为准（浏览器也是这么算的）。
+
+    `max-width` 不算 `width`：正则前面挡住带连字符的写法。
+    """
+    hits = re.findall(r"(?<![\w-])" + re.escape(prop) + r":\s*([^;]+);", body or "")
+    return hits[-1].strip() if hits else None
+
+
 def resolve(v, root):
     """height 写成 var(--h) 时，回到 :root 里取令牌的实际 px。"""
     m = re.match(r"var\((--[\w-]+)\)", (v or "").strip())
@@ -125,6 +148,15 @@ def main():
         num = px(got)
         ok = (num == float(spec[key])) if num is not None else False
         rows.append((sel, key, spec[key], got, ok))
+        bad += 0 if ok else 1
+
+    # 弹窗宽度：每一档都从 spec 取，CSS 只允许写注册值
+    for sel, key in WIDTHS.items():
+        body = block(css, sel)
+        got = last_decl(body, "width")
+        num = px(got)
+        ok = (num == float(spec[key])) if num is not None else False
+        rows.append(("宽度 " + sel, key, spec[key], got or "缺失", ok))
         bad += 0 if ok else 1
 
     # 高亮带自己也要对得上：高度与垂直内缩用的必须是同一个注册值，

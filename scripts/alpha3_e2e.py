@@ -5511,7 +5511,8 @@ def main():
             "const h=m.querySelector('.modal-head'),b=m.querySelector('.modal-body'),f=m.querySelector('.modal-foot');"
             "const was=w.hidden;w.hidden=false;"
             "const ms=getComputedStyle(m),hs=getComputedStyle(h),bs=getComputedStyle(b),fs=f?getComputedStyle(f):null;"
-            "out[id]={headH:Math.round(h.getBoundingClientRect().height),"
+            "out[id]={w:Math.round(m.getBoundingClientRect().width),"
+            "headH:Math.round(h.getBoundingClientRect().height),"
             "headLine:hs.borderBottomWidth,headLineColor:hs.borderBottomColor,"
             "footH:f?Math.round(f.getBoundingClientRect().height):null,"
             "footLine:fs?fs.borderTopWidth:null,footLineColor:fs?fs.borderTopColor:null,"
@@ -5528,6 +5529,16 @@ def main():
                       for v in md.values())
         check("所有弹窗统一到 kit 三段骨架：头 57（带可见线）/ 脚 53（带上线）/ 体 overflow auto / 整窗有 max-height",
               len(md) == 10 and line_ok, json.dumps(md, ensure_ascii=False)[:400])
+
+        # 弹窗宽度（2026-12-22）：每一档都从 spec 取数。宽度此前是散在 CSS 里的字面量，
+        # 一旦某屏被顺手改成 440 / 600，稿与机就悄悄走开，而头脚骨架那道断言看不出来。
+        modal_w = {"ask": "modalW", "confirm": "modalW", "namebox": "modalName",
+                   "conn": "modalWide", "hosts": "modalWide", "mask": "modalMask",
+                   "perm": "modalPerm", "syncbox": "modalSync", "edit": "modalEditor",
+                   "cmp": "modalCmp"}
+        w_ok = all(md.get(k, {}).get("w") == SK[v] for k, v in modal_w.items())
+        check("十个弹窗的宽度都等于注册值（416 / 420 / 460 / 520 / 560 / 620 / 720）",
+              w_ok, json.dumps({k: (md.get(k) or {}).get("w") for k in modal_w}, ensure_ascii=False))
 
         # 短窗行为：420 高时新建连接（最长的那张表单）只让体滚，标题与脚仍在窗内
         app.cdp.call("Emulation.setDeviceMetricsOverride",

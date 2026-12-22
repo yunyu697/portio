@@ -12,11 +12,19 @@
 - 弹窗层稿 `design/portio-modals-hig.html`：补全连接 / 改名 / 新建文件夹 / 同步 / 权限 / 编辑器六屏各 1180×742，
   DOM 照 `ui/index.html` 现行节点摆，骨架统一头 57 / 脚 53 / 体 `16 24`。出四张帧
   `design/render/hig-modals1{,2}.png` 与 `-dark`（各 2456×4884 @2x，`?part=1|2` 拆图）。
+- 机侧六屏：`scripts/shots.py` 增 `modalask` / `modalname` / `modalnew` / `modalsync` / `modalperm` / `modaledit`
+  六场，明暗共 12 张（`docs/shots/portio-{light,dark}-modal*.png`），清单 126 → **138 张**。
+  同步那屏的计划用 `paintSyPlan()` 摆，跟真扫描同一套渲染，不是手拼 DOM。
+- `hig.spec.json` 注册九个弹窗宽度：`modalW 416` / `modalWide 520` / `modalSet 600` / `modalName 420` /
+  `modalSync 620` / `modalPerm 460` / `modalEditor 720` / `modalCmp 720` / `modalMask 560`；
+  `skin_spec_check.py` 按选择器逐档复核（43 → **52 项**，0 不一致）。
 
 ### Changed
 
 - `docs/DEVIATIONS.md` 补一行「双行列表行 `.q-row` 40」（合同 kit `List Item` 24；32 装不下两行字 + 进度条）。
-- `docs/ui/parity-hig.md`：稿侧帧表补弹窗层四行，第 4 条「暗色映射」把六屏从「按令牌推导、不算已对稿」改为已进帧。
+- `docs/ui/parity-hig.md`：稿侧帧表补弹窗层四行，第 4 条「暗色映射」把六屏从「按令牌推导、不算已对稿」改为已进帧，
+  图证对应表补机侧 12 张。
+- `scripts/alpha3_e2e.py`：弹窗骨架那组顺手读宽度，新增一条「十个弹窗宽度 = 注册值」断言（496 → **497**）。
 
 ## [1.4.7-Alpha1] - 2026-12-22
 

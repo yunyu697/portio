@@ -1,6 +1,6 @@
 {
   "version": "1.4.7-Alpha1",
-  "generated": "2026-12-22T08:38:56+08:00",
+  "generated": "2026-12-22T10:27:20+08:00",
   "window": [
     1180,
     690
@@ -914,7 +914,7 @@
       "label": "设置 · 更新：一段「更新检查」带（检查更新挂带右）+ 当前版本 / 渠道 / 检查周期三行，动作与进度排在全宽行下（此刻无可点动作，是空态）",
       "width": 2360,
       "height": 1380,
-      "bytes": 102668
+      "bytes": 100852
     },
     {
       "file": "portio-dark-term.png",
@@ -941,7 +941,7 @@
       "label": "设置 · 更新：一段「更新检查」带（检查更新挂带右）+ 当前版本 / 渠道 / 检查周期三行，动作与进度排在全宽行下（此刻无可点动作，是空态）",
       "width": 2360,
       "height": 1380,
-      "bytes": 126833
+      "bytes": 125182
     },
     {
       "file": "portio-light-vfy.png",
@@ -950,7 +950,7 @@
       "label": "设置 · 传输（底部）：传完核对带——开关 / 核对记录（导出 CSV）+ 最近 8 条只读列表，行 24 高、四列（时间 / 方向 / 结论 / 文件名）",
       "width": 2360,
       "height": 1380,
-      "bytes": 177116
+      "bytes": 177110
     },
     {
       "file": "portio-dark-vfy.png",
@@ -959,7 +959,7 @@
       "label": "设置 · 传输（底部）：传完核对带——开关 / 核对记录（导出 CSV）+ 最近 8 条只读列表，行 24 高、四列（时间 / 方向 / 结论 / 文件名）",
       "width": 2360,
       "height": 1380,
-      "bytes": 200804
+      "bytes": 200834
     },
     {
       "file": "portio-light-qresume.png",
@@ -1140,6 +1140,114 @@
       "width": 2360,
       "height": 1380,
       "bytes": 221552
+    },
+    {
+      "file": "portio-light-modalask.png",
+      "scene": "modalask",
+      "theme": "light",
+      "label": "补全连接信息：口令 / 私钥两个字段 + 记住这台机器，头 57 / 脚 53",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 87384
+    },
+    {
+      "file": "portio-light-modalname.png",
+      "scene": "modalname",
+      "theme": "light",
+      "label": "改名：单字段弹窗，头里是「标题 + 目标路径 + 关闭钮」，脚里只剩确定",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 69600
+    },
+    {
+      "file": "portio-light-modalnew.png",
+      "scene": "modalnew",
+      "theme": "light",
+      "label": "新建文件夹：与改名同一骨架，只换标题与目标路径",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 67674
+    },
+    {
+      "file": "portio-light-modalsync.png",
+      "scene": "modalsync",
+      "theme": "light",
+      "label": "同步：方向分段 + 两个路径 + 计划列表（新增 / 覆盖 / 冲突）+ 守护上传",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 172997
+    },
+    {
+      "file": "portio-light-modalperm.png",
+      "scene": "modalperm",
+      "theme": "light",
+      "label": "权限：3×3 勾选格 + 三位八进制与 rwx 反解 + 三个常用档位",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 96430
+    },
+    {
+      "file": "portio-light-modaledit.png",
+      "scene": "modaledit",
+      "theme": "light",
+      "label": "编辑器：路径 + 等宽正文 + 脚部键位提示",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 94876
+    },
+    {
+      "file": "portio-dark-modalask.png",
+      "scene": "modalask",
+      "theme": "dark",
+      "label": "补全连接信息：口令 / 私钥两个字段 + 记住这台机器，头 57 / 脚 53",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 83973
+    },
+    {
+      "file": "portio-dark-modalname.png",
+      "scene": "modalname",
+      "theme": "dark",
+      "label": "改名：单字段弹窗，头里是「标题 + 目标路径 + 关闭钮」，脚里只剩确定",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 65775
+    },
+    {
+      "file": "portio-dark-modalnew.png",
+      "scene": "modalnew",
+      "theme": "dark",
+      "label": "新建文件夹：与改名同一骨架，只换标题与目标路径",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 63907
+    },
+    {
+      "file": "portio-dark-modalsync.png",
+      "scene": "modalsync",
+      "theme": "dark",
+      "label": "同步：方向分段 + 两个路径 + 计划列表（新增 / 覆盖 / 冲突）+ 守护上传",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 168334
+    },
+    {
+      "file": "portio-dark-modalperm.png",
+      "scene": "modalperm",
+      "theme": "dark",
+      "label": "权限：3×3 勾选格 + 三位八进制与 rwx 反解 + 三个常用档位",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 92730
+    },
+    {
+      "file": "portio-dark-modaledit.png",
+      "scene": "modaledit",
+      "theme": "dark",
+      "label": "编辑器：路径 + 等宽正文 + 脚部键位提示",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 91689
     }
   ]
 }

@@ -5,6 +5,8 @@
 `portio-app.exe`）跑起来后用 CDP 读 `getBoundingClientRect()` / `getComputedStyle()` 得到的数，不是从 CSS 猜的。
 
 机值采集：2026-12-21，构建 `Portio_1.4.6-Alpha1_x64-setup.exe`（皮肤 `hig`，`ui/skins/ant.css` 已删）。
+弹窗层那八行（宽度 416/420/460/520/560/620/720）是 2026-12-22 用 `Portio_1.4.7-Alpha1_x64-setup.exe` 的
+真窗口读的 `getBoundingClientRect().width`，与 `hig.spec.json` 的 `modalW…modalMask` 逐档一致。
 
 | 对象 | 选择器 | 稿值（出处） | 机值 | 判据 |
 | --- | --- | --- | --- | --- |
@@ -45,9 +47,9 @@
 | 暗色 · 面板层第二批（会话 / 命令库） | `design/render/hig-panels2a-dark.png` | 2480×3288、254,042 B |
 | 暗色 · 面板层第二批（队列 / 弹窗） | `design/render/hig-panels2b-dark.png` | 2480×3288、258,509 B |
 | 明色 · 弹窗层（补全连接 / 改名 / 新建文件夹） | `design/render/hig-modals1.png` | 2456×4884（1228×2442 @2x，三帧叠排）、376,176 B |
-| 明色 · 弹窗层（同步 / 权限 / 编辑器） | `design/render/hig-modals2.png` | 2456×4884（1228×2442 @2x，三帧叠排）、399,998 B |
+| 明色 · 弹窗层（同步 / 权限 / 编辑器） | `design/render/hig-modals2.png` | 2456×4884（1228×2442 @2x，三帧叠排）、403,874 B |
 | 暗色 · 弹窗层（补全连接 / 改名 / 新建文件夹） | `design/render/hig-modals1-dark.png` | 2456×4884、380,046 B |
-| 暗色 · 弹窗层（同步 / 权限 / 编辑器） | `design/render/hig-modals2-dark.png` | 2456×4884、414,446 B |
+| 暗色 · 弹窗层（同步 / 权限 / 编辑器） | `design/render/hig-modals2-dark.png` | 2456×4884、418,033 B |
 
 第二批四帧出自 `design/portio-panels2-hig.html`（会话面板 / 命令库 / 队列侧栏 / 确认弹窗，各 1180×742），
 四帧叠一张 @2x 会到 6480 px 高、超过看图上限，所以用 `?part=1|2` 拆成两张图，明暗各两张。
@@ -75,6 +77,7 @@ token 与壳层稿逐条同值，多出来的是面板规则；每条规则后�
 | 比较表去侧色条 | `portio-light-cmp.png` / `portio-dark-cmp.png` | 有图（场景 `cmp` 已写回 `shots.py`，八种状态各一行） |
 | 抽屉「会话 / 转发」改分段 | `portio-light-drawertabs.png` / `portio-dark-drawertabs.png` | 有图（场景 `drawertabs`，停在「转发」页看得出选中态） |
 | 命令库左栏选中改淡主色 | `portio-light-cmds.png` / `portio-dark-cmds.png` | 有图（场景 `cmds`，演示库只活在内存、一个字节不落盘） |
+| 弹窗层六屏进帧（补全连接 / 改名 / 新建文件夹 / 同步 / 权限 / 编辑器） | `portio-light-modal{ask,name,new,sync,perm,edit}.png` / 同各 `-dark` | 有图（场景 `modal*`：字段、计划列表都是摆出来的形态，不连真机；同步那屏用 `paintSyPlan` 摆计划，跟真扫描同一套渲染） |
 
 三个场景都是造数据摆形态（比较行、演示命令库），拍完在 `close_scene` 里把弹窗与函数还原——
 它们说明「组件长什么样」，不代表「我真比过一棵树 / 真的加过这些命令」。
@@ -99,7 +102,9 @@ token 与壳层稿逐条同值，多出来的是面板规则；每条规则后�
    仍未进帧的是确认弹窗的其它变体（补全连接信息 / 改名 / 新建文件夹 / 同步 / 权限 / 编辑器）——它们的暗色按令牌推导，
    这一部分本表不算「已对稿」。
    （2026-12-22 补：这六屏已进帧，见上表 `hig-modals1/2` 与 `-dark` 四行；对象 → 稿值一栏逐屏对到
-   `#ask` 416 / `#namebox` 420 / `#syncbox` 620 / `#perm` 460 / `#edit` 720，暗色帧同源出图，不再只是令牌推导。）
+   `#ask` 416 / `#namebox` 420 / `#syncbox` 620 / `#perm` 460 / `#edit` 720，暗色帧同源出图，不再只是令牌推导。
+   同一天补了机侧原图：`shots.py` 新增 `modalask` / `modalname` / `modalnew` / `modalsync` / `modalperm` / `modaledit`
+   六场，明暗共 12 张（`docs/shots/portio-{light,dark}-modal*.png`），六屏因此从「有稿」变成「成对」。）
 5. **第二批帧顺手抓到的两处代码口径问题 —— 1.4.7-Alpha1 已落，帧与实现现已同值**：
    - `.p-tabs button.on` 的选中态是「面板底色 + 一层 .06 阴影」，而面板底色就是 surface，两态差一层几乎看不见的
      阴影，明暗都看不出边界 → 已补 `box-shadow: 0 0 0 1px var(--border)`，e2e 读 computedStyle 断言这圈描边。

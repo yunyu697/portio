@@ -79,6 +79,12 @@ SCENES = [
 ("cmp", "比较目录：八种状态只落在「状态」列的文字色，行里没有侧色条；有方向的行尾才给一键按钮", "cmp"),
 ("cmds", "命令库：左栏分组、选中那组是淡主色底 + 主色字，右栏是该组的命令", "cmds"),
 ("drawertabs", "抽屉「会话 / 转发」：分段控件（轨道 32 / 钮 28），选中项容器色 + 1px 阴影", "drawertabs"),
+    ("modalask", "补全连接信息：口令 / 私钥两个字段 + 记住这台机器，头 57 / 脚 53", "modalask"),
+    ("modalname", "改名：单字段弹窗，头里是「标题 + 目标路径 + 关闭钮」，脚里只剩确定", "modalname"),
+    ("modalnew", "新建文件夹：与改名同一骨架，只换标题与目标路径", "modalnew"),
+    ("modalsync", "同步：方向分段 + 两个路径 + 计划列表（新增 / 覆盖 / 冲突）+ 守护上传", "modalsync"),
+    ("modalperm", "权限：3×3 勾选格 + 三位八进制与 rwx 反解 + 三个常用档位", "modalperm"),
+    ("modaledit", "编辑器：路径 + 等宽正文 + 脚部键位提示", "modaledit"),
 ]
 
 
@@ -468,6 +474,79 @@ def open_scene(cdp, kind):
         time.sleep(0.3)
         cdp.eval("(()=>{try{palTab('fwd')}catch(_){ const b=[...$('p-tabs').children].find(x=>x.dataset.t==='fwd'); if(b) b.click(); } return 1})()")
         time.sleep(0.35)
+    elif kind == "modalask":
+        # 弹窗层六屏（2026-12-22）：这几张图说的是「弹窗长什么样」，字段值是摆出来的，
+        # 不连真机、不写盘；六屏骨架一致（头 57 / 脚 53 / 体滚），差异只在各屏内容与定宽。
+        cdp.eval(r"""(()=>{
+          $('ask').hidden=false;
+          $('ask-who').textContent='deploy@10.0.8.12:22 · 这台机器第一次连';
+          $('a-pass').value='demo-pass';
+          $('a-key').value='C:\\Users\\you\\.ssh\\id_ed25519';
+          $('a-keep').checked=true;
+          return 1})()""")
+        time.sleep(0.35)
+    elif kind == "modalname":
+        cdp.eval(r"""(()=>{
+          $('namebox').hidden=false;
+          $('name-title').textContent='改名';
+          $('name-where').textContent='/srv/app/releases-2026-12.tar.gz';
+          $('name-label').textContent='名字';
+          $('name-input').value='releases-2026-12.tar.gz';
+          return 1})()""")
+        time.sleep(0.35)
+    elif kind == "modalnew":
+        cdp.eval(r"""(()=>{
+          $('namebox').hidden=false;
+          $('name-title').textContent='新建文件夹';
+          $('name-where').textContent='/srv/app';
+          $('name-label').textContent='名字';
+          $('name-input').value='新文件夹';
+          return 1})()""")
+        time.sleep(0.35)
+    elif kind == "modalsync":
+        # 计划用 paintSyPlan 摆一份：跟真扫描出来的行同一套渲染，不编 DOM
+        cdp.eval(r"""(()=>{
+          $('syncbox').hidden=false;
+          $('sy-title').textContent='同步';
+          $('sy-who').textContent='10.0.8.12:22 · deploy';
+          [...$('sy-dir').children].forEach(b=>b.classList.toggle('on', b.dataset.v==='up'));
+          $('sy-dir-hint').textContent='本机 → 远端';
+          $('sy-local').value='C:\\Users\\you\\项目';
+          $('sy-remote').value='/srv/app';
+          $('sy-over').checked=false;
+          paintSyPlan({copy_files:6,copy_bytes:16777216,mkdirs:1,conflicts:2,same:4,entries:[
+            {status:'new',rel:'dist/portio-1.4.7.tar.gz',size:5033164,action:'up'},
+            {status:'new',rel:'docs/release-notes.md',size:6349,action:'up'},
+            {status:'overwrite',rel:'run.sh',size:1434,action:'up'},
+            {status:'conflict',rel:'config/app.toml',size:3174,action:'up'},
+            {status:'conflict',rel:'config/cert.pem',size:2048,action:'up'},
+            {status:'update',rel:'dist/portio-1.4.7.deb',size:9920672,action:'up'}]});
+          $('sy-watch-state').textContent='未开启';
+          return 1})()""")
+        time.sleep(0.4)
+    elif kind == "modalperm":
+        cdp.eval(r"""(()=>{
+          $('perm').hidden=false;
+          $('perm-who').textContent='/srv/app/run.sh';
+          const on=[256,128,64,32,8,4,1];
+          [...$('perm-grid').querySelectorAll('input[data-bit]')]
+            .forEach(i=>{i.checked=on.includes(+i.dataset.bit)});
+          $('perm-mode').value='755';
+          $('perm-pre').textContent='rwxr-xr-x';
+          return 1})()""")
+        time.sleep(0.35)
+    elif kind == "modaledit":
+        cdp.eval(r"""(()=>{
+          $('edit').hidden=false;
+          $('edit-path').textContent='/srv/app/run.sh';
+          $('edit-text').value='#!/bin/sh\n'
+            +'# Portio 1.4.7 起：分片默认 32 KB，单条变速走队列行尾的档位\n'
+            +'set -e\n'
+            +'cd "$(dirname "$0")"\n'
+            +'exec ./portio-app "$@"\n';
+          $('edit-meta').textContent='1.4 K · UTF-8 · LF';
+          return 1})()""")
+        time.sleep(0.35)
     time.sleep(0.5)
 
 
@@ -535,6 +614,17 @@ def close_scene(cdp, kind):
                      "delete window.__libOrigRead;}try{closeQuick()}catch(_){ }return 1})()")
         elif kind == "drawertabs":
             cdp.esc(1)
+        elif kind in ("modalask", "modalname", "modalnew", "modalsync", "modalperm", "modaledit"):
+            # 弹窗层：拍完把窗收掉；同步那屏还顺手把计划清回「还没扫描」，
+            # 免得后面哪张图里留着一份假计划（真状态 sy.plan 本来就没动过）。
+            hid = {"modalask": "ask", "modalname": "namebox", "modalnew": "namebox",
+                   "modalsync": "syncbox", "modalperm": "perm", "modaledit": "edit"}[kind]
+            cdp.eval("(()=>{const w=document.getElementById('%s');if(w)w.hidden=true;"
+                     "if('%s'==='syncbox'){const s=document.getElementById('sy-sum');"
+                     "if(s)s.textContent='还没扫描';const l=document.getElementById('sy-list');"
+                     "if(l)l.textContent='';const c=document.getElementById('sy-count');"
+                     "if(c)c.textContent='';const a=document.getElementById('sy-apply');"
+                     "if(a){a.disabled=true;a.textContent='开始同步'}}return 1})()" % (hid, hid))
     except Exception:  # noqa: BLE001 - 收尾失败不该把整轮出图带崩
         pass
 
