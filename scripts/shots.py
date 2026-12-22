@@ -92,6 +92,8 @@ SCENES = [
     ("aliaspick", "站点别名记满 40 条：同一套候选行与同一句「先不记」，候选换成「写法 → 站点」", "modalaliaspick"),
     ("modalaskfocus", "补全连接（焦点态）：Tab 落到口令字段——边框换主色、外圈 2px 淡主色，是键盘可达的证据", "modalaskfocus"),
     ("modalsyncscan", "同步（扫描中）：点「开始扫描」后路径与方向全锁、主按钮置灰、摘要只剩「扫描中…」，没有假进度条", "modalsyncscan"),
+    # 删除确认：只有这一屏是「不可逆动作」，标题带删什么、正文说清范围、脚下写明不进回收站，主钮实底危险色。
+    ("confirm", "删除确认：标题带项名、正文说清「整个目录连内容」、脚下一句「不进回收站」，主钮实底危险色", "modalconfirm"),
 ]
 
 
@@ -600,6 +602,13 @@ def open_scene(cdp, kind):
           aliasMap=window.__shotsAlias;
           return 1})()""")
         time.sleep(0.4)
+    elif kind == "modalconfirm":
+        # 删除确认：走真的 askConfirm（标题 / 正文 / 默认那句「不进回收站」都由它写），
+        # 只给一个空回调——拍完 closeConfirm 收掉，不真删任何东西。
+        cdp.eval(r"""(()=>{
+          askConfirm({title:'删除 build', message:'build（整个目录连内容）'}, ()=>{});
+          return 1})()""")
+        time.sleep(0.35)
     elif kind == "modalaskfocus":
         # 与 modalask 同一屏，但留一处键盘焦点：值摆好之后 focus 到口令字段（.field input:focus 的
         # 主色边框 + 2px 淡主色外圈就是这个样），拍的时候不 blur——所以这一场走 shot(keep_focus=True)。
@@ -697,6 +706,9 @@ def close_scene(cdp, kind):
                      "delete window.__libOrigRead;}try{closeQuick()}catch(_){ }return 1})()")
         elif kind == "drawertabs":
             cdp.esc(1)
+        elif kind == "modalconfirm":
+            # 走 closeConfirm 而不是只 hidden=true：confirmRun 那根回调也得摘干净
+            cdp.eval("(()=>{closeConfirm();return 1})()")
         elif kind in ("modalask", "modalname", "modalnew", "modalsync", "modalperm", "modaledit",
                       "modalmask", "modaltwinpick", "modalaliaspick",
                       "modalaskfocus", "modalsyncscan"):

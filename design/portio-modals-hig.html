@@ -51,13 +51,15 @@ body{font:var(--fs-body)/var(--lh-body) var(--font);color:var(--label);backgroun
      -webkit-font-smoothing:antialiased;padding:24px}
 .fig{width:1180px;margin-bottom:32px}
 /* 拆图：part=1 出前三屏、part=2 出中三屏、part=3 出后三屏（24 + (24+742+32)×3 + 24 = 2442）、
-   part=4 出两屏互动态（24 + (24+742+32)×2 + 24 = 1644） */
+   part=4 出两屏互动态（24 + (24+742+32)×2 + 24 = 1644）、part=5 出删除确认（24 + (24+742+32) + 24 = 846） */
 html[data-part="1"] .fig:nth-of-type(n+4){display:none}
 html[data-part="2"] .fig:nth-of-type(-n+3),
 html[data-part="2"] .fig:nth-of-type(n+7){display:none}
 html[data-part="3"] .fig:nth-of-type(-n+6),
 html[data-part="3"] .fig:nth-of-type(n+10){display:none}
-html[data-part="4"] .fig:nth-of-type(-n+9){display:none}
+html[data-part="4"] .fig:nth-of-type(-n+9),
+html[data-part="4"] .fig:nth-of-type(n+12){display:none}
+html[data-part="5"] .fig:nth-of-type(-n+11){display:none}
 .cap{font-size:12px;line-height:18px;color:var(--label-2);padding:0 0 6px}
 .cap b{color:var(--label);font-weight:600}
 .win{position:relative;width:1180px;height:742px;display:flex;flex-direction:column;overflow:hidden;
@@ -102,6 +104,8 @@ html[data-part="4"] .fig:nth-of-type(-n+9){display:none}
 .modal-foot{flex:none;display:flex;justify-content:flex-end;gap:8px;min-height:53px;align-items:center;
             padding:10px 24px;border-top:1px solid var(--sep)}
 .foot-hint{margin-right:auto;font-size:12px;color:var(--label-3)}
+/* 确认弹窗正文：两段各带 16 下留白 [代码] hig.css L683 .modal-body > p */
+.modal-confirm .modal-body > p{margin:0 0 16px}
 
 .icon-btn{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:5px;
           background:transparent;color:var(--label-2)}
@@ -117,6 +121,9 @@ html[data-part="4"] .fig:nth-of-type(-n+9){display:none}
 .btn-sm{height:22px;padding:0 9px;font-size:12px;border-radius:5px}
 .btn-text{border-color:transparent;background:transparent;color:var(--label-2)}
 .btn:disabled{color:var(--label-4);background:var(--fill-2);border-color:var(--border)}
+/* 不可逆动作的主钮：实底 danger、白字、圆角仍 6（不跟主色胶囊）[代码] hig.css L1370 */
+.btn-danger{background:var(--error);border-color:var(--error);color:#fff;
+            box-shadow:0 2px 0 rgba(255,77,79,.1)}
 
 /* 字段：标签 14 + 框 28（[注册] h = 28）、内距 4/11（[偏离] 光学值，已登记） */
 .field{display:block;margin-bottom:16px}
@@ -729,6 +736,37 @@ deploy@10.0.8.12:/srv/app$</pre></div>
       <span class="foot-hint">扫描只出计划，不动文件</span>
       <button class="btn" disabled>扫描</button>
       <button class="btn btn-primary" disabled>开始同步</button>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ============ L 删除确认 ============ -->
+<div class="fig">
+<p class="cap"><b>L · 删除确认</b>（`#confirm`，416 定宽）——不可逆动作：标题说删什么、正文说清范围、脚下一句不进回收站，主钮实底危险色</p>
+<div class="win">
+  <div class="bar">
+    <div class="lights"><i></i><i></i><i></i></div>
+    <div class="tabs"><span class="tab on"><span class="dot"></span>10.0.8.12 · deploy</span><span class="tab">10.0.8.9</span></div>
+    <div class="tools">
+      <span class="tool"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg></span>
+      <span class="tool"><svg viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="10" rx="2"/><path d="M2.5 6.5h11"/></svg></span>
+    </div>
+  </div>
+  <div class="stage"><pre class="term">deploy@10.0.8.12:/srv/app$ <b>du -sh build && find build -type f | wc -l</b>
+46M build
+312
+deploy@10.0.8.12:/srv/app$</pre></div>
+  <div class="scrim"></div>
+  <div class="modal modal-confirm">
+    <div class="modal-head"><h2>删除 build</h2></div>
+    <div class="modal-body">
+      <p>build（整个目录连内容）</p>
+      <p class="small muted">删除后不可恢复，不进回收站。</p>
+    </div>
+    <div class="modal-foot">
+      <button class="btn">取消</button>
+      <button class="btn btn-danger">删除</button>
     </div>
   </div>
 </div>

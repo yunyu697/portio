@@ -25,6 +25,10 @@
 - 弹窗层补两处互动态（此前九屏只有终态）：补全连接的键盘焦点态、同步的扫描中态。稿 `?part=4` 出
   `hig-modals4.png` 与 `-dark`（各 2456×1644 @2x）；机侧 `shots.py` 增 `modalaskfocus` / `modalsyncscan`，
   `shot()` 加 `keep_focus`（焦点那场不再 blur），清单 140 → **144 张**。
+- 弹窗层补删除确认一屏（`.modal` 416）：稿加 L 屏与 `?part=5`，出 `hig-modals5.png` 与 `-dark`（各 2456×1692 @2x）；
+  机侧 `shots.py` 增 `confirm` 一场（走真的 `askConfirm`，收尾 `closeConfirm`），清单 144 → **146 张**。
+  稿里补 `.btn-danger`（实底 danger、白字、圆角仍 6）与 `.modal-confirm .modal-body > p`（两段各 16 下留白，
+  对上 `hig.css` L683）。
 
 ### Changed
 

@@ -54,17 +54,20 @@
 | 暗色 · 弹窗层（掩码 / 同机满 40 对 / 别名满 40 条） | `design/render/hig-modals3-dark.png` | 2456×2442、392,345 B |
 | 明色 · 弹窗层互动态（焦点 / 扫描中） | `design/render/hig-modals4.png` | 2456×1644（1228×1644 @2x，两帧叠排）、230,454 B |
 | 暗色 · 弹窗层互动态（焦点 / 扫描中） | `design/render/hig-modals4-dark.png` | 2456×1644、236,933 B |
+| 明色 · 弹窗层（删除确认） | `design/render/hig-modals5.png` | 2456×1692（1228×846 @2x，单帧）、80,362 B |
+| 暗色 · 弹窗层（删除确认） | `design/render/hig-modals5-dark.png` | 2456×1692、82,081 B |
 
 第二批四帧出自 `design/portio-panels2-hig.html`（会话面板 / 命令库 / 队列侧栏 / 确认弹窗，各 1180×742），
 四帧叠一张 @2x 会到 6480 px 高、超过看图上限，所以用 `?part=1|2` 拆成两张图，明暗各两张。
 还没进注册表的行高（`.lib-group` 30、`.lib-cmd` 38、`.q-row` 40）在稿里标 `[代码]` 并带行号，只当现状、不当判据。
 
-弹窗层八帧出自 `design/portio-modals-hig.html`（九屏终态各 1180×742：补全连接 `.modal` 416 / 改名与新建文件夹
+弹窗层十帧出自 `design/portio-modals-hig.html`（十二屏各 1180×742：补全连接 `.modal` 416 / 改名与新建文件夹
 `.modal-name` 420 / 同步 `.modal-sync` 620 / 权限 `.modal-perm` 460 / 编辑器 `.modal-editor` 720 /
-掩码 `.modal-mask` 560 / 同机满 40 对与别名满 40 条 `.modal` 416；另两屏互动态：焦点态 `.modal` 416、扫描中 `.modal-sync` 620），
-用 `?part=1|2|3|4` 拆图（第四张是两屏互动态）、`?theme=dark` 换令牌。骨架一律头 57（kit header 56 + 1px 线）、
+掩码 `.modal-mask` 560 / 同机满 40 对与别名满 40 条 `.modal` 416 / 删除确认 `.modal` 416；另两屏互动态：焦点态
+`.modal` 416、扫描中 `.modal-sync` 620），
+用 `?part=1|2|3|4|5` 拆图（第四张是两屏互动态、第五张是删除确认单帧）、`?theme=dark` 换令牌。骨架一律头 57（kit header 56 + 1px 线）、
 脚 53（52 + 1px 线）、体 `16 24` 且只有体滚动；DOM 结构照 `ui/index.html` 现行节点（`#ask` / `#namebox` / `#syncbox` /
-`#perm` / `#edit` / `#mask` / `#twinpick` / `#aliaspick`）摆，宽度取 `hig.spec.json` 的 `modalW…modalMask` 注册值
+`#perm` / `#edit` / `#mask` / `#twinpick` / `#aliaspick` / `#confirm`）摆，宽度取 `hig.spec.json` 的 `modalW…modalMask` 注册值
 （2026-12-22 起入注册表，`skin_spec_check.py` 逐档核，稿里不再标「暂无注册值」）。
 
 面板层三帧出自 `design/portio-panels-hig.html`（文件抽屉 / 设置 / 比较目录，各 1180×742），
@@ -86,6 +89,7 @@ token 与壳层稿逐条同值，多出来的是面板规则；每条规则后�
 | 弹窗层六屏进帧（补全连接 / 改名 / 新建文件夹 / 同步 / 权限 / 编辑器） | `portio-light-modal{ask,name,new,sync,perm,edit}.png` / 同各 `-dark` | 有图（场景 `modal*`：字段、计划列表都是摆出来的形态，不连真机；同步那屏用 `paintSyPlan` 摆计划，跟真扫描同一套渲染） |
 | 弹窗层另三屏进帧（掩码 / 同机满 40 对 / 别名满 40 条） | `portio-{light,dark}-{mask,twinpick,aliaspick}.png` | 有图（掩码那屏把值塞进 `msk` 再走 `openMask`，摘要与「按哪台记」由 `mkSum` 自己算；两个「挑谁退场」用 `twinOffPickOpen` / `aliasPickOpen` 真建候选行，`localStorage` 与 `aliasMap` 拍完还原） |
 | 弹窗层互动态（焦点 / 扫描中） | `portio-{light,dark}-{modalaskfocus,modalsyncscan}.png` | 有图（焦点那场走 `shot(keep_focus=True)`，不再 blur，`.field input:focus` 的主色边框 + 2px 淡主色外圈就是码里的值；扫描中那场真调 `sySetBusy(true)` 锁住方向与路径、摘要写「扫描中…」，收尾 `sySetBusy(false)` 解锁；两条都有 e2e 断言兜底：聚焦后读 computedStyle 的 `border-color`/`box-shadow`，`sySetBusy(true)` 后读四处 `disabled`） |
+| 弹窗层删除确认 | `portio-light-confirm.png` / `portio-dark-confirm.png` | 有图（场景 `confirm` 走真的 `askConfirm`：标题、正文、默认那句「不进回收站」都由码写，只给空回调，拍完 `closeConfirm` 收回；主钮 `.btn-danger-strong` 实底 danger、白字、圆角仍 6，不跟主色胶囊） |
 
 三个场景都是造数据摆形态（比较行、演示命令库），拍完在 `close_scene` 里把弹窗与函数还原——
 它们说明「组件长什么样」，不代表「我真比过一棵树 / 真的加过这些命令」。

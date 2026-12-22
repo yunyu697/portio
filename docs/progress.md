@@ -10,6 +10,14 @@
 - 真链路门禁：`scripts/alpha3_e2e.py` 整份 **499 条**（起 SSH/SFTP 服务端、开真窗口、走 CDP 断言）
 - 安装包：NSIS x64（`Portio_<version>_x64-setup.exe`）+ AppImage / deb / dmg，tag 触发 CI 出四资产
 
+## 弹窗层补删除确认（2026-12-23，承接 1.4.7-Alpha1）
+- **做了什么**：弹窗层最后一屏没有独立机侧图的 `#confirm` 补上了。稿 `design/portio-modals-hig.html` 加 L 屏与
+  `?part=5`，出 `hig-modals5` 明暗两帧（2456×1692 @2x）；机侧 `shots.py` 加 `confirm` 一场，清单 144 → **146 张**。
+- **怎么验的**：机侧走真的 `askConfirm`——标题、正文、默认那句「不进回收站」都由码写，只给空回调，拍完 `closeConfirm` 收，
+  不真删任何东西。稿里按码补两处此前缺的规则：`.btn-danger`（实底 danger、白字、圆角仍 6，不跟主色胶囊）、
+  `.modal-confirm .modal-body > p`（两段各 16 下留白，对上 `hig.css` L683）。`rc.py A31` PASS（146 张、16.63 MiB 逐张对上）。
+- **没动的**：代码零改动，未重打包；机侧图仍采自 1.4.7-Alpha1 安装版。
+
 ## 两处互动态进断言（2026-12-22，承接 1.4.7-Alpha1）
 - **做了什么**：上一轮那两处互动态只有截图，图能看不能拦。这一轮把它们写成 `alpha3_e2e.py` 里的两条断言
   （497 → **499**）：补全连接聚焦口令字段读 computedStyle（边框 = `--primary`、光圈含 2px、且与未聚焦时不同），

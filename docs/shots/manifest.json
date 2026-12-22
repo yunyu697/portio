@@ -1,6 +1,6 @@
 {
   "version": "1.4.7-Alpha1",
-  "generated": "2026-12-22T18:02:56+08:00",
+  "generated": "2026-12-23T04:26:15+08:00",
   "window": [
     1180,
     690
@@ -1302,6 +1302,24 @@
       "width": 2360,
       "height": 1380,
       "bytes": 91178
+    },
+    {
+      "file": "portio-light-confirm.png",
+      "scene": "confirm",
+      "theme": "light",
+      "label": "删除确认：标题带项名、正文说清「整个目录连内容」、脚下一句「不进回收站」，主钮实底危险色",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 69420
+    },
+    {
+      "file": "portio-dark-confirm.png",
+      "scene": "confirm",
+      "theme": "dark",
+      "label": "删除确认：标题带项名、正文说清「整个目录连内容」、脚下一句「不进回收站」，主钮实底危险色",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 68536
     }
   ]
 }
