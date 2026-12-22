@@ -10,6 +10,14 @@
 - 真链路门禁：`scripts/alpha3_e2e.py` 整份 **501 条**（起 SSH/SFTP 服务端、开真窗口、走 CDP 断言）
 - 安装包：NSIS x64（`Portio_<version>_x64-setup.exe`）+ AppImage / deb / dmg，tag 触发 CI 出四资产
 
+## 收口核验（2026-12-23，承接 1.4.7-Alpha1）
+- **做了什么**：把三轮改动（互动态两条断言、删除确认一屏、确认屏两条断言）一起过一遍版本收口核验。
+- **怎么验的**：`python scripts/rc.py --record docs\rc-last-run.json` 全量 **28 项 / 28 通过 / 0 失败 / 0 未验**，
+  639.5s，退出码 0。其中 A13 队列与转发真链路 100/100（370.8s）、A14 终端与命令库 305/305、A31 146 张截图逐张对上、
+  A35 回归单测 626 条通过、A48 交出去的那份就是核的那份（4 份记录 sha256 与 Release 大小一一对上）、
+  A50/A51 装完真能起且快捷方式指向本版图标、A52 macOS 图标七档齐。`docs/rc-checklist.md` 首部已按成绩单重写为 28/28。
+- **没动的**：版本线仍停在 1.4.7-Alpha1，本轮未重打包、未打 tag——界面与证据改动累积在 `[Unreleased]`。
+
 ## 弹窗层补删除确认（2026-12-23，承接 1.4.7-Alpha1）
 - **做了什么**：弹窗层最后一屏没有独立机侧图的 `#confirm` 补上了。稿 `design/portio-modals-hig.html` 加 L 屏与
   `?part=5`，出 `hig-modals5` 明暗两帧（2456×1692 @2x）；机侧 `shots.py` 加 `confirm` 一场，清单 144 → **146 张**。
