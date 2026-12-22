@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="zh-CN" data-skin="hig">
+<head>
+<meta charset="utf-8">
+<script>/* 同一份稿两帧：?theme=dark 换暗色令牌；?part=1|2 把六帧拆成两张图（单图 @2x 会高过 6000px 上限） */
+var _q=new URLSearchParams(location.search),_t=_q.get("theme"),_p=_q.get("part");
+if(_t)document.documentElement.dataset.theme=_t;
+if(_p)document.documentElement.dataset.part=_p;</script>
+<title>Portio · HIG 弹窗层稿</title>
+<style>
+/* ===== 稿件：HIG 弹窗层（补全连接 / 改名 / 新建文件夹 / 同步 / 权限 / 编辑器） =====
+   与 design/portio-panels2-hig.html 同源：令牌逐条同值，这里只补这六屏弹窗。
+   数值出处四档，每条注释都写明：
+     [kit]   Apple Design Resources macOS 27，节点名见注释
+     [注册]  ui/skins/hig.spec.json 的注册值（唯一事实源）
+     [偏离]  已在 docs/DEVIATIONS.md 登记的项目口径
+     [代码]  该块还没有注册值，取 ui/skins/hig.css 现文本值（注释里带行号），不当判据
+   壳层（顶栏 / 终端卡）只当背景，取值同壳层稿；弹窗按 1180×742 的画布居中。 */
+:root{
+  --label:#000000d9;   /* [kit] List Item>Label 85% */
+  --label-2:#0000008c; /* [kit] Tab Bar Item>Label 55% */
+  --label-3:#0000005c; /* --text-3 */
+  --label-4:#00000040; /* [kit] Text Field>Placeholder 25% */
+  --sep:#0000001a;     /* [kit] List Item>Separator 10% */
+  --border:#00000029;  /* --border 16% */
+  --fill:#0000000d;    /* [kit] Table Rows>BG 5% */
+  --fill-2:#0000000a;
+  --accent:#0088ff;    /* [kit] Button fill */
+  --accent-bg:#0088ff24;
+  --success:#52c41a; --warning:#faad14; --error:#ff4d4f;
+  --surface:#ffffff;   /* [kit] Sheet fill */
+  --chrome:#ececec;
+  --term-bg:#1e1e1e; --term-fg:#e6e6e6;
+  --page:#f4f4f4;
+  --font:"SF Pro Text","SF Pro Display",-apple-system,"Segoe UI",system-ui,sans-serif;
+  --mono:"SF Mono",ui-monospace,Consolas,monospace;
+  --fs-body:13px; --lh-body:16px;
+  --h-bar:52px; --sz-tool:36px; --h-pill:28px; --h:28px;
+}
+html[data-theme="dark"]{
+  --label:#ffffffeb; --label-2:#ffffff9e; --label-3:#ffffff6b; --label-4:#ffffff42;
+  --sep:#ffffff17; --border:#ffffff29; --fill:#ffffff12; --fill-2:#ffffff0a;
+  --accent:#0a84ff; --accent-bg:#0a84ff38;
+  --success:#73d13d; --warning:#ffc53d; --error:#ff7875;
+  --surface:#252525; --chrome:#1e1e1e;
+  --term-bg:#161616; --term-fg:#e6e6e6;
+  --page:#141414;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:var(--fs-body)/var(--lh-body) var(--font);color:var(--label);background:var(--page);
+     -webkit-font-smoothing:antialiased;padding:24px}
+.fig{width:1180px;margin-bottom:32px}
+/* 拆图：part=1 出前三屏、part=2 出后三屏（24 + (24+742+32)×3 + 24 = 2442） */
+html[data-part="1"] .fig:nth-of-type(n+4){display:none}
+html[data-part="2"] .fig:nth-of-type(-n+3){display:none}
+.cap{font-size:12px;line-height:18px;color:var(--label-2);padding:0 0 6px}
+.cap b{color:var(--label);font-weight:600}
+.win{position:relative;width:1180px;height:742px;display:flex;flex-direction:column;overflow:hidden;
+     background:var(--chrome)}
+
+/* ---------- 壳层（只当背景） ---------- */
+.bar{height:var(--h-bar);display:flex;align-items:center;gap:12px;padding:0 12px 0 18px;flex:none;
+     border-bottom:1px solid var(--sep)}
+.lights{display:flex;gap:8px;align-items:center;width:68px;flex:none}
+.lights i{width:12px;height:12px;border-radius:50%;display:block}
+.lights i:nth-child(1){background:#ff5f57}.lights i:nth-child(2){background:#febc2e}.lights i:nth-child(3){background:#28c840}
+.tabs{display:flex;align-items:center;gap:6px;min-width:0;flex:1}
+.tab{height:var(--h-pill);display:flex;align-items:center;gap:6px;padding:0 12px;border-radius:100px;
+     background:var(--fill);white-space:nowrap;font-size:13px}
+.tab.on{background:var(--accent);color:#fff}
+.tab .dot{width:6px;height:6px;border-radius:50%;background:#28c840;flex:none}
+.tab.on .dot{background:#fff}
+.tools{display:flex;align-items:center;gap:4px;flex:none}
+.tool{width:var(--sz-tool);height:var(--sz-tool);border-radius:8px;display:grid;place-items:center;color:var(--label-2)}
+.tool svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.stage{flex:1;display:flex;min-height:0;padding:0}
+.term{flex:1;margin:0;background:var(--term-bg);color:var(--term-fg);
+      font:12px/18px var(--mono);padding:14px 16px;white-space:pre;overflow:hidden}
+.term b{color:#7ee787;font-weight:400}
+
+/* ---------- 遮罩与弹窗骨架 ---------- */
+/* 遮罩 [kit] Modal>Scrim 45% 黑；弹窗圆角 10 取注册值 rLg、面取 --surface */
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+.modal{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+       display:flex;flex-direction:column;
+       width:416px;max-height:calc(100% - 48px);   /* [代码] hig.css L665：默认 416、最高 100vh-48 */
+       background:var(--surface);border-radius:10px;   /* [注册] r-lg = 10 */
+       box-shadow:0 12px 32px rgba(0,0,0,.28)}
+/* 头 57 = kit Modal/Basic header 56 + 1px 线；字号 16 / 600 [kit] */
+.modal-head{flex:none;display:flex;align-items:center;gap:8px;min-height:57px;padding:0 24px;
+            border-bottom:1px solid var(--sep)}
+.modal-head h2{flex:none;font-size:16px;font-weight:600;line-height:1.5}
+.modal-head .icon-btn{flex:none;width:22px;height:22px;margin-left:auto}   /* [注册] hSm = 22 */
+/* 体：横 24 与头脚同竖线，竖 16（[代码] hig.css L678） */
+.modal-body{flex:1 1 auto;min-height:0;overflow:auto;padding:16px 24px}
+/* 脚 53 = kit Modal/Basic footer 52 + 1px 线（[代码] hig.css L697） */
+.modal-foot{flex:none;display:flex;justify-content:flex-end;gap:8px;min-height:53px;align-items:center;
+            padding:10px 24px;border-top:1px solid var(--sep)}
+.foot-hint{margin-right:auto;font-size:12px;color:var(--label-3)}
+
+.icon-btn{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:5px;
+          background:transparent;color:var(--label-2)}
+.icon-btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round}
+.p-count{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+         font:11px/14px var(--mono);color:var(--label-3)}
+
+/* 按钮：默认 28 / 主色胶囊 [代码] hig.css L258–278（28 是注册值 h） */
+.btn{height:28px;padding:0 14px;border:1px solid var(--border);border-radius:6px;
+     background:var(--surface);color:var(--label);white-space:nowrap;font-size:13px;
+     display:inline-flex;align-items:center}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:#fff;border-radius:100px}
+.btn-sm{height:22px;padding:0 9px;font-size:12px;border-radius:5px}
+.btn-text{border-color:transparent;background:transparent;color:var(--label-2)}
+.btn:disabled{color:var(--label-4);background:var(--fill-2);border-color:var(--border)}
+
+/* 字段：标签 14 + 框 28（[注册] h = 28）、内距 4/11（[偏离] 光学值，已登记） */
+.field{display:block;margin-bottom:16px}
+.field .label{display:block;margin-bottom:4px;font-size:14px}
+.field input{width:100%;height:var(--h);padding:4px 11px;border:1px solid var(--border);border-radius:5px;
+             background:var(--surface);color:var(--label);font-size:13px;outline:none}
+.field input.ph,.ph{color:var(--label-4)}
+.mono{font-family:var(--mono)}
+.small{font-size:11px;line-height:14px}
+.muted{color:var(--label-2)}
+.check{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--label-2)}
+.check i{width:14px;height:14px;border-radius:3px;border:1px solid var(--border);background:var(--surface);
+         display:grid;place-items:center;flex:none}
+.check.on i{background:var(--accent);border-color:var(--accent)}
+.check.on i::after{content:"";width:8px;height:5px;border-left:2px solid #fff;border-bottom:2px solid #fff;
+                   transform:rotate(-45deg) translate(1px,-1px)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.seg{display:inline-flex;flex:none;height:32px;padding:2px;border-radius:5px;background:var(--fill)}  /* [注册] seg = 32 */
+.seg button{height:28px;padding:0 12px;border:0;border-radius:4px;background:transparent;
+            color:var(--label-2);font-size:13px}   /* [注册] segBtn = 28 */
+.seg button.on{background:var(--surface);color:var(--label);box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.setting-row{display:flex;align-items:center;gap:8px;min-height:32px}
+.setting-row .label{font-size:12px;color:var(--label-3);flex:none}
+.q-spacer{flex:1 1 auto}
+
+/* ---------- A 补全连接信息 ---------- */
+#ask .mono.who{margin:0 0 16px;color:var(--label-2)}
+
+/* ---------- B/C 改名 · 新建文件夹（420 定宽） ---------- */
+.modal-name{width:420px}   /* [代码] hig.css L1754 */
+
+/* ---------- D 同步 ---------- */
+.modal-sync{width:620px}   /* [代码] hig.css L1619 */
+.sy-dir-hint{font-size:12px;color:var(--label-3);flex:none}
+.sy-plan{margin-top:12px}
+.sy-plan-head{display:flex;align-items:center;gap:8px;height:24px;font-size:12px;color:var(--label-2)}
+.sy-count{color:var(--label-3);flex:none}
+.sy-list{list-style:none;margin:0;padding:0 0 8px;max-height:232px;overflow:hidden}
+.sy-item{display:flex;align-items:center;gap:8px;height:32px;padding:0 12px;font-size:12px}
+.sy-badge{flex:none;min-width:44px;height:20px;padding:0 6px;border-radius:5px;background:var(--fill);
+          color:var(--label-2);font-size:12px;line-height:20px;text-align:center}
+.sy-item.new .sy-badge{background:var(--accent-bg);color:var(--accent)}
+.sy-item.warn .sy-badge{background:rgba(255,77,79,.12);color:var(--error)}
+.sy-rel{flex:1 1 auto;min-width:0;font-family:var(--mono);color:var(--label);overflow:hidden;
+        text-overflow:ellipsis;white-space:nowrap}
+.sy-size{flex:none;font-family:var(--mono);color:var(--label-3)}
+.sy-act{flex:none;width:12px;text-align:center;color:var(--accent)}
+.sy-more{color:var(--label-3);justify-content:center}
+.sy-watch{margin-top:12px;padding-top:12px;border-top:1px solid var(--sep)}
+.sy-watch-head{display:flex;align-items:center;gap:8px;height:24px}
+.sy-watch-state{min-width:0;flex:1 1 auto;font-size:12px;color:var(--label-3)}
+.sy-watch-note{margin:6px 0 0;color:var(--label-2)}
+
+/* ---------- E 权限 ---------- */
+.modal-perm{width:460px}   /* [代码] hig.css L1719 */
+.perm-grid{display:grid;grid-template-columns:64px repeat(3,1fr);gap:6px 8px;align-items:center;
+           margin:10px 0 12px}
+.perm-col{text-align:center;font-size:12px;color:var(--label-4)}
+.perm-who{font-size:12px;color:var(--label-2)}
+.perm-cell{display:flex;align-items:center;justify-content:center;gap:4px;height:32px;
+           border:1px solid var(--border);border-radius:5px;background:var(--surface)}
+.perm-cell span{font:12px var(--mono);color:var(--label-2)}
+.perm-cell i{width:14px;height:14px;border:1px solid var(--border);border-radius:3px;display:block;flex:none}
+.perm-cell.on{background:var(--accent-bg);border-color:var(--accent)}
+.perm-cell.on span{color:var(--accent)}
+.perm-cell.on i{background:var(--accent);border-color:var(--accent);position:relative}
+.perm-cell.on i::after{content:"";position:absolute;left:3px;top:1px;width:6px;height:4px;
+                       border-left:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(-45deg)}
+.perm-line{display:flex;align-items:center;gap:8px}
+.perm-line .label{font-size:12px;color:var(--label-3)}
+.perm-mode{width:64px;height:32px;padding:0 8px;text-align:center;border:1px solid var(--border);
+           border-radius:5px;background:var(--surface);color:var(--label);font:14px var(--mono);letter-spacing:2px}
+.perm-pre{font-size:12px;color:var(--label-3)}
+
+/* ---------- F 编辑器 ---------- */
+.modal-editor{width:720px}   /* [代码] hig.css L1378 */
+.edit-path{margin:0 0 8px;color:var(--label-2)}
+.edit-text{width:100%;height:420px;padding:10px 12px;border:1px solid var(--border);border-radius:6px;  /* [注册] r = 6 */
+           background:var(--surface);color:var(--label);font:12px/1.6 var(--mono);overflow:hidden;white-space:pre}
+.edit-meta{margin:8px 0 0;color:var(--label-2)}
+</style>
+</head>
+<body>
+
+<!-- ============ A 补全连接信息 ============ -->
+<div class="fig">
+<p class="cap"><b>A · 补全连接信息</b>（`#ask`，416 定宽）——只问「口令 / 私钥」两件必需的事，勾「记住这台机器」就把指纹写进 known_hosts</p>
+<div class="win">
+  <div class="bar">
+    <div class="lights"><i></i><i></i><i></i></div>
+    <div class="tabs"><span class="tab on"><span class="dot"></span>10.0.8.12 · deploy</span><span class="tab">10.0.8.9</span></div>
+    <div class="tools">
+      <span class="tool"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg></span>
+      <span class="tool"><svg viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="10" rx="2"/><path d="M2.5 6.5h11"/></svg></span>
+    </div>
+  </div>
+  <div class="stage"><pre class="term">deploy@10.0.8.12:~$ <b>ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</b>
+256 SHA256:9x4Lq0mVbT7hKc2pRw8fN1sYuE3dA6gJ deploy@10.0.8.12 (ED25519)
+deploy@10.0.8.12:~$ <b>ls -la</b>
+total 28
+drwxr-x--- 6 deploy deploy 4096 Dec 22 09:12 .
+drwxr-xr-x 3 root   root   4096 Nov 30 21:04 ..
+-rw-r--r-- 1 deploy deploy  571 Nov 30 21:04 .bashrc
+drwxr-xr-x 2 deploy deploy 4096 Dec 22 09:12 releases
+-rwxr-xr-x 1 deploy deploy 1402 Dec 20 18:33 run.sh
+deploy@10.0.8.12:~$</pre></div>
+  <div class="scrim"></div>
+  <div class="modal" id="ask">
+    <div class="modal-head"><h2>补全连接信息</h2></div>
+    <div class="modal-body">
+      <p class="mono small muted who">deploy@10.0.8.12:22 · 这台机器第一次连</p>
+      <label class="field"><span class="label">口令</span><input type="password" value="········"></label>
+      <label class="field"><span class="label">私钥</span><input class="ph" value="C:\Users\你\.ssh\id_ed25519"></label>
+      <label class="check on"><i></i><span>记住这台机器</span></label>
+    </div>
+    <div class="modal-foot">
+      <button class="btn">取消</button>
+      <button class="btn btn-primary">连接</button>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ============ B 改名 ============ -->
+<div class="fig">
+<p class="cap"><b>B · 改名</b>（`#namebox`，420 定宽）——单字段弹窗：头里「标题 + 目标路径 + 关闭钮」一行，
+体里只有名字一个框，脚里只剩「确定」。不摆两枚等价按钮，取消走 Esc / 关闭钮。</p>
+<div class="win">
+  <div class="bar">
+    <div class="lights"><i></i><i></i><i></i></div>
+    <div class="tabs"><span class="tab on"><span class="dot"></span>10.0.8.12 · deploy</span></div>
+    <div class="tools">
+      <span class="tool"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg></span>
+      <span class="tool"><svg viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="10" rx="2"/><path d="M2.5 6.5h11"/></svg></span>
+    </div>
+  </div>
+  <div class="stage"><pre class="term">deploy@10.0.8.12:/srv/app$ <b>ls -la</b>
+total 96
+drwxr-xr-x 5 deploy deploy 4096 Dec 22 09:12 .
+drwxr-x--- 6 deploy deploy 4096 Dec 22 09:12 ..
+drwxr-xr-x 4 deploy deploy 4096 Dec 22 09:12 releases
+drwxr-xr-x 2 deploy deploy 4096 Nov 30 21:10 backup
+-rwxr-xr-x 1 deploy deploy 1402 Dec 20 18:33 run.sh
+-rw-r--r-- 1 deploy deploy 3174 Dec 22 08:55 config/app.toml
+deploy@10.0.8.12:/srv/app$ <b>df -h .</b>
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vda1        40G   18G   20G  48% /</pre></div>
+  <div class="scrim"></div>
+  <div class="modal modal-name">
+    <div class="modal-head">
+      <h2>改名</h2>
+      <span class="p-count">/srv/app/releases-2026-12.tar.gz</span>
+      <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <label class="field"><span class="label">名字</span><input value="releases-2026-12.tar.gz"></label>
+    </div>
+    <div class="modal-foot"><button class="btn btn-primary">确定</button></div>
+  </div>
+</div>
+</div>
+
+<!-- ============ C 新建文件夹 ============ -->
+<div class="fig">
+<p class="cap"><b>C · 新建文件夹</b>（同一 `#namebox`，只换标题与目标路径）——和改名共用一套骨架，
+区别只有标题与那个路径串；输入框预填的默认名字由当前目录推出来，用户直接改。</p>
+<div class="win">
+  <div class="bar">
+    <div class="lights"><i></i><i></i><i></i></div>
+    <div class="tabs"><span class="tab on"><span class="dot"></span>10.0.8.12 · deploy</span></div>
+    <div class="tools">
+      <span class="tool"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg></span>
+      <span class="tool"><svg viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="10" rx="2"/><path d="M2.5 6.5h11"/></svg></span>
+    </div>
+  </div>
+  <div class="stage"><pre class="term">deploy@10.0.8.12:/srv/app$ <b>ls -la</b>
+total 96
+drwxr-xr-x 5 deploy deploy 4096 Dec 22 09:12 .
+drwxr-x--- 6 deploy deploy 4096 Dec 22 09:12 ..
+drwxr-xr-x 4 deploy deploy 4096 Dec 22 09:12 releases
+drwxr-xr-x 2 deploy deploy 4096 Nov 30 21:10 backup
+-rwxr-xr-x 1 deploy deploy 1402 Dec 20 18:33 run.sh
+-rw-r--r-- 1 deploy deploy 3174 Dec 22 08:55 config/app.toml
+deploy@10.0.8.12:/srv/app$ <b>df -h .</b>
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vda1        40G   18G   20G  48% /</pre></div>
+  <div class="scrim"></div>
+  <div class="modal modal-name">
+    <div class="modal-head">
+      <h2>新建文件夹</h2>
+      <span class="p-count">/srv/app</span>
+      <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <label class="field"><span class="label">名字</span><input value="新文件夹"></label>
+    </div>
+    <div class="modal-foot"><button class="btn btn-primary">确定</button></div>
+  </div>
+</div>
+</div>
+
+<!-- ============ D 同步 ============ -->
+<div class="fig">
+<p class="cap"><b>D · 同步</b>（`#syncbox`，620 定宽）——方向是 32 的分段 + 一句箭头说明；两个路径并排（grid2）；
+扫描只出计划不动文件，「开始同步」扫完才亮；计划行 32 高、徽标 20，四色只落在徽标上；
+守护上传是分区线 + 设置行，不做成带描边的卡。</p>
+<div class="win">
+  <div class="bar">
+    <div class="lights"><i></i><i></i><i></i></div>
+    <div class="tabs"><span class="tab on"><span class="dot"></span>10.0.8.12 · deploy</span></div>
+    <div class="tools">
+      <span class="tool"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg></span>
+      <span class="tool"><svg viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="10" rx="2"/><path d="M2.5 6.5h11"/></svg></span>
+    </div>
+  </div>
+  <div class="stage"><pre class="term">deploy@10.0.8.12:/srv/app$ <b>ls</b>
+backup  config  dist  docs  releases  run.sh
+deploy@10.0.8.12:/srv/app$ <b>du -sh dist config docs</b>
+4.8M    dist
+3.1M    config
+612K    docs
+deploy@10.0.8.12:/srv/app$ <b>rsync -n --itemize-changes ./ deploy@10.0.8.12:/srv/app</b>
+&gt;f+++++++++ dist/portio-1.4.7.tar.gz
+&gt;f+++++++++ docs/release-notes.md
+&gt;f.st...... run.sh
+deploy@10.0.8.12:/srv/app$</pre></div>
+  <div class="scrim"></div>
+  <div class="modal modal-sync">
+    <div class="modal-head">
+      <h2>同步</h2>
+      <span class="p-count">10.0.8.12:22 · deploy</span>
+      <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="setting-row" style="gap:12px">
+        <span class="label">方向</span>
+        <div class="seg"><button class="on">上传</button><button>下载</button><button>双向合并</button></div>
+        <span class="sy-dir-hint">本机 → 远端</span>
+      </div>
+      <div class="grid2" style="margin-top:16px">
+        <label class="field"><span class="label">本机目录</span><input class="mono" value="C:\Users\你\项目"></label>
+        <label class="field"><span class="label">远端目录</span><input class="mono" value="/srv/app"></label>
+      </div>
+      <label class="check"><i></i><span>目标端较新也覆盖（默认不碰，列进冲突）</span></label>
+      <div class="sy-plan">
+        <div class="sy-plan-head">
+          <span>扫描完成 · 12 项</span>
+          <span class="q-spacer"></span>
+          <span class="sy-count">6 上传 · 2 冲突</span>
+        </div>
+        <ul class="sy-list">
+          <li class="sy-item new"><span class="sy-badge">新增</span><span class="sy-rel">dist/portio-1.4.7.tar.gz</span><span class="sy-size">4.8 M</span><span class="sy-act">↑</span></li>
+          <li class="sy-item new"><span class="sy-badge">新增</span><span class="sy-rel">docs/release-notes.md</span><span class="sy-size">6.2 K</span><span class="sy-act">↑</span></li>
+          <li class="sy-item"><span class="sy-badge">覆盖</span><span class="sy-rel">run.sh</span><span class="sy-size">1.4 K</span><span class="sy-act">↑</span></li>
+          <li class="sy-item warn"><span class="sy-badge">冲突</span><span class="sy-rel">config/app.toml</span><span class="sy-size">3.1 K</span><span class="sy-act">↑</span></li>
+          <li class="sy-item warn"><span class="sy-badge">冲突</span><span class="sy-rel">config/cert.pem</span><span class="sy-size">2.0 K</span><span class="sy-act">↑</span></li>
+          <li class="sy-item sy-more">还有 4 项…</li>
+        </ul>
+      </div>
+      <div class="sy-watch">
+        <div class="sy-watch-head">
+          <span class="label" style="font-size:12px;color:var(--label-3)">守护上传</span>
+          <span class="sy-watch-state">未开启</span>
+          <button class="btn btn-sm">开启</button>
+        </div>
+        <p class="small muted sy-watch-note">开启后每 1.5 秒比一次本机目录：开之后新改的文件自动传到远端。删除不同步，远端改动不覆盖；首次全量仍点上面的「开始同步」。</p>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <span class="foot-hint">扫描只出计划，不动文件</span>
+      <button class="btn">扫描</button>
+      <button class="btn btn-primary">开始同步</button>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ============ E 权限 ============ -->
+<div class="fig">
+<p class="cap"><b>E · 权限</b>（`#perm`，460 定宽）——3×3 勾选格（每格 32 高、选中态主色底 + 主色描边），
+下面一行是三位八进制与它反解出来的 rwx 串，右边三个常用档位；只收 000–777，不跟符号链接。</p>
+<div class="win">
+  <div class="bar">
+    <div class="lights"><i></i><i></i><i></i></div>
+    <div class="tabs"><span class="tab on"><span class="dot"></span>10.0.8.12 · deploy</span></div>
+    <div class="tools">
+      <span class="tool"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg></span>
+      <span class="tool"><svg viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="10" rx="2"/><path d="M2.5 6.5h11"/></svg></span>
+    </div>
+  </div>
+  <div class="stage"><pre class="term">deploy@10.0.8.12:/srv/app$ <b>ls -l run.sh</b>
+-rwxr-xr-x 1 deploy deploy 1.4K Dec 22 09:12 run.sh</pre></div>
+  <div class="scrim"></div>
+  <div class="modal modal-perm">
+    <div class="modal-head"><h2>权限</h2></div>
+    <div class="modal-body">
+      <p class="mono small muted" style="margin:0 0 4px">/srv/app/run.sh</p>
+      <div class="perm-grid">
+        <span></span><span class="perm-col">读</span><span class="perm-col">写</span><span class="perm-col">执行</span>
+        <span class="perm-who">所有者</span>
+        <label class="perm-cell on"><i></i><span>r</span></label>
+        <label class="perm-cell on"><i></i><span>w</span></label>
+        <label class="perm-cell on"><i></i><span>x</span></label>
+        <span class="perm-who">所属组</span>
+        <label class="perm-cell on"><i></i><span>r</span></label>
+        <label class="perm-cell"><i></i><span>w</span></label>
+        <label class="perm-cell on"><i></i><span>x</span></label>
+        <span class="perm-who">其他人</span>
+        <label class="perm-cell on"><i></i><span>r</span></label>
+        <label class="perm-cell"><i></i><span>w</span></label>
+        <label class="perm-cell on"><i></i><span>x</span></label>
+      </div>
+      <div class="perm-line">
+        <span class="label">模式</span>
+        <span class="perm-mode mono">755</span>
+        <span class="perm-pre mono">rwxr-xr-x</span>
+        <span class="q-spacer"></span>
+        <button class="btn btn-sm btn-text">755</button>
+        <button class="btn btn-sm btn-text">644</button>
+        <button class="btn btn-sm btn-text">600</button>
+      </div>
+      <p class="small muted" style="margin:8px 0 0">只收 000–777 三位八进制；只改权限位，不跟符号链接。</p>
+    </div>
+    <div class="modal-foot">
+      <button class="btn">取消</button>
+      <button class="btn btn-primary">应用</button>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ============ F 编辑器 ============ -->
+<div class="fig">
+<p class="cap"><b>F · 编辑器</b>（`#edit`，720 定宽）——头里只有标题；体里是「路径 + 等宽正文 + 大小」，
+正文 12/1.6 行高、高 420；脚里左边一句键位提示、右边两枚按钮。改动未保存时正文描边转为警告色。</p>
+<div class="win">
+  <div class="bar">
+    <div class="lights"><i></i><i></i><i></i></div>
+    <div class="tabs"><span class="tab on"><span class="dot"></span>10.0.8.12 · deploy</span></div>
+    <div class="tools">
+      <span class="tool"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg></span>
+      <span class="tool"><svg viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="10" rx="2"/><path d="M2.5 6.5h11"/></svg></span>
+    </div>
+  </div>
+  <div class="stage"><pre class="term">deploy@10.0.8.12:/srv/app$ <b>cat run.sh</b>
+#!/bin/sh
+exec ./portio-app "$@"
+deploy@10.0.8.12:/srv/app$ <b>ls -l run.sh</b>
+-rwxr-xr-x 1 deploy deploy 1402 Dec 20 18:33 run.sh
+deploy@10.0.8.12:/srv/app$ <b>file run.sh</b>
+run.sh: POSIX shell script, ASCII text executable
+deploy@10.0.8.12:/srv/app$</pre></div>
+  <div class="scrim"></div>
+  <div class="modal modal-editor">
+    <div class="modal-head"><h2>编辑</h2></div>
+    <div class="modal-body">
+      <p class="edit-path small muted mono">/srv/app/run.sh</p>
+      <div class="edit-text">#!/bin/sh
+# Portio 1.4.7 起：分片默认 32 KB，单条变速走队列行尾的档位
+set -e
+cd "$(dirname "$0")"
+exec ./portio-app "$@"
+</div>
+      <p class="edit-meta small muted">1.4 K · UTF-8 · LF</p>
+    </div>
+    <div class="modal-foot">
+      <span class="foot-hint">Ctrl+S 保存 · Esc 关闭</span>
+      <button class="btn">取消</button>
+      <button class="btn btn-primary">保存</button>
+    </div>
+  </div>
+</div>
+</div>
+
+</body>
+</html>
