@@ -5540,6 +5540,42 @@ def main():
         check("十个弹窗的宽度都等于注册值（416 / 420 / 460 / 520 / 560 / 620 / 720）",
               w_ok, json.dumps({k: (md.get(k) or {}).get("w") for k in modal_w}, ensure_ascii=False))
 
+        # 互动态（2026-12-22）：此前弹窗层只有终态，焦点框与「锁住」全靠截图看，退化无从拦。
+        # 两张原图对应这里两条断言：焦点那屏读 computedStyle，扫描中那屏读 disabled。
+        fk = json.loads(app.js(
+            "(()=>{const w=$('ask');w.hidden=false;"
+            "const i=$('a-pass');const before=getComputedStyle(i);"
+            "const b0=before.borderTopColor;i.focus();"
+            "return JSON.stringify({active:document.activeElement===i,before:b0})})()") or "{}")
+        # 边框与光圈都有 transition，聚焦瞬间读到的还是旧值，等一拍再读
+        time.sleep(0.5)
+        fk.update(json.loads(app.js(
+            "(()=>{const i=$('a-pass'),af=getComputedStyle(i);"
+            "const prim=getComputedStyle(document.documentElement).getPropertyValue('--primary').trim();"
+            "const probe=document.createElement('span');probe.style.color=prim;"
+            "document.body.appendChild(probe);const pcol=getComputedStyle(probe).color;probe.remove();"
+            "const r={border:af.borderTopColor,shadow:af.boxShadow,primary:pcol};"
+            "i.blur();$('ask').hidden=true;return JSON.stringify(r)})()") or "{}"))
+        check("补全连接聚焦口令字段：边框换主色、外圈 2px（.field input:focus 的形状）",
+              fk.get("active") is True and fk.get("border") == fk.get("primary")
+              and fk.get("border") != fk.get("before") and "2px" in (fk.get("shadow") or ""),
+              json.dumps(fk, ensure_ascii=False))
+
+        sy_lock = json.loads(app.js(
+            "(()=>{const w=$('syncbox');const was=w.hidden;w.hidden=false;"
+            "sySetBusy(true);"
+            "const busy={seg:[...$('sy-dir').children].every(b=>b.disabled),"
+            "local:$('sy-local').disabled,remote:$('sy-remote').disabled,"
+            "scan:$('sy-scan').disabled,apply:$('sy-apply').disabled};"
+            "sySetBusy(false);"
+            "const rest={seg:[...$('sy-dir').children].every(b=>b.disabled),"
+            "local:$('sy-local').disabled,scan:$('sy-scan').disabled};"
+            "w.hidden=was;return JSON.stringify({busy:busy,rest:rest})})()") or "{}")
+        check("同步扫描中：方向分段 / 两个路径 / 扫描一起锁，解锁后复原（主按钮仍按计划有无决定）",
+              all((sy_lock.get("busy") or {}).values())
+              and not any((sy_lock.get("rest") or {}).values()),
+              json.dumps(sy_lock, ensure_ascii=False))
+
         # 短窗行为：420 高时新建连接（最长的那张表单）只让体滚，标题与脚仍在窗内
         app.cdp.call("Emulation.setDeviceMetricsOverride",
                      {"width": 1180, "height": 420, "deviceScaleFactor": 2, "mobile": False})

@@ -85,7 +85,7 @@ token 与壳层稿逐条同值，多出来的是面板规则；每条规则后�
 | 命令库左栏选中改淡主色 | `portio-light-cmds.png` / `portio-dark-cmds.png` | 有图（场景 `cmds`，演示库只活在内存、一个字节不落盘） |
 | 弹窗层六屏进帧（补全连接 / 改名 / 新建文件夹 / 同步 / 权限 / 编辑器） | `portio-light-modal{ask,name,new,sync,perm,edit}.png` / 同各 `-dark` | 有图（场景 `modal*`：字段、计划列表都是摆出来的形态，不连真机；同步那屏用 `paintSyPlan` 摆计划，跟真扫描同一套渲染） |
 | 弹窗层另三屏进帧（掩码 / 同机满 40 对 / 别名满 40 条） | `portio-{light,dark}-{mask,twinpick,aliaspick}.png` | 有图（掩码那屏把值塞进 `msk` 再走 `openMask`，摘要与「按哪台记」由 `mkSum` 自己算；两个「挑谁退场」用 `twinOffPickOpen` / `aliasPickOpen` 真建候选行，`localStorage` 与 `aliasMap` 拍完还原） |
-| 弹窗层互动态（焦点 / 扫描中） | `portio-{light,dark}-{modalaskfocus,modalsyncscan}.png` | 有图（焦点那场走 `shot(keep_focus=True)`，不再 blur，`.field input:focus` 的主色边框 + 2px 淡主色外圈就是码里的值；扫描中那场真调 `sySetBusy(true)` 锁住方向与路径、摘要写「扫描中…」，收尾 `sySetBusy(false)` 解锁） |
+| 弹窗层互动态（焦点 / 扫描中） | `portio-{light,dark}-{modalaskfocus,modalsyncscan}.png` | 有图（焦点那场走 `shot(keep_focus=True)`，不再 blur，`.field input:focus` 的主色边框 + 2px 淡主色外圈就是码里的值；扫描中那场真调 `sySetBusy(true)` 锁住方向与路径、摘要写「扫描中…」，收尾 `sySetBusy(false)` 解锁；两条都有 e2e 断言兜底：聚焦后读 computedStyle 的 `border-color`/`box-shadow`，`sySetBusy(true)` 后读四处 `disabled`） |
 
 三个场景都是造数据摆形态（比较行、演示命令库），拍完在 `close_scene` 里把弹窗与函数还原——
 它们说明「组件长什么样」，不代表「我真比过一棵树 / 真的加过这些命令」。

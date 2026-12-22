@@ -7,8 +7,16 @@
 
 - 当前版本：**1.4.7-Alpha1**
 - 远端：<https://github.com/yunyu697/portio>　分支 `main`
-- 真链路门禁：`scripts/alpha3_e2e.py` 整份 **497 条**（起 SSH/SFTP 服务端、开真窗口、走 CDP 断言）
+- 真链路门禁：`scripts/alpha3_e2e.py` 整份 **499 条**（起 SSH/SFTP 服务端、开真窗口、走 CDP 断言）
 - 安装包：NSIS x64（`Portio_<version>_x64-setup.exe`）+ AppImage / deb / dmg，tag 触发 CI 出四资产
+
+## 两处互动态进断言（2026-12-22，承接 1.4.7-Alpha1）
+- **做了什么**：上一轮那两处互动态只有截图，图能看不能拦。这一轮把它们写成 `alpha3_e2e.py` 里的两条断言
+  （497 → **499**）：补全连接聚焦口令字段读 computedStyle（边框 = `--primary`、光圈含 2px、且与未聚焦时不同），
+  同步入口 `sySetBusy(true)` 后方向分段 / 两个路径 / 扫描一起 `disabled`，解锁后复原。
+- **怎么验的**：整份 `alpha3_e2e.py` 真链路跑过 **499/499**。踩到一处：`border-color`/`box-shadow` 都有 transition，
+  聚焦后立刻读 computedStyle 拿到的是旧值（边框还是 `rgba(0,0,0,.14)`、光圈全透明），断言先红后改成等 0.5s 再读才是稳定值。
+- **产物**：`scripts/alpha3_e2e.py` 两条新断言；无界面与代码改动，未重打包，机侧图仍采自 1.4.7-Alpha1 安装版。
 
 ## 弹窗层补两处互动态（2026-12-22，承接 1.4.7-Alpha1）
 - **做了什么**：九屏此前只拍了终态，这一轮补两种「只有动起来才看得见」的状态——补全连接的键盘焦点态、
