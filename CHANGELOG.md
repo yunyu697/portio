@@ -22,6 +22,9 @@
   （`#aliaspick` 416）。稿 `design/portio-modals-hig.html` 增 G/H/I 三屏与 `?part=3`，出 `hig-modals3.png`
   与 `-dark`（各 2456×2442 @2x）；机侧 `shots.py` 增 `mask` / `twinpick` / `aliaspick` 三场，清单 138 → **140 张**。
 - `shots.py` 增 `--only a,b`：只重拍点名的几场，补一两屏不必整跑（清单里别的行一条不动）。
+- 弹窗层补两处互动态（此前九屏只有终态）：补全连接的键盘焦点态、同步的扫描中态。稿 `?part=4` 出
+  `hig-modals4.png` 与 `-dark`（各 2456×1644 @2x）；机侧 `shots.py` 增 `modalaskfocus` / `modalsyncscan`，
+  `shot()` 加 `keep_focus`（焦点那场不再 blur），清单 140 → **144 张**。
 
 ### Changed
 

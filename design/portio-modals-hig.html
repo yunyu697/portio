@@ -50,11 +50,14 @@ html[data-theme="dark"]{
 body{font:var(--fs-body)/var(--lh-body) var(--font);color:var(--label);background:var(--page);
      -webkit-font-smoothing:antialiased;padding:24px}
 .fig{width:1180px;margin-bottom:32px}
-/* 拆图：part=1 出前三屏、part=2 出中三屏、part=3 出后三屏（24 + (24+742+32)×3 + 24 = 2442） */
+/* 拆图：part=1 出前三屏、part=2 出中三屏、part=3 出后三屏（24 + (24+742+32)×3 + 24 = 2442）、
+   part=4 出两屏互动态（24 + (24+742+32)×2 + 24 = 1644） */
 html[data-part="1"] .fig:nth-of-type(n+4){display:none}
 html[data-part="2"] .fig:nth-of-type(-n+3),
 html[data-part="2"] .fig:nth-of-type(n+7){display:none}
-html[data-part="3"] .fig:nth-of-type(-n+6){display:none}
+html[data-part="3"] .fig:nth-of-type(-n+6),
+html[data-part="3"] .fig:nth-of-type(n+10){display:none}
+html[data-part="4"] .fig:nth-of-type(-n+9){display:none}
 .cap{font-size:12px;line-height:18px;color:var(--label-2);padding:0 0 6px}
 .cap b{color:var(--label);font-weight:600}
 .win{position:relative;width:1180px;height:742px;display:flex;flex-direction:column;overflow:hidden;
@@ -215,6 +218,17 @@ html[data-part="3"] .fig:nth-of-type(-n+6){display:none}
             font-family:var(--mono)}
 .twin-off-old{flex:none;font-size:11px;line-height:1;color:var(--warning);padding:0 1px}
 .pick-why{margin:0 0 12px;line-height:1.5;color:var(--label-2)}
+
+/* ---------- J/K 两处互动态 ---------- */
+/* 键盘焦点：.field input:focus = 主色边框 + 2px 淡主色外圈（[代码] L694） */
+.field input:focus,.field input.focus{border-color:var(--primary);outline:none;box-shadow:0 0 0 2px var(--primary-bg)}
+/* 锁住时：按钮置灰、分段钮不再响应（[代码] L272 .btn:disabled / .input 读不到就照禁用色） */
+.btn[disabled]{color:var(--label-3);background:var(--fill);border-color:var(--sep);cursor:not-allowed}
+.seg button[disabled]{color:var(--label-3)}
+.seg button.on[disabled]{color:var(--label-3);background:var(--fill)}
+.field input:disabled{color:var(--label-2);background:var(--fill)}
+.scan-line{margin:2px 0 12px;padding:0 0 10px;border-bottom:1px solid var(--sep);
+           font-size:13px;line-height:1.5;color:var(--label-2)}
 </style>
 </head>
 <body>
@@ -630,6 +644,92 @@ The authenticity of host 'web-01.internal' can't be established.</pre></div>
       </div>
     </div>
     <div class="modal-foot"><button class="btn">先不记</button></div>
+  </div>
+</div>
+</div>
+
+<!-- ============ J 补全连接 · 焦点态 ============ -->
+<div class="fig">
+<p class="cap"><b>J · 补全连接（焦点态）</b>（`#ask`，416 定宽）——与 A 同一屏，只是把键盘焦点留在口令字段：
+边框换主色、外圈 2px 淡主色；这是「只用键盘也能走完」的证据，不是 hover</p>
+<div class="win">
+  <div class="bar">
+    <div class="lights"><i></i><i></i><i></i></div>
+    <div class="tabs"><span class="tab on"><span class="dot"></span>10.0.8.12 · deploy</span><span class="tab">10.0.8.9</span></div>
+    <div class="tools">
+      <span class="tool"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg></span>
+      <span class="tool"><svg viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="10" rx="2"/><path d="M2.5 6.5h11"/></svg></span>
+    </div>
+  </div>
+  <div class="stage"><pre class="term">deploy@10.0.8.12:~$ <b>ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</b>
+256 SHA256:9x4Lq0mVbT7hKc2pRw8fN1sYuE3dA6gJ deploy@10.0.8.12 (ED25519)
+deploy@10.0.8.12:~$</pre></div>
+  <div class="scrim"></div>
+  <div class="modal">
+    <div class="modal-head"><h2>补全连接信息</h2></div>
+    <div class="modal-body">
+      <p class="mono small muted who">deploy@10.0.8.12:22 · 这台机器第一次连</p>
+      <label class="field"><span class="label">口令</span><input type="password" class="focus" value="········"></label>
+      <label class="field"><span class="label">私钥</span><input class="ph" value="C:\Users\你\.ssh\id_ed25519"></label>
+      <label class="check on"><i></i><span>记住这台机器</span></label>
+    </div>
+    <div class="modal-foot">
+      <button class="btn">取消</button>
+      <button class="btn btn-primary">连接</button>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ============ K 同步 · 扫描中 ============ -->
+<div class="fig">
+<p class="cap"><b>K · 同步（扫描中）</b>（`#syncbox`，620 定宽）——点「扫描」之后的真状态：方向分段与两个路径都锁、
+主按钮置灰、摘要只剩「扫描中…」，没有假进度条；扫描只出计划，不动文件</p>
+<div class="win">
+  <div class="bar">
+    <div class="lights"><i></i><i></i><i></i></div>
+    <div class="tabs"><span class="tab on"><span class="dot"></span>10.0.8.12 · deploy</span></div>
+    <div class="tools">
+      <span class="tool"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg></span>
+      <span class="tool"><svg viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="10" rx="2"/><path d="M2.5 6.5h11"/></svg></span>
+    </div>
+  </div>
+  <div class="stage"><pre class="term">deploy@10.0.8.12:/srv/app$ <b>find /srv/app -newer dist/portio-1.4.7.tar.gz | wc -l</b>
+6
+deploy@10.0.8.12:/srv/app$</pre></div>
+  <div class="scrim"></div>
+  <div class="modal modal-sync">
+    <div class="modal-head">
+      <h2>同步</h2>
+      <span class="p-count">10.0.8.12:22 · deploy</span>
+      <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="setting-row" style="gap:12px">
+        <span class="label">方向</span>
+        <div class="seg"><button class="on" disabled>上传</button><button disabled>下载</button><button disabled>双向合并</button></div>
+        <span class="sy-dir-hint">本机 → 远端</span>
+      </div>
+      <div class="grid2" style="margin-top:16px">
+        <label class="field"><span class="label">本机目录</span><input class="mono" value="C:\Users\你\项目" disabled></label>
+        <label class="field"><span class="label">远端目录</span><input class="mono" value="/srv/app" disabled></label>
+      </div>
+      <label class="check muted"><i></i><span>目标端较新也覆盖（默认不碰，列进冲突）</span></label>
+      <p class="scan-line">扫描中…</p>
+      <div class="sy-watch">
+        <div class="sy-watch-head">
+          <span class="label" style="font-size:12px;color:var(--label-3)">守护上传</span>
+          <span class="sy-watch-state">未开启</span>
+          <button class="btn btn-sm">开启</button>
+        </div>
+        <p class="small muted sy-watch-note">开启后每 1.5 秒比一次本机目录：开之后新改的文件自动传到远端。删除不同步，远端改动不覆盖；首次全量仍点上面的「开始同步」。</p>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <span class="foot-hint">扫描只出计划，不动文件</span>
+      <button class="btn" disabled>扫描</button>
+      <button class="btn btn-primary" disabled>开始同步</button>
+    </div>
   </div>
 </div>
 </div>

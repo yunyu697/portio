@@ -10,6 +10,15 @@
 - 真链路门禁：`scripts/alpha3_e2e.py` 整份 **497 条**（起 SSH/SFTP 服务端、开真窗口、走 CDP 断言）
 - 安装包：NSIS x64（`Portio_<version>_x64-setup.exe`）+ AppImage / deb / dmg，tag 触发 CI 出四资产
 
+## 弹窗层补两处互动态（2026-12-22，承接 1.4.7-Alpha1）
+- **做了什么**：九屏此前只拍了终态，这一轮补两种「只有动起来才看得见」的状态——补全连接的键盘焦点态、
+  同步的扫描中态。稿加 `?part=4` 出 `hig-modals4` 明暗两帧（2456×1644 @2x）；机侧 `shots.py` 增两场。
+- **怎么验的**：焦点那场走 `shot(keep_focus=True)`，拍前不再 blur，画面里那条主色边框 + 2px 淡主色外圈就是
+  `.field input:focus` 在码里的值；扫描中那场真调 `sySetBusy(true)`（方向分段、两个路径、主按钮一起锁、
+  摘要只剩「扫描中…」，不造假进度条），收尾 `sySetBusy(false)` 解锁，不把锁留给后面的场。
+- **产物**：稿两帧；机侧 `portio-{light,dark}-{modalaskfocus,modalsyncscan}.png` 四张，清单 140 → **144 张**。
+- **没动的**：代码零改动，没重打包；机侧图采自 1.4.7-Alpha1 安装版。
+
 ## 弹窗层补满九屏（2026-12-22，承接 1.4.7-Alpha1）
 - **做了什么**：剩下三屏也成对了——掩码（`.modal-mask` 560）、同机提示满 40 对（`#twinpick` 416）、
   站点别名满 40 条（`#aliaspick` 416）。稿 `design/portio-modals-hig.html` 增 G/H/I 三屏与 `?part=3`，

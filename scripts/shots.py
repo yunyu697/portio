@@ -90,6 +90,8 @@ SCENES = [
     ("mask", "掩码：一句语法说明（*/?/集合/包含排除）+ 本机与远端两栏 + 生效摘要与「按哪台记」，脚里先给清空再是应用", "modalmask"),
     ("twinpick", "同机提示记满 40 对：按加入先后列出、第一条标「最早」，点谁谁退场，新的一对随即记上；「先不记」原样不动", "modaltwinpick"),
     ("aliaspick", "站点别名记满 40 条：同一套候选行与同一句「先不记」，候选换成「写法 → 站点」", "modalaliaspick"),
+    ("modalaskfocus", "补全连接（焦点态）：Tab 落到口令字段——边框换主色、外圈 2px 淡主色，是键盘可达的证据", "modalaskfocus"),
+    ("modalsyncscan", "同步（扫描中）：点「开始扫描」后路径与方向全锁、主按钮置灰、摘要只剩「扫描中…」，没有假进度条", "modalsyncscan"),
 ]
 
 
@@ -137,9 +139,11 @@ class Cdp:
                                                      "code": "Escape", "windowsVirtualKeyCode": 27})
             time.sleep(0.12)
 
-    def shot(self):
-        # 点完就截会把焦点框、hover 底色一起拍进去：那是鼠标留下的痕迹，不是界面该有的样子
-        self.eval("document.activeElement && document.activeElement.blur()")
+    def shot(self, keep_focus=False):
+        # 点完就截会把焦点框、hover 底色一起拍进去：那是鼠标留下的痕迹，不是界面该有的样子。
+        # 只有「焦点态」那一场例外（keep_focus）：那里的框是主角，blur 掉就什么都看不见了。
+        if not keep_focus:
+            self.eval("document.activeElement && document.activeElement.blur()")
         self.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": 8, "y": H - 8, "button": "none"})
         time.sleep(0.2)
         r = self.call("Page.captureScreenshot", {"format": "png", "fromSurface": True})
@@ -596,6 +600,36 @@ def open_scene(cdp, kind):
           aliasMap=window.__shotsAlias;
           return 1})()""")
         time.sleep(0.4)
+    elif kind == "modalaskfocus":
+        # 与 modalask 同一屏，但留一处键盘焦点：值摆好之后 focus 到口令字段（.field input:focus 的
+        # 主色边框 + 2px 淡主色外圈就是这个样），拍的时候不 blur——所以这一场走 shot(keep_focus=True)。
+        cdp.eval(r"""(()=>{
+          $('ask').hidden=false;
+          $('ask-who').textContent='deploy@10.0.8.12:22 · 这台机器第一次连';
+          $('a-pass').value='demo-pass';
+          $('a-key').value='C:\\Users\\you\\.ssh\\id_ed25519';
+          $('a-keep').checked=true;
+          $('a-pass').focus();
+          return 1})()""")
+        time.sleep(0.35)
+    elif kind == "modalsyncscan":
+        # 扫描中：真状态的锁法就是 sySetBusy(true) + 摘要写「扫描中…」，不给假进度条。
+        cdp.eval(r"""(()=>{
+          $('syncbox').hidden=false;
+          $('sy-title').textContent='同步';
+          $('sy-who').textContent='10.0.8.12:22 · deploy';
+          [...$('sy-dir').children].forEach(b=>b.classList.toggle('on', b.dataset.v==='up'));
+          $('sy-dir-hint').textContent='本机 → 远端';
+          $('sy-local').value='C:\\Users\\you\\项目';
+          $('sy-remote').value='/srv/app';
+          $('sy-over').checked=false;
+          sySetBusy(true);
+          $('sy-sum').textContent='扫描中…';
+          $('sy-count').textContent='';
+          $('sy-list').textContent='';
+          $('sy-watch-state').textContent='未开启';
+          return 1})()""")
+        time.sleep(0.4)
     time.sleep(0.5)
 
 
@@ -664,14 +698,18 @@ def close_scene(cdp, kind):
         elif kind == "drawertabs":
             cdp.esc(1)
         elif kind in ("modalask", "modalname", "modalnew", "modalsync", "modalperm", "modaledit",
-                      "modalmask", "modaltwinpick", "modalaliaspick"):
+                      "modalmask", "modaltwinpick", "modalaliaspick",
+                      "modalaskfocus", "modalsyncscan"):
             # 弹窗层：拍完把窗收掉；同步那屏还顺手把计划清回「还没扫描」，
             # 免得后面哪张图里留着一份假计划（真状态 sy.plan 本来就没动过）。
+            # 扫描中那屏要先 sySetBusy(false) 解锁，否则后面所有场都点不动同步。
             hid = {"modalask": "ask", "modalname": "namebox", "modalnew": "namebox",
                    "modalsync": "syncbox", "modalperm": "perm", "modaledit": "edit",
                    "modalmask": "mask", "modaltwinpick": "twinpick",
-                   "modalaliaspick": "aliaspick"}[kind]
+                   "modalaliaspick": "aliaspick", "modalaskfocus": "ask",
+                   "modalsyncscan": "syncbox"}[kind]
             cdp.eval("(()=>{const w=document.getElementById('%s');if(w)w.hidden=true;"
+                     "if(('%s'==='syncbox')&&typeof sySetBusy==='function'){sySetBusy(false);}"
                      "if('%s'==='syncbox'){const s=document.getElementById('sy-sum');"
                      "if(s)s.textContent='还没扫描';const l=document.getElementById('sy-list');"
                      "if(l)l.textContent='';const c=document.getElementById('sy-count');"
@@ -683,7 +721,7 @@ def close_scene(cdp, kind):
                      "if(window.__shotsTwin===null)localStorage.removeItem(K);"
                      "else if(window.__shotsTwin!=null)localStorage.setItem(K,window.__shotsTwin);"
                      "delete window.__shotsTwin;}"
-                     "return 1})()" % (hid, hid, hid, hid))
+                     "return 1})()" % (hid, hid, hid, hid, hid))
     except Exception:  # noqa: BLE001 - 收尾失败不该把整轮出图带崩
         pass
 
@@ -761,7 +799,7 @@ def main(argv):
             set_theme(cdp, theme)
             for name, label, kind in scenes:
                 open_scene(cdp, kind)
-                data = cdp.shot()
+                data = cdp.shot(keep_focus=(kind == "modalaskfocus"))
                 close_scene(cdp, kind)
                 file = f"portio-{theme}-{name}.png"
                 with open(os.path.join(OUT, file), "wb") as f:
