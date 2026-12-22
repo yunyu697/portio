@@ -94,6 +94,9 @@ token 与壳层稿逐条同值，多出来的是面板规则；每条规则后�
    - `.q-row` 旧值 32（`hig.css` L1553）装不下两行字：名 14×1.25 + 副 12×1.25 + gap 1 + padding-bottom 4 = 37.5，
      注释自己写的 36 也不够 → 已注册 `qRow = 40`、`.q-main` 副行下留 4→6，e2e 断言行高 = 40 且内容不溢出。
    - 队列脚注五行说明文 → 侧栏脚收成 36 字一句，细则进设置「传输」页新增的「队列与限速」段。
+  机侧同值证据（只认两张原图，不拼板）：稿 `hig-panels2b.png` 的队列侧栏帧 ↔ `docs/shots/portio-light-qresume.png`
+  （行 40、脚注一句）；稿 `hig-panels2a.png` 的会话面板帧 ↔ `docs/shots/portio-light-palette.png`（分段选中带 1px 描边）；
+  新增「队列与限速」段没有独立场景时补了 `portio-light-qlimit.png` / `portio-dark-qlimit.png`（设置 · 传输中段）。
 
 ## 复现方式
 

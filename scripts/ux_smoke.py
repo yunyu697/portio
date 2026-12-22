@@ -246,16 +246,23 @@ def main():
 
         # 6b) 条内展开完整指纹：不用切到「已知主机」面板，展开后条不横向溢出、高度回写准确
         cdp.eval("document.getElementById('alert-more-btn').click()")
-        time.sleep(0.3)
-        more = cdp.eval(
-            "(()=>{const a=document.getElementById('alert'),d=document.getElementById('alert-more'),"
-            "c=document.getElementById('alert-copy');"
-            "const h=document.documentElement.style.getPropertyValue('--alert-h');"
-            "const ra=a.getBoundingClientRect();"
-            "return {open:!d.hidden,copy:!c.hidden,noScroll:a.scrollWidth<=a.clientWidth+1,"
-            "inside:d.getBoundingClientRect().bottom<=ra.bottom+0.5,"
-            "hpx:parseFloat(h)||0,real:a.offsetHeight};})()"
-        )
+        # 高度是 requestAnimationFrame 里回写的：整跑时机器忙，晚一两帧就量到上一版高度。
+        # 固定 sleep 会偶发红（1.4.7-Alpha1 整跑撞过一次），改成轮询到收敛，最多 3s。
+        more = {}
+        limit = time.time() + 3
+        while time.time() < limit:
+            time.sleep(0.15)
+            more = cdp.eval(
+                "(()=>{const a=document.getElementById('alert'),d=document.getElementById('alert-more'),"
+                "c=document.getElementById('alert-copy');"
+                "const h=document.documentElement.style.getPropertyValue('--alert-h');"
+                "const ra=a.getBoundingClientRect();"
+                "return {open:!d.hidden,copy:!c.hidden,noScroll:a.scrollWidth<=a.clientWidth+1,"
+                "inside:d.getBoundingClientRect().bottom<=ra.bottom+0.5,"
+                "hpx:parseFloat(h)||0,real:a.offsetHeight};})()"
+            )
+            if more and abs((more.get("hpx") or 0) - (more.get("real") or 0)) <= 1:
+                break
         check(
             "提示条能展开完整指纹、可复制、高度自洽",
             more

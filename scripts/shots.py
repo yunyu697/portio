@@ -71,6 +71,7 @@ SCENES = [
     ("qresume", "传输队列：关掉再开没传完的还在——「待续」行写上次停在这里并给续传；取消后停在中途的行给「清半截」", "qresume"),
     ("recon", "掉线自动重连：提示条写明第几次、几秒后在试，动作是「停止重连」（不是先甩一个「重连」让人点）", "recon"),
     ("reconset", "设置 · 传输（顶部）：一段「掉线重连」带（自动连回 + 只在口令还在内存时才自动连的说明）", "reconset"),
+    ("qlimit", "设置 · 传输（中段）：一段「队列与限速」带——32 KB 分片边界、并发位分配、两道限速串联三句，只做说明不带控件", "qlimit"),
     ("bg", "设置 · 后台：两段带（关窗口 / 事件通知）——关窗留托盘的分段、三条事件的通知开关，各带一句说明", "bg"),
     ("tabgroup", "标签栏：改过名的「生产 DB」、一个展开组「生产」里的两台、一个收起组「测试」的芯片、一台没归组的", "tabgroup"),
     ("strip", "标签栏（重开窗口后）：组「生产」的两台还连着，另两台以虚线斜体的「上次开着」摆回原位——点一下才连", "strip"),
@@ -287,6 +288,21 @@ def open_scene(cdp, kind):
         time.sleep(0.2)
         cdp.eval("$('set-panes').scrollTop=0")
         time.sleep(0.2)
+    elif kind == "qlimit":
+        # 传输页中段（1.4.7-Alpha1）：「队列与限速」带——队列脚注里挪出来的三句细则。
+        # 滚到这一带居中，不整页滚到底（底部那张是传完核对）。
+        cdp.click("#btn-more")
+        time.sleep(0.15)
+        cdp.eval("document.querySelector('#menu [data-act=settings]').click()")
+        time.sleep(0.25)
+        cdp.eval("document.getElementById('setnav-move').click()")
+        time.sleep(0.25)
+        cdp.eval(
+            "(()=>{const b=[...document.querySelectorAll('#set-panes .set-band')]"
+            ".find(x=>x.textContent.trim()==='队列与限速');"
+            "if(b)b.scrollIntoView({block:'center'});return !!b})()"
+        )
+        time.sleep(0.3)
     elif kind == "hosts":
         cdp.click("#btn-more")
         time.sleep(0.15)

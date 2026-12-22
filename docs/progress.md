@@ -20,10 +20,13 @@
 - **门禁**：`hig.spec.json` 增 `qRow: 40`；`skin_spec_check.py` 的 `.q-row` 改读 `qRow`（仍 43 项、0 不一致）；
   e2e 整份 493 → **496**（描边 / 行高 40 不溢出 / 脚注 ≤40 字）。两条旧断言随新口径改写：
   「队列行高 36（同一档）」→「队列行高 40（注册 qRow）」、「传输页四段带」→「五段带」。
-- **验的**：e2e **496/496**；安装包 `Portio_1.4.7-Alpha1_x64-setup.exe`（4,994,052 B，`npx tauri build --bundles nsis`）。
-- **一处踩空**：首跑 e2e 报「40s 内没等到调试口」，是上一轮残留的 `portio-app.exe` 与它拉起的 WebView2 占着端口，
-  `taskkill /F /T /IM portio-app.exe` 后正常（本机其它 34 个 `msedgewebview2.exe` 属别的应用，不动）。
-
+- **验的**：e2e **496/496**；安装包 `Portio_1.4.7-Alpha1_x64-setup.exe`（4,994,052 B，`npx tauri build --bundles nsis`）；
+  截图 126 张按本版重出，新增 `portio-light-qlimit.png` / `-dark`（设置 · 传输中段新增的「队列与限速」段），
+  对稿配对写进 `docs/ui/parity-hig.md` 第 5 条。
+- **两处门禁自伤**：① e2e 首跑报「40s 内没等到调试口」，是上一轮残留的 `portio-app.exe` 与它拉起的 WebView2 占着端口，
+  `taskkill /F /T /IM portio-app.exe` 后正常（本机其它 34 个 `msedgewebview2.exe` 属别的应用，不动）；
+  ② 整跑 RC 时 A9「提示条高度自洽」偶发红——`--alert-h` 是 rAF 里回写的，固定等 0.3s 会量到上一版高度，
+  改成轮询到收敛（最多 3s），单跑 A9 与随后整跑都绿。
 ## 面板层稿侧帧（2026-12-22）
 - **补的**：面板层此前没有任何 HIG 稿——壳层稿 `design/portio-hig.html` 只画顶栏 / 标签 / 侧栏 / 终端卡 / 状态栏，
   唯一画过面板内部的是 `design/portio-shell.html`（1.4.0-Alpha2 的 antd token 稿），换皮肤后已作废。
