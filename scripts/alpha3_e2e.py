@@ -5576,6 +5576,26 @@ def main():
               and not any((sy_lock.get("rest") or {}).values()),
               json.dumps(sy_lock, ensure_ascii=False))
 
+        # 删除确认（2026-12-23）：这一屏只有两段字和一颗危险钮，靠骨架与宽度两道断言都看不出问题。
+        # 正文两段的下留白来自 `.modal-body > p`（hig.css L683），危险钮「实底 danger、白字、圆角 6」来自
+        # `.btn-danger-strong`（L1370）——两处都是通用规则，改动一处最容易只改半截。
+        cf = json.loads(app.js(
+            "(()=>{const w=$('confirm');const was=w.hidden;w.hidden=false;"
+            "const ps=[...w.querySelectorAll('.modal-body > p')];"
+            "const ok=$('cf-ok'),os=getComputedStyle(ok);"
+            "const err=getComputedStyle(document.documentElement).getPropertyValue('--error').trim();"
+            "const probe=document.createElement('span');probe.style.color=err;"
+            "document.body.appendChild(probe);const ecol=getComputedStyle(probe).color;probe.remove();"
+            "const r={n:ps.length,mb:ps.map(p=>getComputedStyle(p).marginBottom),"
+            "okBg:os.backgroundColor,okInk:os.color,okR:os.borderTopLeftRadius,err:ecol};"
+            "w.hidden=was;return JSON.stringify(r)})()") or "{}")
+        check("删除确认：正文两段各留 16（与 `.modal-body > p` 同值）",
+              cf.get("n") == 2 and all(x == "16px" for x in (cf.get("mb") or [])),
+              json.dumps(cf, ensure_ascii=False))
+        check("删除确认：主钮是实底 danger + 白字 + 圆角 6（危险动作不跟主色胶囊）",
+              cf.get("okBg") == cf.get("err") and cf.get("okInk") in ("rgb(255, 255, 255)", "rgb(255,255,255)")
+              and cf.get("okR") == "6px", json.dumps(cf, ensure_ascii=False))
+
         # 短窗行为：420 高时新建连接（最长的那张表单）只让体滚，标题与脚仍在窗内
         app.cdp.call("Emulation.setDeviceMetricsOverride",
                      {"width": 1180, "height": 420, "deviceScaleFactor": 2, "mobile": False})

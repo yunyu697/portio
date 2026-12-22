@@ -7,7 +7,7 @@
 
 - 当前版本：**1.4.7-Alpha1**
 - 远端：<https://github.com/yunyu697/portio>　分支 `main`
-- 真链路门禁：`scripts/alpha3_e2e.py` 整份 **499 条**（起 SSH/SFTP 服务端、开真窗口、走 CDP 断言）
+- 真链路门禁：`scripts/alpha3_e2e.py` 整份 **501 条**（起 SSH/SFTP 服务端、开真窗口、走 CDP 断言）
 - 安装包：NSIS x64（`Portio_<version>_x64-setup.exe`）+ AppImage / deb / dmg，tag 触发 CI 出四资产
 
 ## 弹窗层补删除确认（2026-12-23，承接 1.4.7-Alpha1）
@@ -17,6 +17,9 @@
   不真删任何东西。稿里按码补两处此前缺的规则：`.btn-danger`（实底 danger、白字、圆角仍 6，不跟主色胶囊）、
   `.modal-confirm .modal-body > p`（两段各 16 下留白，对上 `hig.css` L683）。`rc.py A31` PASS（146 张、16.63 MiB 逐张对上）。
 - **没动的**：代码零改动，未重打包；机侧图仍采自 1.4.7-Alpha1 安装版。
+- **再补两条断言（499 → 501）**：这一屏此前只有骨架与宽度两道断言管得住，正文间距和危险钮没人管。新增：正文两段
+  `margin-bottom` 必须都是 16px（`hig.css` L683）；主钮底色 = `--error`、字色白、圆角 6px（`hig.css` L1370，危险动作
+  不跟主色胶囊）。整份 e2e **501/501**。
 
 ## 两处互动态进断言（2026-12-22，承接 1.4.7-Alpha1）
 - **做了什么**：上一轮那两处互动态只有截图，图能看不能拦。这一轮把它们写成 `alpha3_e2e.py` 里的两条断言

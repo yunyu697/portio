@@ -29,6 +29,8 @@
   机侧 `shots.py` 增 `confirm` 一场（走真的 `askConfirm`，收尾 `closeConfirm`），清单 144 → **146 张**。
   稿里补 `.btn-danger`（实底 danger、白字、圆角仍 6）与 `.modal-confirm .modal-body > p`（两段各 16 下留白，
   对上 `hig.css` L683）。
+- `scripts/alpha3_e2e.py` 再补两条管这一屏的断言（499 → **501**）：正文两段 `margin-bottom` 都是 16px；主钮底色 =
+  `--error`、白字、圆角 6px（危险动作不跟主色胶囊）。
 
 ### Changed
 
