@@ -27,6 +27,10 @@
   `taskkill /F /T /IM portio-app.exe` 后正常（本机其它 34 个 `msedgewebview2.exe` 属别的应用，不动）；
   ② 整跑 RC 时 A9「提示条高度自洽」偶发红——`--alert-h` 是 rAF 里回写的，固定等 0.3s 会量到上一版高度，
   改成轮询到收敛（最多 3s），单跑 A9 与随后整跑都绿。
+- **发的**：tag `v1.4.7-Alpha1` 已推，CI 四 job 全 success（macos 首轮被 runner 排队 cancelled，`rerun-failed-jobs` 后转 success）；
+  Release 四资产回填进 `docs/artifacts.json` 共 **437 条**（exe 4,982,958 / dmg 14,441,699 / deb 9,920,672 / AppImage 87,702,008 字节）；
+  发版前整轮 RC 28 项 → 27 通过 / 0 失败 / 1 未验，发版后 A48 复跑通过（记录与盘上那份、Release 大小、包体内版本串、tag 指向都对得上）。
+
 ## 面板层稿侧帧（2026-12-22）
 - **补的**：面板层此前没有任何 HIG 稿——壳层稿 `design/portio-hig.html` 只画顶栏 / 标签 / 侧栏 / 终端卡 / 状态栏，
   唯一画过面板内部的是 `design/portio-shell.html`（1.4.0-Alpha2 的 antd token 稿），换皮肤后已作废。

@@ -24,6 +24,8 @@
 ### Added
 
 - e2e 新增三条断言（整份 493 → 496）：分段选中钮带 1px 描边、队列行高 = 注册 40 且内容不溢出、队列脚注 ≤40 字。
+- 截图新增 `portio-light-qlimit.png` / `portio-dark-qlimit.png`（设置 · 传输中段「队列与限速」带），共 126 张。
+- `scripts/merge_a1470_artifacts.py`：把 `v1.4.7-Alpha1` 的四份 Release 资产按 digest 核过后并进 `docs/artifacts.json`（升到 437 条）。
 
 ## [1.4.6-Alpha4] - 2026-12-21
 
