@@ -1672,10 +1672,13 @@ def a36_webview() -> tuple[str, str]:
     # 标题空，而且它自己不会好——实测整跑红、单跑绿（DOM 59,907 字节）。
     # 这不是界面坏了，是探针连到了上一条没散的空壳。清场重起一次再读；判据一个字不放宽，
     # 重起之后还是空壳才判红，detail 里写清「重起过」。
-    if status == FAIL and "span.ver 空着" in detail:
+    # 1.4.7-Alpha1 整跑又撞到同一类的另一种表现：连 target 都还停在 about:blank、20s 没导航过去
+    # （detail「没进到界面」）。同一个成因，两种症状，一起给一次清场重起。
+    stale = ("span.ver 空着" in detail) or ("没进到界面" in detail)
+    if status == FAIL and stale:
         _reap_leftover_app()
         again, detail2 = probe_webview(exe, current_version(), enum=_win32_own_processes)
-        if again != FAIL or "span.ver 空着" not in detail2:
+        if again != FAIL or not (("span.ver 空着" in detail2) or ("没进到界面" in detail2)):
             return again, f"{detail2}（整跑里第一次读到空壳，清场重起后读的；{kind_label(kind)}）"
         return again, f"{detail2}（清场重起后还是空壳；{kind_label(kind)}）"
     return status, f"{detail}（{kind_label(kind)}）"
