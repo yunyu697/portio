@@ -1,6 +1,6 @@
 {
-  "version": "1.4.9-Alpha5",
-  "generated": "2026-12-24T01:34:06+08:00",
+  "version": "1.4.9-Alpha6",
+  "generated": "2026-12-24T07:36:59+08:00",
   "window": [
     1180,
     690
@@ -14,7 +14,7 @@
       "label": "门厅：地址栏 + 最近连接",
       "width": 2360,
       "height": 1380,
-      "bytes": 63398
+      "bytes": 63540
     },
     {
       "file": "portio-light-form.png",
@@ -32,7 +32,7 @@
       "label": "更多菜单：只剩设置、已知主机、关于（导入已移进会话面板）",
       "width": 2360,
       "height": 1380,
-      "bytes": 75599
+      "bytes": 75742
     },
     {
       "file": "portio-light-hosts.png",
@@ -41,7 +41,7 @@
       "label": "已知主机：known_hosts 路径与空态",
       "width": 2360,
       "height": 1380,
-      "bytes": 77261
+      "bytes": 77383
     },
     {
       "file": "portio-light-settings.png",
@@ -59,7 +59,7 @@
       "label": "会话面板：已打开 / 已保存 + 脚部「导入」",
       "width": 2360,
       "height": 1380,
-      "bytes": 86422
+      "bytes": 86559
     },
     {
       "file": "portio-dark-main.png",
@@ -914,7 +914,7 @@
       "label": "设置 · 更新：一段「更新检查」带（检查更新挂带右）+ 当前版本 / 渠道 / 检查周期三行，动作与进度排在全宽行下（此刻无可点动作，是空态）",
       "width": 2360,
       "height": 1380,
-      "bytes": 126359
+      "bytes": 127918
     },
     {
       "file": "portio-dark-term.png",
@@ -941,7 +941,7 @@
       "label": "设置 · 更新：一段「更新检查」带（检查更新挂带右）+ 当前版本 / 渠道 / 检查周期三行，动作与进度排在全宽行下（此刻无可点动作，是空态）",
       "width": 2360,
       "height": 1380,
-      "bytes": 154005
+      "bytes": 155523
     },
     {
       "file": "portio-light-vfy.png",
@@ -950,7 +950,7 @@
       "label": "设置 · 传输（底部）：传完核对带——开关 / 核对记录（导出 CSV）+ 最近 8 条只读列表，行 24 高、四列（时间 / 方向 / 结论 / 文件名）",
       "width": 2360,
       "height": 1380,
-      "bytes": 176002
+      "bytes": 176776
     },
     {
       "file": "portio-dark-vfy.png",
@@ -959,7 +959,7 @@
       "label": "设置 · 传输（底部）：传完核对带——开关 / 核对记录（导出 CSV）+ 最近 8 条只读列表，行 24 高、四列（时间 / 方向 / 结论 / 文件名）",
       "width": 2360,
       "height": 1380,
-      "bytes": 204047
+      "bytes": 204768
     },
     {
       "file": "portio-light-qresume.png",
@@ -986,7 +986,7 @@
       "label": "掉线自动重连：提示条写明第几次、几秒后在试，动作是「停止重连」（不是先甩一个「重连」让人点）",
       "width": 2360,
       "height": 1380,
-      "bytes": 75514
+      "bytes": 75658
     },
     {
       "file": "portio-light-reconset.png",
@@ -1406,7 +1406,7 @@
       "label": "更新条：有新版可用——面板底色 + 主色淡层图标，主/次按钮与全站同高同圆角",
       "width": 2360,
       "height": 1380,
-      "bytes": 79512
+      "bytes": 79712
     },
     {
       "file": "portio-light-updbar_dl.png",
@@ -1415,7 +1415,7 @@
       "label": "更新条（下载中）：百分比 / 已下载 / 总量 / 速率 / 剩余时间 + 条内进度",
       "width": 2360,
       "height": 1380,
-      "bytes": 78907
+      "bytes": 79051
     },
     {
       "file": "portio-light-updbar_ready.png",
@@ -1424,7 +1424,7 @@
       "label": "更新条（已就绪）：写明「点右边才装，装的时候 Portio 会关一下」，装之前不再自己退出",
       "width": 2360,
       "height": 1380,
-      "bytes": 87822
+      "bytes": 87966
     },
     {
       "file": "portio-dark-updbar.png",
@@ -1433,7 +1433,7 @@
       "label": "更新条：有新版可用——面板底色 + 主色淡层图标，主/次按钮与全站同高同圆角",
       "width": 2360,
       "height": 1380,
-      "bytes": 60943
+      "bytes": 61003
     },
     {
       "file": "portio-dark-updbar_dl.png",

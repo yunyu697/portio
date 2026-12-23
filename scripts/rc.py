@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """一条命令跑完 Portio 的自动化回归项，逐项打印 PASS / FAIL / 未验。
 
-对应 docs/rc-checklist.md §1 的 A1–A55。以前这些步骤散在日志里，每轮都要手打一遍命令，
+对应 docs/rc-checklist.md §1 的 A1–A57。以前这些步骤散在日志里，每轮都要手打一遍命令，
 容易漏项也难对照；这里固定成一个入口，输出可以原样贴进清单的「回归记录」表。
 
 用法：
@@ -317,12 +317,12 @@ def a2_node_syntax(node: str | None) -> tuple[str, str]:
     return PASS, "ui/main.js 语法通过"
 
 
-def a_script(script: str, label: str, skip_exit: int | None = None) -> tuple[str, str]:
+def a_script(script: str, label: str, skip_exit: int | None = None, timeout: int = 180) -> tuple[str, str]:
     """跑一个只读脚本。skip_exit 是「这一条这一轮没得核」时脚本自己的退出码（A46 用它报未验）。"""
     path = ROOT / "scripts" / script
     if not path.exists():
         return SKIP, f"脚本不存在：scripts/{script}"
-    proc = run([sys.executable, str(path)], timeout=180)
+    proc = run([sys.executable, str(path)], timeout=timeout)
     out = (proc.stdout or "").strip()
     if proc.returncode != 0:
         if skip_exit is not None and proc.returncode == skip_exit:
@@ -3419,6 +3419,14 @@ def main(argv: list[str]) -> int:
                     help="只跑这几项，如 A11 或 A10,A11；不写就全跑")
     args = ap.parse_args(argv)
 
+    # 这台机器的 User 级环境里把 CARGO_TARGET_DIR 指到了 D:\cargo-target\folio（那是另一个项目的
+    # 目录）。跟着它走会让 A1/A32 的 cargo 编进别人的 target：两边同时编同一批依赖时，
+    # 谁先退谁就去清 build\proc-macro2-*\out\probe，清不掉就报 `目录不是空的 (os error 145)`，
+    # 看上去像代码坏了，其实是共用目录撞车。回归一律用仓库自己的 target——跟本轮 tauri build
+    # 出的那份在同一个地方，A10/A11/A34 才对得上。
+    if os.environ.pop("CARGO_TARGET_DIR", None) is not None:
+        print("[说明] 已忽略环境里的 CARGO_TARGET_DIR，回归统一用仓库 target/", flush=True)
+
     plan = [
         # A47 有意排在 A1 前头：它是开跑前的产物体检，等编译炸完再看这一格就没意义了
         ("A47", "check_stale_artifacts.py（deps 里 0 字节的空壳产物 / 指纹还挂着的假新鲜 / 超龄 rustc）", True),
@@ -3445,6 +3453,8 @@ def main(argv: list[str]) -> int:
         ("A48", "交出去的那份就是核的那份（docs/artifacts.json 里这一版那几条：记录自洽、盘上那份字节与 sha256 对得上、包体内版本串是这一版、记录里那个 tag 也真指在写着这一版的提交上、Release 上挂着的大小一字不差）", True),
         ("A54", "开编之前的盘余门禁（check_disk.py：C 盘剩余 ≥ 8 GB；不够就判红并说清该清哪三类——target/debug、.tmp 里够旧的、旧版 assets-*；清法只有一种：不可逆删、不进回收站，删完要核空间）", True),
         ("A55", "已提交的稿侧帧能照登记复现（render_design.py --all-entries 按 design/render/frames.json 重渲：帧号找得到、裁框整块落在帧内、出图尺寸与登记一致）", True),
+        ("A56", "更新整圈在真网、真安装器上跑通（update_cycle_check.py 共 11 条：从 docs/artifacts.json 取本版 setup 资产，真发一次 update_download 走网络——进度单调、终态哈希与清单一致、落点在系统下载目录、盘上字节对得上；再真发 update_install{auto}——应用自己退出、NSIS 静默装、看门进程拉新版本、盘上那份 == 包里那份、exe 版本是清单那版、窗口能出标题、跑完机器装回在测那版；网络不通记未验、不记红）", True),
+        ("A57", "跟随系统在运行中真切一遍亮暗（theme_live_check.py 共 6 条：档位 auto 且 data-theme 为空；改注册表 AppsUseLightTheme 并广播 WM_SETTINGCHANGE 后 prefers-color-scheme 翻、解析结果翻、body 底色真变、JS 侧终端配色也翻、设置行状态位文案对得上；跑完把注册表按原值写回并复查）", True),
         ("A35", "回归脚本自己那批单测（scripts/test_*.py 全跑，口径跟 CI 的 discover 一致；一条都没跑到也算红）", True),
         ("A36", "窗口起来了，门厅也真画出来了（走 WebView2 调试口进真 webview：加载完没、版本串是不是这一版、样式表加载了没、门厅与提示符在不在、DOM 有没有肉）", True),
         ("A43", "坏档急救在真 exe 上真跑一遍（把真 app-data 的 sessions.json 种成半截写入、拉起 release exe，核真后端有没有另存出 .broken-<毫秒>、副本逐字节对得上、原文件没被改写、提示条写清另存成了什么；再拿「还没有这份清单」跑一趟对照，好档一个副本都不许冒；跑完按原字节收回、独立复量）", True),
@@ -3595,6 +3605,12 @@ def main(argv: list[str]) -> int:
         elif code == "A55":
             # 稿侧帧按登记重渲一遍：证明「这张图是脚本出的」，不是手裁出来碰运气的
             status, detail = a55_design_frames()
+        elif code == "A56":
+            # 更新整圈：真下载 → 真静默装 → 看门进程把新版本拉起来
+            status, detail = a_script("update_cycle_check.py", "更新整圈", skip_exit=3, timeout=900)
+        elif code == "A57":
+            # 跟随系统：真把系统亮暗切一次，看界面跟不跟
+            status, detail = a_script("theme_live_check.py", "跟随系统实时切换", skip_exit=3)
         elif code == "A35":
             # 回归脚本自己的单测：1s 量级，但以前整跑从没跑过
             status, detail = a35_script_tests()
