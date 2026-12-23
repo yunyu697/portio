@@ -5,26 +5,36 @@
 `docs/ui/parity-alpha11.md`（抽屉头与「更多」）、`docs/ui/parity-alpha12.md`（四个入口面板）、`docs/ui/feature-audit-a2.md`（功能 · 入口 · 展示 · 步数自查），
 这里只留结论与口径。
 
-- 当前版本：**1.4.8-Alpha4**（三钮常态与标题栏同色、字形降到次要层级、已构建装机，**未发版**）
+- 当前版本：**1.4.8-Alpha4**（三钮常态与标题栏同色、字形降到次要层级、分屏把手拖拽修复，**已发版** tag `v1.4.8-Alpha4`）
 - 远端：<https://github.com/yunyu697/portio>　分支 `main`
-- 真链路门禁：`scripts/alpha3_e2e.py` 整份 **517 条**（起 SSH/SFTP 服务端、开真窗口、走 CDP 断言）
+- 真链路门禁：`scripts/alpha3_e2e.py` 整份 **518 条**（起 SSH/SFTP 服务端、开真窗口、走 CDP 断言）
 - 安装包：NSIS x64（`Portio_<version>_x64-setup.exe`）+ AppImage / deb / dmg，tag 触发 CI 出四资产
 
-## 1.4.8-Alpha4 三钮「不要按钮样子」（2026-12-23，未发版）
+## 1.4.8-Alpha4 三钮「不要按钮样子」（2026-12-23，已发版）
 - **做了什么**：三钮常态底继续跟标题栏走（`transparent`，实测与 `.bar` 取色同值），**字形从 `--text` 收到 `--text-2`**
   ——和顶栏其它图标同级，不再比它们更黑；细线 SVG 加 `shape-rendering: crispEdges`，200% 缩放下按设备像素画实、
   不再是一圈抗锯齿灰边；悬停分工照 Windows 正常行为：最小化/最大化铺 `--fill` 并把字形提回 `--text`，
   关闭钮悬停 `#c42b1c` / 按下 `#b22a1b` / 字形转白。稿侧同步这两项，并删掉稿里一条把三钮压成 30×28 的遗留覆盖。
-- **怎么验的**：`skin_spec_check.py` **58 项 0 不一致**；装机 1.4.8-Alpha4 上 `workarea_check.py`（RC **A53**）**13/13**：
-  新增「常态三钮字形 = `--text-2`、`shape-rendering=crispedges`」；原有「底色必须 `rgba(0,0,0,0)`」继续拦住 id 覆盖回归，
-  另 11 条（右上角 / 46×44 / 10px 1px / 开关字形 / 关闭悬停红 / 工作区减重与内衬同色）全过。
-- **RC 实况**：`rc.py` 除 A13/A14/A48 外 **25/25 通过**（cargo test 188 绿、fmt+clippy 零警告、A50/A51 装机、
-  A53 13 条、A31 清单 153 张、A43 坏档急救、A44 临时 profile、A45/A46 文档门禁）；过程中修了 A35——
+- **同一版修掉的真缺陷**：分屏把手拖了画面不动——拖拽中走 `splitSetRatio(v, keep=false)` 的 `else paintRatio()`，
+  而 `paintRatio()` 从偏好读旧值；松手 `onUp` 又把旧比例写回盘。改 `paintRatio(use)` 接受在手比例、`onUp` 用
+  `split.ratio` 落盘。键盘方向键走另一条落盘路径，所以这个缺陷一直被藏住。
+- **整份 e2e 为什么一直跑不完**：所有被测实例共用 `%LOCALAPPDATA%\io.portio.desktop\EBWebView` 一份 WebView2 profile，
+  上一轮被杀的 run 还握着它，新实例渲染进程在原生层撞锁重试——单核 99%～102%、`Debugger.enable` 不回、
+  `Debugger.pause` 停不住，所以按「界面死循环 / CDP 通道废了」去查永远查不到。`scripts/vdesktop.py` 改成每次
+  `popen()` 注入一次性 `WEBVIEW2_USER_DATA_FOLDER`、收尾递归删；`rc.py` / `shots.py` / `files_e2e.py` 一并受益。
+  台账 DT-1536。24 条红按成因分开：分屏是产品缺陷，抽屉 360→320 / 双栏 660→640 / 命令栏 40→36 / 外观页四带八行
+  是断言过期，多会话后 `.xterm-screen` 与 `.cmdbar` 取到隐藏那份是探针取错对象，alpha10 冷却改成数真写进通道的字节。
+- **怎么验的**：`alpha3_e2e.py` → **518/518**（A13 队列与转发 100 条、A14 终端与命令库 322 条都在里面）；
+  `skin_spec_check.py` **58 项 0 不一致**；装机 1.4.8-Alpha4 上 `workarea_check.py`（RC **A53**）**13/13**；
+  `check_versions.py` 七处一致、`check_changelog.py` 226 小节、`check_changelog_facts.py` 29 项、脚本单测 626 条。
+- **RC 实况**：发版前 `rc.py --record` **28 通过 / 0 失败 / 1 未验（690.2s）**；回填资产后重跑 **29 项 29 通过 /
+  0 失败 / 0 未验（623.4s，exit 0）**，`docs/rc-last-run.json` 与清单首部（A49）一字不差。过程中修了 A35——
   `rc.py` 首部的 `A1–A52` 没跟着 A53 进位，四条 `test_rc_*.py` 用「首部计数 = 计划表最大号」把 626 条单测整组判红。
-- **未验（不许当通过记）**：A13 / A14（整份 `alpha3_e2e.py` 仍卡在 DT-1489 的环境堵点，同批断言由 A53 在装机那份上兜住）、
-  A48（本版未发版，`docs/artifacts.json` 还没回填）。
+- **发版**：tag `v1.4.8-Alpha4`（提交 `1a7a89a`）→ Release 三平台全绿、预发布；四份资产 setup 4,989,640 /
+  dmg 14,448,263 / deb 9,925,740 / AppImage 87,722,488 字节，逐份下载核 sha256；`docs/artifacts.json` 441 → 445。
 - **证据**：稿 `hig-workspace-{light,dark}.png` ↔ 机 `portio-{light,dark}-workspace.png`，另加三钮局部 4× 放大对照。
-- **下一步**：A13/A14 拿到一次完整绿 → 打 tag 出资产 → 回填 `docs/artifacts.json` 后 A48 才能收口。
+- **下一步**：macOS / Linux 只在资产上核到「版本串 + sha256 + Release 大小」，没在真机上起过（G14）；分屏比例仍只有
+  「默认 / 记住上次」两个开关，没有拖到某个数就固化某一档的入口。
 
 ## 1.4.8-Alpha3 Windows 标题栏三钮（2026-12-23，未发版）
 - **做了什么**：把手绘的 macOS 红黄绿圆点（左上角）换成 Windows 11 标题栏口径——平台在首帧前判成
@@ -1295,45 +1305,3 @@ SCP 回退通道连长度都得自己数——而这条路正是 dropbear / Open
 - 名字仍存在 WebView 的 `localStorage`，换 Windows 用户或清站点数据一起丢。
 
 **发版**
-
-
-
-
-
-## 1.4.8-Alpha4 收口：三个窗口钮、分屏拖拽、整份 e2e 转绿
-
-**问题**：三件事挤在同一个版本里——Windows 三钮还是「三个方块」；分屏把手拖了画面不动；
-整份 `alpha3_e2e.py` 从来跑不完（每次卡在不同的地方，历史结论都归到「环境堵点」）。
-
-**做法**
-
-- 三钮：常态底色就是标题栏自己的颜色（实测与 `.bar` 同值）、字形降到 `--text-2` 与顶栏图标同级、
-  细线 `crispEdges` 不开抗锯齿；最小化 / 最大化按 Windows 正常行为铺 `--fill`，只有关闭钮悬停变红 `#c42b1c`。
-  稿侧同步同一组值，并删掉稿里一条把三钮压成 30×28 的遗留覆盖。
-- 分屏把手：真 bug。拖拽中走 `splitSetRatio(v, keep=false)` 的 `else paintRatio()`，而 `paintRatio()` 从偏好读旧值，
-  画面不动；松手 `onUp` 又把旧比例写回盘。改成 `paintRatio(use)` 接受在手比例、`onUp` 用 `split.ratio` 落盘。
-  键盘方向键走另一条落盘路径，所以这个缺陷一直被藏住。
-- e2e 跑不完的根因：所有被测实例共用 `%LOCALAPPDATA%\io.portio.desktop\EBWebView` 一份 WebView2 profile，
-  上一轮被杀的 run 仍握着它，新实例渲染进程在原生层撞锁重试——单核 99%～102%，`Debugger.enable` 一条不回、
-  `Debugger.pause` 停不住（所以「界面死循环」那条路查不到）。`scripts/vdesktop.py` 改成每次 `popen()` 注入一次性
-  `WEBVIEW2_USER_DATA_FOLDER`、`atexit` 收尾递归删，`rc.py` / `shots.py` / `files_e2e.py` / `workarea_check.py` 一并受益。
-- 顺带把 24 条红按成因分开：4 类断言过期（抽屉 360→320、双栏 660→640、命令栏 40→36、外观页三带五行→四带八行）、
-  2 类探针取错对象（多会话后 `.xterm-screen` / `.cmdbar` 取到隐藏那份）、1 条证据路径换更硬（alpha10 冷却改成数
-  真写进通道的字节，回显被 `\r` 覆盖、数行数恒为 0）。
-
-**门禁**
-
-- `alpha3_e2e.py` → **518/518 通过**（A13 队列与转发 100 条、A14 终端与命令库 322 条都在里面）。
-- `rc.py --record` → **29 项：28 通过 / 0 失败 / 1 未验（690.2s）**，未验只有 A48（本版未发版，资产没回填）。
-- `skin_spec_check` 58/58、`workarea_check` 13/13、`check_versions` 7 处、`check_changelog` 226 小节、
-  `check_changelog_facts` 29 项、脚本单测 626 条，全绿。
-- 装机：卸载后重装同一份 NSIS，注册表版本 `1.4.8-Alpha4`、安装位二进制 20,183,040 B，与包内那份逐字节一致（A34 复核）。
-
-**已知限制**
-
-- A48 只能等发版后回填 `docs/artifacts.json` 再补跑。
-- 分屏比例仍只有「默认比例」与「记住上次比例」两个开关，没有拖到某个数就固化某一档的入口。
-
-**发版**
-
-待打 `v1.4.8-Alpha4` 标签、走发版 CI，随后回填资产并补跑 A48。
