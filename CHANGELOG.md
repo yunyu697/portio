@@ -27,6 +27,11 @@
 - `python scripts\skin_spec_check.py` → 58 项 0 不一致。
 - `python scripts\workarea_check.py`（A53）→ **13/13**：新增「常态不抢眼：三钮字形等于 `--text-2`、
   细线 `crispEdges`」一条，读的是装好的那份 exe 的算后样式；原有「底色必须 `rgba(0,0,0,0)`」继续拦住 id 覆盖回归。
+- `python scripts\rc.py`（除 A13/A14/A48）→ **25/25 通过**：cargo test 188 绿、clippy 零警告、装机那份 A50/A51/A53 全过、
+  截图清单 153 张对得上。顺带修了 A35：`rc.py` 首部那句「对应 docs/rc-checklist.md §1 的 A1–A52」没跟着 A53 一起进位，
+  四条 `test_rc_*.py` 的「首部计数 = 计划表最大号」断言把 626 条单测整组判红；改成 `A1–A53` 后 626 条全绿。
+- 未验：A13/A14（整份 `alpha3_e2e.py` 仍卡在 DT-1489 那个环境堵点，同批断言由 A53 在装机那份上兜住）、
+  A48（本版未发版，资产记录还没回填）。
 
 ## [1.4.8-Alpha3] - 2026-12-23
 

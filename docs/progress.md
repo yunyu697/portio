@@ -18,8 +18,13 @@
 - **怎么验的**：`skin_spec_check.py` **58 项 0 不一致**；装机 1.4.8-Alpha4 上 `workarea_check.py`（RC **A53**）**13/13**：
   新增「常态三钮字形 = `--text-2`、`shape-rendering=crispedges`」；原有「底色必须 `rgba(0,0,0,0)`」继续拦住 id 覆盖回归，
   另 11 条（右上角 / 46×44 / 10px 1px / 开关字形 / 关闭悬停红 / 工作区减重与内衬同色）全过。
+- **RC 实况**：`rc.py` 除 A13/A14/A48 外 **25/25 通过**（cargo test 188 绿、fmt+clippy 零警告、A50/A51 装机、
+  A53 13 条、A31 清单 153 张、A43 坏档急救、A44 临时 profile、A45/A46 文档门禁）；过程中修了 A35——
+  `rc.py` 首部的 `A1–A52` 没跟着 A53 进位，四条 `test_rc_*.py` 用「首部计数 = 计划表最大号」把 626 条单测整组判红。
+- **未验（不许当通过记）**：A13 / A14（整份 `alpha3_e2e.py` 仍卡在 DT-1489 的环境堵点，同批断言由 A53 在装机那份上兜住）、
+  A48（本版未发版，`docs/artifacts.json` 还没回填）。
 - **证据**：稿 `hig-workspace-{light,dark}.png` ↔ 机 `portio-{light,dark}-workspace.png`，另加三钮局部 4× 放大对照。
-- **下一步**：整份 e2e 拿到一次完整绿 → `rc.py` 29 项 → tag 与资产回填。
+- **下一步**：A13/A14 拿到一次完整绿 → 打 tag 出资产 → 回填 `docs/artifacts.json` 后 A48 才能收口。
 
 ## 1.4.8-Alpha3 Windows 标题栏三钮（2026-12-23，未发版）
 - **做了什么**：把手绘的 macOS 红黄绿圆点（左上角）换成 Windows 11 标题栏口径——平台在首帧前判成
