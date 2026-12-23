@@ -5,10 +5,21 @@
 `docs/ui/parity-alpha11.md`（抽屉头与「更多」）、`docs/ui/parity-alpha12.md`（四个入口面板）、`docs/ui/feature-audit-a2.md`（功能 · 入口 · 展示 · 步数自查），
 这里只留结论与口径。
 
-- 当前版本：**1.4.8-Alpha3**（Windows 标题栏改成本平台样式、已构建装机，**未发版**）
+- 当前版本：**1.4.8-Alpha4**（三钮常态与标题栏同色、字形降到次要层级、已构建装机，**未发版**）
 - 远端：<https://github.com/yunyu697/portio>　分支 `main`
 - 真链路门禁：`scripts/alpha3_e2e.py` 整份 **517 条**（起 SSH/SFTP 服务端、开真窗口、走 CDP 断言）
 - 安装包：NSIS x64（`Portio_<version>_x64-setup.exe`）+ AppImage / deb / dmg，tag 触发 CI 出四资产
+
+## 1.4.8-Alpha4 三钮「不要按钮样子」（2026-12-23，未发版）
+- **做了什么**：三钮常态底继续跟标题栏走（`transparent`，实测与 `.bar` 取色同值），**字形从 `--text` 收到 `--text-2`**
+  ——和顶栏其它图标同级，不再比它们更黑；细线 SVG 加 `shape-rendering: crispEdges`，200% 缩放下按设备像素画实、
+  不再是一圈抗锯齿灰边；悬停分工照 Windows 正常行为：最小化/最大化铺 `--fill` 并把字形提回 `--text`，
+  关闭钮悬停 `#c42b1c` / 按下 `#b22a1b` / 字形转白。稿侧同步这两项，并删掉稿里一条把三钮压成 30×28 的遗留覆盖。
+- **怎么验的**：`skin_spec_check.py` **58 项 0 不一致**；装机 1.4.8-Alpha4 上 `workarea_check.py`（RC **A53**）**13/13**：
+  新增「常态三钮字形 = `--text-2`、`shape-rendering=crispedges`」；原有「底色必须 `rgba(0,0,0,0)`」继续拦住 id 覆盖回归，
+  另 11 条（右上角 / 46×44 / 10px 1px / 开关字形 / 关闭悬停红 / 工作区减重与内衬同色）全过。
+- **证据**：稿 `hig-workspace-{light,dark}.png` ↔ 机 `portio-{light,dark}-workspace.png`，另加三钮局部 4× 放大对照。
+- **下一步**：整份 e2e 拿到一次完整绿 → `rc.py` 29 项 → tag 与资产回填。
 
 ## 1.4.8-Alpha3 Windows 标题栏三钮（2026-12-23，未发版）
 - **做了什么**：把手绘的 macOS 红黄绿圆点（左上角）换成 Windows 11 标题栏口径——平台在首帧前判成

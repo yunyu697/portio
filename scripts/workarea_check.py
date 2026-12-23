@@ -85,6 +85,9 @@ TITLE = """(()=>{
     icon:sc?{w:sc.width,h:sc.height,stroke:sc.strokeWidth}:null,
     hot:hot, restoreRule:restoreRule,
     radius:bs[0]?getComputedStyle(bs[0]).borderRadius:null,
+    col:bs.map(b=>b?getComputedStyle(b).color:null),
+    t2:(getComputedStyle(root).getPropertyValue('--text-2')||'').trim(),
+    crisp:svg?getComputedStyle(svg).shapeRendering:null,
     bgs:bs.map(b=>b?getComputedStyle(b).backgroundColor:null)}})()"""
 
 
@@ -234,6 +237,20 @@ def main():
               f"restoreRule={t.get('restoreRule')} radius={t.get('radius')}")
         check("关闭钮悬停整块变红（#c42b1c），不是自绘圆点那样的浅色块",
               str(t.get("hot") or "").replace(" ", "") == "rgb(196,43,28)", f"hover bg={t.get('hot')}")
+        # 常态"不要按钮样子"：底=标题栏色（上面那条已断言透明），字形用顶栏次要色 --text-2，
+        # 不再用 --text 抢在其它栏图标前面；细线关抗锯齿，200% 缩放下才不糊成灰带。
+        def _rgb(v):
+            """把 `rgba(255,255,255,.62)`（CSS 令牌原值）和算后的 `rgba(255, 255, 255, 0.62)` 归一。"""
+            import re as _re
+            v = str(v or "").replace(" ", "")
+            return _re.sub(r",\.(\d)", r",0.\1", v)
+
+        t2 = _rgb(t.get("t2"))
+        cols = [_rgb(c) for c in (t.get("col") or [])]
+        check("常态不抢眼：三钮字形等于 --text-2（与顶栏其它图标同级）、细线 crispEdges 不开抗锯齿",
+              len(cols) == 3 and t2 and set(cols) == {t2}
+              and t.get("crisp") == "crispedges",
+              f"t2={t2} col={cols} shapeRendering={t.get('crisp')}")
     finally:
         try:
             proc.terminate()
@@ -256,7 +273,7 @@ def main():
 
     ok = sum(1 for _, v in res if v)
     print(f"工作区减重与内衬同色 {ok}/{len(res)} 条")
-    return 0 if ok == len(res) and len(res) >= 12 else 1
+    return 0 if ok == len(res) and len(res) >= 13 else 1
 
 
 if __name__ == "__main__":

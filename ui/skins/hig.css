@@ -140,15 +140,16 @@ h1, h2 { margin: 0; font-weight: 600; }
 .lights .i-win { display: none; }
 
 /* 窗口三钮 —— Windows 支：Windows 11 标题栏口径。
-   46×44 命中区贴住窗口右上角（顶栏 44 正好吃掉），自左向右 最小化 / 最大化·还原 / 关闭；
-   图形是 10×10、1px 细线的 SVG，常显、不铺色块；悬停铺 --fill，关闭钮悬停整块变 #c42b1c、图形转白。
+   46×44 命中区贴住窗口右上角（顶栏 44 正好吃掉），自左向右 最小化 / 最大化·还原 / 关闭。
+   常态就是新的"不要按钮样子"：底跟标题栏同色（透明）、字形用顶栏次要色 --text-2，不抢眼；
+   悬停才铺 --fill（最小化/最大化按 Windows 正常行为），关闭钮悬停/按下整块 #c42b1c、字形转白。
    顺序靠 order 摆，DOM 两个平台共用一份。 */
 :root[data-os="windows"] { --win-btn: 46px; --win-btn-h: 44px; --win-icon: 10px; }
 :root[data-os="windows"] .bar { padding-left: 12px; padding-right: 0; }
 :root[data-os="windows"] .lights { order: 10; width: auto; height: 100%; margin: 0; gap: 0; align-items: stretch; }
 :root[data-os="windows"] .bar .lights .icon-btn {
   width: var(--win-btn); height: var(--win-btn-h); padding: 0; border: 0; border-radius: 0;
-  background: transparent; color: var(--text); display: grid; place-items: center;
+  background: transparent; color: var(--text-2); display: grid; place-items: center;
   transition: background-color var(--motion), color var(--motion);
 }
 :root[data-os="windows"] .lights #btn-min { order: 1; }
@@ -168,6 +169,8 @@ h1, h2 { margin: 0; font-weight: 600; }
 :root[data-os="windows"] .lights .icon-btn svg {
   width: var(--win-icon); height: var(--win-icon); opacity: 1;
   stroke: currentColor; stroke-width: 1; fill: none; stroke-linecap: butt;
+  /* 200% 缩放下 1px 细线默认会糊成一条灰带；关掉抗锯齿，让它按设备像素画实 */
+  shape-rendering: crispEdges;
 }
 :root[data-os="windows"] .lights .i-mac { display: none; }
 :root[data-os="windows"] .lights .i-win { display: block; }

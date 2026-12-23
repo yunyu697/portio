@@ -57,14 +57,14 @@ body { margin: 0; background: #e9e9ea; font: 14px/1.5714 -apple-system, "Segoe U
 .bar-btn:hover { background: var(--fill); color: var(--text); }
 .bar-btn.danger { color: #cf1322; }
 .bar-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; }
-/* 窗口三钮：Windows 11 标题栏口径（46×44 命中区贴住窗口右上角、10×10 1px 细线 SVG 常显，
-   悬停铺 fill，关闭钮悬停整块 #c42b1c）——与 hig.spec.json 的 winBtn/winBtnH/winIcon 同值。 */
+/* 窗口三钮：Windows 11 标题栏口径（46×44 命中区贴住窗口右上角、10×10 1px 细线 SVG 常显；
+   常态底跟标题栏同色、字形用 --text-2 不抢眼；悬停最小化/最大化铺 fill，关闭钮悬停整块 #c42b1c）
+   ——与 hig.spec.json 的 winBtn/winBtnH/winIcon 同值。 */
 .win { display: flex; align-items: stretch; margin-left: 4px; height: 44px; }
-.win .icon-btn { width: 46px; height: 44px; border-radius: 0; color: var(--text); }
-.win .icon-btn svg { width: 10px; height: 10px; stroke-width: 1; stroke-linecap: butt; }
+.win .icon-btn { width: 46px; height: 44px; border-radius: 0; color: var(--text-2); }
+.win .icon-btn svg { width: 10px; height: 10px; stroke-width: 1; stroke-linecap: butt; shape-rendering: crispEdges; }
 .win .icon-btn:hover { background: var(--fill); color: var(--text); }
 .win .win-close:hover { background: #c42b1c; color: #fff; }
-.win .icon-btn { width: 30px; height: 28px; }
 /* ---------------- 命令栏：浮条 36，盖在终端顶上，不挤终端高度 ---------------- */
 .cmdbar { height: 36px; position: absolute; left: 0; right: 0; top: 44px; z-index: 4; /* 顶栏 44 之下，别把标题栏盖住（旧稿钉在帧顶，渲染时整条 bar 都被它吃掉） */
   display: flex; align-items: center; gap: 8px; padding: 0 8px;
