@@ -5,8 +5,12 @@
 
 一页离线使用说明在 [`docs/site/index.html`](site/index.html)，安装包拿到手先看那一页。
 
-**当前状态**：版本在 `v1.4.9-Alpha5`（本地已出 NSIS 包 `Portio_1.4.9-Alpha5_x64-setup.exe` 4,984,476 B，静默装过、
-整份门禁 31 项见 `docs/rc-last-run.json`；tag 与三平台四资产由 CI 出）。这一版的完整改动见仓库 `CHANGELOG.md`
+**当前状态**：版本在 `v1.4.9-Alpha5`（tag 指向提交 `c4a56aa`，Release
+<https://github.com/yunyu697/portio/releases/tag/v1.4.9-Alpha5>）现有三份资产：Windows setup 4,997,727 B /
+deb 9,913,962 B / AppImage 87,706,104 B，已下载到 `assets-1.4.9-Alpha5/` 并回填 `docs/artifacts.json`。
+**macOS 的 universal.dmg 这轮没有**：GitHub 的 macos 作业连续三次卡在「job was not acquired by Runner」
+（拿不到机器，不是构建失败），补跑见 `docs/backlog.md`；因此交付物溯源门禁 A48 这一版是**未验**，不是绿。
+整份门禁 31 项 / 30 通过 / 0 失败 / 1 未验见 `docs/rc-last-run.json`。这一版的完整改动见仓库 `CHANGELOG.md`
 的 `[1.4.9-Alpha5]` 段。
 
 **这一版不碰界面，收的是两件一直靠手做的事：量盘、出稿侧帧。** 两件事都是「出事才发现方法不对」。

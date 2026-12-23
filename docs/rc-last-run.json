@@ -1,32 +1,32 @@
 {
   "note": "这一轮整跑的成绩单。逐项状态 / 耗时 / 理由都在 items 里，summary 是从 items 数出来的；docs/rc-checklist.md 首部那串数字要对得上它（门禁 A49）。",
   "version": "1.4.9-Alpha5",
-  "when": "2026-12-24T00:13:05+08:00",
-  "exit": 1,
+  "when": "2026-12-24T01:44:55+08:00",
+  "exit": 3,
   "summary": {
     "total": 31,
-    "pass": 28,
-    "fail": 1,
-    "pending": 2,
-    "seconds": 667.7
+    "pass": 30,
+    "fail": 0,
+    "pending": 1,
+    "seconds": 630.8
   },
   "items": [
     {
       "code": "A47",
       "status": "PASS",
-      "seconds": 1.1,
-      "detail": "OK C:\\Users\\Tyler Zhang\\Doubao\\chats\\2026-11-17\\new-chat\\portio\\target\\debug：898 个 rmeta / 566 个 rlib / 0 个 .o，指纹 1056 份，没有假新鲜的可用产物，0 字节产物 7 份；没有还挂着的 rustc"
+      "seconds": 1.2,
+      "detail": "OK C:\\Users\\Tyler Zhang\\Doubao\\chats\\2026-11-17\\new-chat\\portio\\target\\debug：898 个 rmeta / 566 个 rlib / 0 个 .o，指纹 1056 份，没有假新鲜的可用产物，0 字节产物 7 份；还挂着的 rustc 2 个，没有一个超过 60 分钟"
     },
     {
       "code": "A1",
       "status": "PASS",
-      "seconds": 15.2,
+      "seconds": 13.9,
       "detail": "188 passed, 0 failed"
     },
     {
       "code": "A2",
       "status": "PASS",
-      "seconds": 0.2,
+      "seconds": 0.1,
       "detail": "ui/main.js 语法通过"
     },
     {
@@ -38,13 +38,13 @@
     {
       "code": "A6",
       "status": "PASS",
-      "seconds": 2.6,
+      "seconds": 1.2,
       "detail": "title = Portio"
     },
     {
       "code": "A7",
       "status": "PASS",
-      "seconds": 11.6,
+      "seconds": 10.1,
       "detail": "现行界面外壳 8/8 条（release 构建，同轮共 28 条）"
     },
     {
@@ -80,7 +80,7 @@
     {
       "code": "A13",
       "status": "PASS",
-      "seconds": 386.9,
+      "seconds": 386.0,
       "detail": "队列与转发真链路 100/100 条（release 构建，同轮共 544 条）"
     },
     {
@@ -91,63 +91,63 @@
     },
     {
       "code": "A31",
-      "status": "SKIP",
+      "status": "PASS",
       "seconds": 0.0,
-      "detail": "这套图是 1.4.9-Alpha4 那一版的，当前是 1.4.9-Alpha5；要重出就跑 python scripts/shots.py（不算通过，别拿旧界面当本版物料）"
+      "detail": "162 张全是 1.4.9-Alpha5 的（17.09 MiB，清单与图逐张对上）"
     },
     {
       "code": "A32",
       "status": "PASS",
-      "seconds": 11.7,
+      "seconds": 4.5,
       "detail": "fmt 干净、clippy 零警告（与 CI 那关同口径）"
     },
     {
       "code": "A33",
       "status": "PASS",
-      "seconds": 19.9,
+      "seconds": 17.0,
       "detail": "窗口标题 'Portio'，撑过 14s 没退（release 构建）"
     },
     {
       "code": "A34",
       "status": "PASS",
-      "seconds": 0.5,
+      "seconds": 0.3,
       "detail": "包里那份 20185088 字节，跟构建产物逐字节一致（只差打包器写的标记：UNK → NSS） ← Portio_1.4.9-Alpha5_x64-setup.exe（release 构建）"
     },
     {
       "code": "A50",
       "status": "PASS",
-      "seconds": 18.4,
+      "seconds": 17.6,
       "detail": "窗口标题 'Portio'，撑过 14s 没退（安装版 1.4.9-Alpha5）"
     },
     {
       "code": "A51",
       "status": "PASS",
-      "seconds": 1.0,
+      "seconds": 0.7,
       "detail": "2 个快捷方式都指向本版图标 portio-1.4.9-Alpha5.ico（28388 字节）"
     },
     {
       "code": "A52",
       "status": "PASS",
-      "seconds": 0.3,
+      "seconds": 0.2,
       "detail": "OK crates\\app\\icons\\icon.icns 95728 B：7 档齐（16–1024），主体 824/1024 居中、超椭圆四角透出、四边留透明安全边"
     },
     {
       "code": "A53",
-      "status": "FAIL",
-      "seconds": 27.7,
-      "detail": "会话没建起来：{}"
+      "status": "PASS",
+      "seconds": 14.6,
+      "detail": "工作区减重与内衬同色 13/13 条"
     },
     {
       "code": "A48",
       "status": "SKIP",
-      "seconds": 72.8,
+      "seconds": 70.4,
       "detail": "未验 这一版（1.4.9-Alpha5）还没有可核的那一份——没有记录，或者记录里那份不在盘上，或者 tag / Release 那一组没得核"
     },
     {
       "code": "A54",
       "status": "PASS",
-      "seconds": 1.4,
-      "detail": "结论：盘余 151.91 GB（下限 8 GB），够"
+      "seconds": 0.7,
+      "detail": "结论：盘余 149.99 GB（下限 8 GB），够"
     },
     {
       "code": "A55",
@@ -158,20 +158,20 @@
     {
       "code": "A35",
       "status": "PASS",
-      "seconds": 60.1,
+      "seconds": 60.2,
       "detail": "665 条通过（按平台跳 1 条，清单里算未验的那几条）"
     },
     {
       "code": "A36",
       "status": "PASS",
-      "seconds": 6.9,
+      "seconds": 5.9,
       "detail": "界面已加载：标题 'Portio'、版本 1.4.9-Alpha5、DOM 64135 字节、门厅在、最近连接 1 条、标签 1 个（release 构建）"
     },
     {
       "code": "A43",
       "status": "PASS",
-      "seconds": 22.5,
-      "detail": "坏档：真后端另存出 sessions.json.broken-1798042360748，跟种下去那份逐字节一致；原文件一个字没动；提示条原话「会话清单读不懂，已另存为 sessions.json.broken-1798042360748，这次从空清单开始」；同一份坏档再拉一次没再冒新副本（报的还是 sessions.json.broken-1798042360748，提示条 1.3s 才出来）；好档对照那趟一个副本都没冒；跑完按跑前状态收回、独立复量一致（release 构建）"
+      "seconds": 19.7,
+      "detail": "坏档：真后端另存出 sessions.json.broken-1798047874605，跟种下去那份逐字节一致；原文件一个字没动；提示条原话「会话清单读不懂，已另存为 sessions.json.broken-1798047874605，这次从空清单开始」；同一份坏档再拉一次没再冒新副本（报的还是 sessions.json.broken-1798047874605，提示条 1.6s 才出来）；好档对照那趟一个副本都没冒；跑完按跑前状态收回、独立复量一致（release 构建）"
     },
     {
       "code": "A44",
@@ -188,14 +188,14 @@
     {
       "code": "A46",
       "status": "PASS",
-      "seconds": 1.2,
-      "detail": "OK 「1.4.9-Alpha5」对得上这一版的改动（对照 v1.4.9-Alpha4：22 个文件有改动、新增 5 个；门禁 31 项都对得上分发处）"
+      "seconds": 1.0,
+      "detail": "OK 「1.4.9-Alpha5」对得上这一版的改动（对照 v1.4.9-Alpha4：96 个文件有改动、新增 5 个；门禁 31 项都对得上分发处）"
     },
     {
       "code": "A49",
       "status": "PASS",
       "seconds": 0.1,
-      "detail": "OK 成绩单 1.4.9-Alpha5：30 项 → 27 通过 / 1 失败 / 2 未验，667.4s，退出码 1；清单首部那串数字与它一字不差"
+      "detail": "OK 成绩单 1.4.9-Alpha5：30 项 → 29 通过 / 0 失败 / 1 未验，630.6s，退出码 3；清单首部那串数字与它一字不差"
     }
   ]
 }
