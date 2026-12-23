@@ -973,6 +973,49 @@ def probe_launch(exe: Path, wait_window: float = LAUNCH_WAIT, hold: float = LAUN
 
 
 _UI_RUN_CACHE: dict[str, tuple[dict | None, str]] = {}
+# 本轮已经为「共用缓存里那份失败」补跑过的脚本。同一次红不该连坐两条判据，
+# 但也不能一条判据补跑一次（两个面就是两轮 e2e）；每个脚本最多补一次。
+_UI_RERUN_ONCE: set[str] = set()
+
+
+def _free_e2e_ports(ports=(2228, 2229, 2230), wait=8.0) -> None:
+    """跑 e2e 之前把 mock ssh 那几个端口放开。
+
+    2026-12-23 实测过两次：上一轮 e2e 收尾被 /F 掐掉时，它起的 2228 垫片会留下一个还握着
+    监听的 python 进程；下一轮 RC 一开就是「2228 被占用了，先放掉再跑」，A13/A14 一起判红
+    ——那是判据自己的门槛，不是产品。这里只杀命令行里带 alpha3_e2e 的那个 python，
+    别的程序占着同一个端口就原样留着，让 e2e 照旧报出来。
+    """
+    if os.name != "nt":
+        return
+    targets = ",".join(str(p) for p in ports)
+    ps = ("$killed=0; "
+          f"Get-NetTCPConnection -LocalPort {targets} -State Listen -ErrorAction SilentlyContinue | "
+          "ForEach-Object { $p = Get-CimInstance Win32_Process -Filter \"ProcessId=$($_.OwningProcess)\" "
+          "-ErrorAction SilentlyContinue; "
+          "if ($p -and $p.CommandLine -like '*alpha3_e2e*') { "
+          "Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue; $killed++ } }; "
+          "$killed")
+    deadline = time.time() + wait
+    while True:
+        try:
+            subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=25)
+        except (OSError, subprocess.SubprocessError):
+            return
+        busy = False
+        for port in ports:
+            try:
+                r = subprocess.run(["netstat", "-ano", "-p", "TCP"], stdout=subprocess.PIPE,
+                                   stderr=subprocess.DEVNULL, timeout=10)
+            except (OSError, subprocess.SubprocessError):
+                return
+            text = (r.stdout or b"").decode("utf-8", "replace")
+            if re.search(r":%d\s+.*LISTENING" % port, text):
+                busy = True
+        if not busy or time.time() >= deadline:
+            return
+        time.sleep(0.5)
 
 
 def _reap_leftover_app(wait=15.0) -> None:
@@ -1022,19 +1065,23 @@ def _reap_leftover_app(wait=15.0) -> None:
     time.sleep(1.5)
 
 
-def _run_ui_script(script: str) -> tuple[dict | None, str]:
+def _run_ui_script(script: str) -> tuple[dict | None, str, bool]:
     """跑一次 ux_smoke / alpha3_e2e，把逐条 JSON 留在内存里给几个分组共用。
 
     这两份脚本都会拉起真 exe、走真 WebView。A7/A8/A9/A12 是同一轮可用性走查的四个面，
     A13/A14 是同一轮真链路 e2e 的两个面；每条各起一次既慢，又会把同一个界面在
     不同轮次里量出不同结果。这里只跑一次，按脚本给的 group 字段分组判。
+
+    第三个返回值是「这一次是不是本调用真跑出来的」：同一次红不该连坐两条判据，
+    拿到缓存里那份失败的调用方可以（且只可以）自己补跑一次，见 ui_group。
     """
     if script in _UI_RUN_CACHE:
-        return _UI_RUN_CACHE[script]
+        data, label = _UI_RUN_CACHE[script]
+        return data, label, False
     exe, kind = find_app_exe(app_exe_dirs())
     if exe is None:
         _UI_RUN_CACHE[script] = (None, "还没构建 portio-app.exe（先 tauri build）")
-        return _UI_RUN_CACHE[script]
+        return _UI_RUN_CACHE[script][0], _UI_RUN_CACHE[script][1], False
     fd, out = tempfile.mkstemp(prefix="portio-rc-ui-", suffix=".json")
     os.close(fd)
     env = dict(os.environ)
@@ -1046,6 +1093,8 @@ def _run_ui_script(script: str) -> tuple[dict | None, str]:
     # 两次都栽才判红，并把「重试过一次」写进 detail，不藏。
     def _attempt() -> tuple[dict | None, str]:
         _reap_leftover_app()
+        if script == "alpha3_e2e.py":
+            _free_e2e_ports()
         try:
             cmd = [sys.executable, str(ROOT / "scripts" / script), "--json", out]
             # 加了 Alpha5 命令库那组后单轮变长，300s 兜底不够用；只放宽这一份脚本。
@@ -1082,7 +1131,7 @@ def _run_ui_script(script: str) -> tuple[dict | None, str]:
         else:
             label = kind_label(kind) + ("，清场重试后过的" if retried else "")
             _UI_RUN_CACHE[script] = (data, label)
-        return _UI_RUN_CACHE[script]
+        return _UI_RUN_CACHE[script][0], _UI_RUN_CACHE[script][1], True
     finally:
         try:
             os.unlink(out)
@@ -1091,7 +1140,15 @@ def _run_ui_script(script: str) -> tuple[dict | None, str]:
 
 
 def ui_group(script: str, groups: list[str], label: str) -> tuple[str, str]:
-    data, err = _run_ui_script(script)
+    data, err, fresh = _run_ui_script(script)
+    if data is None and not fresh and script not in _UI_RERUN_ONCE:
+        # 缓存里这份失败是给同脚本的另一条判据判的：同一次红不该连坐两条。
+        # 自己补跑一次（每个脚本本轮最多一次），把「是不是真坏」当场分开。
+        _UI_RERUN_ONCE.add(script)
+        _UI_RUN_CACHE.pop(script, None)
+        data, err, fresh = _run_ui_script(script)
+        if data is not None:
+            err = err + "，补跑后过的（前一次红是别的判据那趟留下的）"
     if data is None:
         if err.startswith("还没构建"):
             return SKIP, err

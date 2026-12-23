@@ -7487,7 +7487,7 @@ return {okc,gone,blank,a:ra,b:rb}})()""" % (json.dumps(iso_a), json.dumps(iso_b)
 
         clean_all()
 
-    except Exception:
+    except Exception as exc:
         traceback.print_exc()
         try:
             if app:
@@ -7500,7 +7500,15 @@ return {okc,gone,blank,a:ra,b:rb}})()""" % (json.dumps(iso_a), json.dumps(iso_b)
         except Exception as e:
             print("diag failed:", e)
         print("events =", events[-8:])
-        check("执行未抛异常", False)
+        # 这条兜底以前只写一个 False，detail 留空：RC 上就成了「执行未抛异常 · 」——
+        # 名字说没抛，detail 什么都没有，第几次看都得再翻一遍日志才知道抛在哪。
+        # 抬异常的类型、消息、最后一个栈帧（哪一行）都带出来。
+        tb = traceback.extract_tb(exc.__traceback__)
+        last = tb[-1] if tb else None
+        where = (f"{Path(last.filename).name}:{last.lineno} {last.name}"
+                 if last else "（栈里没有帧）")
+        check("执行未抛异常", False,
+              f"{type(exc).__name__}: {exc}"[:200] + f"（最后一帧 {where}）")
     finally:
         if app:
             app.close()

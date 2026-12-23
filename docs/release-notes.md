@@ -5,10 +5,18 @@
 
 一页离线使用说明在 [`docs/site/index.html`](site/index.html)，安装包拿到手先看那一页。
 
-**当前状态**：版本在 `v1.4.0-Alpha6`（tag 触发 CI 出 Windows / macOS / Linux 包，Release
-<https://github.com/yunyu697/portio/releases/tag/v1.4.0-Alpha6>）四资产齐：setup 4,611,266 B / dmg 13,386,049 B /
-deb 8,540,474 B / AppImage 86,305,272 B，四份逐份下载核 sha256 与 Release digest 一致（`docs/artifacts.json` 361 → 365）；
-发版后完整 RC 28 项全过。这一版的完整改动见仓库 `CHANGELOG.md` 的 `[1.4.0-Alpha6]` 段。
+**当前状态**：版本在 `v1.4.9-Alpha3`（tag 触发 CI 出 Windows / macOS / Linux 包，Release
+<https://github.com/yunyu697/portio/releases/tag/v1.4.9-Alpha3>）四资产齐：setup 4,988,508 B / dmg 14,479,339 B /
+deb 9,913,744 B / AppImage 87,693,816 B，四份下载到 `assets-1.4.9-Alpha3/` 逐份核 sha256（`docs/artifacts.json` 449 → 453）；
+发版后完整 RC 28 项全过、A48 交付物溯源转绿。这一版的完整改动见仓库 `CHANGELOG.md` 的 `[1.4.9-Alpha3]` 段。
+
+**这一版收的是「跟随系统跟不动」**：建窗那行写死了深色，WebView2 的配色偏好被一起钉住，选「跟随系统」时
+系统是浅色、Portio 照样画成暗的。现在档位（auto / light / dark）与解析结果分开记，auto 档窗口不设主题；
+跑着的时候系统换主题也跟得上。
+
+**补记一句实话**：从 `1.4.0-Alpha7` 到 `1.4.9-Alpha2` 这十几版没有逐版写进本文件（那段时间只更新了
+`CHANGELOG.md` 与 `docs/progress.md`）。这一段不补写故事，改动一律以 `CHANGELOG.md` 的同版本段为准；
+本文件从这一版起重新跟着版本走。下面 `1.4.0-Alpha6` 往后的内容是当时写的，原样留档。
 
 **1.4.0-Alpha6 不碰传输引擎，收的是「入口与口径」。** 单 / 双栏这个形态以前只能进「设置 · 外观 → 文件面板」改，
 三个入口（菜单、键位、设置段器）各说各话的风险一直存在；对外站点页的版本表也从 `1.3.0-Alpha9` 停更了三个月。
