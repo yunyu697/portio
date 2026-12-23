@@ -5,12 +5,19 @@
 
 一页离线使用说明在 [`docs/site/index.html`](site/index.html)，安装包拿到手先看那一页。
 
-**当前状态**：版本在 `v1.4.9-Alpha3`（tag 触发 CI 出 Windows / macOS / Linux 包，Release
-<https://github.com/yunyu697/portio/releases/tag/v1.4.9-Alpha3>）四资产齐：setup 4,988,508 B / dmg 14,479,339 B /
-deb 9,913,744 B / AppImage 87,693,816 B，四份下载到 `assets-1.4.9-Alpha3/` 逐份核 sha256（`docs/artifacts.json` 449 → 453）；
-发版后完整 RC 28 项全过、A48 交付物溯源转绿。这一版的完整改动见仓库 `CHANGELOG.md` 的 `[1.4.9-Alpha3]` 段。
+**当前状态**：版本在 `v1.4.9-Alpha4`（tag 触发 CI 出 Windows / macOS / Linux 包，Release
+<https://github.com/yunyu697/portio/releases/tag/v1.4.9-Alpha4>）四资产齐：setup 4,994,553 B / dmg 14,479,344 B /
+deb 9,914,188 B / AppImage 87,697,912 B，四份下载到 `assets-1.4.9-Alpha4/` 逐份核 sha256（`docs/artifacts.json` 453 → 457）；
+发版后 A48 交付物溯源转绿（盘上字节 + sha256 + 包内版本串 + tag 指向提交里的版本）。这一版的完整改动见仓库 `CHANGELOG.md` 的 `[1.4.9-Alpha4]` 段。
 
-**这一版收的是「跟随系统跟不动」**：建窗那行写死了深色，WebView2 的配色偏好被一起钉住，选「跟随系统」时
+**这一版只动一处：把「跟随系统」跟的是什么、此刻跟成哪一档写上界面。** Alpha3 把行为修对了（窗口不再被钉成深色），
+但主题行只有一个段器，没人知道它读的是 Windows 的「应用」模式、也没人知道现在解析成了亮还是暗——于是照样被当成 bug。
+现在「跟随系统」档会在标签右边写一句 **「现在：亮 / 暗」**，随系统切换实时改；标签后的 `?` 悬停一句说明「读的是设置 ›
+个性化 › 颜色 › 选择默认应用模式，不是『Windows 模式』」。选亮、选暗两档不写这句——那两档自己就是答案。
+
+**一句话（1.4.9-Alpha4）**：主题行多了一句「现在：亮 / 暗」，跟随的是哪项系统设置也写在 `?` 里。
+
+**上一版 1.4.9-Alpha3 收的是「跟随系统跟不动」**：建窗那行写死了深色，WebView2 的配色偏好被一起钉住，选「跟随系统」时
 系统是浅色、Portio 照样画成暗的。现在档位（auto / light / dark）与解析结果分开记，auto 档窗口不设主题；
 跑着的时候系统换主题也跟得上。
 

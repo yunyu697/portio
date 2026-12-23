@@ -26,6 +26,13 @@
 - **一处现场事故（照实说）**：中途构建失败在 `failed to build archive ... 磁盘空间不足 (os error 112)`——
   C 盘只剩 0.23 GB，`target\debug` 一个人占了 **129.92 GB**。删掉后才编得动；`target\release` 未动，
   产物与 CI 同口径。已进 backlog：debug 构建产物不该长期躺在盘上。
+- **门禁**：静态门禁全绿（`skin_spec_check` 58 项 0 不一致、`workarea_check` 13/13、`check_versions` 7 处一致、
+  `check_changelog` 230 小节、`check_changelog_facts` 对 `v1.4.9-Alpha3` 过）；整份 e2e **544 条**；
+  完整 RC **29 项 / 28 通过 / 0 失败 / 1 未验（A48）**，762.4 s，退出码 3。
+- **发版**：tag `v1.4.9-Alpha4`（指 `21d7d83`）→ CI 四资产齐：setup **4,994,553 B** / dmg **14,479,344 B** /
+  deb **9,914,188 B** / AppImage **87,697,912 B**，`docs/artifacts.json` 453 → **457**，A48 转绿
+  （盘上四份逐个核字节 + sha256 + PE 版本串 + tag 指向）。**CI 现场一次波折照实记**：macOS 作业第一遍
+  15 分钟后以 `cancelled` 收场（不是构建报错，是 runner 被回收），`gh run rerun --failed` 重跑 12m3s 后出包。
 
 ## 1.4.9-Alpha3 主题「跟随系统」跟不动（2026-12-23）
 - **原来什么样**：建窗那一行写死了 `.theme(Some(tauri::Theme::Dark))`，WebView2 的 `prefers-color-scheme`
