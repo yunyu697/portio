@@ -1299,3 +1299,41 @@ SCP 回退通道连长度都得自己数——而这条路正是 dropbear / Open
 
 
 
+
+## 1.4.8-Alpha4 收口：三个窗口钮、分屏拖拽、整份 e2e 转绿
+
+**问题**：三件事挤在同一个版本里——Windows 三钮还是「三个方块」；分屏把手拖了画面不动；
+整份 `alpha3_e2e.py` 从来跑不完（每次卡在不同的地方，历史结论都归到「环境堵点」）。
+
+**做法**
+
+- 三钮：常态底色就是标题栏自己的颜色（实测与 `.bar` 同值）、字形降到 `--text-2` 与顶栏图标同级、
+  细线 `crispEdges` 不开抗锯齿；最小化 / 最大化按 Windows 正常行为铺 `--fill`，只有关闭钮悬停变红 `#c42b1c`。
+  稿侧同步同一组值，并删掉稿里一条把三钮压成 30×28 的遗留覆盖。
+- 分屏把手：真 bug。拖拽中走 `splitSetRatio(v, keep=false)` 的 `else paintRatio()`，而 `paintRatio()` 从偏好读旧值，
+  画面不动；松手 `onUp` 又把旧比例写回盘。改成 `paintRatio(use)` 接受在手比例、`onUp` 用 `split.ratio` 落盘。
+  键盘方向键走另一条落盘路径，所以这个缺陷一直被藏住。
+- e2e 跑不完的根因：所有被测实例共用 `%LOCALAPPDATA%\io.portio.desktop\EBWebView` 一份 WebView2 profile，
+  上一轮被杀的 run 仍握着它，新实例渲染进程在原生层撞锁重试——单核 99%～102%，`Debugger.enable` 一条不回、
+  `Debugger.pause` 停不住（所以「界面死循环」那条路查不到）。`scripts/vdesktop.py` 改成每次 `popen()` 注入一次性
+  `WEBVIEW2_USER_DATA_FOLDER`、`atexit` 收尾递归删，`rc.py` / `shots.py` / `files_e2e.py` / `workarea_check.py` 一并受益。
+- 顺带把 24 条红按成因分开：4 类断言过期（抽屉 360→320、双栏 660→640、命令栏 40→36、外观页三带五行→四带八行）、
+  2 类探针取错对象（多会话后 `.xterm-screen` / `.cmdbar` 取到隐藏那份）、1 条证据路径换更硬（alpha10 冷却改成数
+  真写进通道的字节，回显被 `\r` 覆盖、数行数恒为 0）。
+
+**门禁**
+
+- `alpha3_e2e.py` → **518/518 通过**（A13 队列与转发 100 条、A14 终端与命令库 322 条都在里面）。
+- `rc.py --record` → **29 项：28 通过 / 0 失败 / 1 未验（690.2s）**，未验只有 A48（本版未发版，资产没回填）。
+- `skin_spec_check` 58/58、`workarea_check` 13/13、`check_versions` 7 处、`check_changelog` 226 小节、
+  `check_changelog_facts` 29 项、脚本单测 626 条，全绿。
+- 装机：卸载后重装同一份 NSIS，注册表版本 `1.4.8-Alpha4`、安装位二进制 20,183,040 B，与包内那份逐字节一致（A34 复核）。
+
+**已知限制**
+
+- A48 只能等发版后回填 `docs/artifacts.json` 再补跑。
+- 分屏比例仍只有「默认比例」与「记住上次比例」两个开关，没有拖到某个数就固化某一档的入口。
+
+**发版**
+
+待打 `v1.4.8-Alpha4` 标签、走发版 CI，随后回填资产并补跑 A48。

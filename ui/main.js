@@ -3064,9 +3064,12 @@ function splitRatio() {
   return Math.min(SPLIT_MAX, Math.max(SPLIT_MIN, r));
 }
 
-function paintRatio() {
+/* 画宽度的唯一出口：`use` 给了就画那个值（拖拽途中的在手比例），没给才回落到偏好。
+   拖拽时偏好还没落盘（松手才写），这一句必须认在手值，否则「拖了没反应、松手弹回去」
+   ——2026-12-23 整份 e2e 抓到的正是这条断链。 */
+function paintRatio(use) {
   const box = $("views");
-  const r = splitRatio();
+  const r = Number.isFinite(use) ? use : splitRatio();
   box.style.setProperty("--pane-a", (r * 100).toFixed(2) + "%");
   const g = $("pane-grip");
   if (g) {
@@ -3081,7 +3084,7 @@ function splitSetRatio(r, keep) {
   // 记住上次：写进本机偏好（与主题/字号同一份），下次分屏按这个宽度开；
   // 关掉「记住」时只在这一次生效，换分屏就回默认档。
   if (keep !== false && readSettings().splitMem !== false) saveSettings({ splitRatio: Number(v.toFixed(4)) });
-  else paintRatio();
+  else paintRatio(v);
   fitVisible();
   return v;
 }
@@ -3132,7 +3135,7 @@ function splitBindGrip() {
     g.classList.remove("drag");
     window.removeEventListener("mousemove", onMove, true);
     window.removeEventListener("mouseup", onUp, true);
-    splitSetRatio(splitRatio(), true);
+    splitSetRatio(Number.isFinite(split.ratio) ? split.ratio : splitRatio(), true);
     try { (split.b && S.get(split.b) || cur)?.term.focus(); } catch (_) {}
   };
   g.addEventListener("mousedown", (e) => {

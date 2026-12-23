@@ -22,16 +22,30 @@
 - **稿同步**：`design/portio-shell.html` 的 `.win` 段同步 `--text-2` 与 `crispEdges`；顺手删掉稿里一条
   遗留的 `.win .icon-btn { width:30px; height:28px }` 覆盖（它把稿侧三钮压成 30×28，与机侧 46×44 对不上）。
 
+### Fixed
+
+- **分屏把手拖不动**（整份 e2e 抓到的真缺陷）：拖拽中走 `splitSetRatio(v, keep=false)` 的 `else paintRatio()`，
+  而 `paintRatio()` 用 `splitRatio()` 从偏好读旧值——拖了画面不动，松手 `onUp` 又把旧比例写回盘，等于全程无效。
+  键盘 `ArrowRight` 走的是另一条落盘路径，所以一直好使，缺陷被藏住了。改成 `paintRatio(use)` 接受在手比例、
+  拖拽中传当前值、`onUp` 用 `split.ratio` 落盘。
+
 ### 验证方式
 
 - `python scripts\skin_spec_check.py` → 58 项 0 不一致。
 - `python scripts\workarea_check.py`（A53）→ **13/13**：新增「常态不抢眼：三钮字形等于 `--text-2`、
   细线 `crispEdges`」一条，读的是装好的那份 exe 的算后样式；原有「底色必须 `rgba(0,0,0,0)`」继续拦住 id 覆盖回归。
-- `python scripts\rc.py`（除 A13/A14/A48）→ **25/25 通过**：cargo test 188 绿、clippy 零警告、装机那份 A50/A51/A53 全过、
-  截图清单 153 张对得上。顺带修了 A35：`rc.py` 首部那句「对应 docs/rc-checklist.md §1 的 A1–A52」没跟着 A53 一起进位，
-  四条 `test_rc_*.py` 的「首部计数 = 计划表最大号」断言把 626 条单测整组判红；改成 `A1–A53` 后 626 条全绿。
-- 未验：A13/A14（整份 `alpha3_e2e.py` 仍卡在 DT-1489 那个环境堵点，同批断言由 A53 在装机那份上兜住）、
-  A48（本版未发版，资产记录还没回填）。
+- `python scripts\alpha3_e2e.py --json .tmp\e2e-run2.json`（A13/A14）→ **518/518 通过**：整份 e2e 首次跑到尾。
+  此前「跑不完」的根因是共享 `EBWebView` profile 让渲染进程在原生层卡死（`Debugger.pause` 停不住、
+  单核 99%～102%）——`scripts/vdesktop.py` 改成每次 `popen()` 注入一次性 `WEBVIEW2_USER_DATA_FOLDER` 后消失，
+  详见台账 DT-1534。同一轮把 24 条红按成因分开处理：分屏拖拽是产品缺陷（见上），抽屉 360→320 / 双栏 660→640 /
+  命令栏 40→36 / 外观页三带五行→四带八行是断言过期，多会话之后 `.xterm-screen` 与 `.cmdbar` 会取到隐藏那份是探针取错对象，
+  alpha10 冷却用例改成数真写进通道的字节（回显被 `\r` 覆盖，数行数恒为 0）。
+- `python scripts\rc.py --record docs\rc-last-run.json` → **29 项：28 通过 / 0 失败 / 1 未验（690.2s）**：
+  cargo test 188 绿、clippy 零警告、A13/A14 两组真链路 422 条全过（同轮 e2e 共 518 条）、装机那份 A50/A51/A53 全过、
+  截图清单 153 张对得上、成绩单与清单首部对表（A49）一致。顺带修了 A35：`rc.py` 首部那句「对应 docs/rc-checklist.md §1
+  的 A1–A52」没跟着 A53 一起进位，四条 `test_rc_*.py` 的「首部计数 = 计划表最大号」断言把 626 条单测整组判红；
+  改成 `A1–A53` 后 626 条全绿。
+- 未验：A48（本版未发版，资产记录还没回填；发版后回填再补跑）。
 
 ## [1.4.8-Alpha3] - 2026-12-23
 

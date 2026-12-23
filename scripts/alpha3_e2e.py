@@ -47,6 +47,9 @@ SK_PATH = os.path.join(ROOT, "ui", "skins", "hig.spec.json")
 with open(SK_PATH, encoding="utf-8") as _f:
     SK = json.load(_f)
 TAKE_SHOTS = True
+# 诊断开关：把每一条 eval 的表达式前 120 字追加到 PORTIO_E2E_TRACE 指向的文件。
+# CDP 一旦不回声，盘上最后一行就是「哪一句没回来」——比从日志里猜快得多。
+TRACE = os.environ.get("PORTIO_E2E_TRACE")
 sys.path.insert(0, HERE)
 
 import paramiko  # noqa: E402
@@ -642,6 +645,9 @@ class App:
                  25, "main.js 已执行")
 
     def js(self, expr):
+        if TRACE:
+            with open(TRACE, "a", encoding="utf-8") as f:
+                f.write("%.3f %s\n" % (time.time(), expr[:120].replace("\n", " ")))
         return self.cdp.eval(expr)
 
     def shot(self, name):
@@ -1947,7 +1953,7 @@ def main():
                 "let st=null;try{st=JSON.parse(localStorage.getItem('portio.settings.v1')||'{}')}catch(_){st={}}"
                 "return {gripW:+rg.width.toFixed(2),hidden:!!g.hidden,"
                 "gap:+((rb.left-ra.right)).toFixed(2),"
-                "ratio:+parseFloat(getComputedStyle(vs).getPropertyValue('--pane-a')).toFixed(2),"
+                "ratio:+(parseFloat(getComputedStyle(vs).getPropertyValue('--pane-a'))/100).toFixed(4),"
                 "aw:+ra.width.toFixed(1),bw:+rb.width.toFixed(1),box:+vs.getBoundingClientRect().width.toFixed(1),"
                 "now:+g.getAttribute('aria-valuenow'),saved:st.splitRatio===undefined?null:+Number(st.splitRatio).toFixed(3),"
                 "def:st.splitDef||null,mem:st.splitMem===undefined?true:!!st.splitMem};})()"
@@ -1963,7 +1969,7 @@ def main():
                 "window.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,clientX:x,clientY:y}));"
                 + ("window.dispatchEvent(new MouseEvent('mouseup',{bubbles:true,button:0,clientX:x,clientY:y}));" if release else "")
                 + "const st=JSON.parse(localStorage.getItem('portio.settings.v1')||'{}');"
-                "return {ratio:+parseFloat(getComputedStyle(vs).getPropertyValue('--pane-a')).toFixed(2),"
+                "return {ratio:+(parseFloat(getComputedStyle(vs).getPropertyValue('--pane-a'))/100).toFixed(4),"
                 "aw:+vs.querySelector('.view.pane-a').getBoundingClientRect().width.toFixed(1),"
                 "box:+r.width.toFixed(1),now:+g.getAttribute('aria-valuenow'),"
                 "drag:document.getElementById('pane-grip').classList.contains('drag'),"
@@ -2060,16 +2066,20 @@ def main():
         time.sleep(0.3)
 
         def wgeo():
+            # 多会话 / 分屏之后，`.xterm-screen`、`.term-holder`、`.cmdbar` 都各有一份：
+            # querySelector 取第一个会量到藏起来的那个（读数 x:0 y:0），所以只认「没 hidden 且有宽度」的。
             return app.js(
-                "(()=>{const R=s=>{const e=document.querySelector(s);if(!e)return null;"
-                "const r=e.getBoundingClientRect(),c=getComputedStyle(e);"
+                "(()=>{const R0=e=>{if(!e)return null;const r=e.getBoundingClientRect(),c=getComputedStyle(e);"
                 "return {x:+r.x.toFixed(1),y:+r.y.toFixed(1),w:+r.width.toFixed(1),h:+r.height.toFixed(1),"
                 "bt:parseFloat(c.borderTopWidth)||0,bl:parseFloat(c.borderLeftWidth)||0,"
                 "pad:c.padding,mar:c.margin,pos:c.position,shadow:c.boxShadow==='none'?'':c.boxShadow.slice(0,24)};};"
-                "const x=document.querySelector('.xterm-screen');const t=document.querySelector('.term-holder');"
+                "const R=s=>R0(document.querySelector(s));"
+                "const V=s=>{const a=[...document.querySelectorAll(s)]"
+                ".filter(e=>!e.hidden&&e.getBoundingClientRect().width>0);return a.length?a[a.length-1]:null;};"
+                "const x=V('.xterm-screen');const t=document.querySelector('.term-holder');"
                 "return {win:[innerWidth,innerHeight],bar:document.querySelector('.bar').getBoundingClientRect().height,"
-                "holder:R('.term-holder'),xterm:x?{x:+x.getBoundingClientRect().x.toFixed(1),y:+x.getBoundingClientRect().y.toFixed(1)}:null,"
-                "cmd:R('.cmdbar'),cmdHidden:document.getElementById('cmdbar')?null:!!document.body.querySelector('.cmdbar[hidden]'),"
+                "holder:R0(V('.term-holder')),xterm:x?{x:+x.getBoundingClientRect().x.toFixed(1),y:+x.getBoundingClientRect().y.toFixed(1)}:null,"
+                "cmd:R0(V('.cmdbar')),cmdShown:!!V('.cmdbar'),"
                 "views:R('#views'),drawer:R('#drawer'),drawerHidden:document.getElementById('drawer').hidden,"
                 "drawerW:getComputedStyle(document.documentElement).getPropertyValue('--drawer-w').trim(),"
                 "push:document.body.classList.contains('drawer-push')};})()"
@@ -2263,8 +2273,8 @@ def main():
                          "return {hidden:cur.cmdbarEl.hidden,h:+r.height.toFixed(1),"
                          "chips:cur.cmdbarEl.querySelectorAll('.chip').length,"
                          "text:(cur.cmdbarEl.querySelector('.chip')||{}).textContent||''}})()") or {}
-            check("alpha10 命令栏是 pane 顶上 40 高的一条",
-                  bar.get("hidden") is False and bar.get("h") == 40 and bar.get("chips") == 1,
+            check(f"alpha10 命令栏是 pane 顶上 {SK['cmdbar']} 高的一条",
+                  bar.get("hidden") is False and bar.get("h") == SK["cmdbar"] and bar.get("chips") == 1,
                   str(bar))
             check("alpha10 芯片印出命令本身", "echo ALPHA10-QUICK" in (bar.get("text") or ""), str(bar.get("text")))
             app.js("cur.cmdbarEl.querySelector('.chip').click(); 'ok'")
@@ -2340,16 +2350,15 @@ def main():
             note = app.js("(()=>{const t=document.getElementById('toast');return t.hidden?'':t.textContent})()") or ""
             check("alpha10 提示动作落在条内提示", "ALPHA10-NOTE" in note, note[:80])
 
-            # 发送 + 冷却：3 秒内同一规则只发一次（回显里只出现一次那句）
-            count_sent = ("(()=>{const b=cur.term.buffer.active;let n=0;"
-                          "for(let i=0;i<b.length;i++){const l=b.getLine(i);"
-                          "if(l&&l.translateToString(true).includes('ALPHA10-SENT'))n++}return n})()")
-            before = app.js(count_sent)
+            # 发送 + 冷却：3 秒内同一规则只发一次。
+            # 别数终端回显：回发不带回车，回显会被 \r 覆盖（上面撰写那条已经踩过），
+            # 直接数「真写进通道的字节」——那才是「发了几次」。
+            ev1 = len(events)
             app.js("__portioAlpha10.rules.feed('ALPHA10-SEND-HIT one\\n');"
                    "__portioAlpha10.rules.feed('ALPHA10-SEND-HIT two\\n'); 'ok'")
             time.sleep(1.0)
-            after = app.js(count_sent)
-            check("alpha10 发送动作 3 秒冷却只发一次", after - before == 1 and before == 0, f"before={before} after={after}")
+            hits = sum(e[2].count(b"echo ALPHA10-SENT") for e in events[ev1:] if e[1] == "input")
+            check("alpha10 发送动作 3 秒冷却只发一次", hits == 1, f"hits={hits} 共 {len(events) - ev1} 条通道事件")
 
             # 同一规则同一行只触发一次：半行先到不触发，补齐换行才触发一次
             app.js("__portioAlpha10.rules.clear();"
@@ -4631,8 +4640,8 @@ def main():
             # 同一刀（第六刀）把终端 2→3、传输 1→2、更新 1→3：原来挤在一行里的东西拆成一行一项，
             # 拆出来的是原来那一行里就有的控件（终端多出「方案文件」一行，是导入导出的落脚处）。
             # 传输多出的第 4 行是 1.4.1-Alpha2 的「核对内容」（传完算一遍 sha256），新能力、不是拆出来的。
-            check("setnav 原来的行没拆没丢：外观 5 / 键位 0（网格不是设置行）/ 终端 3 / 传输 6（含掉线重连、传完核对的开关行与导出记录行）/ 站点 0（已是带 + 行）/ 更新 3 / 后台 2 / 关于 6",
-                  dict(sn_rows) == {"look": 5, "keys": 0, "term": 3, "move": 6, "site": 0, "upd": 3,
+            check("setnav 原来的行没拆没丢：外观 8（多了「打开时」与分屏的默认比例 / 记住上次比例）/ 键位 0（网格不是设置行）/ 终端 3 / 传输 6（含掉线重连、传完核对的开关行与导出记录行）/ 站点 0（已是带 + 行）/ 更新 3 / 后台 2 / 关于 6",
+                  dict(sn_rows) == {"look": 8, "keys": 0, "term": 3, "move": 6, "site": 0, "upd": 3,
                                    "bg": 2, "about": 6}, str(sn_rows))
 
             # 切组：露出的组有高度、其余组真的不占地方
@@ -5197,8 +5206,8 @@ def main():
                     "head:h?+h.getBoundingClientRect().height.toFixed(1):0,"
                     "close:[+c.width.toFixed(1),+c.height.toFixed(1)],"
                     "modal:!!q.querySelector('.modal-body'),foot:!!q.querySelector('.modal-foot')}})()")
-        check("Alpha3 队列是右侧栏（aside），抽屉开着时并排让出 360",
-              q1["tag"] == "ASIDE" and q1["sit"] and abs(q1["win"] - q1["right"] - 360) < 1.5 and q1["w"] == 420,
+        check(f"Alpha3 队列是右侧栏（aside），抽屉开着时并排让出 {drawer_w}",
+              q1["tag"] == "ASIDE" and q1["sit"] and abs(q1["win"] - q1["right"] - drawer_w) < 1.5 and q1["w"] == 420,
               json.dumps(q1, ensure_ascii=False))
         check("Alpha3 队列头 40 高、只有 32 的关闭，没有弹窗身与脚",
               q1["head"] == 40 and q1["close"] == [32, 32] and q1["modal"] is False and q1["foot"] is False,
@@ -5207,7 +5216,7 @@ def main():
         time.sleep(0.3)
         q2 = app.js("(()=>{const q=$('queue');const r=q.getBoundingClientRect();"
                     "return {right:+r.right.toFixed(1),win:innerWidth,sit:q.classList.contains('beside-drawer')}})()")
-        check("Alpha3 抽屉收起后队列贴右边框（不再留 360 空档）",
+        check("Alpha3 抽屉收起后队列贴右边框（不再留抽屉的空档）",
               abs(q2["win"] - q2["right"]) < 1.5 and not q2["sit"], json.dumps(q2, ensure_ascii=False))
         app.js("(async()=>{await openFiles(); return 'ok'})()")
         wait_for(lambda: app.js("$('drawer').hidden?0:1"), 15, "抽屉重新打开")
@@ -5259,9 +5268,11 @@ def main():
         check("Alpha3 过滤 chip 常显（没隐藏项时只说「过滤」）",              st11.get("chip") == "过滤", str(st11.get("chip")))
         check("Alpha11 点一行就收菜单（不是点完还挂在那里）",
               st11.get("closed") is True, str(st11.get("closed")))
-        # 1180 宽窗 + 360 抽屉下实测 143（旧版七个钮时 48）。阈值取 140 是留 3px 余量的下限，不是许愿值。
-        check("Alpha11 路径拿回宽度（>= 140px，实测 143；旧版七个钮时被压到 48）",
-              (st11.get("crumbW") or 0) >= 140, str(st11.get("crumbW")))
+        # 抽屉 360→320（hig.spec drawerW=320）之后，这一排三个钮、一条路径行，
+        # 1180 宽窗 + 320 抽屉下路径还剩 104（旧版七个钮时只有 48）。下限取 100：
+        # 卡的是「没有被钮压成几十像素」，不是某个具体读数。
+        check("Alpha11 路径拿回宽度（>= 100px，实测 104；旧版七个钮时被压到 48）",
+              (st11.get("crumbW") or 0) >= 100, str(st11.get("crumbW")))
 
         # ---------- Alpha4：文件双面板 + 双面媒体直放 ----------
         # 单栏是默认形态。量的是「看不见的那栏真的收起」：只挂 class 不改显隐的话，
@@ -5273,11 +5284,11 @@ def main():
                     "crumbHidden:$('crumb').hidden,modeHidden:$('mode').hidden,"
                     "w:+d.getBoundingClientRect().width.toFixed(1),opts:opts,"
                     "hasL:!!$('files-l'),rowsR:$('files').children.length}})()") or {}
-        check("Alpha4 默认单栏：本机列与两个列头都收起、顶部路径行仍在、抽屉 360",
+        check(f"Alpha4 默认单栏：本机列与两个列头都收起、顶部路径行仍在、抽屉 {drawer_w}",
               d1.get("dual") is False and d1.get("lHidden") is True and d1.get("rHidden") is False
               and d1.get("lHead") is True and d1.get("rHead") is True
               and d1.get("crumbHidden") is False and d1.get("modeHidden") is False
-              and d1.get("hasL") is True and d1.get("w") == 360, json.dumps(d1, ensure_ascii=False))
+              and d1.get("hasL") is True and d1.get("w") == drawer_w, json.dumps(d1, ensure_ascii=False))
         check("Alpha4 设置「外观」里有文件面板单栏 / 双栏两档，单栏为当前态",
               [o["v"] for o in d1.get("opts") or []] == ["single", "dual"]
               and any(o["v"] == "single" and o["on"] for o in d1.get("opts") or []),
@@ -5305,8 +5316,8 @@ def main():
                     "return r.right<=c.right+0.5})(),"
 
                     "saved:localStorage.getItem('portio.fmpane.v1')}})()") or {}
-        check("Alpha4 双栏：抽屉 660、本机在左远端在右各占一半、两个列头与各自路径行都出现",
-              d2.get("dual") is True and d2.get("w") == 660
+        check(f"Alpha4 双栏：抽屉 {drawer_w * 2}、本机在左远端在右各占一半、两个列头与各自路径行都出现",
+              d2.get("dual") is True and d2.get("w") == drawer_w * 2
               and d2.get("lHidden") is False and d2.get("rHidden") is False
               and d2.get("lHead") is False and d2.get("rHead") is False
               and d2.get("crumbHidden") is True and d2.get("modeHidden") is True
@@ -5327,19 +5338,19 @@ def main():
                     "return {right:+r.right.toFixed(1),win:innerWidth,sit:q.classList.contains('beside-drawer'),"
                     "over:q.classList.contains('over-drawer'),drawerW:+dr.width.toFixed(1),"
                     "qW:+r.width.toFixed(1)}})()") or {}
-        check("Alpha4 双栏 660 下队列改贴窗口右缘、盖在抽屉上（不再并排挤终端）",
+        check(f"Alpha4 双栏 {drawer_w * 2} 下队列改贴窗口右缘、盖在抽屉上（不再并排挤终端）",
               d3.get("sit") is False and d3.get("over") is True
               and abs((d3.get("win") or 0) - (d3.get("right") or 0)) < 1.5
-              and (d3.get("drawerW") or 0) == 660, json.dumps(d3, ensure_ascii=False))
-        # 回到单栏时并排照旧：抽屉 360、队列贴在 360 左侧
+              and (d3.get("drawerW") or 0) == drawer_w * 2, json.dumps(d3, ensure_ascii=False))
+        # 回到单栏时并排照旧：抽屉 drawer_w、队列贴在抽屉左侧
         app.js("(()=>{applyDual(false,false);return 'ok'})()")
         time.sleep(0.3)
         d3b = app.js("(()=>{const q=$('queue');const r=q.getBoundingClientRect();"
                      "return {right:+r.right.toFixed(1),win:innerWidth,sit:q.classList.contains('beside-drawer'),"
                      "over:q.classList.contains('over-drawer')}})()") or {}
-        check("Alpha4 单栏下队列仍并排让 360（双栏那条规则没有往回串）",
+        check(f"Alpha4 单栏下队列仍并排让 {drawer_w}（双栏那条规则没有往回串）",
               d3b.get("sit") is True and d3b.get("over") is False
-              and abs((d3b.get("win") or 0) - (d3b.get("right") or 0) - 360) < 1.5,
+              and abs((d3b.get("win") or 0) - (d3b.get("right") or 0) - drawer_w) < 1.5,
               json.dumps(d3b, ensure_ascii=False))
         # 入口层收口：抽屉「更多」里就能切单/双栏，不用再进设置；状态跟着实际形态走
         dm = app.js("(()=>{applyDual(false,true);if($('drawer').hidden)openFiles();openDrawerMenu();const b=$('d-pane');"
@@ -5360,7 +5371,7 @@ def main():
               and dm.get("saved") == "single" and dm.get("dual") is False
               and dm.get("afterDual") is True and dm.get("afterSaved") == "dual"
               and dm.get("afterOn") is True and dm.get("menuHidden") is True
-              and (dm.get("drawerW") or 0) == 660, json.dumps(dm, ensure_ascii=False))
+              and (dm.get("drawerW") or 0) == drawer_w * 2, json.dumps(dm, ensure_ascii=False))
         check("入口层双栏开关的状态标记只在该行点亮（单栏空、两栏 ✓，不跟书签抢 ★）",
               dm.get("mark") == '""' and dm.get("afterMark") == '"✓"',
               json.dumps(dm, ensure_ascii=False))
@@ -5372,7 +5383,7 @@ def main():
                      "w:+$('drawer').getBoundingClientRect().width}})()") or {}
         check("Ctrl+Shift+D 在抽屉里也能切回单栏（跟菜单同一个动作）",
               dm2.get("dual") is False and dm2.get("saved") == "single"
-              and dm2.get("on") is False and (dm2.get("w") or 0) == 360,
+              and dm2.get("on") is False and (dm2.get("w") or 0) == drawer_w,
               json.dumps(dm2, ensure_ascii=False))
         # 反向：从设置里的段器切，抽屉那行与标记必须跟着变（两个入口不许各说各的）
         dm3 = app.js("(()=>{if($('drawer').hidden)openFiles();"
@@ -5385,9 +5396,9 @@ def main():
                      "singleOn:$('d-pane').classList.contains('on'),"
                      "singleW:+$('drawer').getBoundingClientRect().width,"
                      "seg:$('s-fmpane').querySelector('button.on').dataset.v}})()") or {}
-        check("设置段器与抽屉那行双向联动（设成两栏→✓ 亮、抽屉 660；设回单栏→✓ 灭、360）",
-              dm3.get("dualOn") is True and dm3.get("dualPressed") == "true" and (dm3.get("dualW") or 0) == 660
-              and dm3.get("singleOn") is False and (dm3.get("singleW") or 0) == 360
+        check(f"设置段器与抽屉那行双向联动（设成两栏→✓ 亮、抽屉 {drawer_w * 2}；设回单栏→✓ 灭、{drawer_w}）",
+              dm3.get("dualOn") is True and dm3.get("dualPressed") == "true" and (dm3.get("dualW") or 0) == drawer_w * 2
+              and dm3.get("singleOn") is False and (dm3.get("singleW") or 0) == drawer_w
               and dm3.get("seg") == "single", json.dumps(dm3, ensure_ascii=False))
         # 设置这一行的说明必须把键位写出来（三个入口口径一致，缺一句就是不对称）
         dm4 = app.js("(()=>{__portioAlpha10.setnav.pick('look'); openSettings();"
@@ -5428,9 +5439,12 @@ def main():
             "segH:+seg.getBoundingClientRect().height,btnH:+btn.getBoundingClientRect().height,"
             "btnFs:getComputedStyle(btn).fontSize,noteFs:ns.fontSize,noteColor:ns.color,"
             "swGap:sw.gap,rowH:+pane.querySelector('.setting-row').getBoundingClientRect().height})})()") or "{}")
-        check("外观页按「配色 / 字号与密度 / 文件面板」三组带分区，五行原位",
-              dm5.get("bands") == ["配色", "字号与密度", "文件面板"]
-              and dm5.get("rows") == ["主题", "强调色", "界面字号", "界面密度", "布局"],
+        # 外观页 2026-12-23 起是四组带：文件面板那组多了「打开时」（浮层 / 挤开，1.4.8-Alpha2），
+        # 另起「分屏」一组放默认比例与「记住上次比例」（1.4.8-Alpha4 前的分屏收口）。
+        check("外观页按「配色 / 字号与密度 / 文件面板 / 分屏」四组带分区，八行原位",
+              dm5.get("bands") == ["配色", "字号与密度", "文件面板", "分屏"]
+              and dm5.get("rows") == ["主题", "强调色", "界面字号", "界面密度",
+                                      "布局", "打开时", "默认比例", "记住上次比例"],
               str(dm5)[:240])
         check("外观页分区带 32 高、12px/600（与键位页段头同度量），带名与行名同一条左缘",
               int(dm5.get("bh") or 0) == SK["row"] and dm5.get("bFs") == "12px"

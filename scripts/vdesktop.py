@@ -12,12 +12,15 @@ WebView2 照常渲染、CDP 照常连，但屏幕上看不到，也不会抢焦�
 
 用法：`popen([EXE], env=env, stdout=out, stderr=out)` 代替 `subprocess.Popen`；
 不想用时设 `PORTIO_E2E_DESKTOP=0`，行为退回老的 Popen。
+拉起时顺手把 WebView2 的 profile 换成一次性目录（见 `isolate_webview_profile`）。
 """
 
 from __future__ import annotations
 
+import atexit
 import ctypes
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -194,7 +197,40 @@ def desktop_windows(pid: int) -> list[str]:
 
 
 
+def isolate_webview_profile(env: dict | None) -> dict | None:
+    """把 WebView2 的浏览器 profile 换成一次性目录，再交给进程。
+
+    为什么要这么做：被测应用与「你自己天天用的那份」共用同一个 profile
+    （`%LOCALAPPDATA%\\io.portio.desktop\\EBWebView`）。上一轮跑挂、被 taskkill 掉的 run
+    会在里面留下半截缓存，下一次启动的渲染进程就可能围着它空转。2026-12-23 实测：
+    共用 profile 时，整份 alpha3_e2e 连跑 4 局，每局都在「刚 connect 上、准备读会话数」
+    那一步把渲染主线程烧成单核 100%，Cdp 连 `Debugger.enable` 都不回、`Debugger.pause`
+    也进不去（看着像界面死循环，其实 JS 一次都没执行）；换成一次性 profile 后，同一份
+    装机产物一路跑过 queue / G4 全组，`Debugger.pause` 也能正常停住。
+    所以「CDP 不回声」先怀疑 profile，不要把账算到界面代码上（台账 DT-1489 / DT-1505 / DT-1520）。
+
+    需要复现用户真实 profile 的场景，设 `PORTIO_E2E_SHARED_PROFILE=1` 关掉隔离。
+    """
+    if env is None or os.environ.get("PORTIO_E2E_SHARED_PROFILE"):
+        return env
+    env = dict(env)
+    env.setdefault("WEBVIEW2_USER_DATA_FOLDER", tempfile.mkdtemp(prefix="portio-wv2-"))
+    _profiles.append(env["WEBVIEW2_USER_DATA_FOLDER"])
+    return env
+
+
+def _sweep_profiles() -> None:
+    for path in _profiles:
+        if path and os.path.isdir(path):
+            shutil.rmtree(path, ignore_errors=True)
+
+
+_profiles: list[str] = []
+atexit.register(_sweep_profiles)
+
+
 def popen(cmd, env=None, cwd=None, stdout=None, stderr=None, **_ignored) -> Proc | subprocess.Popen:
+    env = isolate_webview_profile(env)
     if not enabled():
         return subprocess.Popen(cmd, env=env, cwd=cwd, stdout=stdout, stderr=stderr,
                                 **_ignored)
