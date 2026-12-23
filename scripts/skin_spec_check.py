@@ -64,6 +64,11 @@ WIDTHS = {
 PADS = {".term-holder": ("termPadY", "termPadX")}
 BORDERS = {".term-holder": ("border", "termBorder")}
 
+# Windows 标题栏三钮（Windows 11 口径）：命中区 46×44 贴住窗口右上角、图形 10×10 1px 细线。
+# 这组数不是「看着差不多就行」——命中区缩回 36、图形涨到 15px，鼠标一碰就露馅成自绘按钮，
+# 所以在静态门禁钉死；装机上的实际读数另见 workarea_check.py 的 A53。
+WIN = {"--win-btn": "winBtn", "--win-btn-h": "winBtnH", "--win-icon": "winIcon"}
+
 # 版面节奏：这些选择器的「块级」间距决定分区的呼吸，值必须落在 spec.spacingScale 上。
 # 只管块级（margin / 容器 padding / 元素 gap）；按钮与输入框的水平内距、徽标内距、
 # 灯组 9px 这类光学值不进这张表，各自的理由写在 docs/DEVIATIONS.md。
@@ -173,6 +178,16 @@ def main():
     ok = got is not None and px(got) == float(spec["listBand"])
     rows.append((".list li::before 内缩", "listBand", spec["listBand"], got, ok))
     bad += 0 if ok else 1
+
+    # 窗口三钮（Windows 支）：命中区与图形尺寸只许写注册值
+    wm = re.search(r'(?m)^:root\[data-os="windows"\]\s*\{([^}]*)\}', css)
+    wb = wm.group(1) if wm else ""
+    for tok, key in WIN.items():
+        t = re.search(re.escape(tok) + r"\s*:\s*([^;]+);", wb)
+        got = px(t.group(1)) if t else None
+        ok = got == float(spec[key])
+        rows.append(("窗口三钮 " + tok, key, spec[key], got, ok))
+        bad += 0 if ok else 1
 
     # 版面节奏：块级间距必须在注册的刻度上，否则 14/18/22/26 这类半格值会一点点把版面拉散
     scale = [float(v) for v in spec["spacingScale"]]

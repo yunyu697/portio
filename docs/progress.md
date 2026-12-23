@@ -5,10 +5,27 @@
 `docs/ui/parity-alpha11.md`（抽屉头与「更多」）、`docs/ui/parity-alpha12.md`（四个入口面板）、`docs/ui/feature-audit-a2.md`（功能 · 入口 · 展示 · 步数自查），
 这里只留结论与口径。
 
-- 当前版本：**1.4.8-Alpha2**（工作区减重已落地、已构建装机，**未发版**）
+- 当前版本：**1.4.8-Alpha3**（Windows 标题栏改成本平台样式、已构建装机，**未发版**）
 - 远端：<https://github.com/yunyu697/portio>　分支 `main`
 - 真链路门禁：`scripts/alpha3_e2e.py` 整份 **517 条**（起 SSH/SFTP 服务端、开真窗口、走 CDP 断言）
 - 安装包：NSIS x64（`Portio_<version>_x64-setup.exe`）+ AppImage / deb / dmg，tag 触发 CI 出四资产
+
+## 1.4.8-Alpha3 Windows 标题栏三钮（2026-12-23，未发版）
+- **做了什么**：把手绘的 macOS 红黄绿圆点（左上角）换成 Windows 11 标题栏口径——平台在首帧前判成
+  `:root[data-os]`，Windows 支三钮贴**右上角 46×44 命中区**、自左向右 **最小化 → 最大化 → 关闭**、
+  字形换成 **10×10 / 1px 细线 SVG** 且常显、悬停铺 `--fill`、**关闭钮悬停整块 `#c42b1c`**、顶栏右内距归 0；
+  最大化/还原两套字形由 Rust `window_state` 回的状态驱动（`:root[data-win]`），双击拖拽区最大化也跟得上。
+  macOS 支原样保留（同一份 DOM，靠 CSS 分支切）。
+- **怎么验的**：`skin_spec_check.py` **58 项 0 不一致**（新增窗口三钮一组：`winBtn 46 / winBtnH 44 / winIcon 10`）；
+  `check_versions.py` 七处一致；`check_changelog.py` 225 小节 OK；`check_changelog_facts.py` 门禁 **29 项**对得上；
+  装机 1.4.8-Alpha3 上 `workarea_check.py`（RC **A53**）**12/12**：`os=windows`、`lights.right=1180=clientWidth`、
+  `xs=[1042,1088,1134]`、三钮 `46x44`、字形 `10px/10px/1px`、macOS 圆点 `display:none`、`.i-restore` 规则在表、
+  关闭钮悬停规则值 `rgb(196,43,28)`；前 9 条（减重与内衬同色）仍全过。
+- **稿同步**：`design/portio-shell.html` 10 屏的 `.win` 换成同一口径；顺带修了稿的一处旧偏差——
+  `.cmdbar` 原来 `inset:0 0 auto 0` 钉在帧顶把整条标题栏盖住，现改到 `top:44`，稿侧才看得见顶栏。
+- **证据**：稿 `hig-workspace-{light,dark}.png` ↔ 机 `portio-{light,dark}-workspace.png`；分屏 `hig-splitpane-*` ↔
+  `portio-*-splitpane.png`。本轮 70 张机侧图整轮重拍（版本徽标与标题栏都变了）。
+- **下一步**：整份 e2e 拿到一次完整绿 → `rc.py` 29 项 → tag 与资产回填。
 
 ## 1.4.8-Alpha2 工作区减重（2026-12-23，未发版）
 - **做了什么**：按 `docs/ui/plan-ui-weight.md` 的 B 档把工作区「拆盒」——终端不再是卡片（去 margin/边/圆角，

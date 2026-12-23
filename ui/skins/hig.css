@@ -126,8 +126,8 @@ h1, h2 { margin: 0; font-weight: 600; }
   position: relative;
   z-index: 30;
 }
-/* 窗口三钮：kit Window Controls 68×14、间距 9，三颗 12 圆点靠左；
-   图形只在悬停时出现（macOS 行为），平时是纯色点。 */
+/* 窗口三钮 —— macOS 支（左侧三圆点）：kit Window Controls 68×14、间距 9、12 圆点；
+   图形只在悬停时出现（macOS 行为），平时是纯色点。Windows 支见本段末 data-os="windows"。 */
 .lights { display: flex; align-items: center; gap: 9px; width: 68px; flex: none; margin-right: 10px; }
 .bar .lights .icon-btn { width: 12px; height: 12px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; transition: filter var(--motion); }
 .lights #btn-close { background: #ff5f57; }
@@ -137,6 +137,49 @@ h1, h2 { margin: 0; font-weight: 600; }
 .lights .icon-btn:active { filter: brightness(.86); }
 .lights .icon-btn svg { width: 7px; height: 7px; opacity: 0; stroke: rgba(0, 0, 0, .58); stroke-width: 2.2; }
 .lights:hover .icon-btn svg { opacity: 1; }
+.lights .i-win { display: none; }
+
+/* 窗口三钮 —— Windows 支：Windows 11 标题栏口径。
+   46×44 命中区贴住窗口右上角（顶栏 44 正好吃掉），自左向右 最小化 / 最大化·还原 / 关闭；
+   图形是 10×10、1px 细线的 SVG，常显、不铺色块；悬停铺 --fill，关闭钮悬停整块变 #c42b1c、图形转白。
+   顺序靠 order 摆，DOM 两个平台共用一份。 */
+:root[data-os="windows"] { --win-btn: 46px; --win-btn-h: 44px; --win-icon: 10px; }
+:root[data-os="windows"] .bar { padding-left: 12px; padding-right: 0; }
+:root[data-os="windows"] .lights { order: 10; width: auto; height: 100%; margin: 0; gap: 0; align-items: stretch; }
+:root[data-os="windows"] .bar .lights .icon-btn {
+  width: var(--win-btn); height: var(--win-btn-h); padding: 0; border: 0; border-radius: 0;
+  background: transparent; color: var(--text); display: grid; place-items: center;
+  transition: background-color var(--motion), color var(--motion);
+}
+:root[data-os="windows"] .lights #btn-min { order: 1; }
+:root[data-os="windows"] .lights #btn-max { order: 2; }
+:root[data-os="windows"] .lights #btn-close { order: 3; }
+/* 底色要按 id 再盖一次：macOS 支是 `.lights #btn-min { background: #febc2e }` 这种 id 选择器，
+   id 的权重高于上面那条 `.lights .icon-btn`，不盖的话 Windows 上会露出黄绿红三块大色块。 */
+:root[data-os="windows"] .lights #btn-min,
+:root[data-os="windows"] .lights #btn-max,
+:root[data-os="windows"] .lights #btn-close { background: transparent; }
+:root[data-os="windows"] .lights #btn-min:hover,
+:root[data-os="windows"] .lights #btn-max:hover { background: var(--fill); color: var(--text); }
+:root[data-os="windows"] .lights #btn-min:active,
+:root[data-os="windows"] .lights #btn-max:active { background: rgba(0, 0, 0, .09); }
+:root[data-os="windows"][data-theme="dark"] .lights #btn-min:active,
+:root[data-os="windows"][data-theme="dark"] .lights #btn-max:active { background: rgba(255, 255, 255, .11); }
+:root[data-os="windows"] .lights .icon-btn svg {
+  width: var(--win-icon); height: var(--win-icon); opacity: 1;
+  stroke: currentColor; stroke-width: 1; fill: none; stroke-linecap: butt;
+}
+:root[data-os="windows"] .lights .i-mac { display: none; }
+:root[data-os="windows"] .lights .i-win { display: block; }
+:root[data-os="windows"] .lights #btn-max .i-restore { display: none; }
+:root[data-os="windows"][data-win="maximized"] .lights #btn-max .i-max { display: none; }
+:root[data-os="windows"][data-win="maximized"] .lights #btn-max .i-restore { display: block; }
+:root[data-os="windows"] .lights .icon-btn:hover { background: var(--fill); color: var(--text); }
+:root[data-os="windows"] .lights .icon-btn:active { filter: none; background: rgba(0, 0, 0, .09); }
+:root[data-os="windows"][data-theme="dark"] .lights .icon-btn:active { background: rgba(255, 255, 255, .11); }
+:root[data-os="windows"] .lights #btn-close:hover,
+:root[data-os="windows"] .lights #btn-close:active { background: #c42b1c; color: #fff; }
+:root[data-os="windows"] .lights #btn-close:active { background: #b22a1b; }
 
 .tabs { display: flex; align-items: stretch; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .tabs::-webkit-scrollbar { display: none; }

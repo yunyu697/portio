@@ -6,14 +6,26 @@
 <title>Portio</title>
 <link rel="stylesheet" href="vendor/xterm.css">
 <link rel="stylesheet" href="skins/hig.css">
+<script>/* 平台在首帧之前定下，窗口三钮的排布/字形按 data-os 切，避免先画错再改 */document.documentElement.dataset.os=/(Windows|Win32|Win64)/i.test((navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||"")?"windows":/Mac/i.test(navigator.platform||"")?"macos":"linux";</script>
 </head>
 <body data-skin="hig">
 
 <div class="bar" data-tauri-drag-region>
+  <!-- 窗口三钮：两个平台两套字形。macOS 用左侧三圆点（i-mac），Windows 用右端细线方钮（i-win）。 -->
   <div class="lights">
-    <button class="icon-btn" id="btn-close" title="关闭"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
-    <button class="icon-btn" id="btn-min" title="最小化"><svg viewBox="0 0 16 16"><path d="M3.5 8h9"/></svg></button>
-    <button class="icon-btn" id="btn-max" title="最大化"><svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg></button>
+    <button class="icon-btn" id="btn-close" title="关闭">
+      <svg class="i-mac" viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg>
+      <svg class="i-win" viewBox="0 0 10 10"><path d="M0.5 0.5l9 9M9.5 0.5l-9 9"/></svg>
+    </button>
+    <button class="icon-btn" id="btn-min" title="最小化">
+      <svg class="i-mac" viewBox="0 0 16 16"><path d="M3.5 8h9"/></svg>
+      <svg class="i-win" viewBox="0 0 10 10"><path d="M0 5.5h10"/></svg>
+    </button>
+    <button class="icon-btn" id="btn-max" title="最大化">
+      <svg class="i-mac" viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg>
+      <svg class="i-win i-max" viewBox="0 0 10 10"><rect x="0.5" y="0.5" width="9" height="9"/></svg>
+      <svg class="i-win i-restore" viewBox="0 0 10 10"><rect x="0.5" y="3.5" width="6" height="6"/><path d="M2.5 3.5V1.5h6v6h-2"/></svg>
+    </button>
   </div>
   <button class="icon-btn bar-plus" id="btn-new" title="新建连接（Ctrl+N）">
     <svg viewBox="0 0 16 16"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg>
@@ -65,7 +77,7 @@
 
       <div class="list-head"><span>最近连接</span><span class="muted" id="recent-count"></span></div>
       <ul class="list" id="recent"></ul>
-      <p class="verline"><span class="ver">1.4.8-Alpha2</span></p>
+      <p class="verline"><span class="ver">1.4.8-Alpha3</span></p>
     </div>
   </section>
 

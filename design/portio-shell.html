@@ -37,7 +37,7 @@ body { margin: 0; background: #e9e9ea; font: 14px/1.5714 -apple-system, "Segoe U
 }
 /* ---------------- 顶栏：唯一一行 44（与 hig.spec.json 的 bar 同值） ----------------
    分区靠底色差（layout 底 vs 终端底），不画下边线——线与底色本来就在说同一件事。 */
-.bar { height: 44px; flex: none; display: flex; align-items: center; gap: 4px; padding: 0 4px 0 6px;
+.bar { height: 44px; flex: none; display: flex; align-items: center; gap: 4px; padding: 0 0 0 6px;
   background: var(--bg-container); position: relative; z-index: 3; }
 .icon-btn { width: 24px; height: 24px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--r-sm);
   background: none; color: var(--text-2); cursor: pointer; }
@@ -57,10 +57,16 @@ body { margin: 0; background: #e9e9ea; font: 14px/1.5714 -apple-system, "Segoe U
 .bar-btn:hover { background: var(--fill); color: var(--text); }
 .bar-btn.danger { color: #cf1322; }
 .bar-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; }
-.win { display: flex; align-items: center; gap: 0; margin-left: 4px; }
+/* 窗口三钮：Windows 11 标题栏口径（46×44 命中区贴住窗口右上角、10×10 1px 细线 SVG 常显，
+   悬停铺 fill，关闭钮悬停整块 #c42b1c）——与 hig.spec.json 的 winBtn/winBtnH/winIcon 同值。 */
+.win { display: flex; align-items: stretch; margin-left: 4px; height: 44px; }
+.win .icon-btn { width: 46px; height: 44px; border-radius: 0; color: var(--text); }
+.win .icon-btn svg { width: 10px; height: 10px; stroke-width: 1; stroke-linecap: butt; }
+.win .icon-btn:hover { background: var(--fill); color: var(--text); }
+.win .win-close:hover { background: #c42b1c; color: #fff; }
 .win .icon-btn { width: 30px; height: 28px; }
 /* ---------------- 命令栏：浮条 36，盖在终端顶上，不挤终端高度 ---------------- */
-.cmdbar { height: 36px; position: absolute; inset: 0 0 auto 0; z-index: 4;
+.cmdbar { height: 36px; position: absolute; left: 0; right: 0; top: 44px; z-index: 4; /* 顶栏 44 之下，别把标题栏盖住（旧稿钉在帧顶，渲染时整条 bar 都被它吃掉） */
   display: flex; align-items: center; gap: 8px; padding: 0 8px;
   background: var(--bg-container); box-shadow: 0 1px 3px rgba(0, 0, 0, .10); }
 .chip { height: 26px; display: inline-flex; align-items: center; gap: 6px; padding: 0 9px; max-width: 260px;
@@ -257,9 +263,9 @@ h1 { margin: 8px 0 0; font-size: 20px; line-height: 1.4; font-weight: 600; }
       <button class="bar-btn"><svg viewBox="0 0 16 16"><path d="M2.6 5.4A1.4 1.4 0 0114 5.4v5.2A1.4 1.4 0 012.6 5.4zM5.6 5.4h8.8v5.2H5.6z"/></svg>文件</button>
       <button class="icon-btn" title="更多"><svg viewBox="0 0 16 16"><path d="M3.4 8h.01M8 8h.01M12.6 8h.01" stroke-width="2"/></svg></button>
       <div class="win">
-        <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M3.5 8h9"/></svg></button>
-        <button class="icon-btn"><svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg></button>
-        <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
+        <button class="icon-btn win-min" title="最小化"><svg viewBox="0 0 10 10"><path d="M0 5.5h10"/></svg></button>
+        <button class="icon-btn win-max" title="最大化"><svg viewBox="0 0 10 10"><rect x="0.5" y="0.5" width="9" height="9"/></svg></button>
+        <button class="icon-btn win-close" title="关闭"><svg viewBox="0 0 10 10"><path d="M0.5 0.5l9 9M9.5 0.5l-9 9"/></svg></button>
       </div>
     </div>
   </div>
@@ -298,9 +304,9 @@ h1 { margin: 8px 0 0; font-size: 20px; line-height: 1.4; font-weight: 600; }
       <button class="bar-btn danger">断开</button>
       <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M3.4 8h.01M8 8h.01M12.6 8h.01" stroke-width="2"/></svg></button>
       <div class="win">
-        <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M3.5 8h9"/></svg></button>
-        <button class="icon-btn"><svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg></button>
-        <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
+        <button class="icon-btn win-min" title="最小化"><svg viewBox="0 0 10 10"><path d="M0 5.5h10"/></svg></button>
+        <button class="icon-btn win-max" title="最大化"><svg viewBox="0 0 10 10"><rect x="0.5" y="0.5" width="9" height="9"/></svg></button>
+        <button class="icon-btn win-close" title="关闭"><svg viewBox="0 0 10 10"><path d="M0.5 0.5l9 9M9.5 0.5l-9 9"/></svg></button>
       </div>
     </div>
   </div>
@@ -334,9 +340,9 @@ h1 { margin: 8px 0 0; font-size: 20px; line-height: 1.4; font-weight: 600; }
       <button class="bar-btn danger">断开</button>
       <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M3.4 8h.01M8 8h.01M12.6 8h.01" stroke-width="2"/></svg></button>
       <div class="win">
-        <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M3.5 8h9"/></svg></button>
-        <button class="icon-btn"><svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg></button>
-        <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
+        <button class="icon-btn win-min" title="最小化"><svg viewBox="0 0 10 10"><path d="M0 5.5h10"/></svg></button>
+        <button class="icon-btn win-max" title="最大化"><svg viewBox="0 0 10 10"><rect x="0.5" y="0.5" width="9" height="9"/></svg></button>
+        <button class="icon-btn win-close" title="关闭"><svg viewBox="0 0 10 10"><path d="M0.5 0.5l9 9M9.5 0.5l-9 9"/></svg></button>
       </div>
     </div>
   </div>
@@ -369,9 +375,9 @@ h1 { margin: 8px 0 0; font-size: 20px; line-height: 1.4; font-weight: 600; }
     <div class="bar-actions">
       <button class="bar-btn">命令栏</button><button class="bar-btn">文件</button><button class="bar-btn danger">断开</button>
       <div class="win">
-        <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M3.5 8h9"/></svg></button>
-        <button class="icon-btn"><svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg></button>
-        <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
+        <button class="icon-btn win-min" title="最小化"><svg viewBox="0 0 10 10"><path d="M0 5.5h10"/></svg></button>
+        <button class="icon-btn win-max" title="最大化"><svg viewBox="0 0 10 10"><rect x="0.5" y="0.5" width="9" height="9"/></svg></button>
+        <button class="icon-btn win-close" title="关闭"><svg viewBox="0 0 10 10"><path d="M0.5 0.5l9 9M9.5 0.5l-9 9"/></svg></button>
       </div>
     </div>
   </div>
@@ -406,9 +412,9 @@ h1 { margin: 8px 0 0; font-size: 20px; line-height: 1.4; font-weight: 600; }
     <div class="bar-actions">
       <button class="bar-btn">命令栏</button><button class="bar-btn">文件</button><button class="bar-btn danger">断开</button>
       <div class="win">
-        <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M3.5 8h9"/></svg></button>
-        <button class="icon-btn"><svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg></button>
-        <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
+        <button class="icon-btn win-min" title="最小化"><svg viewBox="0 0 10 10"><path d="M0 5.5h10"/></svg></button>
+        <button class="icon-btn win-max" title="最大化"><svg viewBox="0 0 10 10"><rect x="0.5" y="0.5" width="9" height="9"/></svg></button>
+        <button class="icon-btn win-close" title="关闭"><svg viewBox="0 0 10 10"><path d="M0.5 0.5l9 9M9.5 0.5l-9 9"/></svg></button>
       </div>
     </div>
   </div>
@@ -458,9 +464,9 @@ h1 { margin: 8px 0 0; font-size: 20px; line-height: 1.4; font-weight: 600; }
     <div class="bar-actions">
       <button class="bar-btn">命令栏</button><button class="bar-btn">文件</button><button class="bar-btn danger">断开</button>
       <div class="win">
-        <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M3.5 8h9"/></svg></button>
-        <button class="icon-btn"><svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg></button>
-        <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
+        <button class="icon-btn win-min" title="最小化"><svg viewBox="0 0 10 10"><path d="M0 5.5h10"/></svg></button>
+        <button class="icon-btn win-max" title="最大化"><svg viewBox="0 0 10 10"><rect x="0.5" y="0.5" width="9" height="9"/></svg></button>
+        <button class="icon-btn win-close" title="关闭"><svg viewBox="0 0 10 10"><path d="M0.5 0.5l9 9M9.5 0.5l-9 9"/></svg></button>
       </div>
     </div>
   </div>
@@ -520,9 +526,9 @@ h1 { margin: 8px 0 0; font-size: 20px; line-height: 1.4; font-weight: 600; }
       <button class="bar-btn danger">断开</button>
       <button class="icon-btn" title="更多"><svg viewBox="0 0 16 16"><path d="M3.4 8h.01M8 8h.01M12.6 8h.01" stroke-width="2"/></svg></button>
       <div class="win">
-        <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M3.5 8h9"/></svg></button>
-        <button class="icon-btn"><svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg></button>
-        <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
+        <button class="icon-btn win-min" title="最小化"><svg viewBox="0 0 10 10"><path d="M0 5.5h10"/></svg></button>
+        <button class="icon-btn win-max" title="最大化"><svg viewBox="0 0 10 10"><rect x="0.5" y="0.5" width="9" height="9"/></svg></button>
+        <button class="icon-btn win-close" title="关闭"><svg viewBox="0 0 10 10"><path d="M0.5 0.5l9 9M9.5 0.5l-9 9"/></svg></button>
       </div>
     </div>
   </div>
@@ -574,9 +580,9 @@ h1 { margin: 8px 0 0; font-size: 20px; line-height: 1.4; font-weight: 600; }
       <button class="bar-btn"><svg viewBox="0 0 16 16"><path d="M2.6 5.4A1.4 1.4 0 0114 5.4v5.2A1.4 1.4 0 012.6 5.4zM5.6 5.4h8.8v5.2H5.6z"/></svg>文件</button>
       <button class="bar-btn danger">断开</button>
       <div class="win">
-        <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M3.5 8h9"/></svg></button>
-        <button class="icon-btn"><svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg></button>
-        <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
+        <button class="icon-btn win-min" title="最小化"><svg viewBox="0 0 10 10"><path d="M0 5.5h10"/></svg></button>
+        <button class="icon-btn win-max" title="最大化"><svg viewBox="0 0 10 10"><rect x="0.5" y="0.5" width="9" height="9"/></svg></button>
+        <button class="icon-btn win-close" title="关闭"><svg viewBox="0 0 10 10"><path d="M0.5 0.5l9 9M9.5 0.5l-9 9"/></svg></button>
       </div>
     </div>
   </div>
@@ -634,9 +640,9 @@ h1 { margin: 8px 0 0; font-size: 20px; line-height: 1.4; font-weight: 600; }
       <button class="bar-btn"><svg viewBox="0 0 16 16"><path d="M2.6 5.4A1.4 1.4 0 0114 5.4v5.2A1.4 1.4 0 012.6 5.4zM5.6 5.4h8.8v5.2H5.6z"/></svg>文件</button>
       <button class="bar-btn danger">断开</button>
       <div class="win">
-        <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M3.5 8h9"/></svg></button>
-        <button class="icon-btn"><svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg></button>
-        <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
+        <button class="icon-btn win-min" title="最小化"><svg viewBox="0 0 10 10"><path d="M0 5.5h10"/></svg></button>
+        <button class="icon-btn win-max" title="最大化"><svg viewBox="0 0 10 10"><rect x="0.5" y="0.5" width="9" height="9"/></svg></button>
+        <button class="icon-btn win-close" title="关闭"><svg viewBox="0 0 10 10"><path d="M0.5 0.5l9 9M9.5 0.5l-9 9"/></svg></button>
       </div>
     </div>
   </div>
@@ -675,9 +681,9 @@ h1 { margin: 8px 0 0; font-size: 20px; line-height: 1.4; font-weight: 600; }
       <button class="bar-btn"><svg viewBox="0 0 16 16"><path d="M2.6 5.4A1.4 1.4 0 0114 5.4v5.2A1.4 1.4 0 012.6 5.4zM5.6 5.4h8.8v5.2H5.6z"/></svg>文件</button>
       <button class="bar-btn danger">断开</button>
       <div class="win">
-        <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M3.5 8h9"/></svg></button>
-        <button class="icon-btn"><svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg></button>
-        <button class="icon-btn"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
+        <button class="icon-btn win-min" title="最小化"><svg viewBox="0 0 10 10"><path d="M0 5.5h10"/></svg></button>
+        <button class="icon-btn win-max" title="最大化"><svg viewBox="0 0 10 10"><rect x="0.5" y="0.5" width="9" height="9"/></svg></button>
+        <button class="icon-btn win-close" title="关闭"><svg viewBox="0 0 10 10"><path d="M0.5 0.5l9 9M9.5 0.5l-9 9"/></svg></button>
       </div>
     </div>
   </div>

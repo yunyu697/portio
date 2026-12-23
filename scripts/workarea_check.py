@@ -2,11 +2,11 @@
 
 为什么不只靠 `skin_spec_check.py`：那个只读 CSS 注册表与样式文件，说明「规则写对了」，
 说明不了「真窗口里量出来是这样」。e2e 里那 8 条同名断言这两周一直被「开完会话后调试通道
-不回声」挡在半路（DT-1489 / DT-1505），于是把这 8 条单独拎成一条能独立跑的门禁：
+不回声」挡在半路（DT-1489 / DT-1505），于是把这 8 条单独拎成一条能独立跑的门禁（窗口三钮那 3 条一并搬进来）：
 自己起一台假 SSH、自己拉装机的那份 exe、量完就收。
 
-用法: python scripts\\workarea_check.py        （退出码 0 = 8 条全过）
-读数: 顶栏高 / 终端内衬 / 首行字位置 / 内衬底色 vs 终端底色 / 命令栏浮条 / 抽屉两态。
+用法: python scripts\\workarea_check.py        （退出码 0 = 12 条全过）
+读数: 顶栏高 / 终端内衬 / 首行字位置 / 内衬底色 vs 终端底色 / 命令栏浮条 / 抽屉两态 / Windows 窗口三钮。
 """
 
 import base64
@@ -59,6 +59,33 @@ DRAWER = """(()=>{const d=document.getElementById('drawer'),r=d.getBoundingClien
           shadow:cs.boxShadow!=='none',push:document.body.classList.contains('drawer-push'),
           viewsRight:Math.round(document.getElementById('views').getBoundingClientRect().right),
           winRight:Math.round(document.documentElement.clientWidth)}})()"""
+
+# Windows 标题栏三钮：位置（贴右上角）、顺序（最小化→最大化→关闭）、命中区、字形、
+# 以及"关闭钮悬停变红"这条只存在于 :hover 里的规则。:hover 算不出来，就去样式表里查规则本身。
+TITLE = """(()=>{
+  const q=s=>document.querySelector(s), R=e=>e.getBoundingClientRect(), root=document.documentElement;
+  const box=q('.lights'), bar=q('.bar');
+  const ids=['#btn-min','#btn-max','#btn-close'], bs=ids.map(q);
+  const rects=bs.map(b=>b?R(b):null);
+  const svg=q('#btn-max svg.i-win.i-max'), sc=svg?getComputedStyle(svg):null;
+  let hot=null, restoreRule=false;
+  for(const sh of document.styleSheets){ try{ for(const rr of sh.cssRules){
+    const sel=rr.selectorText||'';
+    if(sel.indexOf('#btn-close:hover')>=0 && rr.style && rr.style.backgroundColor) hot=rr.style.backgroundColor;
+    if(sel.indexOf('.i-restore')>=0 && /display:\\s*block/.test(rr.style.cssText||'')) restoreRule=true;
+  } }catch(e){} }
+  return {os:root.dataset.os||'', winSt:root.dataset.win||'',
+    barH:bar?Math.round(R(bar).height):null,
+    winRight:root.clientWidth,
+    lights:box?{x:Math.round(R(box).x),w:Math.round(R(box).width),right:Math.round(R(box).right)}:null,
+    xs:rects.map(r=>r?Math.round(r.x):null),
+    sizes:rects.map(r=>r?Math.round(r.width)+'x'+Math.round(r.height):null),
+    mac:bs.map(b=>{const m=b&&b.querySelector('.i-mac');return m?getComputedStyle(m).display:null}),
+    win:bs.map(b=>{const m=b&&b.querySelector('.i-win');return m?getComputedStyle(m).display:null}),
+    icon:sc?{w:sc.width,h:sc.height,stroke:sc.strokeWidth}:null,
+    hot:hot, restoreRule:restoreRule,
+    radius:bs[0]?getComputedStyle(bs[0]).borderRadius:null,
+    bgs:bs.map(b=>b?getComputedStyle(b).backgroundColor:null)}})()"""
 
 
 def main():
@@ -186,6 +213,27 @@ def main():
         check("关抽屉立刻回满宽",
               g2.get("viewsRight") == g2.get("winRight"),
               f"viewsRight={g2.get('viewsRight')} winRight={g2.get('winRight')}")
+
+        # 窗口三钮：Windows 平台口径
+        t = cdp.eval(TITLE) or {}
+        xs, sizes, win = t.get("xs") or [], t.get("sizes") or [], t.get("win") or []
+        lt = t.get("lights") or {}
+        ordered = len(xs) == 3 and None not in xs and xs[0] < xs[1] < xs[2]
+        check("三钮按 Windows 摆在右上角：平台认成 windows、整组右边缘贴窗口边、左起 最小化→最大化→关闭",
+              t.get("os") == "windows" and lt.get("right") == t.get("winRight") and ordered
+              and t.get("barH") == 44,
+              f"os={t.get('os')} lights.right={lt.get('right')} winRight={t.get('winRight')} xs={xs}")
+        check("命中区与字形：46×44 方钮、10×10 / 1px 细线 SVG、macOS 圆点已隐藏、最大化与还原两套字形都在",
+              sizes == ["46x44"] * 3 and (t.get("icon") or {}).get("w") == "10px"
+              and (t.get("icon") or {}).get("h") == "10px" and (t.get("icon") or {}).get("stroke") == "1px"
+              and set(t.get("mac") or []) == {"none"} and set(win) <= {"block"} and t.get("restoreRule")
+              and str(t.get("radius")) in ("0px", "0")
+              # 底色必须透明：macOS 支那三颗点用的是 id 选择器里的黄绿红，漏盖就露出三块大色块（本轮真踩过）
+              and set(t.get("bgs") or []) == {"rgba(0, 0, 0, 0)"},
+              f"sizes={sizes} icon={t.get('icon')} bg={t.get('bgs')} mac={t.get('mac')} win={win} "
+              f"restoreRule={t.get('restoreRule')} radius={t.get('radius')}")
+        check("关闭钮悬停整块变红（#c42b1c），不是自绘圆点那样的浅色块",
+              str(t.get("hot") or "").replace(" ", "") == "rgb(196,43,28)", f"hover bg={t.get('hot')}")
     finally:
         try:
             proc.terminate()
@@ -208,7 +256,7 @@ def main():
 
     ok = sum(1 for _, v in res if v)
     print(f"工作区减重与内衬同色 {ok}/{len(res)} 条")
-    return 0 if ok == len(res) and len(res) >= 9 else 1
+    return 0 if ok == len(res) and len(res) >= 12 else 1
 
 
 if __name__ == "__main__":

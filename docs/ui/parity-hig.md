@@ -160,8 +160,27 @@ token 与壳层稿逐条同值，多出来的是面板规则；每条规则后�
 
 成对证据：稿 `docs/shots/hig-workspace-{light,dark}.png` ↔ 机 `docs/shots/portio-{light,dark}-workspace.png`。
 
+## Windows 标题栏三钮（1.4.8-Alpha3）
+
+同一屏只看这五个对象。平台在首帧前由 `ui/index.html` 里一行脚本判成 `:root[data-os]`，
+macOS 支（左上角三圆点）与 Windows 支（右上角三细线钮）共用同一份 DOM，靠 CSS 分支与 `order` 摆位。
+
+| 对象 | 选择器 | 出处 | 稿值 | 机值 |
+| --- | --- | --- | --- | --- |
+| 三钮整组 | `:root[data-os="windows"] .lights` / 稿 `.win` | 机 `hig.css` 窗口三钮段（`order:10`、顶栏右内距归 0）、稿 L62 | 贴窗口右上角，右边缘与窗口边齐平 | `lights.right = clientWidth = 1180`；`xs = 1042 / 1088 / 1134` |
+| 命中区 | `#btn-min` `#btn-max` `#btn-close` | 机 `hig.css` `--win-btn` / `--win-btn-h`、注册 `winBtn 46 / winBtnH 44` | 46×44 | 46×44 ×3（A53 实测） |
+| 字形 | `.lights .i-win`（`svg`） | 机 `index.html` 三枚 SVG、`hig.css` `--win-icon` | 10×10、1px 细线、常显 | `10px / 10px / 1px`；macOS 圆点 `display:none` |
+| 顺序与换字形 | `order` + `#btn-max .i-restore` | 机 `hig.css`；状态来自 Rust `window_state` → `:root[data-win]` | 左起 最小化 → 最大化 → 关闭；最大化时换成两枚叠角方块 | x 递增；`.i-restore` 的 `display:block` 规则在表（`restoreRule=True`） |
+| 关闭钮悬停 | `#btn-close:hover` | 机 `hig.css`、稿 `.win .win-close:hover` | 整块 `#c42b1c`、字形转白 | 规则值 `rgb(196, 43, 28)` |
+
+稿侧这一版同时修了一处旧偏差：稿的 `.cmdbar` 原来 `inset: 0 0 auto 0` 钉在帧顶，
+把整条标题栏盖住了（渲染出来只看得到命令栏条），现在跟机侧一样落在 `top: 44`。
+
+成对证据（只认两张原图）：稿 `docs/shots/hig-workspace-{light,dark}.png` ↔
+机 `docs/shots/portio-{light,dark}-workspace.png`，四张同 2360×1380；分屏另见 `hig-splitpane-*` ↔ `portio-*-splitpane.png`。
+
 ## 复现方式
 
-- 机值：装 `Portio_1.4.6-Alpha2_x64-setup.exe` 后跑 `python scripts/shots.py` 出图；几何读数用 CDP
+- 机值：装 `Portio_1.4.8-Alpha3_x64-setup.exe` 后跑 `python scripts/shots.py` 出图；几何读数用 CDP
   `Runtime.evaluate` 读 `getBoundingClientRect()`（探针脚本不入仓库，口径见本表每行的选择器）。
 - 稿值：`design/portio-hig.html` 每条规则的注释写了 kit 节点名；kit 读数表见 `docs/ui/hig-skin.md` §2。

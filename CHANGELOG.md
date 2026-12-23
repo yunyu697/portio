@@ -5,7 +5,37 @@
 
 ## [Unreleased]
 
-下一版在整理中；最近发布的改动见下方 `[1.4.8-Alpha2]`。
+下一版在整理中；最近发布的改动见下方 `[1.4.8-Alpha3]`。
+
+## [1.4.8-Alpha3] - 2026-12-23
+
+Windows 上那三个窗口按钮回到 Windows 的样子：贴右上角、细线 SVG 字形，不再是左上角的三颗红黄绿圆点。
+
+### Changed
+
+- **窗口三钮按平台分两套，同一份 DOM**：平台在首帧之前由 `ui/index.html` 里的一行脚本判成
+  `:root[data-os="windows|macos|linux"]`。macOS 支照旧是左上角 12px 圆点（图形悬停才出现）；
+  Windows 支改成 Windows 11 标题栏口径——**46×44 命中区贴住窗口右上角**、自左向右
+  最小化 → 最大化 → 关闭（靠 `order` 摆，不动 DOM）、图形换成 **10×10、1px 细线 SVG** 且常显、
+  悬停铺 `--fill`、**关闭钮悬停整块变 `#c42b1c`**、顶栏右侧内距归 0（钮与窗口角齐平）。
+- **三钮的尺寸进注册表**：`hig.spec.json` 新增 `winBtn 46 / winBtnH 44 / winIcon 10`，
+  `skin_spec_check.py` 新增「窗口三钮」一组校验（55 项 → **58 项**）。
+- **最大化与还原两套字形**：Rust 侧 `window_state` / `window_control` 本来就回状态串，前端现在把它
+  落到 `:root[data-win]` 上，Windows 支据此在方框与「两枚叠角方块」之间换字形；双击拖拽区
+  最大化也跟得上（窗口一 resize 就重问一次）。
+- **底色的 id 覆盖**：macOS 支那三颗点是用 id 写底色的（`.lights #btn-min { background: #febc2e }` 等），
+  权重高于 Windows 支的类选择器——第一版装机出来是「黄绿红三块整色块」，尺寸字形全对、只有底没盖住。
+  Windows 支现在按 id 再盖一遍（常态透明 / 悬停 `--fill` / 按下压深），不用 `!important`。
+- **稿同步**：`design/portio-shell.html` 10 屏的 `.win` 由「24px 通用图标按钮」换成 46×44 命中区、
+  10×10 细线字形、关闭钮悬停 `#c42b1c`，顶栏右侧内距归 0；稿的 `.cmdbar` 也从 `inset:0 0 auto 0` 改到
+  `top:44`（旧稿把它钉在帧顶，渲染时整条标题栏都被盖住）。
+
+### 验证方式
+
+- `python scripts\skin_spec_check.py` → 58 项 0 不一致（含新增的三项）。
+- `python scripts\workarea_check.py`（A53）→ **12/12**：新增「三钮按 Windows 摆在右上角」、
+  「命中区与字形」（含底色必须是透明的 `rgba(0,0,0,0)`——就是上面那条 id 覆盖的回归）、
+  「关闭钮悬停 #c42b1c」三条，全部在装好的那份 exe 上量。
 
 ## [1.4.8-Alpha2] - 2026-12-23
 

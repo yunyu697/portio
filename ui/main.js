@@ -8983,9 +8983,23 @@ window.__portioAlpha10 = {
 };
 paintRuleForm();
 
-$("btn-min").addEventListener("click", () => call("window_control", { action: "minimize" }).catch(() => {}));
-$("btn-max").addEventListener("click", () => call("window_control", { action: "maximize" }).catch(() => {}));
-$("btn-close").addEventListener("click", () => call("window_control", { action: "close" }).catch(() => {}));
+/* 窗口三钮：Rust 侧 window_control / window_state 会回一个状态串，
+   这里把它落到 :root[data-win] 上，Windows 支据此在"最大化"和"还原"两个 SVG 之间换字形。 */
+function paintWinState(st) {
+  if (st) document.documentElement.dataset.win = st;
+}
+const winAct = (action) =>
+  call("window_control", { action }).then(paintWinState).catch(() => {});
+$("btn-min").addEventListener("click", () => winAct("minimize"));
+$("btn-max").addEventListener("click", () => winAct("maximize"));
+$("btn-close").addEventListener("click", () => winAct("close"));
+call("window_state").then(paintWinState).catch(() => {});
+/* 双击拖拽区由 Tauri 自己最大化，状态也得跟上，所以窗口尺寸一变就重问一次。 */
+let winStateTimer = 0;
+window.addEventListener("resize", () => {
+  clearTimeout(winStateTimer);
+  winStateTimer = setTimeout(() => call("window_state").then(paintWinState).catch(() => {}), 120);
+});
 
 window.addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
