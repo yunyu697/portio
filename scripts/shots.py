@@ -97,22 +97,55 @@ SCENES = [
 ]
 
 
+class CdpDead(RuntimeError):
+    """调试通道废了：重连一次也没救回来。调用方据此重启应用接着拍，别把整轮图带崩。"""
+
+
 class Cdp:
     def __init__(self, ws_url):
         import websocket  # 只有真要连调试口时才需要它，别拖累 import
 
+        self._ws_mod = websocket
+        self.ws_url = ws_url
         self.ws = websocket.create_connection(ws_url, timeout=20)
         self.n = 0
 
-    def call(self, method, params=None):
-        self.n += 1
-        self.ws.send(json.dumps({"id": self.n, "method": method, "params": params or {}}))
+    def _reconnect(self):
+        try:
+            self.ws.close()
+        except Exception:  # noqa: BLE001
+            pass
+        deadline = time.time() + 10
         while True:
-            msg = json.loads(self.ws.recv())
-            if msg.get("id") == self.n:
-                if "error" in msg:
-                    raise RuntimeError(msg["error"])
-                return msg.get("result", {})
+            try:
+                self.ws = self._ws_mod.create_connection(self.ws_url, timeout=20)
+                return True
+            except Exception:  # noqa: BLE001
+                if time.time() > deadline:
+                    return False
+                time.sleep(0.5)
+
+    def call(self, method, params=None):
+        for attempt in (0, 1):
+            self.n += 1
+            mid = self.n
+            payload = json.dumps({"id": mid, "method": method, "params": params or {}})
+            try:
+                self.ws.send(payload)
+                while True:
+                    msg = json.loads(self.ws.recv())
+                    if msg.get("id") == mid:
+                        if "error" in msg:
+                            raise RuntimeError(msg["error"])
+                        return msg.get("result", {})
+            except (self._ws_mod.WebSocketTimeoutException, self._ws_mod.WebSocketConnectionClosedException,
+                    ConnectionResetError, OSError) as exc:
+                # 打到二十几张图时渲染进程会整个停住，调试通道随之不回声（DT-1489 记的就是这个）。
+                # 先重连一次问一句；还不行就交给上层重启应用，从这一场接着往下拍。
+                if attempt or not self._reconnect():
+                    raise CdpDead(f"{method} 没回声：{type(exc).__name__}")
+                print(f"  (CDP 卡住 → 重连后重试一次：{method})", flush=True)
+
 
     def eval(self, expr):
         r = self.call("Runtime.evaluate", {"expression": expr, "returnByValue": True, "awaitPromise": True})
@@ -754,6 +787,16 @@ def main(argv):
     scenes = [s for s in SCENES if not only or s[0] in only]
     if only and not scenes:
         raise SystemExit(f"--only 里没有一场叫这个名字：{','.join(sorted(only))}")
+    # --theme light：只补浅色那一半（暗色清单本来就对得上时，别顺手把暗色也重拍一遍）
+    themes = ("light", "dark")
+    for i, a in enumerate(argv):
+        if a == "--theme" and i + 1 < len(argv):
+            themes = tuple(x.strip() for x in argv[i + 1].split(",") if x.strip())
+        elif a.startswith("--theme="):
+            themes = tuple(x.strip() for x in a.split("=", 1)[1].split(",") if x.strip())
+    bad = [t for t in themes if t not in ("light", "dark")]
+    if bad:
+        raise SystemExit(f"--theme 只认 light / dark：{','.join(bad)}")
     if "--sync" in argv:
         # 只把清单里的字节数跟上盘上的图，不重拍：e2e 自己重拍的图（队列那两张，进度是活的）
         # 由 e2e 在写完时就记账，这里兜底对齐一次（A31 核的就是「清单与盘上逐张对得上」）。
@@ -786,9 +829,9 @@ def main(argv):
 
     env = dict(os.environ)
     env["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = f"--remote-debugging-port={PORT}"
-    proc = vdesktop.popen([exe], env=env)
-    shots = []
-    try:
+
+    def boot():
+        proc = vdesktop.popen([exe], env=env)
         cdp = Cdp(wait_target(PORT))
         cdp.call("Page.enable")
         cdp.call("Runtime.enable")
@@ -798,7 +841,6 @@ def main(argv):
         shown = cdp.eval("(document.querySelector('.ver')||{}).textContent||'(没有 .ver)'")
         if str(shown).strip() != ver:
             raise SystemExit(f"界面里的版本串和 ui/index.html 对不上：界面「{shown}」 / 文件「{ver}」")
-
         # 标签名（机器默认名 / 这一格自己的名字）、分组与标签栏那一条都写在 localStorage 里
         # （不是 appdata 那几个文件，snapshot/restore 管不到）：
         # tabgroup / strip / tabidname 这几张图会真的写进去，收尾必须按原样放回，出图不许改用户的标签记忆。
@@ -806,10 +848,25 @@ def main(argv):
                           "g:localStorage.getItem('portio.tabgroups.v1'),"
                           "i:localStorage.getItem('portio.tabidnames.v1'),"
                           "s:localStorage.getItem('portio.strip.v1')})}catch(_){return '{}'}})()")
+        return proc, cdp, tabmem
 
-        for theme in ("light", "dark"):
-            set_theme(cdp, theme)
-            for name, label, kind in scenes:
+    shots = []
+    # 拍到二十几张图渲染进程会整个停住（DT-1489）。停住就重启应用、从这一场接着拍，
+    # 不再让整轮出图废掉——重启一次约 3 秒，比丢 26 张重来便宜。
+    pending = [(t, n, l, k) for t in themes for n, l, k in scenes]
+    restarts = 0
+    while pending:
+        proc = None
+        cdp = None
+        tabmem = "{}"
+        theme_on = None
+        try:
+            proc, cdp, tabmem = boot()
+            while pending:
+                theme, name, label, kind = pending[0]
+                if theme != theme_on:
+                    set_theme(cdp, theme)
+                    theme_on = theme
                 open_scene(cdp, kind)
                 data = cdp.shot(keep_focus=(kind == "modalaskfocus"))
                 close_scene(cdp, kind)
@@ -819,22 +876,31 @@ def main(argv):
                 w, h = png_size(data)
                 shots.append({"file": file, "scene": name, "theme": theme, "label": label,
                               "width": w, "height": h, "bytes": len(data)})
-                print(f"  {file}  {w}×{h}  {len(data)} B  {label}")
-    finally:
-        try:
-            cdp.eval("(()=>{const m=%s;const set=(k,v)=>v===null?localStorage.removeItem(k)"
-                     ":localStorage.setItem(k,v);set('portio.tabnames.v1',m.n);"
-                     "set('portio.tabgroups.v1',m.g);set('portio.tabidnames.v1',m.i);"
-                     "set('portio.strip.v1',m.s);return 1})()" % (tabmem or "{}"))
-        except Exception:
-            pass
-        try:
-            proc.terminate()
-            proc.wait(timeout=10)
-        except Exception:
-            proc.kill()
-        time.sleep(0.6)
-        restore(saved)
+                print(f"  {file}  {w}×{h}  {len(data)} B  {label}", flush=True)
+                pending.pop(0)
+        except CdpDead as exc:
+            restarts += 1
+            nxt = f"{pending[0][0]}/{pending[0][1]}" if pending else "收尾"
+            print(f"  ！{exc} → 重启应用，从 {nxt} 接着拍（第 {restarts} 次重启）", flush=True)
+        finally:
+            try:
+                cdp.eval("(()=>{const m=%s;const set=(k,v)=>v===null?localStorage.removeItem(k)"
+                         ":localStorage.setItem(k,v);set('portio.tabnames.v1',m.n);"
+                         "set('portio.tabgroups.v1',m.g);set('portio.tabidnames.v1',m.i);"
+                         "set('portio.strip.v1',m.s);return 1})()" % (tabmem or "{}"))
+            except Exception:  # noqa: BLE001
+                pass
+            try:
+                if proc:
+                    proc.terminate()
+                    proc.wait(timeout=10)
+            except Exception:  # noqa: BLE001
+                if proc:
+                    proc.kill()
+            time.sleep(0.6)
+            restore(saved)
+        if restarts > 12:
+            raise SystemExit("重启了 12 次还没拍完，别硬撑了：先查 DT-1489 那条环境问题")
 
     stamp = datetime.now(timezone(timedelta(hours=8))).isoformat(timespec="seconds")
     try:
