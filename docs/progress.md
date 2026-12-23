@@ -5,10 +5,27 @@
 `docs/ui/parity-alpha11.md`（抽屉头与「更多」）、`docs/ui/parity-alpha12.md`（四个入口面板）、`docs/ui/feature-audit-a2.md`（功能 · 入口 · 展示 · 步数自查），
 这里只留结论与口径。
 
-- 当前版本：**1.4.9-Alpha3**（主题「跟随系统」跟不动：窗口的配色偏好不再被钉死）
+- 当前版本：**1.4.9-Alpha4**（主题行把「跟随的是什么」写出来：状态位「现在：亮 / 暗」+ `?` 说明位）
 - 远端：<https://github.com/yunyu697/portio>　分支 `main`
-- 真链路门禁：`scripts/alpha3_e2e.py` 整份 **540 条**（起 SSH/SFTP 服务端、开真窗口、走 CDP 断言）
+- 真链路门禁：`scripts/alpha3_e2e.py` 整份 **544 条**（起 SSH/SFTP 服务端、开真窗口、走 CDP 断言）
 - 安装包：NSIS x64（`Portio_<version>_x64-setup.exe`）+ AppImage / deb / dmg，tag 触发 CI 出四资产
+
+## 1.4.9-Alpha4 主题行说清「跟随的是什么」（2026-12-23）
+- **改了什么**：设置 › 外观的主题行由「标签 + 段器」变成「标签 `主题 ?` + 状态位 + 段器」。状态位只在
+  「跟随系统」档写 **「现在：亮 / 暗」**（当刻 `prefers-color-scheme` 解析出来的那一档），选亮 / 选暗留空——
+  那两档自己就是答案。`?` 是 16 圆徽，悬停给一句「跟随系统读的是 Windows 的『应用』模式（设置 › 个性化 ›
+  颜色 › 选择默认应用模式），不是『Windows 模式』」。
+- **为什么**：Alpha3 把行为修对了，可界面上没有一个字写「跟的是哪一项设置、此刻跟成了哪一档」，
+  用户照样会把它判成 bug——这正是 Alpha3 被误判的第二个原因。
+- **稿机同步（本轮顺带修的旧账）**：稿侧主题行还停在「标签 + 一行说明文字」，比机侧落后一整版；
+  现在改成与机侧同形、段器按机侧同值 32/28，稿侧渲染 `design/render/hig-themerow.png`（1238×610），
+  对稿表 `docs/ui/parity-hig.md` 增一行「主题行」，并把「分段控件」那行旧记的「钮 26」更正为 32/28。
+- **怎么验的**：`themesys` 组新增 4 条——状态位文字 == 解析结果；`#s-theme` 右缘 == `#s-font` 右缘
+  （状态位不许把段器挤离列的右缘）；亮 / 暗两档状态位留空且段器仍在原位。证据图四张重拍：
+  `docs/shots/portio-{light,dark}-{settings,themesys}.png`（清单 162 张、本轮 4 条换新）。
+- **一处现场事故（照实说）**：中途构建失败在 `failed to build archive ... 磁盘空间不足 (os error 112)`——
+  C 盘只剩 0.23 GB，`target\debug` 一个人占了 **129.92 GB**。删掉后才编得动；`target\release` 未动，
+  产物与 CI 同口径。已进 backlog：debug 构建产物不该长期躺在盘上。
 
 ## 1.4.9-Alpha3 主题「跟随系统」跟不动（2026-12-23）
 - **原来什么样**：建窗那一行写死了 `.theme(Some(tauri::Theme::Dark))`，WebView2 的 `prefers-color-scheme`

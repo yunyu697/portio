@@ -1,5 +1,5 @@
 {
-  "version": "1.4.9-Alpha3",
+  "version": "1.4.9-Alpha4",
   "file": "r4.bin",
   "bytes": 4194304,
   "default_chunk_kb": 256,
@@ -10,19 +10,19 @@
       "chunk_kb": 128,
       "seconds": 0.253,
       "bytes": 4194304,
-      "mbs": 15.79
+      "mbs": 15.84
     },
     {
       "rtt_ms": "直连",
       "chunk_kb": 256,
       "seconds": 0.253,
       "bytes": 4194304,
-      "mbs": 15.78
+      "mbs": 15.79
     },
     {
       "rtt_ms": 30,
       "chunk_kb": 128,
-      "seconds": 1.006,
+      "seconds": 1.007,
       "bytes": 4194304,
       "mbs": 3.97
     },
@@ -36,7 +36,7 @@
     {
       "rtt_ms": 50,
       "chunk_kb": 128,
-      "seconds": 1.76,
+      "seconds": 1.759,
       "bytes": 4194304,
       "mbs": 2.27
     },
@@ -50,24 +50,24 @@
     {
       "rtt_ms": 100,
       "chunk_kb": 128,
-      "seconds": 3.269,
+      "seconds": 3.264,
       "bytes": 4194304,
-      "mbs": 1.22
+      "mbs": 1.23
     },
     {
       "rtt_ms": 100,
       "chunk_kb": 256,
-      "seconds": 1.51,
+      "seconds": 1.462,
       "bytes": 4194304,
-      "mbs": 2.65
+      "mbs": 2.74
     }
   ],
   "ratios_256_over_128": {
     "30": 2.0,
     "50": 2.33,
-    "100": 2.16
+    "100": 2.23
   },
-  "baseline_direct_mbs": 15.79,
+  "baseline_direct_mbs": 15.84,
   "prefetch_100ms_256k": {
     "serial_mbs": 1.77,
     "parallel6_mbs": 2.65,

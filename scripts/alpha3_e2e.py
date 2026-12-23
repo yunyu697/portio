@@ -4986,6 +4986,12 @@ def main():
 
         group = "themesys"
         print("跟随系统：窗口不钉配色偏好，界面必须跟系统一致")
+        # 主题行那两条要量真几何（状态位与段器的右缘），先把设置开到「外观」再量。
+        # 必须走 openSettings()（它会置开合状态与焦点），直接 `hidden=false` 会让后面几组
+        # 以为设置还开着——twinrescan 就是在这儿挂过一次（提示不重扫、tags=2）。
+        app.js("(()=>{__portioAlpha10.setnav.pick('look'); openSettings();"
+               "$('toast').hidden=true; return 'ok'})()")
+        time.sleep(0.6)
 
         def theme_files():
             out = {}
@@ -5016,18 +5022,39 @@ def main():
         f1 = theme_files()
         check("跟随系统：theme_mode.txt 记档位 auto、theme.txt 记解析结果",
               f1.get("theme_mode.txt") == "auto" and f1.get("theme.txt") == want, str(f1))
+        # 主题行右侧写着「现在：亮 / 暗」：跟系统时它是唯一能让人看出「到底跟成了哪一档」的地方。
+        # 判两件事——文字等于解析结果；状态位不挤动段器（#s-theme 与 #s-font 右缘必须一条线）。
+        rect_js = ("(()=>{const r=i=>{const e=document.getElementById(i);"
+                   "return e?e.getBoundingClientRect().right:-1};"
+                   "const n=document.getElementById('s-theme-now');"
+                   "return JSON.stringify({txt:n?n.textContent.trim():null,"
+                   "segR:r('s-theme'),fontR:r('s-font'),q:!!document.getElementById('s-theme-q')})})()")
+        slot_auto = json.loads(app.js(rect_js) or "{}")
+        check("跟随系统：主题行写着「现在：暗 / 亮」，与解析结果同一档",
+              slot_auto.get("txt") == ("现在：暗" if want == "dark" else "现在：亮"), str(slot_auto)[:150])
+        check("跟随系统：状态位没把段器挤走——主题段器与字号段器右缘一条线",
+              abs(slot_auto.get("segR", 0) - slot_auto.get("fontR", -1)) < 1
+              and slot_auto.get("q") is True, str(slot_auto)[:150])
 
         for mode, bg in (("dark", "#252525"), ("light", "#ffffff")):
             app.js("saveSettings(Object.assign(readSettings(),{theme:'%s'})); 'ok'" % mode)
             time.sleep(0.6)
             got = json.loads(app.js(
                 "JSON.stringify({data:document.documentElement.dataset.theme||'',"
-                "bg:getComputedStyle(document.documentElement).getPropertyValue('--bg-container').trim()})") or "{}")
+                "bg:getComputedStyle(document.documentElement).getPropertyValue('--bg-container').trim(),"
+                "now:(document.getElementById('s-theme-now')||{}).textContent||'',"
+                "segR:document.getElementById('s-theme').getBoundingClientRect().right,"
+                "fontR:document.getElementById('s-font').getBoundingClientRect().right})") or "{}")
             fm = theme_files()
             check(f"选「{mode}」：界面与两个主题文件都钉到这一档",
                   got.get("data") == mode and got.get("bg") == bg
                   and fm.get("theme_mode.txt") == mode and fm.get("theme.txt") == mode,
                   f"{got} {fm}")
+            # 固定档不写「现在：」——档位自己就是答案；但段器不许因此挪位，右缘仍与字号段器一条线。
+            check(f"选「{mode}」：状态位留空，主题段器仍在原位（与字号段器右缘一条线）",
+                  got.get("now", "").strip() == ""
+                  and abs(got.get("segR", 0) - got.get("fontR", -1)) < 1,
+                  f'now={got.get("now")!r} segR={got.get("segR")} fontR={got.get("fontR")}')
 
         app.js("saveSettings(Object.assign(readSettings(),{theme:'auto'})); 'ok'")
         time.sleep(0.5)
@@ -5035,6 +5062,7 @@ def main():
               json.loads(app.js("JSON.stringify({mode:__portioTheme.mode(),"
                                 "data:document.documentElement.dataset.theme||''})") or "{}")
               == {"mode": "auto", "data": ""}, "")
+        app.js("document.querySelector('#settings').hidden=true; 'ok'")
 
         group = "twinrescan"
         print("Alpha13 同机提示不该只扫一次：别名增删、面板重开都要按当前证据重算")
@@ -5715,7 +5743,9 @@ def main():
             "(()=>{__portioAlpha10.setnav.pick('look');openSettings();"
             "const pane=$('setpane-look');"
             "const bands=[...pane.querySelectorAll('.set-band')].map(b=>b.textContent.trim());"
-            "const rows=[...pane.querySelectorAll('.setting-row .label')].map(l=>l.textContent.trim());"
+            "const rows=[...pane.querySelectorAll('.setting-row .label')].map(l=>{"
+            "const c=l.cloneNode(true);c.querySelectorAll('.set-q').forEach(b=>b.remove());"
+            "return c.textContent.trim()});"
             "const b0=pane.querySelector('.set-band');"
             "const seg=$('s-theme');const btn=seg.querySelector('button');"
             "const note=pane.querySelector('.fp-note');const ns=getComputedStyle(note);"
@@ -5727,13 +5757,16 @@ def main():
             "bFs:b0?getComputedStyle(b0).fontSize:'',bFw:b0?getComputedStyle(b0).fontWeight:'',"
             "segH:+seg.getBoundingClientRect().height,btnH:+btn.getBoundingClientRect().height,"
             "btnFs:getComputedStyle(btn).fontSize,noteFs:ns.fontSize,noteColor:ns.color,"
-            "swGap:sw.gap,rowH:+pane.querySelector('.setting-row').getBoundingClientRect().height})})()") or "{}")
+            "swGap:sw.gap,rowH:+pane.querySelector('.setting-row').getBoundingClientRect().height,"
+            "q:!!$('s-theme-q')})})()") or "{}")
         # 外观页 2026-12-23 起是四组带：文件面板那组多了「打开时」（浮层 / 挤开，1.4.8-Alpha2），
         # 另起「分屏」一组放默认比例与「记住上次比例」（1.4.8-Alpha4 前的分屏收口）。
         check("外观页按「配色 / 字号与密度 / 文件面板 / 分屏」四组带分区，八行原位",
               dm5.get("bands") == ["配色", "字号与密度", "文件面板", "分屏"]
               and dm5.get("rows") == ["主题", "强调色", "界面字号", "界面密度",
-                                      "布局", "打开时", "默认比例", "记住上次比例"],
+                                      "布局", "打开时", "默认比例", "记住上次比例"]
+              # 行名里不许混进 `?` 徽标的字：徽标是悬停说明位，不是标题的一部分。
+              and dm5.get("q") is True,
               str(dm5)[:240])
         check("外观页分区带 32 高、12px/600（与键位页段头同度量），带名与行名同一条左缘",
               int(dm5.get("bh") or 0) == SK["row"] and dm5.get("bFs") == "12px"

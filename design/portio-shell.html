@@ -210,6 +210,15 @@ h1 { margin: 8px 0 0; font-size: 20px; line-height: 1.4; font-weight: 600; }
 .seg { display: inline-flex; flex: none; height: 24px; padding: 2px; border-radius: var(--r-sm); background: var(--fill); }
 .seg button { height: 20px; padding: 0 8px; border: 0; border-radius: 2px; background: transparent; color: var(--text-2); font-size: 12px; }
 .seg button.on { background: var(--bg-container); color: var(--text); }
+/* 设置 › 外观 · 主题行：这一段是 1:1 的机侧同值（段器 32 / 内钮 28 / 字 13），
+   与上面那个 24 高的缩略段器不是一套——写进 parity-hig.md 时要标出处，别当成同值断言。 */
+.theme-row { justify-content: flex-start; }
+.theme-row .seg { height: 32px; margin-left: auto; }
+.theme-row .seg button { height: 28px; padding: 0 12px; border-radius: 4px; font-size: 13px; }
+.theme-row .label { display: inline-flex; align-items: center; gap: 4px; }
+.set-q { width: 16px; height: 16px; border-radius: 50%; background: var(--fill); color: var(--text-3);
+  font-size: 11px; line-height: 16px; text-align: center; font-style: normal; }
+.set-now { flex: 0 0 auto; margin-left: 2px; font-size: 12px; color: var(--text-3); }
 .crumb { flex: 1; min-width: 48px; font-family: var(--mono); font-size: 12px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 文件栏「更多」：与顶栏菜单同一个骨架，行 32、内距 10、右缘对齐按钮 */
 .menu { width: 208px; padding: 4px; background: var(--bg-container); border: 1px solid var(--border-2);
@@ -475,7 +484,7 @@ h1 { margin: 8px 0 0; font-size: 20px; line-height: 1.4; font-weight: 600; }
           <div class="set-nav-item">更新</div>
         </div>
         <div class="set-panes">
-          <div class="setting-row"><span class="label">主题</span><span class="hint">跟随系统 · 亮 / 暗 / 跟随</span></div>
+          <div class="setting-row theme-row"><span class="label">主题<i class="set-q">?</i></span><span class="set-now">现在：亮</span><div class="seg"><button class="on">跟随系统</button><button>亮</button><button>暗</button></div></div>
           <div class="setting-row"><span class="label">界面字号</span><span class="hint">默认 14 · 小 13 · 大 16</span></div>
           <div class="setting-row"><span class="label">密度</span><span class="hint">紧凑 / 默认 / 宽松</span></div>
           <div class="setting-row"><span class="label">图标钮命中区</span><span class="hint">24 显示 · 32 命中（不缩）</span></div>

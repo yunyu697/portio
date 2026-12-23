@@ -101,7 +101,7 @@
 
       <div class="list-head"><span>最近连接</span><span class="muted" id="recent-count"></span></div>
       <ul class="list" id="recent"></ul>
-      <p class="verline"><span class="ver">1.4.9-Alpha3</span></p>
+      <p class="verline"><span class="ver">1.4.9-Alpha4</span></p>
     </div>
   </section>
 
@@ -480,8 +480,9 @@
       <div class="set-panes" id="set-panes">
         <section class="set-pane" id="setpane-look" data-sec="look" role="tabpanel" aria-labelledby="setnav-look">
           <p class="set-band">配色</p>
-          <div class="setting-row">
-            <span class="label">主题</span>
+          <div class="setting-row theme-row">
+            <span class="label">主题<button type="button" class="set-q" id="s-theme-q" title="跟随系统：读 Windows 的「应用」模式（设置 › 个性化 › 颜色 › 选择默认应用模式），跟的是这一项，不是「Windows 模式」；亮 / 暗是固定档，不看系统。" aria-label="主题说明：跟随系统读的是 Windows 应用模式">?</button></span>
+            <span class="set-now" id="s-theme-now" aria-live="polite"></span>
             <div class="seg" id="s-theme">
               <button type="button" data-v="auto">跟随系统</button><button type="button" data-v="light">亮</button><button type="button" data-v="dark">暗</button>
             </div>

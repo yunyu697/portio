@@ -182,3 +182,10 @@ C 盘本来就只剩 0.2 GB，被这一堆顶到 0 字节可写——连 PowerSh
   ② 这轮机器提交内存一紧，**git 自己也 `malloc failed`**（`git add` 退 128）、python 甚至起不来
   （`Frozen object named '_frozen_importlib' is invalid`），反向验证只能给 git 加两次重试才跑完——
   自动推进要跑的活一旦撞上这个，先等机器缓过来，别在同一处反复重试。
+
+- **1.4.9-Alpha4 记下两条**：① 本机 `target\debug` 攒到 **129.92 GB**，把 C 盘打到只剩 0.23 GB，
+  构建红成 `failed to build archive … os error 112`（看着像代码坏了）——已删 debug，但「发版构建前先量盘」
+  目前只写在台账里，没有进 `rc.py` 的门禁；要不要加一条「盘余 < 8 GB 直接红」，等你点头。
+  ② 稿侧渲染（`design/render/*.png`）**没有脚本**：这轮是我用无头 Edge 整页 @2x 截图再按帧裁的，
+  下一个人得重新摸一遍坐标。要不要补一个 `scripts/render_design.py`（传帧 id / 选择器、出图并核对尺寸），
+  同样等你点头再动。

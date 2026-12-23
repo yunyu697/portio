@@ -6908,6 +6908,14 @@ function applySettings(s) {
   root.dataset.density = s.density || "normal";
   const on = (id, v) => { for (const b of $(id).children) b.classList.toggle("on", b.dataset.v === String(v)); };
   on("s-theme", s.theme || "auto");
+  // 主题行右侧那格状态：只在「跟随系统」时写「现在：亮 / 暗」——用户抱怨「跟系统不一致」，
+  // 缺的正是「这一档此刻解析成什么」这一个事实。固定档留空（它自己就是答案），但格子始终在，
+  // 切档时行宽不跳。系统在运行中换主题会重新走到这里，所以这格跟着变。
+  if ($("s-theme-now")) {
+    const tm = s.theme === "light" || s.theme === "dark" ? s.theme : "auto";
+    $("s-theme-now").textContent =
+      tm === "auto" ? (themeResolved("auto") === "dark" ? "现在：暗" : "现在：亮") : "";
+  }
   on("s-font", s.uiSize || 14);
   on("s-density", s.density || "normal");
   on("s-splitdef", s.splitDef || "even");

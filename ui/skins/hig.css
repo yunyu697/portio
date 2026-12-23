@@ -1089,6 +1089,24 @@ body.drawer-push .side-panel.beside-drawer { right: var(--drawer-w, 320px); }
 /* 行与带同一条左缘：带的内距是 12，行也补 12，否则带名比行名往右缩 12，
    两套左缘并排（放大后一眼能看出「带名缩进、行名齐边」）。键位页的 .sk-rows 就是这么做的。 */
 .set-pane > .setting-row { padding: 0 12px; }
+/* 主题行：段器右边留一个**固定宽度**的状态位，只在「跟随系统」时写「现在：亮 / 暗」。
+   不写「跟随中」这类话——用户看不出的正是「现在到底画成哪一档」，这一格直接给答案。
+   固定档留空但占位：切档时整行宽度不许跳（DT-190 那种「改一个开关整段位移」）。
+   标签后的 `?` 是悬停说明位：跟随系统读的是 Windows 的「应用」模式，这句话不常驻行里。 */
+/* 主题行：状态位贴在标签右边，段器仍然 margin-left:auto 顶到行的右缘。
+   这样两件事同时成立——「现在：亮 / 暗」跟着标签走（不改右缘对齐），
+   段器与其它行的段器右缘一条线（`#s-theme` 与 `#s-font` 右缘必须相等，e2e 里量）。 */
+.theme-row { justify-content: flex-start; }
+.theme-row > .label { display: inline-flex; align-items: center; gap: 4px; }
+.theme-row > .seg { margin-left: auto; }
+.set-q {
+  width: 16px; height: 16px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--fill); color: var(--text-3);
+  font: inherit; font-size: 11px; line-height: 16px; text-align: center; cursor: help;
+}
+.set-q:hover { background: var(--fill-2); color: var(--text-2); }
+.set-q:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.set-now { flex: 0 0 auto; margin-left: 2px; font-size: 12px; color: var(--text-3); }
 /* 设置页的分段跟密度：容器 = --h（28/32/36），内钮 = --h - 4（上下各 2 的内距）。
    此前内钮写死 28：紧凑档（--h 28）时按钮比容器还高，靠 overflow 压着边界，视觉上顶到框。 */
 /* 终端「方案文件」一行（第六刀）：当前方案名 + 导入/导出 .xcs。

@@ -22,7 +22,8 @@
 | 最近连接行 | `.list li` | 视觉 24 + 命中 32（kit `List Item` 24；命中区记偏离） | 高 **32**（命中层吃满），高亮带 `::before` **24**（上下各 4）；`hig.spec.json` 注册 `listBand: 24` | 一致（命中 32 仍偏离 kit 的 24，登记在 `DEVIATIONS.md`） |
 | 设置左栏项 | `.set-nav-item` | 22–28 行、r 5、选中走淡主色底、无左条 | 高 **28**、r 5、选中 `color(srgb .04 .52 1 / .26)` + 字色 `--text` 500 | 一致（左条已删） |
 | 设置分组头 | `.set-nav-group` | 11/600、`--text-3` | 11px、600、`--text-3` | 一致 |
-| 分段控件 | `.seg` / `.seg button` | 轨道 r 5、钮 22–26、钮圆角比轨道小一档（kit `Segmented Control`） | 轨道 r 5、钮 r **4**、钮高 26 | 一致 |
+| 分段控件 | `.seg` / `.seg button` | 轨道 r 5、钮 22–26、钮圆角比轨道小一档（kit `Segmented Control`） | 轨道 r 5、钮 r **4**、轨道高 **32**、钮高 **28**（`ui/skins/hig.css` L693–701；本节 1.4.9-Alpha4 实测更正，旧记「钮 26」已废） | 一致 |
+| 主题行 | `.setting-row.theme-row`（`#s-theme` / `#s-theme-q` / `#s-theme-now`） | 稿 `design/portio-shell.html` L487：标签 + `?` 徽标 + 状态位「现在：亮」+ 段器 32/28（同文件 L215–218） | 机 `ui/index.html` L483–486、`ui/skins/hig.css` L1099–1109、`ui/main.js` L6910–6916：`?` 16 圆徽（`--fill` 底 / `--text-3` 字 / 11px）、状态位 12px `--text-3`、段器 `margin-left:auto` 顶右缘 | 一致（稿 `design/render/hig-themerow.png`；机 `docs/shots/portio-light-themesys.png`。判据：`#s-theme` 右缘 == `#s-font` 右缘，e2e `themesys` 组量） |
 | 弹窗 | `.modal` | r 10（kit `Sheet/True`） | `border-radius 10px` | 一致 |
 | 菜单项 | `.menu button` | 行 24、r 5（kit `Menu > Item`） | 高 **24**、r 5、13px | 一致 |
 | 终端卡 | `.term-holder` | r 10、四边 12 留白（kit `Sheet/True` 的卡形；终端画布本身 kit 未覆盖） | `margin 12`、`border-radius 10px`、卡内 `10 12`、1px `--border-2`；卡底随主题（明 `#fff` / 暗 `#161616`，比画布 `#1e1e1e` 再低一档） | 一致（画布配色按偏离登记） |
@@ -44,6 +45,7 @@
 | 暗色 · 面板层 | `design/render/hig-panels-dark.png` | 2480×4820（1240×2410 @2x，三帧叠排）、448,795 B |
 | 明色 · 面板层第二批（会话 / 命令库） | `design/render/hig-panels2a.png` | 2480×3288（1240×1644 @2x，两帧叠排）、248,304 B |
 | 明色 · 面板层第二批（队列 / 弹窗） | `design/render/hig-panels2b.png` | 2480×3288（1240×1644 @2x，两帧叠排）、241,754 B |
+| 明色 · 设置 › 外观（主题行） | `design/render/hig-themerow.png` | 1238×610（`portio-shell.html` 帧 E 的设置抽屉 @2x，原帧裁自同一张渲染，未拼接） |
 | 暗色 · 面板层第二批（会话 / 命令库） | `design/render/hig-panels2a-dark.png` | 2480×3288、254,042 B |
 | 暗色 · 面板层第二批（队列 / 弹窗） | `design/render/hig-panels2b-dark.png` | 2480×3288、258,509 B |
 | 明色 · 弹窗层（补全连接 / 改名 / 新建文件夹） | `design/render/hig-modals1.png` | 2456×4884（1228×2442 @2x，三帧叠排）、376,176 B |
