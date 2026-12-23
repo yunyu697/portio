@@ -145,6 +145,21 @@ token 与壳层稿逐条同值，多出来的是面板规则；每条规则后�
 - 成对证据（只认两张原图）：稿 `docs/shots/hig-splitpane-light.png` ↔ 机 `docs/shots/portio-light-splitpane.png`；
   暗色同理 `hig-splitpane-dark.png` ↔ `portio-dark-splitpane.png`，四张同 2360×1380。
 
+## 工作区减重（1.4.8-Alpha2）
+
+按 `docs/ui/plan-ui-weight.md` B 档。同一屏只看这三个对象就够了：
+
+| 对象 | 选择器 | 出处 | 稿值 | 机值 |
+| --- | --- | --- | --- | --- |
+| 顶栏一条 | `.bar` | 稿 `design/portio-shell.html` L39、机 `hig.css` L117 + `--bar-h` L63 | 44（不画下边线） | 44（`bar` 注册值） |
+| 终端那层没有盒子 | `.term-holder` | 稿 `.term` 内衬 L86、机 `hig.css` `.term-holder` | 内衬 6/10，无 margin / 无边 / 无圆角 | `border 0`、`margin 0`、`padding 6px 10px`（`termPadY/termPadX/termBorder`） |
+| 命令栏是浮条 | `.cmdbar` | 稿 L62、机 `hig.css` `.cmdbar` | `position:absolute`、36、只用阴影 | 同值；展开前后 `.term-holder` 高度不变 |
+
+推得的两条读数（不是抄的，是算的）：第一行字 y = 44 + 6 = **50**（此前 52+12+10+1 = 75）；
+文件面板 `--drawer-w` **320**（双栏 640），挤压态 `#views` 让出的正是这个值。
+
+成对证据：稿 `docs/shots/hig-workspace-{light,dark}.png` ↔ 机 `docs/shots/portio-{light,dark}-workspace.png`。
+
 ## 复现方式
 
 - 机值：装 `Portio_1.4.6-Alpha2_x64-setup.exe` 后跑 `python scripts/shots.py` 出图；几何读数用 CDP

@@ -60,7 +60,7 @@
 
   --term-bg: #ffffff;
   --term-fg: rgba(0, 0, 0, .85);
-  --bar-h: 52px;
+  --bar-h: 44px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -122,7 +122,7 @@ h1, h2 { margin: 0; font-weight: 600; }
   gap: 12px;
   padding: 0 12px 0 20px;
   background: var(--bg-layout);
-  border-bottom: 1px solid var(--border-2);
+  /* 分区靠底色差（layout 底 vs 终端底），不再画线：线与底色本来就在说同一件事 */
   position: relative;
   z-index: 30;
 }
@@ -531,25 +531,32 @@ h1, h2 { margin: 0; font-weight: 600; }
 .pane-grip:focus-visible { outline: none; }
 .pane-grip:focus-visible::after { width: 2px; background: var(--primary); box-shadow: 0 0 0 2px var(--primary-bg); }
 .pane-grip.drag::after { width: 3px; background: var(--primary); box-shadow: 0 0 0 3px var(--primary-bg); }
-/* 分屏时焦点只标在活动那条卡的外沿（3px 主色环）；单 pane 无「另一条」可比，卡就只留 1px 边，不上环 */
+/* 分屏时焦点标在活动那栏的内沿（2px 主色内环）：终端已经贴边，往外画环会被窗口裁掉一半 */
 .views.split > .view.pane-a.active .term-holder,
-.views.split > .view.pane-b.active .term-holder { box-shadow: 0 0 0 3px var(--primary-bg); border-color: var(--primary); }
-/* 终端是一张卡（kit Sheet/True r=10）：四边 12 留白，卡内 10/12，卡的圆角吃掉焦点条两端 */
-.term-holder { flex: 1 1 auto; min-height: 0; margin: 12px; padding: 10px 12px;
-  border: 1px solid var(--border-2); border-radius: var(--r-lg); overflow: hidden; background: var(--term-bg); }
+.views.split > .view.pane-b.active .term-holder { box-shadow: inset 0 0 0 2px var(--primary); }
+/* 终端就是窗口本身：不套卡片。此前是「margin 12 + 1px 边 + r10 + padding 10/12」的 kit Sheet，
+   第一行字前要吃掉 75px；去掉盒子后只剩 bar 44 + 6 的内衬，分区靠底色差表达（一层一种）。 */
+.term-holder { flex: 1 1 auto; min-height: 0; margin: 0; padding: 6px 10px;
+  border: 0; border-radius: 0; overflow: hidden; background: var(--term-bg); }
 .term-holder .xterm { height: 100%; }
 .term-holder .xterm-viewport { border-radius: 0; }
 .term-holder .xterm-screen { padding: 0; }
 
 /* ---------- 文件：右侧浮层 360，不进遮罩 ---------- */
 .drawer {
-  position: fixed; top: calc(var(--bar-h) + var(--alert-h, 0px)); right: 0; bottom: 0; width: var(--drawer-w, 360px); max-width: 92vw;
+  position: fixed; top: calc(var(--bar-h) + var(--alert-h, 0px)); right: 0; bottom: 0; width: var(--drawer-w, 320px); max-width: 92vw;
   background: var(--bg-container);
-  border-left: 1px solid var(--border-2);
-  box-shadow: -6px 0 16px -8px rgba(0, 0, 0, .18);
+  /* 浮层只用阴影表态（一层一种）：再叠一条 1px 左边线就是同一处说两遍，且线正压在终端最后几列上 */
+  box-shadow: -10px 0 24px -12px rgba(0, 0, 0, .28);
   z-index: 25;
   display: flex; flex-direction: column;
 }
+/* 挤压模式（设置·外观「打开时」）：抽屉变成右栏，会话区让出宽度。
+   只在抽屉真打开时让位（:has 判 hidden），关上就回到满宽。
+   它这时是分区而不是浮层——只靠底色差分开，阴影与线一律不画。 */
+body.drawer-push:has(#drawer:not([hidden])) #views { right: var(--drawer-w, 320px); }
+body.drawer-push .drawer { box-shadow: none; }
+body.drawer-push .side-panel.beside-drawer { right: var(--drawer-w, 320px); }
 /* 远端 / 本机：分段控件 32，与设置页同一档（此前是 24，全站唯一还在用 24 的分段）。
    24 是文件浏览器工具行里图标钮的尺寸，图标没有字、24 够用；分段里有 12 号字，24 的盒
    只剩 20 的内高，字被挤成一条缝，和设置页的 32 并排看就是两套控件。
@@ -1407,11 +1414,14 @@ h1, h2 { margin: 0; font-weight: 600; }
    控件 24 / 32、圆角 4 / 8、间距 8 / 12、字号 13 / 12，不新增专属值。 */
 
 .cmdbar {
-  flex: none;
+  /* 命令栏是浮条：默认不在，展开时盖在终端顶上，不再挤终端高度（B2）。
+     它是浮层，按「一层一种」只给阴影，不画下边线。
+     36 = 6 上下 + 24 芯片；芯片行本身沿用既有 24 命中区。 */
+  position: absolute; inset: 0 0 auto 0; z-index: 6;
   display: flex; align-items: center; gap: 8px;
-  height: 40px; padding: 0 8px;
-  border-bottom: 1px solid var(--border-2);
-  background: var(--bg-container);
+  height: 36px; padding: 0 8px;
+  background: var(--bg-layout);
+  box-shadow: var(--shadow-2);
 }
 .cmdbar-scroll {
   flex: 1 1 auto; min-width: 0;
@@ -1534,7 +1544,7 @@ h1, h2 { margin: 0; font-weight: 600; }
   box-shadow: -6px 0 16px -8px rgba(0, 0, 0, .18);
   z-index: 26; display: flex; flex-direction: column;
 }
-.side-panel.beside-drawer { right: var(--drawer-w, 360px); }
+.side-panel.beside-drawer { right: var(--drawer-w, 320px); }
 /* 双栏 660 时队列不再并排（并排会把终端挤到 100 px），改成盖在抽屉右缘：终端宽度不动 */
 .side-panel.over-drawer { right: 0; }
 .side-head {

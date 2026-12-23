@@ -81,13 +81,21 @@ class Server(paramiko.ServerInterface):
 
     @staticmethod
     def _pump(channel):
+        """回显输入；收到换行再补一个提示符。
+
+        v1.4.8-Alpha2 起补「按行回提示符」：只回显字节时，客户端敲的第二行会盖在第一行上，
+        机侧截图变成一团叠字（分屏那批图就有这个毛病）。真实 shell 是回 \r\n+提示符，
+        这里照做，图里才看得出是好几个来回。
+        """
         try:
-            channel.sendall(b"\r\nE2E-SHELL-OK\r\n$ ")
+            channel.sendall(b"E2E-SHELL-OK\r\n$ ")
             while not channel.closed:
                 data = channel.recv(1024)
                 if not data:
                     break
                 channel.sendall(data)
+                if b"\r" in data or b"\n" in data:
+                    channel.sendall(b"\r\n$ ")
         except Exception:
             pass
         finally:

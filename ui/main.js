@@ -2312,15 +2312,19 @@ function ensureTerm(s) {
   // 命令栏在终端上方、撰写抽屉在下方，都是 pane 里让出高度的一条，不浮在终端上
   buildPaneChrome(s);
 
+  const pal = termPalette();
   const term = new Terminal({
     fontFamily: css.getPropertyValue("--mono").trim() || "Consolas, monospace",
     fontSize: Number(st.termFont || 13),
     lineHeight: 1.2,
     cursorBlink: true,
-    theme: termPalette(),
+    theme: pal,
     // 触发规则的标色走 decoration，xterm 把它归在 proposed API 里，必须显式开
     allowProposedApi: true,
   });
+  // 内衬跟终端同一个底色：浅色界面配深色终端时，6/10 的 padding 会露出一圈窗口白边，
+  // 看着像「终端套了个框」。这里把持有点的底色直接压成终端自己的背景色，视觉上终端占满整块。
+  holder.style.background = pal.background || "";
   const fit = new FitAddon.FitAddon();
   term.loadAddon(fit);
   term.open(holder);
@@ -3841,7 +3845,7 @@ function applyDual(on, remember) {
   dual = !!on;
   const d = $("drawer");
   d.classList.toggle("dual", dual);
-  document.documentElement.style.setProperty("--drawer-w", dual ? "660px" : "360px");
+  document.documentElement.style.setProperty("--drawer-w", dual ? "640px" : "320px");
   if (remember) { try { localStorage.setItem(PANE_PREF, dual ? "dual" : "single"); } catch (_) {} }
   $("mode").hidden = dual;
   $("crumb").hidden = dual;
@@ -6775,6 +6779,11 @@ function applySettings(s) {
   on("s-density", s.density || "normal");
   on("s-splitdef", s.splitDef || "even");
   if ($("s-splitmem")) $("s-splitmem").checked = s.splitMem !== false;
+  // 文件面板打开时的两态：浮在上面（默认，终端不变宽）/ 挤开终端（并排一栏）。
+  // 只切 body 上的一个类，宽度让位全在 CSS 里（body.drawer-push #views{right:--drawer-w}）。
+  const dmode = s.drawerMode === "push" ? "push" : "overlay";
+  on("s-drawermode", dmode);
+  document.body.classList.toggle("drawer-push", dmode === "push");
   on("s-term-font", s.termFont || 13);
   on("s-term-theme", s.termTheme || "auto");
   if ($("s-accent")) for (const b of $("s-accent").children) b.classList.toggle("on", b.dataset.v === (s.accent || "blue"));
@@ -6798,14 +6807,15 @@ function applySettings(s) {
   traySync();
   syncSchemeName();
 
-  // 终端跟着设置走：字号改 options 后重排，配色改 theme；自定义配色同时把 holder 底色压成同一色
-  const custom = s.termTheme === "custom" ? readTermScheme() : null;
+  // 终端跟着设置走：字号改 options 后重排，配色改 theme；holder 底色永远跟终端背景同一个色，
+  // 不然 padding 那一圈会露出窗口底色（浅色界面 + 深色终端时最刺眼）
+  const pal = termPalette();
   for (const sess of S.values()) {
     try {
       sess.term.options.fontSize = Number(s.termFont || 13);
-      sess.term.options.theme = termPalette();
+      sess.term.options.theme = pal;
       const holder = sess.view.querySelector(".term-holder");
-      if (holder) holder.style.background = custom ? custom.background : "";
+      if (holder) holder.style.background = pal.background || "";
       sess.fit.fit();
     } catch (_) {}
   }
@@ -8199,6 +8209,7 @@ for (const b of $("s-splitdef").children) b.addEventListener("click", () => {
   saveSettings({ splitDef: d, splitRatio: SPLIT_DEFS[d] ?? 0.5 });
 });
 $("s-splitmem").addEventListener("change", (e) => saveSettings({ splitMem: !!e.target.checked }));
+for (const b of $("s-drawermode").children) b.addEventListener("click", () => saveSettings({ drawerMode: b.dataset.v }));
 $("s-verify").addEventListener("change", (e) => saveSettings({ verifyAfter: !!e.target.checked }));
 $("s-recon").addEventListener("change", (e) => { saveSettings({ recon: !!e.target.checked }); arToggle(!!e.target.checked); });
 /* 后台页两件：关窗去哪、要不要发系统通知。

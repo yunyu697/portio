@@ -59,6 +59,11 @@ WIDTHS = {
     ".pane-grip": "paneGrip",
 }
 
+# 终端那层的内衬与边界：工作区减重后靠「没有盒子」省面积，这两组值一旦漂回去，
+# 第一行字前的固定开销会悄悄长回去（B1 前是 margin 12 + padding 10/12 + 1px 边 = 23）。
+PADS = {".term-holder": ("termPadY", "termPadX")}
+BORDERS = {".term-holder": ("border", "termBorder")}
+
 # 版面节奏：这些选择器的「块级」间距决定分区的呼吸，值必须落在 spec.spacingScale 上。
 # 只管块级（margin / 容器 padding / 元素 gap）；按钮与输入框的水平内距、徽标内距、
 # 灯组 9px 这类光学值不进这张表，各自的理由写在 docs/DEVIATIONS.md。
@@ -190,6 +195,34 @@ def main():
     ok = got == spec["segTabsAlign"]
     rows.append((".p-tabs align-self", "segTabsAlign", spec["segTabsAlign"], got or "缺失", ok))
     bad += 0 if ok else 1
+
+    # 终端内衬：padding 两值时取「上下 / 左右」，四值时取「上下 / 左右」两两合并
+    for sel, (ky, kx) in PADS.items():
+        body = block(css, sel)
+        raw = last_decl(body, "padding")
+        vals = [float(x) for x in re.findall(r"(\d+(?:\.\d+)?)px", raw or "")]
+        got = None
+        if len(vals) == 2:
+            got = (vals[0], vals[1])
+        elif len(vals) == 4:
+            got = (vals[0], vals[1])
+        elif len(vals) == 1:
+            got = (vals[0], vals[0])
+        want = (float(spec[ky]), float(spec[kx]))
+        ok = got == want
+        rows.append(("内衬 " + sel, "%s/%s" % (ky, kx), "%g/%g" % want,
+                     "%g/%g" % got if got else "缺失", ok))
+        bad += 0 if ok else 1
+
+    # 边界：工作区的盒子必须没有边（0 = 不画线），画了就是盒子回来了
+    for sel, (prop, key) in BORDERS.items():
+        body = block(css, sel)
+        raw = last_decl(body, prop)
+        m = re.match(r"^(\d+(?:\.\d+)?)(?:px)?\b", (raw or "").strip())
+        got = float(m.group(1)) if m else None
+        ok = got == float(spec[key])
+        rows.append(("边界 " + sel, key, spec[key], (raw or "缺失"), ok))
+        bad += 0 if ok else 1
 
     for sel, key, want, got, ok in rows:
         print("%-18s %-10s 注册 %-5s CSS %-10s %s" % (sel, key, want, got, "OK" if ok else "MISMATCH"))

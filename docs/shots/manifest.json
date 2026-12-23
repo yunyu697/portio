@@ -1,5 +1,5 @@
 {
-  "version": "1.4.8-Alpha1",
+  "version": "1.4.8-Alpha2",
   "generated": "2026-12-23T07:30:23+08:00",
   "window": [
     1180,
@@ -1338,6 +1338,51 @@
       "width": 2360,
       "height": 1380,
       "bytes": 35249
+    },
+    {
+      "file": "hig-workspace-light.png",
+      "scene": "workspace",
+      "theme": "light",
+      "label": "稿侧：工作区（命令栏浮条 + 终端无盒 · 内衬与终端同色）",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 38751
+    },
+    {
+      "file": "hig-workspace-dark.png",
+      "scene": "workspace",
+      "theme": "dark",
+      "label": "稿侧：工作区（命令栏浮条 + 终端无盒 · 内衬与终端同色）",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 38977
+    },
+    {
+      "file": "portio-light-workspace.png",
+      "scene": "workspace",
+      "theme": "light",
+      "label": "机侧：工作区展开命令栏——顶栏 44、首行字 y=50、内衬 6/10 与终端同底色",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 38795
+    },
+    {
+      "file": "portio-dark-workspace.png",
+      "scene": "workspace",
+      "theme": "dark",
+      "label": "机侧：工作区展开命令栏——顶栏 44、首行字 y=50、内衬 6/10 与终端同底色",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 39376
+    },
+    {
+      "file": "portio-dark-drawerpush.png",
+      "scene": "drawerpush",
+      "theme": "dark",
+      "label": "机侧：文件面板「挤开终端」——会话区让出 320，抽屉不画阴影只作为分区",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 39523
     }
   ]
 }

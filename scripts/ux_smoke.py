@@ -33,19 +33,53 @@ class Cdp:
         # 超时给 env 覆盖：慢机上一条 awaitPromise 的 eval（例如连接整套握手 +
         # sftp_home + 日志落点）超过 20s 就会把整条 CDP 连接带崩，看起来像"应用卡死"，
         # 实际只是这一条没回。要判真卡死请看 PORTIO_CDP_TIMEOUT 之外的证据。
+        self.ws_url = ws_url
         self.ws = websocket.create_connection(
             ws_url, timeout=float(os.environ.get("PORTIO_CDP_TIMEOUT", "20")))
         self.n = 0
 
-    def call(self, method, params=None):
-        self.n += 1
-        self.ws.send(json.dumps({"id": self.n, "method": method, "params": params or {}}))
+    def _reconnect(self):
+        """CDP 那条 websocket 卡死/断了就重连一次。
+
+        渲染进程偶发停顿会把 eval 的 awaitPromise 拖过 timeout，websocket 随后报
+        Connection timed out；页面本身没死（同一条会话还在跑 shell），只是这条调试通道
+        废了。以前这种情况整轮门禁直接判红收工，看着像应用挂了。现在重连再问一遍。
+        """
+        try:
+            self.ws.close()
+        except Exception:
+            pass
+        deadline = time.time() + 10
         while True:
-            msg = json.loads(self.ws.recv())
-            if msg.get("id") == self.n:
-                if "error" in msg:
-                    raise RuntimeError(msg["error"])
-                return msg.get("result", {})
+            try:
+                self.ws = websocket.create_connection(
+                    self.ws_url, timeout=float(os.environ.get("PORTIO_CDP_TIMEOUT", "20")))
+                return True
+            except Exception:
+                if time.time() > deadline:
+                    return False
+                time.sleep(0.5)
+
+    def call(self, method, params=None):
+        for attempt in (0, 1):
+            self.n += 1
+            payload = json.dumps({"id": self.n, "method": method, "params": params or {}})
+            try:
+                self.ws.send(payload)
+                while True:
+                    msg = json.loads(self.ws.recv())
+                    if msg.get("id") == self.n:
+                        if "error" in msg:
+                            raise RuntimeError(msg["error"])
+                        return msg.get("result", {})
+            except websocket.WebSocketTimeoutException:
+                if attempt or not self._reconnect():
+                    raise
+                print("  (CDP 卡住 → 重连后重试一次)", flush=True)
+            except (websocket.WebSocketConnectionClosedException, ConnectionResetError, OSError):
+                if attempt or not self._reconnect():
+                    raise
+                print("  (CDP 断开 → 重连后重试一次)", flush=True)
 
     def eval(self, expr):
         r = self.call("Runtime.evaluate", {"expression": expr, "returnByValue": True, "awaitPromise": True})

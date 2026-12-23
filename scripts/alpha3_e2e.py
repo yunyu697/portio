@@ -2047,6 +2047,90 @@ def main():
         check("关掉「记住上次比例」：分屏回默认档 50%，勾选框状态也关",
               abs(nm.get("ratio", 0) - 0.5) <= 0.02 and nm.get("mem") is False and chk is False, str(nm))
 
+        # ---------- 工作区减重（1.4.8-Alpha2，plan-ui-weight 的 B1–B4） ----------
+        # 判据只认「量出来的几何」：顶栏高、终端那层有没有盒子、命令栏是浮是挤、抽屉两种打开方式。
+        # 数值全部从 hig.spec.json 取（bar / cmdbar / termPadY / termPadX / drawerW）。
+        print("工作区减重：顶栏 44、终端无盒、命令栏浮条、抽屉浮层/挤压")
+        bar_px = SK.get("bar", 44)
+        cmd_px = SK.get("cmdbar", 36)
+        pad_y = SK.get("termPadY", 6)
+        pad_x = SK.get("termPadX", 10)
+        drawer_w = SK.get("drawerW", 320)
+        app.js("toggleSplit(); 'ok'") if app.js("document.getElementById('views').classList.contains('split')") else None
+        time.sleep(0.3)
+
+        def wgeo():
+            return app.js(
+                "(()=>{const R=s=>{const e=document.querySelector(s);if(!e)return null;"
+                "const r=e.getBoundingClientRect(),c=getComputedStyle(e);"
+                "return {x:+r.x.toFixed(1),y:+r.y.toFixed(1),w:+r.width.toFixed(1),h:+r.height.toFixed(1),"
+                "bt:parseFloat(c.borderTopWidth)||0,bl:parseFloat(c.borderLeftWidth)||0,"
+                "pad:c.padding,mar:c.margin,pos:c.position,shadow:c.boxShadow==='none'?'':c.boxShadow.slice(0,24)};};"
+                "const x=document.querySelector('.xterm-screen');const t=document.querySelector('.term-holder');"
+                "return {win:[innerWidth,innerHeight],bar:document.querySelector('.bar').getBoundingClientRect().height,"
+                "holder:R('.term-holder'),xterm:x?{x:+x.getBoundingClientRect().x.toFixed(1),y:+x.getBoundingClientRect().y.toFixed(1)}:null,"
+                "cmd:R('.cmdbar'),cmdHidden:document.getElementById('cmdbar')?null:!!document.body.querySelector('.cmdbar[hidden]'),"
+                "views:R('#views'),drawer:R('#drawer'),drawerHidden:document.getElementById('drawer').hidden,"
+                "drawerW:getComputedStyle(document.documentElement).getPropertyValue('--drawer-w').trim(),"
+                "push:document.body.classList.contains('drawer-push')};})()"
+            ) or {}
+
+        w0 = wgeo()
+        check(f"顶栏就是 {bar_px}（不再多一行 chrome）",
+              abs(w0.get("bar", 0) - bar_px) <= 0.6, str(w0.get("bar")))
+        check("终端那层没有盒子：border 0 / margin 0 / padding 只有内衬（第一行字紧贴顶栏）",
+              w0.get("holder", {}).get("bt") == 0 and w0.get("holder", {}).get("bl") == 0
+              and w0.get("holder", {}).get("mar", "?").startswith("0px")
+              and w0.get("holder", {}).get("pad") == f"{pad_y}px {pad_x}px",
+              str(w0.get("holder")))
+        x0 = w0.get("xterm") or {}
+        check(f"第一行字的 y = 顶栏 {bar_px} + 内衬 {pad_y}（此前是 {bar_px}+12+10+1=75）",
+              abs(x0.get("y", 0) - (bar_px + pad_y)) <= 1.2, str(x0))
+
+        # 内衬那一圈必须和终端同一个底色：浅色界面配深色终端时，白内衬会把终端包成一张卡片
+        bgc = app.js("(()=>{const h=document.querySelector('.term-holder'),"
+                     "v=document.querySelector('.xterm-viewport');"
+                     "return {holder:h?getComputedStyle(h).backgroundColor:'',"
+                     "term:v?getComputedStyle(v).backgroundColor:''};})()") or {}
+        check("内衬底色 = 终端背景色（终端看起来占满整块，四周不留窗口底色）",
+              bool(bgc.get("holder")) and bgc.get("holder") == bgc.get("term"), str(bgc))
+
+        # 命令栏：默认不在；展开时是浮条（position absolute），终端高度不变
+        h_before = (wgeo().get("holder") or {}).get("h")
+        app.js("toggleCmdbar(true); 'ok'"); time.sleep(0.6)
+        w_on = wgeo()
+        h_after = (w_on.get("holder") or {}).get("h")
+        check(f"命令栏默认折叠、展开是浮条 {cmd_px}（position:absolute，不挤终端高度）",
+              (w_on.get("cmd") or {}).get("pos") == "absolute"
+              and abs((w_on.get("cmd") or {}).get("h", 0) - cmd_px) <= 0.6
+              and h_before is not None and h_after is not None and abs(h_after - h_before) <= 1.0,
+              f"cmd={w_on.get('cmd')} h {h_before}->{h_after}")
+        app.js("toggleCmdbar(false); 'ok'"); time.sleep(0.4)
+
+        # 抽屉：默认浮层（无左边线、有阴影），宽度 320；切到挤压后会话区让出宽度、抽屉不画阴影
+        app.js("openFiles(); 'ok'"); time.sleep(0.8)
+        ov = wgeo()
+        check(f"抽屉默认是浮层：宽 {drawer_w}、不画左边线、只用阴影表态",
+              ov.get("drawerHidden") is False
+              and abs((ov.get("drawer") or {}).get("w", 0) - drawer_w) <= 2
+              and (ov.get("drawer") or {}).get("bl") == 0
+              and bool((ov.get("drawer") or {}).get("shadow")),
+              f"drawer={ov.get('drawer')} w={ov.get('drawerW')}")
+        full_w = (ov.get("views") or {}).get("w")
+        app.js("document.querySelector('#s-drawermode [data-v=\"push\"]').click(); 'ok'"); time.sleep(0.8)
+        pu = wgeo()
+        check(f"切到「挤开终端」：会话区让出 {drawer_w}，抽屉转成分区（无阴影）",
+              pu.get("push") is True
+              and abs(((pu.get("views") or {}).get("w", 0)) - (full_w - drawer_w)) <= 3
+              and not (pu.get("drawer") or {}).get("shadow"),
+              f"views {full_w}->{(pu.get('views') or {}).get('w')} shadow={(pu.get('drawer') or {}).get('shadow')}")
+        # 关上抽屉必须回到满宽（:has 只在它真打开时让位）
+        app.js("closeFiles(); 'ok'"); time.sleep(0.6)
+        cw = wgeo()
+        check("挤压模式下关上文件栏，会话区立刻回到满宽",
+              abs(((cw.get("views") or {}).get("w", 0)) - full_w) <= 3, str((cw.get("views") or {}).get("w")))
+        app.js("document.querySelector('#s-drawermode [data-v=\"overlay\"]').click(); 'ok'"); time.sleep(0.3)
+
         # 证据图：62% 分屏（暗色稿侧同屏，图里能看见把手那条线）
         app.js("document.getElementById('s-splitmem').click(); 'ok'")
         time.sleep(0.2)
