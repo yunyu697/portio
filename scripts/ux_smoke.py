@@ -30,7 +30,11 @@ PORT = 9411
 
 class Cdp:
     def __init__(self, ws_url):
-        self.ws = websocket.create_connection(ws_url, timeout=20)
+        # 超时给 env 覆盖：慢机上一条 awaitPromise 的 eval（例如连接整套握手 +
+        # sftp_home + 日志落点）超过 20s 就会把整条 CDP 连接带崩，看起来像"应用卡死"，
+        # 实际只是这一条没回。要判真卡死请看 PORTIO_CDP_TIMEOUT 之外的证据。
+        self.ws = websocket.create_connection(
+            ws_url, timeout=float(os.environ.get("PORTIO_CDP_TIMEOUT", "20")))
         self.n = 0
 
     def call(self, method, params=None):

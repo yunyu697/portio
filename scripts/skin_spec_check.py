@@ -56,6 +56,7 @@ WIDTHS = {
     ".modal-editor": "modalEditor",
     ".modal-cmp": "modalCmp",
     ".modal-mask": "modalMask",
+    ".pane-grip": "paneGrip",
 }
 
 # 版面节奏：这些选择器的「块级」间距决定分区的呼吸，值必须落在 spec.spacingScale 上。

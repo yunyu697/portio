@@ -65,11 +65,14 @@
 
       <div class="list-head"><span>最近连接</span><span class="muted" id="recent-count"></span></div>
       <ul class="list" id="recent"></ul>
-      <p class="verline"><span class="ver">1.4.7-Alpha2</span></p>
+      <p class="verline"><span class="ver">1.4.8-Alpha1</span></p>
     </div>
   </section>
 
-  <div class="views" id="views"></div>
+  <div class="views" id="views"><!-- 分屏把手：最后一个 flex 子项，9px 热区压在两栏之间的结构线上。
+       静止只画 1px 线，hover 2px、拖拽 3px + 光晕；比例 25%–75% 夹取，双击 / 回车回默认档。 -->
+    <div class="pane-grip" id="pane-grip" role="separator" aria-orientation="vertical" aria-label="左右栏宽度" aria-valuemin="25" aria-valuemax="75" aria-valuenow="50" tabindex="0" hidden></div>
+  </div>
 
   <div class="find" id="find" hidden>
     <input id="find-q" placeholder="在终端里查找" autocomplete="off" spellcheck="false">
@@ -477,6 +480,18 @@
               <button type="button" data-v="single">单栏</button><button type="button" data-v="dual">双栏</button>
             </div>
             <p class="fp-note">按 <span class="kbd">Ctrl Shift D</span> 也能切；抽屉「更多」第一行同样是这件事</p>
+          </div>
+          <p class="set-band">分屏</p>
+          <div class="setting-row">
+            <span class="label">默认比例</span>
+            <div class="seg" id="s-splitdef">
+              <button type="button" data-v="even">均分</button><button type="button" data-v="left">左宽</button><button type="button" data-v="right">右宽</button>
+            </div>
+            <p class="fp-note">拖两栏中间那道把手也能改，双击把手回到这一档</p>
+          </div>
+          <div class="setting-row">
+            <span class="label">记住上次比例</span>
+            <label class="check"><input type="checkbox" id="s-splitmem"><span>下次分屏还用这个宽度</span></label>
           </div>
         </section>
         <section class="set-pane" id="setpane-term" data-sec="term" role="tabpanel" aria-labelledby="setnav-term">

@@ -512,12 +512,25 @@ h1, h2 { margin: 0; font-weight: 600; }
 /* 竖排：命令栏在上、终端吃满中间、撰写抽屉贴底（1.2.6-Alpha10） */
 .view { position: absolute; inset: 0; display: none; flex-direction: column; pointer-events: auto; }
 .view.active { display: flex; }
-/* 分屏：两栏各占一半，活动栏顶上留一条 2px 主色，说明键盘归谁。
-   order 固定按 a/b 排，不跟着会话创建先后跑。 */
-.views.split { display: flex; }
-.views.split > .view { position: relative; inset: auto; flex: 1 1 0; min-width: 0; }
-.views.split > .view.pane-a { display: flex; order: 1; }
-.views.split > .view.pane-b { display: flex; order: 2; border-left: 1px solid var(--border-2); }
+/* 分屏：两栏宽度由 --pane-a 决定（默认 50%，拖把手改，25%–75% 夹取）。
+   order 固定 a → 把手 → b，不跟着会话创建先后跑。 */
+.views.split { display: flex; --pane-a: 50%; }
+.views.split > .view { position: relative; inset: auto; min-width: 0; flex: 1 1 0; }
+.views.split > .view.pane-a { display: flex; order: 1; flex: 0 0 calc(var(--pane-a) - 4.5px); }
+.views.split > .view.pane-b { display: flex; order: 3; }
+/* 把手：9px 热区压在两栏之间的结构线上；静止 1px、hover 2px、拖拽 3px + 光晕。
+   线画在正中，拖拽时手指与视觉线在同一条上，不会出现「拖了 4px 才算」的手感。 */
+/* 热区宽度注册在 hig.spec.json 的 paneGrip（9）：寄存器里只写这一处，分屏时按它撑开 */
+.pane-grip { display: none; width: 9px; }
+.pane-grip[hidden] { display: none !important; }
+.views.split > .pane-grip { display: block; order: 2; flex: 0 0 9px; width: 9px; position: relative;
+  cursor: col-resize; touch-action: none; }
+.pane-grip::after { content: ""; position: absolute; inset: 12px auto 12px 4px; width: 1px;
+  background: var(--border-2); transition: width .12s, background .12s, box-shadow .12s; }
+.pane-grip:hover::after { width: 2px; background: var(--primary); }
+.pane-grip:focus-visible { outline: none; }
+.pane-grip:focus-visible::after { width: 2px; background: var(--primary); box-shadow: 0 0 0 2px var(--primary-bg); }
+.pane-grip.drag::after { width: 3px; background: var(--primary); box-shadow: 0 0 0 3px var(--primary-bg); }
 /* 分屏时焦点只标在活动那条卡的外沿（3px 主色环）；单 pane 无「另一条」可比，卡就只留 1px 边，不上环 */
 .views.split > .view.pane-a.active .term-holder,
 .views.split > .view.pane-b.active .term-holder { box-shadow: 0 0 0 3px var(--primary-bg); border-color: var(--primary); }

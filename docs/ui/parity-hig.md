@@ -130,6 +130,21 @@ token 与壳层稿逐条同值，多出来的是面板规则；每条规则后�
   （行 40、脚注一句）；稿 `hig-panels2a.png` 的会话面板帧 ↔ `docs/shots/portio-light-palette.png`（分段选中带 1px 描边）；
   新增「队列与限速」段没有独立场景时补了 `portio-light-qlimit.png` / `portio-dark-qlimit.png`（设置 · 传输中段）。
 
+## 分屏比例（1.4.8-Alpha1）
+
+对稿先认对象，再取数——三处对象各自由哪一行定死：
+
+| 对象 | 选择器 | 出处 | 稿值 | 机值 |
+| --- | --- | --- | --- | --- |
+| 把手宽度 | `#pane-grip` / `.grip` | 稿 `design/portio-shell.html` L80、机 `hig.css` `.pane-grip` | `flex:0 0 9px` | 9（`skin_spec_check` 项 `paneGrip`） |
+| 比例线 | `.grip::after` / `.pane-grip::after` | 稿 L81、机 `hig.css` `::after` | 1px `var(--border-2)`、`inset:12px auto 12px 4px` | 同值（线不在右栏的 `border-left` 上） |
+| 两栏比例 | `.pane.ratio-a` / `.view.pane-a` | 稿 L82、机 `hig.css` `.views.split{--pane-a}` | 62%（`calc(62% - 4.5px)`，减的正是 9/2） | `62.00%`（CDP 读 `grid`），`a=727 / b=444` |
+
+- 夹取与默认档不在稿里（稿只画终态）：25–75 / 均分 50 / 左宽 60 / 右宽 40 由 `hig.spec.json` 的 `paneMin 25`
+  与 `main.js` 的 `SPLIT_DEFS` 定，e2e 按 `SK.get()` 读这两个值断言，**不在这里抄死数字**。
+- 成对证据（只认两张原图）：稿 `docs/shots/hig-splitpane-light.png` ↔ 机 `docs/shots/portio-light-splitpane.png`；
+  暗色同理 `hig-splitpane-dark.png` ↔ `portio-dark-splitpane.png`，四张同 2360×1380。
+
 ## 复现方式
 
 - 机值：装 `Portio_1.4.6-Alpha2_x64-setup.exe` 后跑 `python scripts/shots.py` 出图；几何读数用 CDP

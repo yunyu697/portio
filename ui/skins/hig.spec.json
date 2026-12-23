@@ -36,6 +36,8 @@
   "gateField": 36,
   "setNav": 32,
   "treeRow": 26,
+  "paneGrip": 9,
+  "paneMin": 25,
   "statusBar": 22,
   "spacingScale": [0, 2, 4, 6, 8, 10, 12, 16, 20, 24, 28, 32, 36, 40],
   "segTabsAlign": "flex-start"

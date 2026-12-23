@@ -1,5 +1,5 @@
 {
-  "version": "1.4.7-Alpha2",
+  "version": "1.4.8-Alpha1",
   "generated": "2026-12-23T07:30:23+08:00",
   "window": [
     1180,
@@ -1320,6 +1320,24 @@
       "width": 2360,
       "height": 1380,
       "bytes": 69049
+    },
+    {
+      "file": "portio-dark-splitpane.png",
+      "scene": "splitpane",
+      "theme": "dark",
+      "label": "",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 35953
+    },
+    {
+      "file": "portio-light-splitpane.png",
+      "scene": "splitpane",
+      "theme": "light",
+      "label": "",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 35249
     }
   ]
 }

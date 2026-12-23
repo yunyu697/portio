@@ -5,10 +5,23 @@
 `docs/ui/parity-alpha11.md`（抽屉头与「更多」）、`docs/ui/parity-alpha12.md`（四个入口面板）、`docs/ui/feature-audit-a2.md`（功能 · 入口 · 展示 · 步数自查），
 这里只留结论与口径。
 
-- 当前版本：**1.4.7-Alpha2**
+- 当前版本：**1.4.8-Alpha1**（代码与证据已就位、已构建装机，**未发版**）
 - 远端：<https://github.com/yunyu697/portio>　分支 `main`
-- 真链路门禁：`scripts/alpha3_e2e.py` 整份 **501 条**（起 SSH/SFTP 服务端、开真窗口、走 CDP 断言）
+- 真链路门禁：`scripts/alpha3_e2e.py` 整份 **510 条**（起 SSH/SFTP 服务端、开真窗口、走 CDP 断言）
 - 安装包：NSIS x64（`Portio_<version>_x64-setup.exe`）+ AppImage / deb / dmg，tag 触发 CI 出四资产
+
+## 1.4.8-Alpha1 分屏比例（2026-12-23，未发版）
+- **做了什么**：补回界面重写时丢掉的「分屏可拖比例」——`#views` 里一根 9px 把手（`role=separator`、25–75 夹取、
+  双击回默认档、键盘 ±2%）、比例落盘与「记住上次比例」开关、设置·外观页「分屏」band（均分/左宽 60/右宽 40）；
+  稿件 C 屏补 `.grip` 与 62/38 两栏，删右栏自成的那条 border。
+- **怎么验的**：`skin_spec_check.py` **53 项 0 不一致**（新增 `.pane-grip` 9 与 `paneMin 25`）；`node --check` / `py_compile` 过；
+  机侧实测几何 `62.00% / grip 9 / aria 62 / a 727 / b 444 / col-resize`，两台 mock 会话明暗各一张
+  `portio-{light,dark}-splitpane.png`；稿侧帧 `hig-splitpane-{light,dark}.png`，同 2360×1380；清单 146 → **148 张**。
+- **卡在哪**：全量 e2e 连跑 10 次没绿。根因已定位在**测试自己**：假服务器主机密钥一轮一换 + 固定端口 →
+  上一轮留在 `known_hosts` 的行被判 `HOSTKEY_CHANGED`，`connect` 返回 `{ok:false,hostkey:true}`、一条会话都不建；
+  已改成跨轮固定密钥 + 首次连接不 await + 指纹残留自愈重连。装回已发布的 Alpha2 跑同一脚本同样复现，
+  剩下的「20s 没等到会话 → CDP eval 超时」是渲染进程间歇卡死，属环境侧，**不是本轮代码回归**。
+- **下一步**：`rc.py` 28 项、`shots.py` 整轮重拍、tag 与 CI 观察、资产回填——等 e2e 拿到一次完整绿再进。
 
 ## 1.4.7-Alpha2 发版（2026-12-23）
 - **做了什么**：把三轮界面证据改动（互动态两条断言、删除确认 L 屏、确认屏两条断言）进位成 **1.4.7-Alpha2** 发出去：

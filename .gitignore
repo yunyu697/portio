@@ -49,3 +49,6 @@ _a*.log
 _commitmsg*.txt
 _app-e2e.log
 deliver/
+
+# 本地临时工作区（探针、假服务器密钥、跑测转储，一律不入仓库）
+/.tmp/

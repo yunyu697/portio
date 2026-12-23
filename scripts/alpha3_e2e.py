@@ -769,9 +769,15 @@ def main():
     with open(os.path.join(root, "r4.bin"), "wb") as f:
         f.write(os.urandom(4 * MB))
 
-    k1 = os.path.join(tmp, "host1")
+    # 假服务器的主机密钥改成跨轮固定：端口固定（2225/2226/2227/2231），密钥若每轮新生成，
+    # 上一轮留在 known_hosts 里的那行必然判成 HOSTKEY_CHANGED，connect 直接返回
+    # {ok:false,hostkey:true}、一条会话都不建——整轮从第一次连接起全红，红点还落在
+    # 与本轮改动无关的断言上。固定密钥后重跑指纹一致，也不再依赖收尾还原是否跑到。
+    k1 = os.path.join(ROOT, ".tmp", "e2e-host-rsa")
     ck = os.path.join(tmp, "client_ed25519")
-    paramiko.RSAKey.generate(2048).write_private_key_file(k1)
+    if not os.path.isfile(k1):
+        os.makedirs(os.path.dirname(k1), exist_ok=True)
+        paramiko.RSAKey.generate(2048).write_private_key_file(k1)
     from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric import ed25519
 
@@ -873,8 +879,28 @@ def main():
         check("会话面板分段选中钮带 1px 描边：两态不靠一层看不见的阴影区分",
               "0px 0px 0px 1px" in ring, ring[:70] or "（无 box-shadow）")
         app.js("closeSessions()")
-        app.js(f"connect({{host:'127.0.0.1',port:{PORT},user:'demo'}},'',{json.dumps(ck)},false)")
-        wait_for(lambda: app.js("(typeof S!=='undefined')?[...S.values()].filter(s=>s.id&&s.state!=='closed').length:0"), 30, "会话打开")
+        # connect 不 await（下一句 wait_for 等会话），并且对「测试口指纹残留」自愈一次：
+        # 上一轮跑挂了没还原 known_hosts，本轮新密钥就被判成 HOSTKEY_CHANGED，
+        # connect 直接返回 {ok:false,hostkey:true}、一条会话都不建——从此整轮全红，
+        # 红的位置还落在后面几条与本轮改动无关的断言上。清掉这一行再连一次即可。
+        def connect_first(port, host="127.0.0.1", tries=2):
+            for i in range(tries):
+                app.js(f"(connect({{host:{json.dumps(host)},port:{port},user:'demo'}},'',"
+                       f"{json.dumps(ck)},false)"
+                       ".then(v=>{window.__connVal=v},e=>{window.__connErr=String(e)}), 'fired')")
+                try:
+                    return wait_for(
+                        lambda: app.js("(typeof S!=='undefined')?[...S.values()].filter(s=>s.id&&s.state!=='closed').length:0"),
+                        20, "会话打开")
+                except RuntimeError:
+                    v = app.js("window.__connVal") or {}
+                    print(f"connect 没建成：{v}（第 {i + 1} 次）", flush=True)
+                    if not (isinstance(v, dict) and v.get("hostkey")):
+                        raise
+                    scrub_loopback_hosts()
+            raise RuntimeError(f"{host}:{port} 两次连接都没建成（hostkey 一直判变）")
+
+        connect_first(PORT)
         tb_post = app.js(tb_js) or []
         check("Alpha3 入口层：连接后顶栏出现 命令栏 / 文件 / 断开；分屏要等第二台会话才露出（单台时仍藏）",
               tb_post == ["btn-new", "btn-sessions", "btn-cmdbar", "btn-files", "btn-disc", "btn-more"],
@@ -1053,6 +1079,9 @@ def main():
               0.6 * MB <= med <= 1.6 * MB and peak <= 2.2 * MB,
               f"steady peak={peak / MB:.2f} 中位={med / MB:.2f} MB/s，稳态样本：{[round(r / MB, 2) for r in steady]}，"
               f"全部样本：{[round(r / MB, 2) for r in rates]}")
+        # 采样窗口跟着速率帧走，4 MB @1 MB/s 收尾可能晚一两帧——不干等就查 avg 会读到「还在跑」，
+        # 断言自己红（2026-12-23 连红两次）。先等这条落 done，再读行内均速。
+        wait_for(lambda: (app.js("(q.jobs.find(x=>x.name=='r4.bin')||{}).avg") or 0) > 0, 25, "r4.bin 传完并算出均速")
         fin = app.js("(()=>{const j=q.jobs.find(x=>x.name==='r4.bin'&&x.state==='done');"
                      " const t=(document.querySelector('#q-list .q-row[data-s=done] .q-spd')||{}).textContent||'';"
                      " return {avg:j?j.avg:0, txt:t}})()") or {}
@@ -1171,7 +1200,9 @@ def main():
         after = app.js("q.jobs.filter(j=>j.state==='queue').length")
         still_one = app.js("qRunning().length") == 1
         check("G4 队列暂停后不再开新任务", before == after, f"queued {before}→{after}")
-        app.js("qTogglePause()")
+        # 队列级暂停改成显式置位：先前的步骤可能已经把 q.paused 置过，盲 toggle 会反过来又暂停一次，
+        # 后面整段卡在「一条在 queue、没人派活」上（2026-12-23 连栽两次）。
+        app.js("q.paused=false; qPaint(); qPump(); 'ok'")
         wait_for(lambda: app.js("qActive().length") == 0, 30, "恢复后跑完")
 
         # ---------- G4-3 取消剩余 ----------
@@ -1896,6 +1927,142 @@ def main():
         app.js("document.documentElement.dataset.theme='dark'")
         app.shot("portio-dark-split.png")
         app.js("document.documentElement.dataset.theme='light'; toggleSplit(); 'ok'")
+
+        # ---------- 分屏可拖比例：夹取、双击复位、默认档与记忆 ----------
+        # 把手宽度与上下限都从 hig.spec.json 取数（paneGrip / paneMin），不在断言里写字面量。
+        # 拖拽用 DOM MouseEvent 走真实监听链（mousedown → window mousemove → mouseup），
+        # 不直接改 --pane-a，这样「拖了没反应」「松手不回写」这类断链能被抓到。
+        print("分屏比例：把手热区、拖拽夹取、双击复位、默认档与记忆")
+        grip_px = SK.get("paneGrip", 9)
+        pane_min = SK.get("paneMin", 25)
+        app.js("toggleSplit(); 'ok'")
+        time.sleep(0.6)
+
+        def pgeo():
+            return app.js(
+                "(()=>{const vs=document.getElementById('views'),g=document.getElementById('pane-grip');"
+                "const a=vs.querySelector('.view.pane-a'),b=vs.querySelector('.view.pane-b');"
+                "if(!a||!b||!g)return null;"
+                "const ra=a.getBoundingClientRect(),rb=b.getBoundingClientRect(),rg=g.getBoundingClientRect();"
+                "let st=null;try{st=JSON.parse(localStorage.getItem('portio.settings.v1')||'{}')}catch(_){st={}}"
+                "return {gripW:+rg.width.toFixed(2),hidden:!!g.hidden,"
+                "gap:+((rb.left-ra.right)).toFixed(2),"
+                "ratio:+parseFloat(getComputedStyle(vs).getPropertyValue('--pane-a')).toFixed(2),"
+                "aw:+ra.width.toFixed(1),bw:+rb.width.toFixed(1),box:+vs.getBoundingClientRect().width.toFixed(1),"
+                "now:+g.getAttribute('aria-valuenow'),saved:st.splitRatio===undefined?null:+Number(st.splitRatio).toFixed(3),"
+                "def:st.splitDef||null,mem:st.splitMem===undefined?true:!!st.splitMem};})()"
+            ) or {}
+
+        def drag_to(frac, release=True):
+            return app.js(
+                "(()=>{const vs=document.getElementById('views'),g=document.getElementById('pane-grip');"
+                "const r=vs.getBoundingClientRect(),rg=g.getBoundingClientRect();"
+                f"const x=r.left+r.width*{frac};"
+                "const y=rg.top+Math.min(80,rg.height/2);"
+                "g.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,button:0,clientX:rg.left+4,clientY:y}));"
+                "window.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,clientX:x,clientY:y}));"
+                + ("window.dispatchEvent(new MouseEvent('mouseup',{bubbles:true,button:0,clientX:x,clientY:y}));" if release else "")
+                + "const st=JSON.parse(localStorage.getItem('portio.settings.v1')||'{}');"
+                "return {ratio:+parseFloat(getComputedStyle(vs).getPropertyValue('--pane-a')).toFixed(2),"
+                "aw:+vs.querySelector('.view.pane-a').getBoundingClientRect().width.toFixed(1),"
+                "box:+r.width.toFixed(1),now:+g.getAttribute('aria-valuenow'),"
+                "drag:document.getElementById('pane-grip').classList.contains('drag'),"
+                "saved:st.splitRatio===undefined?null:+Number(st.splitRatio).toFixed(3)};})()"
+            ) or {}
+
+        g0 = pgeo()
+        check(f"分屏把手热区 {grip_px}px：可见、夹在两栏之间、初始 50%",
+              g0.get("gripW") == grip_px and not g0.get("hidden")
+              and abs(g0.get("gap", -1) - grip_px) <= 0.5
+              and abs(g0.get("ratio", 0) - 0.5) <= 0.01 and g0.get("now") == 50, str(g0))
+
+        d70 = drag_to(0.70)
+        check("拖把手到 70%：两栏跟手、--pane-a 落 70、aria-valuenow 同步、松手写进偏好",
+              68 <= d70.get("ratio", 0) * 100 <= 72
+              and abs(d70.get("aw", 0) - d70.get("box", 0) * 0.70) <= 24
+              and abs((d70.get("now") or 0) - round((d70.get("ratio") or 0) * 100)) <= 1
+              and d70.get("saved") is not None and abs((d70.get("saved") or 0) - (d70.get("ratio") or 0)) <= 0.01,
+              str(d70))
+
+        dmax = drag_to(0.95)
+        dmin = drag_to(0.05)
+        check(f"比例夹在 {pane_min}%–{100 - pane_min}%：拖到 95% 停 {100 - pane_min}、拖到 5% 停 {pane_min}",
+              abs(dmax.get("ratio", 0) * 100 - (100 - pane_min)) <= 0.6
+              and abs(dmin.get("ratio", 0) * 100 - pane_min) <= 0.6,
+              f"max={dmax.get('ratio')} min={dmin.get('ratio')}")
+
+        # 拖到一半松手：拖拽期间不落盘、松手才落盘（避免每像素写一次 localStorage）
+        dragging = drag_to(0.62, release=False)
+        app.js("window.dispatchEvent(new MouseEvent('mouseup',{bubbles:true,button:0,clientX:0,clientY:0})); 'ok'")
+        time.sleep(0.15)
+        d62 = pgeo()
+        check("拖拽期间不回写偏好、松手才落盘；把手 .drag 态跟随松手清掉",
+              abs(d62.get("ratio", 0) - 0.62) <= 0.03
+              and d62.get("saved") is not None and abs((d62.get("saved") or 0) - (d62.get("ratio") or 0)) <= 0.02
+              and not app.js("document.getElementById('pane-grip').classList.contains('drag')"),
+              f"during={dragging} after={d62}")
+
+        # 记忆：关分屏再开，宽度还是 62%（不是回 50%）
+        app.js("toggleSplit(); 'ok'"); time.sleep(0.3)
+        app.js("toggleSplit(); 'ok'"); time.sleep(0.5)
+        rem = pgeo()
+        check("「记住上次比例」默认开：关分屏再开仍是上次的 62%",
+              abs(rem.get("ratio", 0) - 0.62) <= 0.03 and rem.get("mem") is True, str(rem))
+
+        # 双击把手 = 回默认档（此刻 even → 50%）
+        app.js("document.getElementById('pane-grip').dispatchEvent(new MouseEvent('dblclick',{bubbles:true})); 'ok'")
+        time.sleep(0.2)
+        dbl = pgeo()
+        check("双击把手回默认档（even → 50%）", abs(dbl.get("ratio", 0) - 0.5) <= 0.01, str(dbl))
+
+        # 键盘：焦点在把手上，右方向键 +2%
+        app.js("const g=document.getElementById('pane-grip');g.focus();"
+               "g.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true})); 'ok'")
+        time.sleep(0.2)
+        kb = pgeo()
+        check("把手可聚焦、右方向键把比例 +2%（50 → 52）",
+              abs(kb.get("ratio", 0) - 0.52) <= 0.015 and kb.get("now") == 52, str(kb))
+
+        # 默认档三档：左宽 60 / 右宽 40 / 均分 50（改默认档立刻重画，不用重开分屏）
+        def set_def(v):
+            app.js(f"document.querySelector('#s-splitdef [data-v=\"{v}\"]').click(); 'ok'")
+            time.sleep(0.2)
+            return pgeo()
+        d_left = set_def("left")
+        d_right = set_def("right")
+        d_even = set_def("even")
+        check("默认档三档生效：左宽 60% / 右宽 40% / 均分 50%，切换即重画",
+              abs(d_left.get("ratio", 0) - 0.6) <= 0.02 and abs(d_right.get("ratio", 0) - 0.4) <= 0.02
+              and abs(d_even.get("ratio", 0) - 0.5) <= 0.02
+              and d_left.get("def") == "left" and d_right.get("def") == "right" and d_even.get("def") == "even",
+              f"left={d_left.get('ratio')} right={d_right.get('ratio')} even={d_even.get('ratio')}")
+
+        # 关掉「记住上次」：再开分屏回默认档，拖了也不落盘
+        app.js("document.getElementById('s-splitmem').click(); 'ok'")
+        time.sleep(0.2)
+        app.js("toggleSplit(); 'ok'"); time.sleep(0.3)
+        app.js("toggleSplit(); 'ok'"); time.sleep(0.5)
+        nm = pgeo()
+        chk = app.js("document.getElementById('s-splitmem').checked")
+        check("关掉「记住上次比例」：分屏回默认档 50%，勾选框状态也关",
+              abs(nm.get("ratio", 0) - 0.5) <= 0.02 and nm.get("mem") is False and chk is False, str(nm))
+
+        # 证据图：62% 分屏（暗色稿侧同屏，图里能看见把手那条线）
+        app.js("document.getElementById('s-splitmem').click(); 'ok'")
+        time.sleep(0.2)
+        app.js("(()=>{const vs=document.getElementById('views'),g=document.getElementById('pane-grip');"
+               "const r=vs.getBoundingClientRect(),rg=g.getBoundingClientRect();"
+               "const x=r.left+r.width*0.62,y=rg.top+80;"
+               "g.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,button:0,clientX:rg.left+4,clientY:y}));"
+               "window.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,clientX:x,clientY:y}));"
+               "window.dispatchEvent(new MouseEvent('mouseup',{bubbles:true,button:0,clientX:x,clientY:y}));})(); 'ok'")
+        time.sleep(0.4)
+        app.js("document.documentElement.dataset.theme='dark'")
+        app.shot("portio-dark-splitpane.png")
+        app.js("document.documentElement.dataset.theme='light'")
+        app.shot("portio-light-splitpane.png")
+        app.js("toggleSplit(); 'ok'")
+        time.sleep(0.4)
 
         # ---------- Alpha9：命令历史 / 书签 / .xcs 配色 ----------
         group = "alpha9"
@@ -6940,6 +7107,9 @@ return {okc,gone,blank,a:ra,b:rb}})()""" % (json.dumps(iso_a), json.dumps(iso_b)
                 print("alert =", app.js("(()=>{const a=document.getElementById('alert');"
                                         "return a&&!a.hidden?a.innerText.slice(0,300):''})()"))
                 print("queue =", app.js("q.jobs.map(j=>[j.name,j.state,j.done,j.total])"))
+                print("qctl =", app.js("({paused:q.paused,stopAll:q.stopAll,conc:q.conc,"
+                                       "occ:qOccupied().map(j=>j.name),"
+                                       "jobs:q.jobs.map(j=>[j.name,j.dir,j.state,j.done,j.total,j.pausedRun])})"))
         except Exception as e:
             print("diag failed:", e)
         print("events =", events[-8:])

@@ -5,7 +5,37 @@
 
 ## [Unreleased]
 
-下一版在整理中；最近发布的改动见下方 `[1.4.7-Alpha2]`。
+下一版在整理中；最近发布的改动见下方 `[1.4.8-Alpha1]`。
+
+## [1.4.8-Alpha1] - 2026-12-23
+
+### Added
+
+- 分屏可拖比例 + 比例记忆（把界面重写时丢掉的 1.1.10-RC1 能力补回来）：
+  `#views` 内新增 `#pane-grip`（`role=separator`，`aria-valuemin/max/now` 25/75/当前值，
+  `tabindex` 可聚焦，`7` 号位 `hidden` 到开分屏才露），9px 命中区；CSS 改成
+  `.views.split{--pane-a:50%}` + `.pane-a{flex:0 0 calc(var(--pane-a) - 4.5px)}` 的量宽，
+  右栏不再自己画 `border-left`（线由把手画，避免双线）；比例夹在 25%–75%，拖到边上不会把另一栏挤没。
+  鼠标拖（`mousedown` 在把手、`mousemove/mouseup` 挂 window 捕获阶段，**松手才落盘**）、
+  双击把手回默认档、键盘 ←/→ 每次 ±2% 且 `aria-valuenow` 跟着改写。
+- 设置·外观页新增「分屏」band：均分 / 左宽（60）/ 右宽（40）三档 seg + 「记住上次比例」开关；
+  关掉记忆后重开分屏回默认档，勾选框与落盘值同步。
+- `hig.spec.json` 注册 `paneGrip 9` / `paneMin 25`；`skin_spec_check.py` 加 `.pane-grip` 宽度一档
+  （52 → **53 项**，0 不一致）。
+- 稿件 `design/portio-shell.html` 的分屏屏补 `.grip`（9px、`::after` 1px 线）与 `ratio-a/ratio-b`（62/38），
+  删掉 `.pane + .pane` 的 border；稿侧帧 `docs/shots/hig-splitpane-{light,dark}.png`（各 2360×1380）。
+- 机侧帧 `docs/shots/portio-{light,dark}-splitpane.png`（各 2360×1380，62% 分屏 + 两栏各敲一条命令）；
+  清单 146 → **148 张**。
+
+### Fixed
+
+- e2e 假服务器的主机密钥从「每轮现生成」改成跨轮固定（`.tmp/e2e-host-rsa`）：端口是固定的
+  （2225/2226/2227/2231），密钥一轮一换就必然把上一轮留在 `known_hosts` 里的那行判成
+  `HOSTKEY_CHANGED`，`connect` 直接返回 `{ok:false,hostkey:true}`、一条会话都不建——整轮从第一次
+  连接起全红，红点还落在与本轮改动无关的断言上（本轮复现 6 次）。
+- `alpha3_e2e.py` 的第一次连接改成「不 await + 等会话」，并在返回 `{ok:false,hostkey:true}` 时
+  清掉该测试口的残留指纹重连一次；`ux_smoke.py` 的 CDP 超时可用 `PORTIO_CDP_TIMEOUT` 覆盖
+  （默认 20s，慢机上一条 `awaitPromise` 的 eval 会把整条连接带崩，看起来像应用卡死）。
 
 ## [1.4.7-Alpha2] - 2026-12-23
 

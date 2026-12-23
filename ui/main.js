@@ -3042,6 +3042,46 @@ const split = { on: false, a: null, b: null };
 
 const splitLive = () => !!(split.on && split.a !== split.b && S.has(split.a) && S.has(split.b));
 
+/* 两栏宽度：默认档三选一（均分 / 左宽 6:4 / 右宽 4:6），拖把手改的是「上次比例」。
+   夹取 25%–75%：再窄终端就只剩几列，xterm 折行会把命令拆得没法看。 */
+const SPLIT_MIN = 0.25;
+const SPLIT_MAX = 0.75;
+const SPLIT_DEFS = { even: 0.5, left: 0.6, right: 0.4 };
+
+function splitDefaultRatio() {
+  return SPLIT_DEFS[readSettings().splitDef] ?? SPLIT_DEFS.even;
+}
+
+function splitRatio() {
+  const s = readSettings();
+  if (s.splitMem === false) return splitDefaultRatio();
+  const r = Number(s.splitRatio);
+  if (!Number.isFinite(r)) return splitDefaultRatio();
+  return Math.min(SPLIT_MAX, Math.max(SPLIT_MIN, r));
+}
+
+function paintRatio() {
+  const box = $("views");
+  const r = splitRatio();
+  box.style.setProperty("--pane-a", (r * 100).toFixed(2) + "%");
+  const g = $("pane-grip");
+  if (g) {
+    g.hidden = !splitLive();
+    g.setAttribute("aria-valuenow", String(Math.round(r * 100)));
+  }
+}
+
+function splitSetRatio(r, keep) {
+  const v = Math.min(SPLIT_MAX, Math.max(SPLIT_MIN, r));
+  split.ratio = v;
+  // 记住上次：写进本机偏好（与主题/字号同一份），下次分屏按这个宽度开；
+  // 关掉「记住」时只在这一次生效，换分屏就回默认档。
+  if (keep !== false && readSettings().splitMem !== false) saveSettings({ splitRatio: Number(v.toFixed(4)) });
+  else paintRatio();
+  fitVisible();
+  return v;
+}
+
 function splitOff() {
   split.on = false;
   split.a = null;
@@ -3061,7 +3101,52 @@ function paintSplit() {
     btn.classList.toggle("on", on);
     btn.setAttribute("aria-pressed", on ? "true" : "false");
   }
+  paintRatio();
   fitVisible();
+}
+
+/* 把手上的三种改法：拖（鼠标）、双击 / 回车（回默认档）、左右方向键（每次 2%）。
+   拖拽把 mousemove / mouseup 挂到 window：指针移出把手、移出终端区也还在改，松手才算定，
+   不会出现「手一抖出界就断在半路」。 */
+function splitBindGrip() {
+  const g = $("pane-grip");
+  const box = $("views");
+  if (!g || !box) return;
+  let dragging = false;
+  const ratioAt = (clientX) => {
+    const r = box.getBoundingClientRect();
+    if (!r.width) return 0.5;
+    return (clientX - r.left) / r.width;
+  };
+  const onMove = (e) => {
+    splitSetRatio(ratioAt(e.clientX), false);
+    g.setAttribute("aria-valuenow", String(Math.round(splitRatio() * 100)));
+  };
+  const onUp = () => {
+    if (!dragging) return;
+    dragging = false;
+    g.classList.remove("drag");
+    window.removeEventListener("mousemove", onMove, true);
+    window.removeEventListener("mouseup", onUp, true);
+    splitSetRatio(splitRatio(), true);
+    try { (split.b && S.get(split.b) || cur)?.term.focus(); } catch (_) {}
+  };
+  g.addEventListener("mousedown", (e) => {
+    if (!splitLive() || e.button !== 0) return;
+    dragging = true;
+    g.classList.add("drag");
+    window.addEventListener("mousemove", onMove, true);
+    window.addEventListener("mouseup", onUp, true);
+    e.preventDefault();
+  });
+  const reset = () => { if (splitLive()) splitSetRatio(splitDefaultRatio(), true); };
+  g.addEventListener("dblclick", reset);
+  g.addEventListener("keydown", (e) => {
+    if (!splitLive()) return;
+    if (e.key === "ArrowLeft") { splitSetRatio(splitRatio() - 0.02, true); e.preventDefault(); }
+    else if (e.key === "ArrowRight") { splitSetRatio(splitRatio() + 0.02, true); e.preventDefault(); }
+    else if (e.key === "Enter" || e.key === "Home") { reset(); e.preventDefault(); }
+  });
 }
 
 // 两栏各自重排 + 把真实行列告诉后端：分屏后每栏只有半宽，远端 shell 得知道
@@ -6688,6 +6773,8 @@ function applySettings(s) {
   on("s-theme", s.theme || "auto");
   on("s-font", s.uiSize || 14);
   on("s-density", s.density || "normal");
+  on("s-splitdef", s.splitDef || "even");
+  if ($("s-splitmem")) $("s-splitmem").checked = s.splitMem !== false;
   on("s-term-font", s.termFont || 13);
   on("s-term-theme", s.termTheme || "auto");
   if ($("s-accent")) for (const b of $("s-accent").children) b.classList.toggle("on", b.dataset.v === (s.accent || "blue"));
@@ -6705,6 +6792,8 @@ function applySettings(s) {
   if (core) call("prefetch_settings_set", { depth: pf }).catch(() => {});
   if ($("s-verify")) $("s-verify").checked = verifyPref();
   if ($("s-recon")) $("s-recon").checked = reconPref();
+  // 分屏比例：改默认档 / 打开「记住上次」都要立刻按新口径重画（此刻没分屏就只更新把手状态）
+  paintRatio();
   bgPaint();
   traySync();
   syncSchemeName();
@@ -8103,6 +8192,13 @@ $("scheme-export").addEventListener("click", schemeExport);
 for (const b of $("s-accent").children) b.addEventListener("click", () => saveSettings({ accent: b.dataset.v }));
 for (const b of $("s-resume").children) b.addEventListener("click", () => saveSettings({ resumeMode: b.dataset.v }));
 for (const b of $("s-prefetch").children) b.addEventListener("click", () => saveSettings({ prefetchDepth: Number(b.dataset.v) }));
+/* 默认档：既决定「记住上次」关掉时的宽度，也决定双击把手的回落点；
+   点一下当场就把当前比例挪过去，避免「勾着记住、点默认档却没反应」。 */
+for (const b of $("s-splitdef").children) b.addEventListener("click", () => {
+  const d = b.dataset.v;
+  saveSettings({ splitDef: d, splitRatio: SPLIT_DEFS[d] ?? 0.5 });
+});
+$("s-splitmem").addEventListener("change", (e) => saveSettings({ splitMem: !!e.target.checked }));
 $("s-verify").addEventListener("change", (e) => saveSettings({ verifyAfter: !!e.target.checked }));
 $("s-recon").addEventListener("change", (e) => { saveSettings({ recon: !!e.target.checked }); arToggle(!!e.target.checked); });
 /* 后台页两件：关窗去哪、要不要发系统通知。
@@ -8194,6 +8290,7 @@ $("find-close").addEventListener("click", closeFind);
 
 $("btn-files").addEventListener("click", () => ($("drawer").hidden ? openFiles() : closeFiles()));
 $("btn-split").addEventListener("click", toggleSplit);
+splitBindGrip();
 $("btn-disc").addEventListener("click", () => closeSession(cur));
 $("d-close").addEventListener("click", closeFiles);
 $("ft-sync").addEventListener("click", openSync);
