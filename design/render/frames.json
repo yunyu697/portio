@@ -1,0 +1,9 @@
+{
+  "_about": "已提交的稿侧帧的裁框登记。坐标是 2x 整页渲染图上的绝对像素；帧号由 render_design.py --list 给出。想重出某张：python scripts/render_design.py --entry <文件名>；全出一遍（门禁 A55 干的）：--all-entries --out-dir <临时目录>。",
+  "hig-themerow.png": {
+    "frame": "F",
+    "crop": [568, 6521, 1806, 7131],
+    "expect": [1238, 610],
+    "what": "设置 › 外观 的主题行：标签 + ? 徽标 + 「现在：亮 / 暗」状态位 + 三档段器"
+  }
+}

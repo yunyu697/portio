@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """一条命令跑完 Portio 的自动化回归项，逐项打印 PASS / FAIL / 未验。
 
-对应 docs/rc-checklist.md §1 的 A1–A53。以前这些步骤散在日志里，每轮都要手打一遍命令，
+对应 docs/rc-checklist.md §1 的 A1–A55。以前这些步骤散在日志里，每轮都要手打一遍命令，
 容易漏项也难对照；这里固定成一个入口，输出可以原样贴进清单的「回归记录」表。
 
 用法：
@@ -330,6 +330,44 @@ def a_script(script: str, label: str, skip_exit: int | None = None) -> tuple[str
             return SKIP, (out.splitlines()[-1] if out else label) or label
         return FAIL, tail(proc.stdout + proc.stderr)
     return PASS, (out.splitlines()[-1] if out else label)
+
+
+def a_script_args(script: str, label: str, extra: list[str],
+                  skip_exit: int | None = None, timeout: int = 300) -> tuple[str, str]:
+    """带参数跑一个只读脚本（A55 要给它一个临时出图目录）。"""
+    path = ROOT / "scripts" / script
+    if not path.exists():
+        return SKIP, f"脚本不存在：scripts/{script}"
+    proc = run([sys.executable, str(path), *extra], timeout=timeout)
+    out = (proc.stdout or "").strip()
+    if proc.returncode != 0:
+        if skip_exit is not None and proc.returncode == skip_exit:
+            return SKIP, (out.splitlines()[-1] if out else label) or label
+        return FAIL, tail(proc.stdout + proc.stderr)
+    return PASS, (out.splitlines()[-1] if out else label)
+
+
+def a55_design_frames() -> tuple[str, str]:
+    """按 design/render/frames.json 把已提交的稿侧帧全渲一遍，核尺寸。
+
+    以前稿侧渲染是手打命令 + 肉眼找帧，坐标写错就裁到隔壁帧；这一条钉的是
+    「登记里那张图，脚本还能照原样渲出来、尺寸还对得上」。像素不逐字节比：
+    浏览器版本一动抗锯齿就变，比尺寸才是不误报的口径（内容差一眼看得出来）。
+    """
+    registry = ROOT / "design" / "render" / "frames.json"
+    if not registry.exists():
+        return SKIP, "还没有 design/render/frames.json：这一版没登记稿侧帧"
+    out = Path(tempfile.mkdtemp(prefix="portio-frames-"))
+    try:
+        status, detail = a_script_args(
+            "render_design.py", "稿侧帧可复现",
+            ["--all-entries", "--out-dir", str(out)], skip_exit=4)
+        if status != PASS:
+            return status, detail
+        made = sorted(p.name for p in out.glob("*.png"))
+        return PASS, f"{len(made)} 张按登记渲出来、尺寸都对得上（{'、'.join(made)}）"
+    finally:
+        shutil.rmtree(out, ignore_errors=True)
 
 
 def chrome_title(chrome: str, url: str, profile: str, window: str | None = None,
@@ -3405,6 +3443,8 @@ def main(argv: list[str]) -> int:
         ("A52", "macOS 图标按 Apple 网格重出（check_mac_icon.py：icns 七档齐 16–1024、每档主体按 824/1024 居中、超椭圆四角透出、四边留透明安全边、长度字段自洽）", True),
         ("A53", "工作区减重、内衬同色与 Windows 标题栏三钮（workarea_check.py 共 13 条：装机那份上真开一台会话——顶栏 44 且不画下边线、终端无盒内衬 6/10、首行字 y=bar+6、内衬底色=终端底色、命令栏浮条 36 且不挤终端高度、抽屉浮层 320 无左边线、挤开让出 320、关抽屉回满宽；三钮贴右上角 46×44、10×10/1px 细线、底色透明、常态字形 = --text-2 且 crispEdges、关闭悬停 #c42b1c）", True),
         ("A48", "交出去的那份就是核的那份（docs/artifacts.json 里这一版那几条：记录自洽、盘上那份字节与 sha256 对得上、包体内版本串是这一版、记录里那个 tag 也真指在写着这一版的提交上、Release 上挂着的大小一字不差）", True),
+        ("A54", "开编之前的盘余门禁（check_disk.py：C 盘剩余 ≥ 8 GB；不够就判红并说清该清哪三类——target/debug、.tmp 里够旧的、旧版 assets-*；清法只有一种：不可逆删、不进回收站，删完要核空间）", True),
+        ("A55", "已提交的稿侧帧能照登记复现（render_design.py --all-entries 按 design/render/frames.json 重渲：帧号找得到、裁框整块落在帧内、出图尺寸与登记一致）", True),
         ("A35", "回归脚本自己那批单测（scripts/test_*.py 全跑，口径跟 CI 的 discover 一致；一条都没跑到也算红）", True),
         ("A36", "窗口起来了，门厅也真画出来了（走 WebView2 调试口进真 webview：加载完没、版本串是不是这一版、样式表加载了没、门厅与提示符在不在、DOM 有没有肉）", True),
         ("A43", "坏档急救在真 exe 上真跑一遍（把真 app-data 的 sessions.json 种成半截写入、拉起 release exe，核真后端有没有另存出 .broken-<毫秒>、副本逐字节对得上、原文件没被改写、提示条写清另存成了什么；再拿「还没有这份清单」跑一趟对照，好档一个副本都不许冒；跑完按原字节收回、独立复量）", True),
@@ -3549,6 +3589,12 @@ def main(argv: list[str]) -> int:
         elif code == "A48":
             # 交出去的那份有没有记下来、还对不对得上：记录 + 盘上字节/sha256 + 包体内版本串
             status, detail = a_script("check_artifact_manifest.py", "交付物溯源", skip_exit=4)
+        elif code == "A54":
+            # 开编前先量盘：不够就红，别等编译炸出一个看着像代码坏的 ENOSPC
+            status, detail = a_script("check_disk.py", "盘余门禁", skip_exit=4)
+        elif code == "A55":
+            # 稿侧帧按登记重渲一遍：证明「这张图是脚本出的」，不是手裁出来碰运气的
+            status, detail = a55_design_frames()
         elif code == "A35":
             # 回归脚本自己的单测：1s 量级，但以前整跑从没跑过
             status, detail = a35_script_tests()

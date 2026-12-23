@@ -45,7 +45,7 @@
 | 暗色 · 面板层 | `design/render/hig-panels-dark.png` | 2480×4820（1240×2410 @2x，三帧叠排）、448,795 B |
 | 明色 · 面板层第二批（会话 / 命令库） | `design/render/hig-panels2a.png` | 2480×3288（1240×1644 @2x，两帧叠排）、248,304 B |
 | 明色 · 面板层第二批（队列 / 弹窗） | `design/render/hig-panels2b.png` | 2480×3288（1240×1644 @2x，两帧叠排）、241,754 B |
-| 明色 · 设置 › 外观（主题行） | `design/render/hig-themerow.png` | 1238×610（`portio-shell.html` 帧 E 的设置抽屉 @2x，原帧裁自同一张渲染，未拼接） |
+| 明色 · 设置 › 外观（主题行） | `design/render/hig-themerow.png` | 1238×610、43,073 B（`portio-shell.html` 帧 **F** 的设置抽屉 @2x；裁框 568,6521,1806,7131 登记在 `design/render/frames.json`，重出用 `python scripts/render_design.py --entry hig-themerow.png`，门禁 A55 按登记复现并核尺寸） |
 | 暗色 · 面板层第二批（会话 / 命令库） | `design/render/hig-panels2a-dark.png` | 2480×3288、254,042 B |
 | 暗色 · 面板层第二批（队列 / 弹窗） | `design/render/hig-panels2b-dark.png` | 2480×3288、258,509 B |
 | 明色 · 弹窗层（补全连接 / 改名 / 新建文件夹） | `design/render/hig-modals1.png` | 2456×4884（1228×2442 @2x，三帧叠排）、376,176 B |
