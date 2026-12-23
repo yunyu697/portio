@@ -6952,11 +6952,29 @@ function applySettings(s) {
       sess.fit.fit();
     } catch (_) {}
   }
-  // 窗口背景由后端 theme.txt 决定，跟随系统时按当前系统深色与否报一次
-  if (core) {
-    const auto = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-    call("ui_theme_set", { theme: s.theme === "auto" || !s.theme ? auto : s.theme }).catch(() => {});
-  }
+  // 窗口主题交给后端：解析后的亮/暗决定窗口底色，选的那一档决定要不要钉住系统配色偏好。
+  // 「跟随系统」时窗口必须不设主题，否则 WebView2 的 prefers-color-scheme 会被钉死，
+  // 系统是浅色而界面还是暗的——这就是「跟随系统跟不动」的根。
+  themeSync(s);
+}
+
+/** 用户选的主题档位：auto | light | dark。缺省当 auto。 */
+function themeMode(s) {
+  const m = (s && s.theme) || readSettings().theme;
+  return m === "light" || m === "dark" ? m : "auto";
+}
+
+/** 现在这一档实际要画成什么：auto 时问系统，其余照抄档位。 */
+function themeResolved(mode) {
+  if (mode === "light" || mode === "dark") return mode;
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+/** 把「档位 + 解析结果」报给后端：档位落 theme_mode.txt、结果落 theme.txt（下次启动定底色）。 */
+function themeSync(s) {
+  if (!core) return;
+  const mode = themeMode(s);
+  call("ui_theme_set", { theme: themeResolved(mode), mode }).catch(() => {});
 }
 
 /* ---------- 连接表单：新建 / 编辑 / 删除 ---------- */
@@ -9601,6 +9619,20 @@ if (demo) {
 }
 
 applySettings(readSettings());
+// 跟随系统：系统在亮/暗之间切换时，CSS 由媒体查询自己翻；JS 侧算出来的那部分（终端配色、
+// holder 底色）与后端记的解析结果得自己补一次，不然界面翻了、终端还是旧底。
+// 只在「界面真的交给媒体查询」时才补：显式选了亮/暗（以及门禁里临时摆的 data-theme）不吃这条，
+// 否则我们自己 set_theme 引起的那次 change 会把别人摆好的主题又抹回设置里的那一档。
+try {
+  const scheme = window.matchMedia("(prefers-color-scheme: dark)");
+  const onScheme = () => {
+    if (document.documentElement.dataset.theme) return;
+    if (themeMode() !== "auto") return;
+    applySettings(readSettings());
+  };
+  if (scheme.addEventListener) scheme.addEventListener("change", onScheme);
+  else if (scheme.addListener) scheme.addListener(onScheme);
+} catch (_) {}
 // 开机先把上次没传完的队列读回来（一律待续，连回那台才动）
 qRestoreBoot();
 loadRecent();
@@ -9618,6 +9650,9 @@ window.__portioAlpha9 = {
   parseXcs, schemeXcs, readTermScheme, termPalette, schemePalette,
   openHistory, closeHistory, openFavs, closeFavs, renderHistory, renderFavs,
 };
+// 主题档位自检口：档位 / 解析结果 / 系统偏好三件一起看，门禁据此判「跟随系统」有没有跟对。
+window.__portioTheme = { mode: () => themeMode(), resolved: () => themeResolved(themeMode()),
+  sysDark: () => window.matchMedia("(prefers-color-scheme: dark)").matches };
 
 // #clip-test：复制粘贴按键映射自检，结果写进 <title>，供无头门禁读取。
 // 只测纯函数 clipboardAction，不依赖真实键盘 / 系统剪贴板。

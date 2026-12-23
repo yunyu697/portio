@@ -5,10 +5,35 @@
 `docs/ui/parity-alpha11.md`（抽屉头与「更多」）、`docs/ui/parity-alpha12.md`（四个入口面板）、`docs/ui/feature-audit-a2.md`（功能 · 入口 · 展示 · 步数自查），
 这里只留结论与口径。
 
-- 当前版本：**1.4.9-Alpha2**（更新条重做：自己的条、四种状态、下载完不再自己退出装）
+- 当前版本：**1.4.9-Alpha3**（主题「跟随系统」跟不动：窗口的配色偏好不再被钉死）
 - 远端：<https://github.com/yunyu697/portio>　分支 `main`
-- 真链路门禁：`scripts/alpha3_e2e.py` 整份 **533 条**（起 SSH/SFTP 服务端、开真窗口、走 CDP 断言）
+- 真链路门禁：`scripts/alpha3_e2e.py` 整份 **540 条**（起 SSH/SFTP 服务端、开真窗口、走 CDP 断言）
 - 安装包：NSIS x64（`Portio_<version>_x64-setup.exe`）+ AppImage / deb / dmg，tag 触发 CI 出四资产
+
+## 1.4.9-Alpha3 主题「跟随系统」跟不动（2026-12-23）
+- **原来什么样**：建窗那一行写死了 `.theme(Some(tauri::Theme::Dark))`，WebView2 的 `prefers-color-scheme`
+  跟着被钉死、永远报「深色」。设置选「跟随系统」时 `data-theme` 是清空的、界面全靠媒体查询决定，
+  于是**系统是浅色、Portio 照样画成暗的**——档位是 auto、画出来却是暗的，看着就是「跟系统不一致」。
+- **现在什么样**：主题拆成两份——**档位**（用户选的 auto / light / dark，落 `theme_mode.txt`）与
+  **解析结果**（此刻实际画哪一档，落 `theme.txt`，只给下次启动定窗口底色）。档位 auto 时窗口**不设主题**
+  （`theme_of_mode("auto") → None`），WebView2 才真的跟系统；选亮 / 选暗才 `Some(Light)` / `Some(Dark)`，
+  把原生那层（滚动条、右键菜单、系统绘制部件）也钉到同一档。开机按上次档位建窗，选亮的人不会先被画一帧暗的。
+- **跑着的时候换系统主题也跟得上**：监听 `prefers-color-scheme` 的 change，auto 档下补一次 JS 侧算出来的部分
+  （终端配色、`.term-holder` 底色）并把新的解析结果写回 `theme.txt`。
+- **怎么验的**：装机前先用 `target\release\portio-app.exe` 挂 CDP 走一圈档位（默认 auto / 选暗 / 选亮 / 选回 auto），
+  四次读回 `mode / resolved / sysDark / dataset.theme / --bg-container / 两个文件`；
+  `alpha3_e2e.py` 新增 `themesys` 组 7 条，主判据是 **「WebView2 报的深色偏好 == 注册表 AppsUseLightTheme 取反」**
+  ——窗口主题被钉死时这条必红，正好挡住这次的根因。
+  证据图：`docs/shots/portio-{light,dark}-themesys.png`（都停在设置 › 外观、档位都是「跟随系统」，
+  机器系统此刻浅色，所以两张都是浅色；传 `--theme dark` 抢拍也一样）。
+- **门禁现状（照实说）**：整份 e2e **540/540 全绿**；完整 RC **28 项 → 27 通过 / 0 失败 / 1 未验**
+  （未验的是 A48：这一版还没打 tag，Release 上没得核）。首轮 RC 红过两条，都已修完再复验：
+  ① A32 `cargo fmt` 不过（新加的 `theme_of_mode` 换行不合 rustfmt）→ `cargo fmt --all`，单跑 A32 PASS；
+  ② A35 脚本单测红在「说明页里没写当前版本」→ `scripts/set_version.py v1.4.9-Alpha3` 补齐 `docs/site/index.html`，单跑 A35 626 条 PASS。
+  fmt 之后重打包、重装、整份 RC 又跑了一遍，才拿到上面这份 0 失败的成绩单。
+- **下一步**：系统主题在**运行中**真的切一次（改注册表 + 广播 `WM_SETTINGCHANGE`）还没进自动门禁，
+  现在只靠 change 监听保证；这条记进 backlog，与「更新整圈」一样属于「会把机器状态改掉」的那类验收。
+
 
 ## 1.4.9-Alpha2 更新条重做（2026-12-23）
 - **原来什么样**：有新版时借的是**红色错误条**（红底红字、4px 方角小钮），一条「有新版可用」被画成故障；

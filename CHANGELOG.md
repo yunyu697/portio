@@ -7,6 +7,43 @@
 
 下一版在整理中；最近发布的改动见下方 `[1.4.9-Alpha2]`。
 
+## [1.4.9-Alpha3] - 2026-12-23
+
+「跟随系统」跟不动：建窗时窗口被写死成深色（`.theme(Some(Theme::Dark))`），WebView2 的
+`prefers-color-scheme` 跟着被钉死，永远报「深色」。设置里选「跟随系统」时 `data-theme` 是清空的、
+界面全靠媒体查询决定，于是系统明明是浅色，Portio 照样画成暗的——档位是 auto、画出来却是暗的，
+用户看到的就是「跟系统不一致」。
+
+### Changed
+
+- **主题拆成「档位」与「解析结果」两份**：设置里选的 auto / light / dark 叫档位，交给后部落
+  `theme_mode.txt`；此刻实际画哪一档（auto 时问系统）落 `theme.txt`，只给下次启动定窗口底色。
+  以前只有一个 `theme.txt`，auto 被解析成具体一档后就没法还原「用户其实选的是跟随」。
+- **auto 时窗口不设主题**：`theme_of_mode("auto")` 返回 `None`，WebView2 才会真的跟随系统；
+  选亮 / 选暗才 `Some(Light)` / `Some(Dark)`，把原生那层（滚动条、右键菜单、系统绘制的部件）
+  也钉到同一档，不再出现「界面是亮的、原生控件还是暗的」。
+- **开机就按上次的档位建窗**：`read_theme_mode()` 先读档位再决定建窗主题，选亮的人不会先被画一帧暗的再翻过来。
+- **系统在运行时切换也跟得上**：监听 `prefers-color-scheme` 的 change，auto 档下补一次 JS 侧算出来的部分
+  （终端配色、`.term-holder` 底色）并把新的解析结果写回 `theme.txt`，下次启动直接对。
+
+### Fixed
+
+- **系统是浅色、Portio 还是暗的**（本轮用户报的那条）：根因就是建窗时的 `Theme::Dark`。
+  实测同一台机器注册表 `AppsUseLightTheme=1`、修前 WebView2 报 `prefers-color-scheme: dark = true`，
+  修后报 `false`、`--bg-container` 从 `#252525` 变 `#ffffff`。
+- **选了「亮 / 暗」但媒体查询没跟着翻**：以前只改 `data-theme`，凡是用媒体查询写的零碎样式
+  仍按系统走；现在窗口主题一并钉住，两边同一份。
+
+### 验证方式
+
+- 装机前先用 `target\release\portio-app.exe` 挂 CDP 走一圈档位：默认 auto（系统浅色）→ 媒体查询 false /
+  底色 `#ffffff` / 文件 `auto+light`；选暗 → 媒体查询 true / `#252525` / `dark+dark`；
+  选亮 → false / `#ffffff` / `light+light`；再选回 auto → 恢复 `auto+light`。
+- `alpha3_e2e.py` 新增 `themesys` 组 7 条：dataset 交还媒体查询、**WebView2 报的深色偏好与注册表真值一致**
+  （这条是主判据，钉死窗口主题时它必红）、底色随解析结果、两个文件内容、亮/暗两档的界面与文件、
+  选回 auto 后档位与 dataset 双双还原。
+- 证据图：`docs/shots/portio-{light,dark}-themesys.png`——都停在设置 › 外观、档位都是「跟随系统」，
+  机器系统此刻浅色，所以两张都是浅色（传 `--theme dark` 抢拍也一样，这才是「听系统的」）。
 ## [1.4.9-Alpha2] - 2026-12-23
 
 更新这条路原来是「借错误条说话 + 背后自己退出去装」：有新版时弹的是红底红字的故障条，点「更新」之后

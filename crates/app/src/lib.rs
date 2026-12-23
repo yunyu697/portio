@@ -42,6 +42,27 @@ fn read_ui_theme(app: &tauri::AppHandle) -> String {
     }
 }
 
+/// 主题模式：auto / light / dark。auto 表示「跟随系统」，此时窗口不设主题——
+/// 只有不设，WebView2 的 prefers-color-scheme 才真的跟着系统走。
+fn read_theme_mode(app: &tauri::AppHandle) -> String {
+    let path = app.path().app_data_dir().map(|d| d.join("theme_mode.txt"));
+    match path.ok().and_then(|p| std::fs::read_to_string(p).ok()) {
+        Some(t) if t.trim() == "light" => "light".into(),
+        Some(t) if t.trim() == "dark" => "dark".into(),
+        _ => "auto".into(),
+    }
+}
+
+/// 模式 → 窗口主题。auto 必须给 None：给 Some(..) 会把 WebView2 的配色偏好钉死，
+/// 系统是浅色时界面还画成暗的（1.4.9-Alpha3 修的就是这个）。
+fn theme_of_mode(mode: &str) -> Option<tauri::Theme> {
+    match mode {
+        "light" => Some(tauri::Theme::Light),
+        "dark" => Some(tauri::Theme::Dark),
+        _ => None,
+    }
+}
+
 /// 窗口底色跟着主题走：深色 #0D1014、浅色 #F4F7F9。
 fn theme_bg(theme: &str) -> Color {
     if theme == "light" {
@@ -51,13 +72,28 @@ fn theme_bg(theme: &str) -> Color {
     }
 }
 
-/// 前端每次切换主题都会调一次，落盘给下次启动用。
+/// 前端每次换主题都会调一次：theme 是**解析后**的 light/dark（落盘给下次启动定窗口底色），
+/// mode 是用户在设置里选的那一档（auto/light/dark，落盘决定窗口要不要把配色偏好交给系统）。
 #[tauri::command]
-fn ui_theme_set(app: tauri::AppHandle, theme: String) -> Result<(), String> {
+fn ui_theme_set(
+    app: tauri::AppHandle,
+    window: tauri::Window,
+    theme: String,
+    mode: Option<String>,
+) -> Result<(), String> {
     let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
     std::fs::create_dir_all(&dir).map_err(|e| format!("建目录失败：{e}"))?;
     let theme = if theme == "light" { "light" } else { "dark" };
-    std::fs::write(dir.join("theme.txt"), theme).map_err(|e| format!("写主题文件失败：{e}"))
+    std::fs::write(dir.join("theme.txt"), theme).map_err(|e| format!("写主题文件失败：{e}"))?;
+    let mode = match mode.as_deref() {
+        Some("light") => "light",
+        Some("dark") => "dark",
+        _ => "auto",
+    };
+    std::fs::write(dir.join("theme_mode.txt"), mode).map_err(|e| format!("写主题模式失败：{e}"))?;
+    // 选了「亮/暗」就把窗口（以及它底下的 WebView2 配色偏好）钉到那一档；
+    // 选「跟随系统」立刻还原成不设，系统一切换界面就跟着切。
+    window.set_theme(theme_of_mode(mode)).map_err(map_err)
 }
 
 fn map_err(err: tauri::Error) -> String {
@@ -309,7 +345,9 @@ pub fn run() {
             .inner_size(want_w, want_h)
             .min_inner_size(min_w, min_h)
             .decorations(false)
-            .theme(Some(tauri::Theme::Dark))
+            // 主题按用户上次选的那一档来：跟随系统就不设（WebView2 才会跟系统），
+            // 选了亮/暗就在建窗时就钉住，省得首帧先按系统的画一遍再翻。
+            .theme(theme_of_mode(&read_theme_mode(app.handle())))
             .background_color(theme_bg(&theme))
             .visible(false)
             .center()

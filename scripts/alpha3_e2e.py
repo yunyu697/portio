@@ -115,6 +115,20 @@ SCP_PORT = 2227  # 只支持 SCP 的第二台假服务器：验证回退通道�
 SHIM_PORT = 2228  # 延迟垫片：把 2225 包起来，给每个方向加固定延迟（分片实测用）
 RECON_PORT = 2231  # 掉线自动重连专用：只掐这条连接，别动主服务器
 APP_DATA = os.path.join(os.environ["APPDATA"], "io.portio.desktop")
+
+
+def os_uses_light():
+    """系统真值：Windows「应用模式」是不是浅色。用来核 WebView2 报的偏好对不对。
+    读不到按浅色（本机默认），不让这条判据因权限问题把整轮判红。"""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                            r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as k:
+            return bool(winreg.QueryValueEx(k, "AppsUseLightTheme")[0])
+    except Exception:
+        return True
+
+
 KEEP = ("sessions.json", "credentials.json", "known_hosts")
 
 MB = 1024 * 1024
@@ -4969,6 +4983,58 @@ def main():
                    "else localStorage.setItem(k,v);} return 'ok'})()" % json.dumps(sn_saved))
             app.js("applySettings(Object.assign(readSettings(),{theme:'light'})); 'ok'")
             time.sleep(0.4)
+
+        group = "themesys"
+        print("跟随系统：窗口不钉配色偏好，界面必须跟系统一致")
+
+        def theme_files():
+            out = {}
+            for n in ("theme.txt", "theme_mode.txt"):
+                try:
+                    with open(os.path.join(APP_DATA, n), encoding="utf-8") as fh:
+                        out[n] = fh.read().strip()
+                except OSError:
+                    out[n] = None
+            return out
+
+        app.js("saveSettings(Object.assign(readSettings(),{theme:'auto'})); 'ok'")
+        time.sleep(0.6)
+        t1 = json.loads(app.js(
+            "JSON.stringify({mode:__portioTheme.mode(),resolved:__portioTheme.resolved(),"
+            "sys:__portioTheme.sysDark(),data:document.documentElement.dataset.theme||'',"
+            "bg:getComputedStyle(document.documentElement).getPropertyValue('--bg-container').trim()})") or "{}")
+        want = "dark" if t1.get("sys") else "light"
+        check("跟随系统：dataset.theme 交还给媒体查询（不再写死某一档）",
+              t1.get("mode") == "auto" and t1.get("data") == "", str(t1)[:150])
+        # 这条是这根线上的主判据：WebView2 报的偏好必须等于系统真值。
+        # 窗口被钉死成 Dark 时它会恒为 True，系统明明是浅色也会判成暗——就是用户看到的那一幕。
+        check("跟随系统：WebView2 报的深色偏好与注册表里的系统真值一致",
+              bool(t1.get("sys")) == (not os_uses_light()), f"webview={t1.get('sys')} 注册表浅色={os_uses_light()}")
+        check("跟随系统：界面底色就是解析出来的那一档（暗 #252525 / 亮 #ffffff）",
+              t1.get("resolved") == want
+              and t1.get("bg") == ("#252525" if want == "dark" else "#ffffff"), str(t1)[:150])
+        f1 = theme_files()
+        check("跟随系统：theme_mode.txt 记档位 auto、theme.txt 记解析结果",
+              f1.get("theme_mode.txt") == "auto" and f1.get("theme.txt") == want, str(f1))
+
+        for mode, bg in (("dark", "#252525"), ("light", "#ffffff")):
+            app.js("saveSettings(Object.assign(readSettings(),{theme:'%s'})); 'ok'" % mode)
+            time.sleep(0.6)
+            got = json.loads(app.js(
+                "JSON.stringify({data:document.documentElement.dataset.theme||'',"
+                "bg:getComputedStyle(document.documentElement).getPropertyValue('--bg-container').trim()})") or "{}")
+            fm = theme_files()
+            check(f"选「{mode}」：界面与两个主题文件都钉到这一档",
+                  got.get("data") == mode and got.get("bg") == bg
+                  and fm.get("theme_mode.txt") == mode and fm.get("theme.txt") == mode,
+                  f"{got} {fm}")
+
+        app.js("saveSettings(Object.assign(readSettings(),{theme:'auto'})); 'ok'")
+        time.sleep(0.5)
+        check("选回「跟随系统」：档位还原 auto、dataset.theme 再次清空",
+              json.loads(app.js("JSON.stringify({mode:__portioTheme.mode(),"
+                                "data:document.documentElement.dataset.theme||''})") or "{}")
+              == {"mode": "auto", "data": ""}, "")
 
         group = "twinrescan"
         print("Alpha13 同机提示不该只扫一次：别名增删、面板重开都要按当前证据重算")

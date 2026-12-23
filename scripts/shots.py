@@ -61,6 +61,9 @@ SCENES = [
     ("menu", "更多菜单：只剩设置、已知主机、关于（导入已移进会话面板）", "menu"),
     ("hosts", "已知主机：known_hosts 路径与空态", "hosts"),
     ("settings", "设置 · 外观：主题带（主题 / 强调色）、界面带（字号 / 密度）、文件面板带（布局），三组分区带（默认页）", "settings"),
+    # 主题跟随系统（1.4.9-Alpha3）：系统是浅色时，档位选「跟随系统」就该画浅色。
+    # 这一张不论 --theme 传亮还是暗都把档位拨回 auto，出图跟着机器上的系统走。
+    ("themesys", "设置 · 外观（主题＝跟随系统）：档位 auto、界面跟着系统走——系统此刻浅色，出的就是浅色；传 --theme dark 抢拍得到的是同一张，这正是「听系统的」", "themesys"),
     ("shortcuts", "设置 · 键位：全局 13 / 抽屉里 7 / 面板里 7，表头带 + 双列键值对，无第二层容器", "shortcuts"),
     ("palette", "会话面板：已打开 / 已保存 + 脚部「导入」", "palette"),
     ("site", "设置 · 站点：页签（别名 / 同机）+ 两段分区带（已记下的别名 / 添加一组写法），行全宽、输入与按钮同高 32", "site"),
@@ -253,6 +256,17 @@ def open_scene(cdp, kind):
         # 出图跟 shortcuts 一模一样（两张图字节数完全相等，就是这么发现的）。
         time.sleep(0.25)
         cdp.eval("document.getElementById('setnav-look').click()")
+        cdp.eval("document.getElementById('set-panes').scrollTop = 0")
+    elif kind == "themesys":
+        cdp.click("#btn-more")
+        time.sleep(0.15)
+        cdp.eval("document.querySelector('#menu [data-act=settings]').click()")
+        time.sleep(0.25)
+        cdp.eval("document.getElementById('setnav-look').click()")
+        # 拨回「跟随系统」：这张要证的是「档位 auto 时界面听系统的」，
+        # 所以不吃 --theme 那一档——抢拍时传亮还是暗，只要机器系统是浅色，出图就该是浅色。
+        cdp.eval("document.querySelector('#s-theme [data-v=auto]').click()")
+        time.sleep(0.5)
         cdp.eval("document.getElementById('set-panes').scrollTop = 0")
     elif kind == "fmpane":
         # 独立场景已撤：外观页在 690 高里本来就整页放得下，滚不动，
