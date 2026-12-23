@@ -5,7 +5,7 @@
 `portio-app.exe`）跑起来后用 CDP 读 `getBoundingClientRect()` / `getComputedStyle()` 得到的数，不是从 CSS 猜的。
 
 机值采集：2026-12-21，构建 `Portio_1.4.6-Alpha1_x64-setup.exe`（皮肤 `hig`，`ui/skins/ant.css` 已删）。
-弹窗层那八行（宽度 416/420/460/520/560/620/720）是 2026-12-22 用 `Portio_1.4.7-Alpha1_x64-setup.exe` 的
+弹窗层那八行（宽度 416/420/460/520/560/620/720）是 2026-12-22 用 `Portio_1.4.7-Alpha2_x64-setup.exe` 的
 真窗口读的 `getBoundingClientRect().width`，与 `hig.spec.json` 的 `modalW…modalMask` 逐档一致。
 
 | 对象 | 选择器 | 稿值（出处） | 机值 | 判据 |

@@ -10,6 +10,16 @@
 - 真链路门禁：`scripts/alpha3_e2e.py` 整份 **501 条**（起 SSH/SFTP 服务端、开真窗口、走 CDP 断言）
 - 安装包：NSIS x64（`Portio_<version>_x64-setup.exe`）+ AppImage / deb / dmg，tag 触发 CI 出四资产
 
+## 1.4.7-Alpha2 发版（2026-12-23）
+- **做了什么**：把三轮界面证据改动（互动态两条断言、删除确认 L 屏、确认屏两条断言）进位成 **1.4.7-Alpha2** 发出去：
+  七处版本串一起进位、重打 NSIS 并静默安装、机侧 **146 张**按本版整轮重拍、tag 触发 CI 出四资产、资产回填 `docs/artifacts.json`。
+- **怎么验的**：`check_versions.py` 七处一致；`skin_spec_check.py` 52 项 0 不一致；`check_changelog.py` OK 222 小节；
+  `check_changelog_facts.py` 对得上这一版改动（对照 Alpha1：133 个文件有改动、新增 32 个）；`alpha3_e2e.py` **501/501**；
+  全量 `rc.py` **28 项 / 28 通过 / 0 失败 / 0 未验**（637.8s，退出码 0）。A31 146 张全是本版、逐张对上；A48 四份记录
+  sha256 与 Release 大小一字不差；A50/A51 装完真能起、快捷方式指向 `portio-1.4.7-Alpha2.ico`。CI `main` success，
+  `Release` 四个 job（gate / linux-x64 / windows-x64 / macos-universal）全 success。
+- **发的**：tag `v1.4.7-Alpha2`；四资产 exe 4,986,376 B / dmg 14,439,795 B / deb 9,921,236 B / AppImage 87,702,008 B；
+  `artifacts.json` 441 条。`merge_a1470_artifacts.py` 顺手改成通吃任一本版（tag 与下载目录走参数）。
 ## 收口核验（2026-12-23，承接 1.4.7-Alpha1）
 - **做了什么**：把三轮改动（互动态两条断言、删除确认一屏、确认屏两条断言）一起过一遍版本收口核验。
 - **怎么验的**：`python scripts/rc.py --record docs\rc-last-run.json` 全量 **28 项 / 28 通过 / 0 失败 / 0 未验**，
