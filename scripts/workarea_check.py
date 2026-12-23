@@ -1,0 +1,215 @@
+"""工作区减重与内衬同色：在装好的那一份上真开一台会话，量几何、比颜色。
+
+为什么不只靠 `skin_spec_check.py`：那个只读 CSS 注册表与样式文件，说明「规则写对了」，
+说明不了「真窗口里量出来是这样」。e2e 里那 8 条同名断言这两周一直被「开完会话后调试通道
+不回声」挡在半路（DT-1489 / DT-1505），于是把这 8 条单独拎成一条能独立跑的门禁：
+自己起一台假 SSH、自己拉装机的那份 exe、量完就收。
+
+用法: python scripts\\workarea_check.py        （退出码 0 = 8 条全过）
+读数: 顶栏高 / 终端内衬 / 首行字位置 / 内衬底色 vs 终端底色 / 命令栏浮条 / 抽屉两态。
+"""
+
+import base64
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+
+import paramiko  # noqa: E402
+import ssh_e2e as _s  # noqa: E402
+from ssh_e2e import SshServer, wait_target  # noqa: E402
+from ux_smoke import Cdp  # noqa: E402
+
+EXE = os.environ.get("PORTIO_EXE") or os.path.join(os.environ["LOCALAPPDATA"], "Portio", "portio-app.exe")
+CDP_PORT = int(os.environ.get("PORTIO_CDP_PORT", "9416"))
+SSH_PORT = int(os.environ.get("PORTIO_SSH_PORT", "2235"))
+KEY = os.path.join(ROOT, ".tmp", "e2e-host-rsa")
+
+GEO = """(()=>{
+  const q=s=>document.querySelector(s), r=e=>e?e.getBoundingClientRect():null;
+  const bar=q('.bar'), th=q('.term-holder'), scr=q('.xterm-screen'), cb=q('.cmdbar'), v=q('#views');
+  const cs=th?getComputedStyle(th):null;
+  const rows=[...document.querySelectorAll('.xterm-rows > div')].filter(d=>d.textContent.trim()).slice(0,1);
+  const firstRow=rows[0]?rows[0].getBoundingClientRect():null;
+  const vp=q('.xterm-viewport');
+  return {
+    bar: bar?Math.round(r(bar).height):null,
+    barBottom: bar?getComputedStyle(bar).borderBottomWidth:null,
+    holder: th?{x:Math.round(r(th).x),y:Math.round(r(th).y),w:Math.round(r(th).width),h:Math.round(r(th).height)}:null,
+    holderPad: cs?cs.paddingTop+' '+cs.paddingLeft:null,
+    holderBorder: cs?cs.borderTopWidth:null,
+    holderMargin: cs?cs.marginTop:null,
+    holderBg: cs?cs.backgroundColor:null,
+    termBg: vp?getComputedStyle(vp).backgroundColor:null,
+    screen: scr?{x:Math.round(r(scr).x),y:Math.round(r(scr).y),w:Math.round(r(scr).width),h:Math.round(r(scr).height)}:null,
+    firstRowY: firstRow?Math.round(firstRow.y):null,
+    cmdbar: cb?{pos:getComputedStyle(cb).position,h:Math.round(r(cb).height),hidden:cb.hasAttribute('hidden')}:null,
+    viewsRight: v?Math.round(r(v).right):null,
+    winRight: Math.round(document.documentElement.clientWidth)
+  }})()"""
+
+DRAWER = """(()=>{const d=document.getElementById('drawer'),r=d.getBoundingClientRect(),cs=getComputedStyle(d);
+  return {open:!d.hasAttribute('hidden'),w:Math.round(r.width),borderLeft:cs.borderLeftWidth,
+          shadow:cs.boxShadow!=='none',push:document.body.classList.contains('drawer-push'),
+          viewsRight:Math.round(document.getElementById('views').getBoundingClientRect().right),
+          winRight:Math.round(document.documentElement.clientWidth)}})()"""
+
+
+def main():
+    if not os.path.isfile(EXE):
+        print(f"没有待测 exe：{EXE}")
+        return 1
+    res = []
+
+    def check(name, ok, detail=""):
+        res.append((name, bool(ok)))
+        print(("PASS " if ok else "FAIL ") + name + (f" · {detail}" if detail else ""), flush=True)
+
+    tmp = tempfile.mkdtemp(prefix="wa-")
+    root = os.path.join(tmp, "remote")
+    os.makedirs(root, exist_ok=True)
+    if not os.path.isfile(KEY):
+        os.makedirs(os.path.dirname(KEY), exist_ok=True)
+        paramiko.RSAKey.generate(2048).write_private_key_file(KEY)
+    ck = os.path.join(tmp, "client_ed25519")
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ed25519
+    with open(ck, "wb") as f:
+        f.write(ed25519.Ed25519PrivateKey.generate().private_bytes(
+            serialization.Encoding.PEM, serialization.PrivateFormat.OpenSSH,
+            serialization.NoEncryption()))
+    _s.PORT = SSH_PORT
+    srv = SshServer(KEY, [], paramiko.Ed25519Key(filename=ck), root)
+
+    env = dict(os.environ)
+    env["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = f"--remote-debugging-port={CDP_PORT}"
+    env["WEBVIEW2_USER_DATA_FOLDER"] = os.path.join(tmp, "webview")
+    # 真存档先挪开：这条门禁不该把用户的会话表写坏，也不该被上一轮的残留档干扰
+    prof = os.path.join(os.environ["APPDATA"], "io.portio.desktop", "sessions.json")
+    bak = prof + ".wabak"
+    if os.path.isfile(prof):
+        os.replace(prof, bak)
+    proc = subprocess.Popen([EXE], env=env)
+    try:
+        cdp = Cdp(wait_target(CDP_PORT, timeout=40))
+        cdp.call("Page.enable")
+        cdp.call("Runtime.enable")
+        t0 = time.time()
+        while time.time() - t0 < 30 and not cdp.eval("!!document.querySelector('#go')"):
+            time.sleep(0.5)
+        cdp.eval("(connect({host:'127.0.0.1',port:%d,user:'demo'},'',%s,false)"
+                 ".then(v=>{window.__cv=v},e=>{window.__ce=String(e)}), 'fired')" % (SSH_PORT, json.dumps(ck)))
+        n = 0
+        for _ in range(25):
+            time.sleep(1)
+            n = cdp.eval("(typeof S!=='undefined')?[...S.values()].filter(s=>s.id&&s.state!=='closed').length:-1")
+            if n:
+                break
+        if not n:
+            print("会话没建起来：" + str(cdp.eval("({v:window.__cv,e:window.__ce})")))
+            return 1
+
+        # 打一行字：空终端证明不了「内衬与终端同色」这件事（两边都是没内容的黑）
+        pt = cdp.rect(".view")
+        if pt:
+            for kind in ("mousePressed", "mouseReleased"):
+                cdp.call("Input.dispatchMouseEvent", {"type": kind, "x": pt[0], "y": pt[1],
+                                                      "button": "left", "clickCount": 1})
+            time.sleep(2.0)
+            for cmd in ("echo hi", "uname -a"):
+                cdp.call("Input.insertText", {"text": cmd})
+                time.sleep(0.3)
+                for kind in ("rawKeyDown", "char", "keyUp"):
+                    cdp.call("Input.dispatchKeyEvent", {"type": kind, "key": "Enter", "code": "Enter",
+                                                        "text": "\r", "unmodifiedText": "\r",
+                                                        "windowsVirtualKeyCode": 13,
+                                                        "nativeVirtualKeyCode": 13})
+                time.sleep(1.0)
+            time.sleep(0.6)
+
+        g0 = cdp.eval(GEO) or {}
+        bar = g0.get("bar")
+        check("顶栏 44：常驻那一条不再吃掉一行字的高度", bar == 44, f"bar={bar}")
+        check("顶栏不画下边线：分区靠底色差，不靠一条横线",
+              str(g0.get("barBottom")) in ("0px", "0"), f"borderBottom={g0.get('barBottom')}")
+        check("终端不是卡片：无边框、无外边距、内衬 6/10",
+              str(g0.get("holderBorder")) in ("0px", "0") and str(g0.get("holderMargin")) in ("0px", "0")
+              and g0.get("holderPad") == "6px 10px",
+              f"border={g0.get('holderBorder')} margin={g0.get('holderMargin')} pad={g0.get('holderPad')}")
+        check("首行字贴着内衬：y = 顶栏 + 6", g0.get("firstRowY") == (bar or 0) + 6,
+              f"firstRowY={g0.get('firstRowY')} bar={bar}")
+        check("内衬底色 = 终端背景色：终端占满整块，四周没有一圈白边",
+              g0.get("holderBg") == g0.get("termBg") and g0.get("holderBg"),
+              f"holder={g0.get('holderBg')} term={g0.get('termBg')}")
+
+        # 命令栏：浮条 + 展开不挤终端
+        cb0 = g0.get("cmdbar") or {}
+        holder0 = (g0.get("holder") or {}).get("h")
+        cdp.eval("toggleCmdbar(); 'ok'")
+        time.sleep(1.0)
+        g1 = cdp.eval(GEO) or {}
+        cb1 = g1.get("cmdbar") or {}
+        holder1 = (g1.get("holder") or {}).get("h")
+        check("命令栏是浮条：absolute、展开 36 且终端高度不变",
+              cb0.get("pos") == "absolute" and cb0.get("h") == 0 and cb1.get("h") == 36 and holder0 == holder1,
+              f"pos={cb0.get('pos')} 收起 h={cb0.get('h')} 展开 h={cb1.get('h')} holder {holder0}→{holder1}")
+        cdp.eval("toggleCmdbar(); 'ok'")
+        time.sleep(0.6)
+
+        # 抽屉两态
+        cdp.eval("(()=>{const s=readSettings();s.drawerMode='overlay';saveSettings(s);applySettings(s);"
+                 "openFiles();return 'ok'})()")
+        time.sleep(1.5)
+        d0 = cdp.eval(DRAWER) or {}
+        check("抽屉浮层：宽 320、无左边线、有阴影、不让终端让位",
+              d0.get("open") and d0.get("w") == 320 and str(d0.get("borderLeft")) in ("0px", "0")
+              and d0.get("shadow") and d0.get("viewsRight") == d0.get("winRight"),
+              str({k: d0.get(k) for k in ("w", "borderLeft", "shadow", "viewsRight", "winRight")}))
+
+        cdp.eval("(()=>{const s=readSettings();s.drawerMode='push';saveSettings(s);applySettings(s);return 'ok'})()")
+        time.sleep(1.4)
+        d1 = cdp.eval(DRAWER) or {}
+        check("挤开态：终端让出 320、抽屉不再描边也不投影",
+              d1.get("push") and d1.get("viewsRight") == (d1.get("winRight") or 0) - 320 and not d1.get("shadow"),
+              str({k: d1.get(k) for k in ("push", "viewsRight", "winRight", "shadow")}))
+
+        cdp.eval("(()=>{const s=readSettings();s.drawerMode='overlay';saveSettings(s);applySettings(s);"
+                 "closeFiles();return 'ok'})()")
+        time.sleep(1.2)
+        g2 = cdp.eval(GEO) or {}
+        check("关抽屉立刻回满宽",
+              g2.get("viewsRight") == g2.get("winRight"),
+              f"viewsRight={g2.get('viewsRight')} winRight={g2.get('winRight')}")
+    finally:
+        try:
+            proc.terminate()
+            proc.wait(timeout=8)
+        except Exception:  # noqa: BLE001
+            try:
+                proc.kill()
+            except Exception:  # noqa: BLE001
+                pass
+        try:
+            srv.close()
+        except Exception:  # noqa: BLE001
+            pass
+        if os.path.isfile(bak):
+            time.sleep(1)
+            try:
+                os.replace(bak, prof)
+            except OSError:
+                pass
+
+    ok = sum(1 for _, v in res if v)
+    print(f"工作区减重与内衬同色 {ok}/{len(res)} 条")
+    return 0 if ok == len(res) and len(res) >= 9 else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

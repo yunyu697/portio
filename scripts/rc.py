@@ -3346,6 +3346,7 @@ def main(argv: list[str]) -> int:
         ("A50", "装完之后真能起来（只认已安装的那份：安装目录在、注册表版本是当前这一版、真拉起等窗口、守住首帧、用完收干净；没装就按未验走）", True),
         ("A51", "快捷方式指向按版本命名的图标（只认装完那份：注册表版本、本版 ico 在且非空、桌面/开始菜单已有快捷方式的 IconLocation 指向它、Target 仍是当前 exe；没有快捷方式按未验走）", True),
         ("A52", "macOS 图标按 Apple 网格重出（check_mac_icon.py：icns 七档齐 16–1024、每档主体按 824/1024 居中、超椭圆四角透出、四边留透明安全边、长度字段自洽）", True),
+        ("A53", "工作区减重与内衬同色（workarea_check.py：装机那份上真开一台会话——顶栏 44 且不画下边线、终端无盒内衬 6/10、首行字 y=bar+6、内衬底色=终端底色、命令栏浮条 36 且不挤终端高度、抽屉浮层 320 无左边线、挤开让出 320、关抽屉回满宽）", True),
         ("A48", "交出去的那份就是核的那份（docs/artifacts.json 里这一版那几条：记录自洽、盘上那份字节与 sha256 对得上、包体内版本串是这一版、记录里那个 tag 也真指在写着这一版的提交上、Release 上挂着的大小一字不差）", True),
         ("A35", "回归脚本自己那批单测（scripts/test_*.py 全跑，口径跟 CI 的 discover 一致；一条都没跑到也算红）", True),
         ("A36", "窗口起来了，门厅也真画出来了（走 WebView2 调试口进真 webview：加载完没、版本串是不是这一版、样式表加载了没、门厅与提示符在不在、DOM 有没有肉）", True),
@@ -3485,6 +3486,9 @@ def main(argv: list[str]) -> int:
         elif code == "A52":
             # macOS 图标得是 1024 画布 824 居中的超椭圆主体，不是铺满画布的画稿（纯 Python，不开浏览器）
             status, detail = a_script("check_mac_icon.py", "macOS 图标网格")
+        elif code == "A53":
+            # 减重与内衬同色只在装机那份上量得着：自己起假 SSH、真开一台会话、量完就收
+            status, detail = a_script("workarea_check.py", "工作区减重与内衬同色")
         elif code == "A48":
             # 交出去的那份有没有记下来、还对不对得上：记录 + 盘上字节/sha256 + 包体内版本串
             status, detail = a_script("check_artifact_manifest.py", "交付物溯源", skip_exit=4)

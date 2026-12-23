@@ -29,7 +29,8 @@
   出图脚本补了「拍到二十几张调试通道不回声」的自愈：`Cdp` 先断线重连一次，还不行就重启应用、从这一场接着拍
   （实测本轮没触发，是留给下次真卡住时的兜底）。
 - **怎么验的**：`skin_spec_check.py` 55 项 0 不一致；`check_versions.py` 七处一致；`check_changelog.py` 224 小节 OK；
-  `test_shots_manifest.py` 8 项 OK；`rc.py` 跑到 A12 全绿（含 `ux_smoke` **28/28**、`cargo test` 188 passed），
+  `test_shots_manifest.py` 8 项 OK；新增 `workarea_check.py`（RC **A53**）在装机那份上真开一台会话，把减重与
+  内衬同色那 8 条量了一遍 **9/9**；`rc.py` 跑到 A12 全绿（含 `ux_smoke` **28/28**、`cargo test` 188 passed），
   A13/A14 又停在同一条「开完会话后 CDP 不回声」。
 - **停机真相（这一轮量到的）**：门厅空态渲染进程 2% 单核、连上会话后空闲 0%；独立探针（连会话 + 打两行命令 +
   抽屉两态 + 截图）与按 e2e 前缀写的最小复现（连 `Debugger.enable` 一起挂上）都能正常 eval、读数一致——
