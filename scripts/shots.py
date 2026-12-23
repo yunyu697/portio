@@ -70,6 +70,10 @@ SCENES = [
     ("vfy", "设置 · 传输（底部）：传完核对带——开关 / 核对记录（导出 CSV）+ 最近 8 条只读列表，行 24 高、四列（时间 / 方向 / 结论 / 文件名）", "vfy"),
     ("qresume", "传输队列：关掉再开没传完的还在——「待续」行写上次停在这里并给续传；取消后停在中途的行给「清半截」", "qresume"),
     ("recon", "掉线自动重连：提示条写明第几次、几秒后在试，动作是「停止重连」（不是先甩一个「重连」让人点）", "recon"),
+    # 更新条（1.4.9-Alpha2）：三种状态各一张。原来这条借的是红色错误条，且点完只在设置页里跑进度。
+    ("updbar", "更新条：有新版可用——面板底色 + 主色淡层图标，主/次按钮与全站同高同圆角", "updbar"),
+    ("updbar_dl", "更新条（下载中）：百分比 / 已下载 / 总量 / 速率 / 剩余时间 + 条内进度", "updbardl"),
+    ("updbar_ready", "更新条（已就绪）：写明「点右边才装，装的时候 Portio 会关一下」，装之前不再自己退出", "updbarready"),
     ("reconset", "设置 · 传输（顶部）：一段「掉线重连」带（自动连回 + 只在口令还在内存时才自动连的说明）", "reconset"),
     ("qlimit", "设置 · 传输（中段）：一段「队列与限速」带——32 KB 分片边界、并发位分配、两道限速串联三句，只做说明不带控件", "qlimit"),
     ("bg", "设置 · 后台：两段带（关窗口 / 事件通知）——关窗留托盘的分段、三条事件的通知开关，各带一句说明", "bg"),
@@ -328,6 +332,17 @@ def open_scene(cdp, kind):
             {label:'停止重连',title:'站点 10.0.8.12:22',run:()=>{}});
           return 1;
         })()""")
+        time.sleep(0.3)
+    elif kind == "updbar":
+        # 只摆状态、不联网：demo 是 main.js 里给测试用的那条口子（和 e2e 用的是同一个）。
+        cdp.eval("(()=>{window.__portioUpdate.demo('newer');return 1})()")
+        time.sleep(0.3)
+    elif kind == "updbardl":
+        cdp.eval("(()=>{window.__portioUpdate.demo('downloading',"
+                 "{got:2901963,total:5003385,pct:58,rate:1468006});return 1})()")
+        time.sleep(0.35)
+    elif kind == "updbarready":
+        cdp.eval("(()=>{window.__portioUpdate.demo('ready');return 1})()")
         time.sleep(0.3)
     elif kind == "reconset":
         cdp.click("#btn-more")
@@ -739,6 +754,11 @@ def close_scene(cdp, kind):
                      "delete window.__libOrigRead;}try{closeQuick()}catch(_){ }return 1})()")
         elif kind == "drawertabs":
             cdp.esc(1)
+        elif kind in ("updbar", "updbardl", "updbarready"):
+            # 更新条是纯展示状态：拍完把 upd 收回 idle，条自己藏起来，别带到下一场
+            cdp.eval("(()=>{const u=window.__portioUpdate;u.state.state='idle';"
+                     "u.state.latest='';u.state.asset=null;u.state.downloaded=null;"
+                     "u.state.error='';u.state.errFrom='';u.state.barHide='';u.paint();return 1})()")
         elif kind == "modalconfirm":
             # 走 closeConfirm 而不是只 hidden=true：confirmRun 那根回调也得摘干净
             cdp.eval("(()=>{closeConfirm();return 1})()")

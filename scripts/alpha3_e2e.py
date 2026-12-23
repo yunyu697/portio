@@ -2165,6 +2165,116 @@ def main():
         app.js("document.querySelector('#s-splitdef [data-v=\"even\"]').click(); 'ok'")
         time.sleep(0.2)
 
+        # ---------- 更新条（1.4.9-Alpha2）：四种状态 + 「按了不马上退」 ----------
+        # 判据只认量出来的东西：条高、按钮高与圆角、进度条填充比、文案里有没有那几个数。
+        # 底色不比字面量，比「跟 --bg-container 解析出来的一不一样」——换皮肤只改调色板。
+        print("更新条：可更新 / 下载中 / 已就绪 / 安装倒计时 / 失败")
+        updbar_h = SK.get("updbar", 44)
+        updbar_track = SK.get("updbarTrack", 3)
+
+        def upgeo(kind, extra="", click=""):
+            return app.js(
+                "(()=>{const r=window.__portioUpdate.demo('" + kind + "'"
+                + ("," + extra if extra else "") + ");"
+                + click +
+                "const b=document.getElementById('updbar');"
+                "const act=document.getElementById('updbar-act');"
+                "const alt=document.getElementById('updbar-alt');"
+                "const track=document.getElementById('updbar-track');"
+                "const fill=document.getElementById('updbar-fill');"
+                "const ico=b.querySelector('.updbar-ico');"
+                "const probe=document.createElement('div');"
+                "probe.style.background='var(--bg-container)';document.body.append(probe);"
+                "const want=getComputedStyle(probe).backgroundColor;probe.remove();"
+                "const bb=b.getBoundingClientRect();const cs=getComputedStyle(act);"
+                "const tr=track.getBoundingClientRect();"
+                "return {shown:r.shown,state:r.state,h:+bb.height.toFixed(1),"
+                "title:document.getElementById('updbar-title').textContent,"
+                "meta:document.getElementById('updbar-meta').textContent,"
+                "act:act.hidden?'':act.textContent,actH:+act.getBoundingClientRect().height.toFixed(1),"
+                "actR:cs.borderRadius,alt:alt.hidden?'':alt.textContent,"
+                "trackOff:!!track.hidden,trackH:+tr.height.toFixed(1),"
+                "fill:tr.width?+((fill.getBoundingClientRect().width/tr.width)*100).toFixed(1):0,"
+                "bg:getComputedStyle(b).backgroundColor,same:getComputedStyle(b).backgroundColor===want,"
+                "icoW:+ico.getBoundingClientRect().width.toFixed(1),"
+                "x:!document.getElementById('updbar-x').hidden,"
+                "err:b.classList.contains('err'),"
+                "alert:!document.getElementById('alert').hidden};})()"
+            ) or {}
+
+        u1 = upgeo("newer")
+        check(f"更新条（可更新）：高 {updbar_h}、底色与面板同色（不是红的）、主钮「下载并安装」高 22 圆角 5",
+              u1.get("shown") is True and abs((u1.get("h") or 0) - updbar_h) <= 0.5
+              and u1.get("same") is True and u1.get("err") is False
+              and u1.get("act") == "下载并安装" and abs((u1.get("actH") or 0) - 22) <= 0.6
+              and str(u1.get("actR")).startswith("5px")
+              and "可用" in (u1.get("title") or "") and u1.get("alt") == "跳过这一版",
+              str(u1))
+
+        u2 = upgeo("downloading", "{got:2901963,total:5003385,pct:58,rate:1468006}")
+        check(f"更新条（下载中）：进度条 {updbar_track}px 贴下沿、填充 58%、文案带百分比 / 已下 / 总量 / 速率 / 剩余",
+              u2.get("shown") is True and u2.get("trackOff") is False
+              and abs((u2.get("trackH") or 0) - updbar_track) <= 0.4
+              and abs((u2.get("fill") or 0) - 58) <= 1.5
+              and "58%" in (u2.get("meta") or "") and "2.8 MB" in (u2.get("meta") or "")
+              and "/s" in (u2.get("meta") or "") and "还剩" in (u2.get("meta") or "")
+              and u2.get("act") == "" and u2.get("x") is True,
+              str(u2))
+
+        u3 = upgeo("ready")
+        check("更新条（已就绪）：主钮是「重新启动并安装」、副行写明要点一下才装",
+              u3.get("shown") is True and u3.get("act") == "重新启动并安装"
+              and "点右边才装" in (u3.get("meta") or "") and u3.get("alt") == "打开文件夹",
+              str(u3))
+
+        # 按下主钮：1.2 秒后才交给安装；这 0.5 秒里状态是「正在安装」、进程还活着（这行断言本身就是证据）
+        u4 = upgeo("ready", "", "document.getElementById('updbar-act').click();")
+        time.sleep(0.5)
+        alive = app.js("(()=>({state:window.__portioUpdate.state.state,"
+                       "title:document.getElementById('updbar-title').textContent,"
+                       "x:!document.getElementById('updbar-x').hidden,"
+                       "act:document.getElementById('updbar-act').hidden?'':"
+                       "document.getElementById('updbar-act').textContent}))()") or {}
+        app.js("window.__portioUpdate.abortInstall(); 'ok'")
+        time.sleep(0.2)
+        u5 = app.js("window.__portioUpdate.state.state") or ""
+        check("点「重新启动并安装」：先变「正在安装 / Portio 会关闭」，0.5 秒后进程仍在（不是一点就退）",
+              alive.get("state") == "installing" and "正在安装" in (alive.get("title") or "")
+              and u5 == "ready", f"alive={alive} after_abort={u5} demo={u4}")
+
+        u6 = upgeo("error", "{error:'下载失败：镜像返回 HTTP 502',errFrom:'download'}")
+        check("更新条（失败）：整条转错误色、主钮给「重试」",
+              u6.get("shown") is True and u6.get("err") is True
+              and u6.get("act") == "重试" and "502" in (u6.get("meta") or ""),
+              str(u6))
+
+        # 与错误条同处一条列：错误条在时更新条让位；正在下载时例外（进度更急）
+        mine = app.js("(()=>{showAlert('例：主机指纹变了');"
+                      "const a=window.__portioUpdate.demo('newer').shown;"
+                      "const b=window.__portioUpdate.demo('downloading',{got:2500000,total:5003385,pct:50}).shown;"
+                      "hideAlert();"
+                      "const c=window.__portioUpdate.demo('newer').shown;"
+                      "return {yieldNewer:!a,keepBusy:b,backNewer:c,"
+                      "h:document.documentElement.style.getPropertyValue('--alert-h')};})()") or {}
+        check("错误条在时更新条让位（可更新态），下载中例外；错误条收起后更新条回来，--alert-h 跟着算",
+              mine.get("yieldNewer") is True and mine.get("keepBusy") is True
+              and mine.get("backNewer") is True
+              and (mine.get("h") or "").endswith("px"), str(mine))
+
+        # 跳过这一版：条收起来、偏好记住；收尾清掉，别把跳过态留给后面
+        skip1 = app.js(
+            "(()=>{window.__portioUpdate.demo('newer');"
+            "document.getElementById('updbar-alt').click();"
+            "return {shown:!document.getElementById('updbar').hidden,"
+            "skip:localStorage.getItem('portio.update.skipVersion')};})()"
+        ) or {}
+        app.js("localStorage.removeItem('portio.update.skipVersion');"
+               "window.__portioUpdate.state.state='idle';window.__portioUpdate.state.latest='';"
+               "window.__portioUpdate.paint(); 'ok'")
+        check("点「跳过这一版」：条收起来、跳过记在 localStorage 里",
+              skip1.get("shown") is False and (skip1.get("skip") or "").startswith("1.4.9"),
+              str(skip1))
+
         # ---------- 工作区减重（1.4.8-Alpha2，plan-ui-weight 的 B1–B4） ----------
         # 判据只认「量出来的几何」：顶栏高、终端那层有没有盒子、命令栏是浮是挤、抽屉两种打开方式。
         # 数值全部从 hig.spec.json 取（bar / cmdbar / termPadY / termPadX / drawerW）。
@@ -4752,8 +4862,9 @@ def main():
             # 同一刀（第六刀）把终端 2→3、传输 1→2、更新 1→3：原来挤在一行里的东西拆成一行一项，
             # 拆出来的是原来那一行里就有的控件（终端多出「方案文件」一行，是导入导出的落脚处）。
             # 传输多出的第 4 行是 1.4.1-Alpha2 的「核对内容」（传完算一遍 sha256），新能力、不是拆出来的。
-            check("setnav 原来的行没拆没丢：外观 8（多了「打开时」与分屏的默认比例 / 记住上次比例）/ 键位 0（网格不是设置行）/ 终端 3 / 传输 6（含掉线重连、传完核对的开关行与导出记录行）/ 站点 0（已是带 + 行）/ 更新 3 / 后台 2 / 关于 6",
-                  dict(sn_rows) == {"look": 8, "keys": 0, "term": 3, "move": 6, "site": 0, "upd": 3,
+            # 更新多出的第 4 行是 1.4.9-Alpha2 的「下载完：等我点安装 / 自动安装并重启」，新能力、不是拆出来的。
+            check("setnav 原来的行没拆没丢：外观 8（多了「打开时」与分屏的默认比例 / 记住上次比例）/ 键位 0（网格不是设置行）/ 终端 3 / 传输 6（含掉线重连、传完核对的开关行与导出记录行）/ 站点 0（已是带 + 行）/ 更新 4 / 后台 2 / 关于 6",
+                  dict(sn_rows) == {"look": 8, "keys": 0, "term": 3, "move": 6, "site": 0, "upd": 4,
                                    "bg": 2, "about": 6}, str(sn_rows))
 
             # 切组：露出的组有高度、其余组真的不占地方
@@ -5710,14 +5821,14 @@ def main():
             "lineFs:ls.fontSize,lineColor:ls.color,freqH:Math.round(fr.getBoundingClientRect().height),"
             "actsVis:vis,anyVis:anyVis,kids:kids.length,"
             "extraL:Math.round(extra.getBoundingClientRect().left+parseFloat(getComputedStyle(extra).paddingLeft)),extraPadL:getComputedStyle(extra).paddingLeft})})()") or "{}")
-        check("更新页一段「更新检查」带：检查更新挂带右（22 高文字钮），带下是当前版本 / 渠道 / 检查周期三行",
+        check("更新页一段「更新检查」带：检查更新挂带右（22 高文字钮），带下是当前版本 / 渠道 / 检查周期 / 下载完四行",
               (dm10.get("band") or "").startswith("更新检查")
-              and dm10.get("rows") == ["当前版本", "渠道", "检查周期"]
+              and dm10.get("rows") == ["当前版本", "渠道", "检查周期", "下载完"]
               and dm10.get("chkInBand") is True and dm10.get("chkH") == 22
               and dm10.get("bandH") == SK["row"] and abs((dm10.get("bandL") or 0) - (dm10.get("labelL") or 0)) < 1.5,
               str(dm10)[:240])
-        check("更新页三行 32 高、下拉与输入同档、状态句 12px 取 --text-2（原来 12px --text-3 只有 3.0:1）",
-              dm10.get("hs") == [SK["row"]] * 3 and dm10.get("freqH") == SK["field"]
+        check("更新页四行 32 高、下拉与输入同档、状态句 12px 取 --text-2（原来 12px --text-3 只有 3.0:1）",
+              dm10.get("hs") == [SK["row"]] * 4 and dm10.get("freqH") == SK["field"]
               and dm10.get("lineFs") == "12px"
               and dm10.get("lineColor") in TEXT2_COLORS,
               str(dm10)[:240])

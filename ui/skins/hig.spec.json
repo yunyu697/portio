@@ -3,6 +3,8 @@
   "_skin": "hig",
   "_kit": "Apple Design Resources · macOS 27（macos-27-community.fig）",
   "bar": 44,
+  "updbar": 44,
+  "updbarTrack": 3,
   "h": 28,
   "hSm": 22,
   "hLg": 36,

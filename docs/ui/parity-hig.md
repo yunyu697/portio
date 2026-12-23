@@ -184,6 +184,27 @@ alpha4 又删掉稿里一条遗留的 `.win .icon-btn { width:30px; height:28px 
 成对证据（只认两张原图）：稿 `docs/shots/hig-workspace-{light,dark}.png` ↔
 机 `docs/shots/portio-{light,dark}-workspace.png`，四张同 2360×1380；分屏另见 `hig-splitpane-*` ↔ `portio-*-splitpane.png`。
 
+## 更新条（1.4.9-Alpha2）
+
+「有新版可用 / 正在下载 / 已就绪」不再是红色错误条的一条临时提示，而是标题栏下面的一条常驻条：
+面板底色、一条下边线、主色淡层图标，进度贴在下沿。同一屏只看这六个对象。
+
+| 对象 | 选择器 | 出处 | 稿值 | 机值 |
+| --- | --- | --- | --- | --- |
+| 整条外形 | `.updbar` | 稿 `design/portio-shell.html` L40、机 `hig.css` L457 + 注册 `updbar 44` | 高 44、内距 `0 8 3 12`、面板底色 + 1px 下边线 | 同值（`min-height:44`，A 组实测 44） |
+| 图标块 | `.updbar-ico` / 稿 `.ico` | 稿 L42、机 `hig.css` L471 | 22×22、圆角 5、`--primary-bg` 底 + `--primary-ink` 字形、glyph 14 | 同值（`icoW` 22、底面取到 `--primary-bg`） |
+| 两行字 | `.updbar-row` / `-title` / `-meta` | 稿 L47–50、机 `hig.css` L485–491 | 标题 13、副行 12 用 `--text-2`、数字 tabular | 同值 |
+| 进度条 | `.updbar-track` | 稿 L51、机 `hig.css` L496 + 注册 `updbarTrack 3` | 贴下沿通栏 3px、无圆角、填充 `--primary` | 同值（`trackH` 3、下载态 `fill` 58%） |
+| 按钮 | `.updbar-acts .btn` / 稿 `.b1` `.b2` | 稿 L54–55、机 `hig.css` L516 | 22 高、圆角 5、主钮 `--primary` 白字、次钮无底 `--text-2` | 同值（主钮 `actH` 22、`actR` 5px） |
+| 失败态 | `.updbar.err` | 稿无此态（只画正常三态）、机 `hig.css` L493 | 整条转 `--error`、主钮文案「重试」 | 见 e2e「更新条（失败）」 |
+
+两条读数是算的，不是抄的：进度条压到 `bottom:0` 之后，文字行的可用高 = 44 − 3 = **41**，
+所以标题行不再需要 `padding:7px 0`，`--alert-h` 量的仍是整条 **44**。
+
+成对证据：稿 `docs/shots/hig-updbar.png`（帧 B 加这条，2360×1380）↔ 机 `docs/shots/portio-light-updbar_dl.png`。
+另外两张机侧只给状态（`updbar` / `updbar_ready`），稿侧只画了下载态这一帧——三态的差别是文案与进度条，
+不是布局，故不另开帧。
+
 ## 复现方式
 
 - 机值：装 `Portio_1.4.8-Alpha4_x64-setup.exe` 后跑 `python scripts/shots.py` 出图；几何读数用 CDP

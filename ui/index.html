@@ -61,6 +61,30 @@
   </div>
 </div>
 
+<!-- 更新条（1.4.9-Alpha2）：原来更新提醒直接借错误条 showAlert 用——红底红字、方角 4px 小钮，
+     一条「有新版可用」被画成故障；点完还只在设置页里画进度，门厅看不见，下完又自己退出装。
+     现在独立成条：面板底色 + 分隔线、图标底色用主色淡层、按钮与全站同高同圆角；
+     进度写在这条里（百分比 / 已下 / 总量 / 速率），下完停在「就绪」，装之前要用户点一下。 -->
+<div class="updbar" id="updbar" hidden>
+  <span class="updbar-ico" aria-hidden="true">
+    <svg viewBox="0 0 16 16"><path d="M8 3v6.2"/><path d="M5.2 6.4L8 9.2l2.8-2.8"/><path d="M3.2 10.6v1.5c0 .7.6 1.3 1.3 1.3h7c.7 0 1.3-.6 1.3-1.3v-1.5"/></svg>
+  </span>
+  <div class="updbar-body">
+    <div class="updbar-row">
+      <span class="updbar-title" id="updbar-title"></span>
+      <span class="updbar-meta" id="updbar-meta"></span>
+    </div>
+    <div class="updbar-track" id="updbar-track" hidden><i id="updbar-fill"></i></div>
+  </div>
+  <div class="updbar-acts">
+    <button class="btn btn-primary btn-sm" id="updbar-act" type="button" hidden></button>
+    <button class="btn btn-text btn-sm" id="updbar-alt" type="button" hidden></button>
+    <button class="icon-btn" id="updbar-x" type="button" title="稍后再说（下载会继续）">
+      <svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg>
+    </button>
+  </div>
+</div>
+
 <main class="stage">
   <section class="gate" id="gate">
     <div class="gate-inner">
@@ -77,7 +101,7 @@
 
       <div class="list-head"><span>最近连接</span><span class="muted" id="recent-count"></span></div>
       <ul class="list" id="recent"></ul>
-      <p class="verline"><span class="ver">1.4.9-Alpha1</span></p>
+      <p class="verline"><span class="ver">1.4.9-Alpha2</span></p>
     </div>
   </section>
 
@@ -644,6 +668,13 @@
               <option value="manual">只手动检查</option>
             </select>
           </div>
+          <div class="setting-row">
+            <span class="label">下载完</span>
+            <div class="seg" id="u-auto">
+              <button type="button" data-v="manual">等我点安装</button><button type="button" data-v="auto">自动安装并重启</button>
+            </div>
+          </div>
+          <p class="set-note alias-note" id="u-auto-note">默认下载完停在「已就绪」，Portio 不会自己关掉；点「重新启动并安装」才退出。</p>
           <div class="upd-extra">
             <div class="upd-btns" id="u-actions" hidden>
               <button class="btn btn-primary" id="u-act" type="button" hidden>更新</button>
