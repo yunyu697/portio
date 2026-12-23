@@ -12,6 +12,8 @@
 import base64
 import json
 import os
+import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -91,10 +93,14 @@ TITLE = """(()=>{
     bgs:bs.map(b=>b?getComputedStyle(b).backgroundColor:null)}})()"""
 
 
-def main():
+def attempt():
+    """跑一遍「起假 SSH + 拉装机 exe + 量」。返回 (读数列表, 诊断)。
+
+    诊断非 None 表示这一遍**根本没量成**（会话没建起来），由 main() 决定要不要重启再量；
+    量成了但读数不对，诊断仍是 None——那是真红，不许重试掩盖。
+    """
     if not os.path.isfile(EXE):
-        print(f"没有待测 exe：{EXE}")
-        return 1
+        return [], f"没有待测 exe：{EXE}"
     res = []
 
     def check(name, ok, detail=""):
@@ -133,6 +139,9 @@ def main():
         t0 = time.time()
         while time.time() - t0 < 30 and not cdp.eval("!!document.querySelector('#go')"):
             time.sleep(0.5)
+        # 先证明假 SSH 真在听：不然「连不上」会被误读成界面问题
+        if not _listening(SSH_PORT, 10):
+            return res, f"假 SSH 的 {SSH_PORT} 端口没在听（服务器没起来或有旧进程占着）"
         cdp.eval("(connect({host:'127.0.0.1',port:%d,user:'demo'},'',%s,false)"
                  ".then(v=>{window.__cv=v},e=>{window.__ce=String(e)}), 'fired')" % (SSH_PORT, json.dumps(ck)))
         n = 0
@@ -142,8 +151,11 @@ def main():
             if n:
                 break
         if not n:
-            print("会话没建起来：" + str(cdp.eval("({v:window.__cv,e:window.__ce})")))
-            return 1
+            # 取证：承诺是还挂着还是被拒了、假 SSH 那头到底有没有收到人连
+            st = cdp.eval("({v:window.__cv,e:window.__ce})")
+            ev = len(srv.events)
+            tail = str(srv.events[-1][1:]) if ev else "应用一次都没连上来（握手都没发生）"
+            return res, f"会话没建起来：{st}；假 SSH 收到 {ev} 条事件，末条 {tail}"
 
         # 打一行字：空终端证明不了「内衬与终端同色」这件事（两边都是没内容的黑）
         pt = cdp.rect(".view")
@@ -270,10 +282,44 @@ def main():
                 os.replace(bak, prof)
             except OSError:
                 pass
+        # 本轮自建的东西自己收：profile、临时 key、假盘 root 全在 tmp 里，走不可逆删
+        time.sleep(0.5)
+        shutil.rmtree(tmp, ignore_errors=True)
 
     ok = sum(1 for _, v in res if v)
-    print(f"工作区减重与内衬同色 {ok}/{len(res)} 条")
-    return 0 if ok == len(res) and len(res) >= 13 else 1
+    if not res:
+        return res, "一条读数都没拿到"
+    return res, None
+
+
+def _listening(port, timeout):
+    """等 port 真能连上（假 SSH 起在子线程里，立刻连可能抢在 listen 之前）。"""
+    end = time.time() + timeout
+    while time.time() < end:
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=0.5):
+                return True
+        except OSError:
+            time.sleep(0.3)
+    return False
+
+
+def main(attempts=2):
+    """量成一次就算数；「会话根本没建起来」这种启动期的偶发，重启进程再量一遍（最多两遍）。
+
+    重试只针对**没量到**，不针对量错：读数不对照样红，且第二遍会在成绩里写明是第二遍。
+    """
+    for i in range(1, attempts + 1):
+        res, diag = attempt()
+        if diag is None:
+            ok = sum(1 for _, v in res if v)
+            print(f"工作区减重与内衬同色 {ok}/{len(res)} 条" + (f"（第 {i} 遍）" if i > 1 else ""))
+            return 0 if ok == len(res) and len(res) >= 13 else 1
+        print(f"第 {i} 遍没量成：{diag}"
+              + ("；重启一遍再量" if i < attempts else ""), flush=True)
+        if i < attempts:
+            time.sleep(2)
+    return 1
 
 
 if __name__ == "__main__":

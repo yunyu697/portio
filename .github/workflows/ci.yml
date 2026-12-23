@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # 想单独编一次 macOS，手动触发并把下面的 build-macos 带上（见矩阵说明）
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -48,8 +50,11 @@ jobs:
     needs: [check, version]
     strategy:
       fail-fast: false
+      # 别把 macOS 放进 main 的矩阵：arm64 的托管池常年拿不到机器（「The job was not acquired by
+      # Runner of type hosted」，一等 15 分钟），红的是队列不是代码。macOS 的编译归位到两处：
+      # 发版流水 release.yml 的 tag 上一路必过，以及下面 build-macos 的手动触发。
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-22.04]
+        os: [windows-latest, ubuntu-22.04]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -64,5 +69,22 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      - run: npm ci
+      - run: npm run build -- --no-bundle
+
+  build-macos:
+    name: build (macos-latest, 手动)
+    needs: [check, version]
+    # 只在手动触发时跑：日常推 main 不必为它排 15 分钟还排不到
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
       - run: npm ci
       - run: npm run build -- --no-bundle

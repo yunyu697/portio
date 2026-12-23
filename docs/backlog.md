@@ -34,11 +34,14 @@
 - ~~**要不要补 `scripts/render_design.py`**（2026-12-23 · 同一轮）：稿侧渲染一直靠手打无头 Edge 命令 + 肉眼找帧，
   帧边界与裁框坐标每次重找。~~ **已做 1.4.9-Alpha5**：`scripts/render_design.py`（门禁 A55）+ `design/render/frames.json`
   登记裁框，按登记能逐像素复现已提交的帧。
-- **1.4.9-Alpha5 的 macOS 包还没挂上**（2026-12-23 · 发版现场）：Release 出包作业的 macos-universal 连续三次
-  卡在 `The job was not acquired by Runner of type hosted`（队列 15 分钟拿不到机器，不是构建失败），
-  Release 上只有 setup / deb / AppImage 三份，`docs/artifacts.json` 这一版缺 dmg 那条，A48 因此**未验**。
-  待 runner 恢复：`gh run rerun 51380507985 --failed` 出 dmg → 再跑一次 `merge_a1470_artifacts.py` 补记 → A48 复跑转绿。
-  顺带想清楚：macOS 作业要不要退到 `macos-13`（Intel）跑 universal，别每次都押在 arm64 队列上。
+- ~~**1.4.9-Alpha5 的 macOS 包还没挂上**~~ **已补 1.4.9-Alpha5 收口**：Release 出包作业的 macos-universal
+  连续四次卡在 `The job was not acquired by Runner of type hosted`（队列 15 分钟拿不到机器，不是构建失败），
+  第五次重跑拿到机器出包，dmg 14,479,263 B 已挂上；`artifacts.json` 457 → 461，A48 转绿、整份 RC 31 项全绿。
+  留下的问题：macOS 作业要不要退到 `macos-13`（Intel）跑 universal，别每次都押在 arm64 队列上——这一条仍待拍板。
+- ~~**main 的 CI 一遍遍红在 macOS 队列上**~~ **已改 1.4.9-Alpha5 收口补**：`ci.yml` 的 build 矩阵只留
+  windows + ubuntu，macOS 编译归位到 release.yml 的 tag 流水（发版必过）与新增的 `build-macos`（仅手动触发）。
+  代价说清楚：macOS 的编译要到打 tag 那一刻才验，日常推 main 不再提前暴露 macOS 特有的编译失败。
+  如果这个代价不想吃，下一步是给 macOS 单独排一条夜间/手动流水，而不是把它塞回 main 的必过矩阵。
 
 - ~~**A43 的「第二次拉起报哪份副本」判据偶发假红**：1.4.5 发版后完整 RC 首轮读到提示条为空（同一份坏档再拉一次，副本没涨、也没换名字），单跑与重跑都绿。嫌疑是上一趟进程没退净、第二次拉起被单实例转发到旧窗口，救急早跑完了、提示条不再出现。要么拉起前等旧进程真退（端口不再监听），要么把判据改成「副本没涨 + 日志里记着复用同一份」，别只认提示条文案。~~ **已做 1.4.6-Alpha1**：第二次拉起另用 `BROKEN_REUSE_WAIT = 24s`（原与第一趟共用 8s——那一趟是 webview2 被 reap 过的冷启动），并把首次读到提示条的秒数记进 `facts.reuse_toast_at`。放宽的是等待时间，判据一条没少：提示条、副本没涨、没换名字照查。
 - ~~**A13/A14 共用一份 e2e 缓存后一起红**：一次 e2e 起不来，两条判据同时红，第二条只写 `0.0s`、失败原因照抄前一条，

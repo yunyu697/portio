@@ -24,14 +24,23 @@
 - **删法只有一种**：`--apply` 走 `shutil.rmtree` / `os.remove`，**不可逆、不进回收站**，删完逐条核实
   「路径真的不在了」，再量一次盘。回收站那点空间回不来，正是这台机器被删到 0.21 GB 的原因。
 - **怎么验的**：A54 与 A55 单跑通过（0.1s / 3.1s，1 张登记帧按原样渲出 1238×610，**逐像素**与提交件一致）；
-  静态门禁全绿，整份 RC **31 项 / 30 通过 / 0 失败 / 1 未验**（未验的是 A48：见下）。
+  静态门禁全绿，整份 RC **31 项 / 31 通过 / 0 失败 / 0 未验**。
 - **发版**：tag `v1.4.9-Alpha5` → 提交 `c4a56aa`。CI 首跑红在 CI 环境没装 Pillow（`test_render_design.py`
-  要它），已补 `pip install pillow` 后转绿；Release 出了 **Windows setup 4,997,727 B / deb 9,913,962 B /
-  AppImage 87,706,104 B** 三份并回填 `docs/artifacts.json`。
-- **一处没做成，照实说**：macOS 的 `universal.dmg` 这轮**没有**。GitHub 的 macos 作业连续三次都卡在
-  「job was not acquired by Runner」（队列等待 15 分钟拿不到机器，不是构建失败），Release 上暂时只有三份。
-  影响是 macOS 用户这一版没有可下的包，不影响本版内容；A48 因此只能是**未验**（记录里缺 dmg 那一份）。
-  补法是 runner 恢复后重跑该作业、把 dmg 挂上再回填记录，已进 `docs/backlog.md`。
+  要它），已补 `pip install pillow` 后转绿；Release 四资产齐：**Windows setup 4,997,727 B / dmg 14,479,263 B /
+  deb 9,913,962 B / AppImage 87,706,104 B**，四份下载到 `assets-1.4.9-Alpha5/` 逐份核 sha256，
+  `docs/artifacts.json` **457 → 461**，A48 转绿。
+- **一次真卡住，照实说**：macOS 的 `universal.dmg` 前四次重跑都卡在「job was not acquired by Runner」
+  （队列等 15 分钟拿不到机器，不是构建失败），第五次才拿到机器、出包成功。这期间 A48 一直是**未验**，
+  没有按「差不多齐了」记绿；dmg 到手、记录补齐后才是绿。下次再遇到，第一选择是重跑而不是改判据。
+- **收口补（发版后）**：整份 RC 跑到 A53 时又撞上那句哑掉的 `会话没建起来：{}`——同一处偶发第二次，
+  但这次连「假 SSH 收没收到人」都看不出来，等于红得没线索。改了三件：连之前先探 2235 端口确认真在听、
+  失败时把「承诺挂着还是被拒了」和「假 SSH 收到几条事件、末条是什么」一起打出来、
+  只针对**没量到**做一次进程级重启重量（量错照样红，第二遍会在成绩里写明）；顺手把这条门禁自己建的
+  profile 与临时 key 收干净（不可逆删）。连跑两遍 15.4s 通过，随后整份 RC 全绿。
+- **顺带治了 CI 的假红**：main 的必过矩阵里塞着 macOS，arm64 托管池拿不到机器就整条红
+  （`The job was not acquired by Runner of type hosted`，等 15 分钟），红的不是代码。矩阵只留
+  windows + ubuntu，macOS 编译归位到 release 的 tag 流水（发版必过）与新增的手动 `build-macos`。
+  代价照实记：日常推 main 不再提前暴露 macOS 特有编译失败。
 
 ## 1.4.9-Alpha4 主题行说清「跟随的是什么」（2026-12-23）
 - **改了什么**：设置 › 外观的主题行由「标签 + 段器」变成「标签 `主题 ?` + 状态位 + 段器」。状态位只在

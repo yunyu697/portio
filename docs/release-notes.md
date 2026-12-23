@@ -6,12 +6,12 @@
 一页离线使用说明在 [`docs/site/index.html`](site/index.html)，安装包拿到手先看那一页。
 
 **当前状态**：版本在 `v1.4.9-Alpha5`（tag 指向提交 `c4a56aa`，Release
-<https://github.com/yunyu697/portio/releases/tag/v1.4.9-Alpha5>）现有三份资产：Windows setup 4,997,727 B /
-deb 9,913,962 B / AppImage 87,706,104 B，已下载到 `assets-1.4.9-Alpha5/` 并回填 `docs/artifacts.json`。
-**macOS 的 universal.dmg 这轮没有**：GitHub 的 macos 作业连续三次卡在「job was not acquired by Runner」
-（拿不到机器，不是构建失败），补跑见 `docs/backlog.md`；因此交付物溯源门禁 A48 这一版是**未验**，不是绿。
-整份门禁 31 项 / 30 通过 / 0 失败 / 1 未验见 `docs/rc-last-run.json`。这一版的完整改动见仓库 `CHANGELOG.md`
-的 `[1.4.9-Alpha5]` 段。
+<https://github.com/yunyu697/portio/releases/tag/v1.4.9-Alpha5>）四资产齐：Windows setup 4,997,727 B /
+dmg 14,479,263 B / deb 9,913,962 B / AppImage 87,706,104 B，四份下载到 `assets-1.4.9-Alpha5/` 逐份核 sha256
+（`docs/artifacts.json` 457 → **461**）。发版后 A48 交付物溯源转绿（盘上字节 + sha256 + 包内版本串 + tag 指向提交里的版本）；
+macOS 作业中途撞上 GitHub 队列拿不到机器（`job was not acquired by Runner`），第五次重跑才出 dmg——
+那段时间 A48 记的是未验，没按「差不多齐了」记绿。整份门禁 31 项 / **31 通过 / 0 失败 / 0 未验** 见
+`docs/rc-last-run.json`。这一版的完整改动见仓库 `CHANGELOG.md` 的 `[1.4.9-Alpha5]` 段。
 
 **这一版不碰界面，收的是两件一直靠手做的事：量盘、出稿侧帧。** 两件事都是「出事才发现方法不对」。
 一件是上一版构建报 `磁盘空间不足 (os error 112)`，看着像代码坏了，实际是 C 盘只剩 0.23 GB、`target\debug` 一个目录
