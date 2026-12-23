@@ -1951,11 +1951,17 @@ def main():
                 "if(!a||!b||!g)return null;"
                 "const ra=a.getBoundingClientRect(),rb=b.getBoundingClientRect(),rg=g.getBoundingClientRect();"
                 "let st=null;try{st=JSON.parse(localStorage.getItem('portio.settings.v1')||'{}')}catch(_){st={}}"
+                "const pairs=st.splitPairs||{};const pk=window.__portioSplit.pair();"
+                "const pv=pk&&pairs[pk]!==undefined?(typeof pairs[pk]==='object'?Number(pairs[pk].r):Number(pairs[pk])):null;"
                 "return {gripW:+rg.width.toFixed(2),hidden:!!g.hidden,"
                 "gap:+((rb.left-ra.right)).toFixed(2),"
                 "ratio:+(parseFloat(getComputedStyle(vs).getPropertyValue('--pane-a'))/100).toFixed(4),"
                 "aw:+ra.width.toFixed(1),bw:+rb.width.toFixed(1),box:+vs.getBoundingClientRect().width.toFixed(1),"
-                "now:+g.getAttribute('aria-valuenow'),saved:st.splitRatio===undefined?null:+Number(st.splitRatio).toFixed(3),"
+                "now:+g.getAttribute('aria-valuenow'),pair:pk,"
+                "pk:pk,pv:pv===null?null:+pv.toFixed(4),nkeys:Object.keys(pairs).length,"
+                "global:st.splitRatio===undefined?null:+Number(st.splitRatio).toFixed(3),"
+                "tabs:[String(S.get(split.a).stripId||('sid'+split.a)),"
+                "String(S.get(split.b).stripId||('sid'+split.b))].sort(),"
                 "def:st.splitDef||null,mem:st.splitMem===undefined?true:!!st.splitMem};})()"
             ) or {}
 
@@ -1969,11 +1975,13 @@ def main():
                 "window.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,clientX:x,clientY:y}));"
                 + ("window.dispatchEvent(new MouseEvent('mouseup',{bubbles:true,button:0,clientX:x,clientY:y}));" if release else "")
                 + "const st=JSON.parse(localStorage.getItem('portio.settings.v1')||'{}');"
+                "const pairs=st.splitPairs||{};const pk=window.__portioSplit.pair();"
+                "const pv=pk&&pairs[pk]!==undefined?(typeof pairs[pk]==='object'?Number(pairs[pk].r):Number(pairs[pk])):null;"
                 "return {ratio:+(parseFloat(getComputedStyle(vs).getPropertyValue('--pane-a'))/100).toFixed(4),"
                 "aw:+vs.querySelector('.view.pane-a').getBoundingClientRect().width.toFixed(1),"
                 "box:+r.width.toFixed(1),now:+g.getAttribute('aria-valuenow'),"
                 "drag:document.getElementById('pane-grip').classList.contains('drag'),"
-                "saved:st.splitRatio===undefined?null:+Number(st.splitRatio).toFixed(3)};})()"
+                "pv:pv===null?null:+pv.toFixed(4),pk:pk,global:st.splitRatio===undefined?null:+Number(st.splitRatio).toFixed(3)};})()"
             ) or {}
 
         g0 = pgeo()
@@ -1983,11 +1991,11 @@ def main():
               and abs(g0.get("ratio", 0) - 0.5) <= 0.01 and g0.get("now") == 50, str(g0))
 
         d70 = drag_to(0.70)
-        check("拖把手到 70%：两栏跟手、--pane-a 落 70、aria-valuenow 同步、松手写进偏好",
+        check("拖把手到 70%：两栏跟手、--pane-a 落 70、aria-valuenow 同步、松手写进这两格的桶",
               68 <= d70.get("ratio", 0) * 100 <= 72
               and abs(d70.get("aw", 0) - d70.get("box", 0) * 0.70) <= 24
               and abs((d70.get("now") or 0) - round((d70.get("ratio") or 0) * 100)) <= 1
-              and d70.get("saved") is not None and abs((d70.get("saved") or 0) - (d70.get("ratio") or 0)) <= 0.01,
+              and d70.get("pv") is not None and abs((d70.get("pv") or 0) - (d70.get("ratio") or 0)) <= 0.01,
               str(d70))
 
         dmax = drag_to(0.95)
@@ -2004,7 +2012,7 @@ def main():
         d62 = pgeo()
         check("拖拽期间不回写偏好、松手才落盘；把手 .drag 态跟随松手清掉",
               abs(d62.get("ratio", 0) - 0.62) <= 0.03
-              and d62.get("saved") is not None and abs((d62.get("saved") or 0) - (d62.get("ratio") or 0)) <= 0.02
+              and d62.get("pv") is not None and abs((d62.get("pv") or 0) - (d62.get("ratio") or 0)) <= 0.02
               and not app.js("document.getElementById('pane-grip').classList.contains('drag')"),
               f"during={dragging} after={d62}")
 
@@ -2052,6 +2060,110 @@ def main():
         chk = app.js("document.getElementById('s-splitmem').checked")
         check("关掉「记住上次比例」：分屏回默认档 50%，勾选框状态也关",
               abs(nm.get("ratio", 0) - 0.5) <= 0.02 and nm.get("mem") is False and chk is False, str(nm))
+
+        # ---------- 分屏记忆按「这两格」分桶（1.4.9-Alpha1） ----------
+        # 这一组量四件事：桶键就是这两格的标签号排序拼接、桶之间互不覆盖、
+        # 把手上右键能挑档/忘掉这两格、设置里换默认档会压掉旧记忆。
+        # 只认落盘（localStorage 里那份 portio.settings.v1）与量出来的 --pane-a，不看内存字段。
+        # 按「这两格」而不是「这两个站点」：本组两台都在 2225，按站点记会撞成同一个键。
+        print("分屏记忆按这两格分桶：桶键、互不覆盖、右键三档与忘记、默认档压过记忆")
+        app.js("document.getElementById('s-splitmem').click(); 'ok'")  # 记回打开
+        time.sleep(0.2)
+        app.js("document.querySelector('#s-splitdef [data-v=\"even\"]').click(); 'ok'")
+        time.sleep(0.2)
+        p0 = pgeo()
+        want_key = "|".join(p0.get("tabs") or [])
+        pair_ids = app.js("(()=>{const l=[...S.values()].map(s=>s.id);return {ids:l,a:split.a,b:split.b}})()") or {}
+        check(f"桶键 = 这两格的标签号排序拼接（{want_key}）",
+              bool(want_key) and "|" in want_key and p0.get("pair") == want_key,
+              f"want={want_key} got={p0.get('pair')} ids={pair_ids}")
+
+        d62b = drag_to(0.62)
+        after = pgeo()
+        check("拖到 62% 只写这两格的桶：splitPairs 里 1 个键，全局 splitRatio 不再出现",
+              abs((after.get("pv") or 0) - 0.62) <= 0.03 and (after.get("nkeys") or 0) == 1
+              and after.get("global") is None,
+              f"drag={d62b} geo={after}")
+
+        # 同一对但左右互换：键与左右无关，宽度跟着走（不因谁先开而丢）
+        ids = (pair_ids or {}).get("ids") or []
+        rev = app.js(f"window.__portioSplit.use({ids[1]!r},{ids[0]!r})") if len(ids) >= 2 else False
+        time.sleep(0.4)
+        rr = pgeo()
+        check("同一对左右互换（B 在左、A 在右）仍是 62%：键与左右顺序无关",
+              rev is True and rr.get("pair") == after.get("pair")
+              and abs(rr.get("ratio", 0) - 0.62) <= 0.03,
+              f"rev={rev} geo={rr}")
+
+        # 别的一对的桶不许压过来：注入 other@x|other@y = 0.70，当前这一对仍是 62
+        inj = app.js("window.__portioSplit.remember('other@x|other@y', 0.70)") or {}
+        app.js("paintSplit(); 'ok'")
+        time.sleep(0.3)
+        kp = pgeo()
+        check("别的一格的桶（other@x|other@y = 70%）不影响这两格：仍是 62%，桶里 2 个键",
+              len(inj) == 2 and abs(kp.get("ratio", 0) - 0.62) <= 0.03
+              and abs((kp.get("pv") or 0) - 0.62) <= 0.03 and (kp.get("nkeys") or 0) == 2,
+              f"pairs={inj} geo={kp}")
+        app.js("window.__portioSplit.forget('other@x|other@y'); 'ok'")
+
+        # 把手右键：三档 + 忘记这一对（这一对记过 62，所以「忘记」是可点的）
+        gm = app.js(
+            "(()=>{const g=document.getElementById('pane-grip');"
+            "g.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:600,clientY:400}));"
+            "const box=document.getElementById('gripmenu');"
+            "const items=[...box.querySelectorAll('button[data-k]')].map(b=>({k:b.dataset.k,t:b.textContent,"
+            "off:!!b.disabled}));"
+            "const r=box.getBoundingClientRect();"
+            "return {hidden:!!box.hidden,n:items.length,items:items,w:+r.width.toFixed(1)};})()"
+        ) or {}
+        check("把手右键出菜单：均分 / 左宽 / 右宽 / 忘记这两格的宽度（都可用），菜单不超 320 宽",
+              gm.get("hidden") is False and gm.get("n") == 4
+              and [i["k"] for i in gm.get("items", [])] == ["even", "left", "right", "forget"]
+              and not any(i["off"] for i in gm.get("items", []))
+              and 120 <= (gm.get("w") or 0) <= 320,
+              str(gm))
+
+        app.js("document.querySelector('#gripmenu button[data-k=\"forget\"]').click(); 'ok'")
+        time.sleep(0.3)
+        fg = pgeo()
+        check("点「忘记这两格的宽度」：这两格的桶删掉、比例回默认档 50%、菜单关掉",
+              abs(fg.get("ratio", 0) - 0.5) <= 0.02 and fg.get("pv") is None
+              and app.js("document.getElementById('gripmenu').hidden") is True,
+              str(fg))
+
+        # 右键直接挑档：左宽 → 60%，并且这一对的桶被压掉（否则旧记忆会把档位压回去）
+        d40 = drag_to(0.40)
+        app.js("(()=>{const g=document.getElementById('pane-grip');"
+               "g.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:600,clientY:400}));"
+               "document.querySelector('#gripmenu button[data-k=\"left\"]').click();return 'ok'})()")
+        time.sleep(0.3)
+        pk2 = pgeo()
+        check("右键挑「左宽」：当场 60%，这一对的旧记忆（40%）被压掉",
+              abs((d40.get("pv") or 0) - 0.40) <= 0.03
+              and abs(pk2.get("ratio", 0) - 0.60) <= 0.02 and pk2.get("pv") is None
+              and pk2.get("def") == "left",
+              f"drag40={d40} after={pk2}")
+
+        # Shift + 右方向键：每次 5%（普通 2% 上面已经量过）。
+        # 带上捕获阶段的诊断：万一没生效，能从 eventPhase / shiftKey 直接看出是「事件没到手」还是「到手没改」。
+        sk = app.js(
+            "(()=>{const g=document.getElementById('pane-grip'),vs=document.getElementById('views');"
+            "const read=()=>+(parseFloat(getComputedStyle(vs).getPropertyValue('--pane-a'))/100).toFixed(4);"
+            "window.__keyDbg=[];const h=(e)=>window.__keyDbg.push({k:e.key,s:e.shiftKey,ph:e.eventPhase});"
+            "document.addEventListener('keydown',h,true);"
+            "const before=read(),inhand0=split.ratio,pref0=window.__portioSplit.ratio();"
+            "g.focus();"
+            "g.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',shiftKey:true,bubbles:true}));"
+            "document.removeEventListener('keydown',h,true);"
+            "return {before:before,after:read(),inhand0:inhand0,inhand:split.ratio,pref0:pref0,"
+            "pref:window.__portioSplit.ratio(),now:+g.getAttribute('aria-valuenow'),dbg:window.__keyDbg};})()"
+        ) or {}
+        check("按住 Shift 的方向键每次走 5%（60 → 65）",
+              abs((sk.get("after") or 0) - 0.65) <= 0.015 and sk.get("now") == 65, str(sk))
+
+        # 收尾：默认档回均分、记住打开，别把状态漏给下一组
+        app.js("document.querySelector('#s-splitdef [data-v=\"even\"]').click(); 'ok'")
+        time.sleep(0.2)
 
         # ---------- 工作区减重（1.4.8-Alpha2，plan-ui-weight 的 B1–B4） ----------
         # 判据只认「量出来的几何」：顶栏高、终端那层有没有盒子、命令栏是浮是挤、抽屉两种打开方式。

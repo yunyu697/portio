@@ -77,7 +77,7 @@
 
       <div class="list-head"><span>最近连接</span><span class="muted" id="recent-count"></span></div>
       <ul class="list" id="recent"></ul>
-      <p class="verline"><span class="ver">1.4.8-Alpha4</span></p>
+      <p class="verline"><span class="ver">1.4.9-Alpha1</span></p>
     </div>
   </section>
 
@@ -506,11 +506,12 @@
             <div class="seg" id="s-splitdef">
               <button type="button" data-v="even">均分</button><button type="button" data-v="left">左宽</button><button type="button" data-v="right">右宽</button>
             </div>
-            <p class="fp-note">拖两栏中间那道把手也能改，双击把手回到这一档</p>
+            <p class="fp-note">拖两栏中间那道把手也能改，双击把手回到这一档；把手上右键可挑一档，或忘掉这两台的宽度</p>
           </div>
           <div class="setting-row">
             <span class="label">记住上次比例</span>
-            <label class="check"><input type="checkbox" id="s-splitmem"><span>下次分屏还用这个宽度</span></label>
+            <label class="check"><input type="checkbox" id="s-splitmem"><span>这两格下次分屏还用这个宽度</span></label>
+            <p class="fp-note">按这两格分别记：同一台机器开两格也各记各的，换一对标签不会跟着改</p>
           </div>
         </section>
         <section class="set-pane" id="setpane-term" data-sec="term" role="tabpanel" aria-labelledby="setnav-term">
@@ -862,6 +863,8 @@
 <div class="menu ctxmenu" id="q-capmenu" hidden></div>
 <!-- 标签栏的菜单：改名、移入组、收起/解散一个组 -->
 <div class="menu ctxmenu" id="tabmenu" hidden></div>
+<!-- 分屏把手的菜单：三档（均分 / 左宽 / 右宽）与「忘记这两台的宽度」 -->
+<div class="menu ctxmenu" id="gripmenu" hidden></div>
 
 <!-- 改名 / 新建文件夹：WebView 里没有 window.prompt，自己给一个 -->
 <div class="modal-wrap" id="namebox" hidden>

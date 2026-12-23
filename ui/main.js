@@ -3046,11 +3046,63 @@ const split = { on: false, a: null, b: null };
 
 const splitLive = () => !!(split.on && split.a !== split.b && S.has(split.a) && S.has(split.b));
 
-/* 两栏宽度：默认档三选一（均分 / 左宽 6:4 / 右宽 4:6），拖把手改的是「上次比例」。
+/* 两栏宽度：默认档三选一（均分 / 左宽 6:4 / 右宽 4:6），拖把手改的是「这两台」的宽度。
+   1.4.9-Alpha1 起记忆按「这两台」分桶（`splitPairs`）：换一对机器不会把上一对的宽度带过来，
+   否则「A 机器配 B 机器要 6:4」会被后面随便一次 3:7 的拖拽覆盖掉。老版本那个全局 `splitRatio`
+   只在「这一对还没记过」时兜一次，不再写。
    夹取 25%–75%：再窄终端就只剩几列，xterm 折行会把命令拆得没法看。 */
 const SPLIT_MIN = 0.25;
 const SPLIT_MAX = 0.75;
 const SPLIT_DEFS = { even: 0.5, left: 0.6, right: 0.4 };
+const SPLIT_PAIRS_MAX = 40;
+
+/* 分屏桶的键：两格的标签号（`stripId`）排序拼接——分屏记的是「这两格」，不是「这两个站点」。
+   同一台机器开两格（两个目录 / 两个用户）也很常见，按站点记会撞成同一个键、整条记忆失效；
+   标签号落在 strip 盘上，重开窗口还是那两格，键跟着还在。关掉一格的记忆留在盘上，由 40 条上限淘汰。
+   拿到键之后看下面：没有标签号（极少见的临时会话）就退回会话号，至少不会互相串。 */
+function splitSlotOf(s) {
+  if (!s) return "";
+  if (s.stripId) return String(s.stripId);
+  const t = s.t || {};
+  return "sid" + String(s.id) + ":" + String(t.user || "") + "@" + String(t.host || t.name || "");
+}
+function splitPairKey() {
+  const a = S.get(split.a), b = S.get(split.b);
+  if (!a || !b) return "";
+  const ka = splitSlotOf(a), kb = splitSlotOf(b);
+  if (!ka || !kb || ka === kb) return "";
+  return ka < kb ? ka + "|" + kb : kb + "|" + ka;
+}
+function splitPairs() {
+  const p = readSettings().splitPairs;
+  return p && typeof p === "object" && !Array.isArray(p) ? p : {};
+}
+function splitPairRatio(key) {
+  if (!key) return null;
+  const e = splitPairs()[key];
+  const r = e && typeof e === "object" ? Number(e.r) : Number(e);
+  if (!Number.isFinite(r)) return null;
+  return Math.min(SPLIT_MAX, Math.max(SPLIT_MIN, r));
+}
+// 落记忆：满 40 对按「最近用过」淘汰（at 是毫秒时间戳，同毫秒也不会乱序崩）。
+function splitRemember(key, r) {
+  if (!key) return;
+  const all = { ...splitPairs() };
+  all[key] = { r: Number(r.toFixed(4)), at: Date.now() };
+  const keys = Object.keys(all);
+  if (keys.length > SPLIT_PAIRS_MAX) {
+    keys.sort((x, y) => (Number(all[x] && all[x].at) || 0) - (Number(all[y] && all[y].at) || 0));
+    for (const k of keys.slice(0, keys.length - SPLIT_PAIRS_MAX)) delete all[k];
+  }
+  saveSettings({ splitPairs: all });
+}
+function splitForget(key) {
+  const all = { ...splitPairs() };
+  if (!key || !(key in all)) return false;
+  delete all[key];
+  saveSettings({ splitPairs: all });
+  return true;
+}
 
 function splitDefaultRatio() {
   return SPLIT_DEFS[readSettings().splitDef] ?? SPLIT_DEFS.even;
@@ -3059,6 +3111,8 @@ function splitDefaultRatio() {
 function splitRatio() {
   const s = readSettings();
   if (s.splitMem === false) return splitDefaultRatio();
+  const pair = splitPairRatio(splitPairKey());
+  if (pair !== null) return pair;
   const r = Number(s.splitRatio);
   if (!Number.isFinite(r)) return splitDefaultRatio();
   return Math.min(SPLIT_MAX, Math.max(SPLIT_MIN, r));
@@ -3069,7 +3123,9 @@ function splitRatio() {
    ——2026-12-23 整份 e2e 抓到的正是这条断链。 */
 function paintRatio(use) {
   const box = $("views");
-  const r = Number.isFinite(use) ? use : splitRatio();
+  // 在手值优先：关掉「记住比例」时拖出来的宽度只活这一次，但窗口一缩、抽屉一开也会重画，
+  // 重画时若回偏好就会「拖完又跳回默认」——所以有在手值就按在手值画，开分屏时才从偏好取初值。
+  const r = Number.isFinite(use) ? use : (Number.isFinite(split.ratio) ? split.ratio : splitRatio());
   box.style.setProperty("--pane-a", (r * 100).toFixed(2) + "%");
   const g = $("pane-grip");
   if (g) {
@@ -3081,10 +3137,10 @@ function paintRatio(use) {
 function splitSetRatio(r, keep) {
   const v = Math.min(SPLIT_MAX, Math.max(SPLIT_MIN, r));
   split.ratio = v;
-  // 记住上次：写进本机偏好（与主题/字号同一份），下次分屏按这个宽度开；
-  // 关掉「记住」时只在这一次生效，换分屏就回默认档。
-  if (keep !== false && readSettings().splitMem !== false) saveSettings({ splitRatio: Number(v.toFixed(4)) });
-  else paintRatio(v);
+  // 记住这一对：写进本机偏好（与主题/字号同一份），这一对下次分屏按这个宽度开；
+  // 关掉「记住」时只在这一次生效，换分屏就回默认档；同一台机器两格不记（没有桶）。
+  if (keep !== false && readSettings().splitMem !== false) splitRemember(splitPairKey(), v);
+  paintRatio(v);
   fitVisible();
   return v;
 }
@@ -3112,9 +3168,9 @@ function paintSplit() {
   fitVisible();
 }
 
-/* 把手上的三种改法：拖（鼠标）、双击 / 回车（回默认档）、左右方向键（每次 2%）。
-   拖拽把 mousemove / mouseup 挂到 window：指针移出把手、移出终端区也还在改，松手才算定，
-   不会出现「手一抖出界就断在半路」。 */
+/* 把手上的四种改法：拖（鼠标）、右键三档 + 忘记这一对、双击 / 回车（回默认档）、
+   左右方向键（每次 2%，按住 Shift 每次 5%）。拖拽把 mousemove / mouseup 挂到 window：
+   指针移出把手、移出终端区也还在改，松手才算定，不会出现「手一抖出界就断在半路」。 */
 function splitBindGrip() {
   const g = $("pane-grip");
   const box = $("views");
@@ -3126,8 +3182,9 @@ function splitBindGrip() {
     return (clientX - r.left) / r.width;
   };
   const onMove = (e) => {
-    splitSetRatio(ratioAt(e.clientX), false);
-    g.setAttribute("aria-valuenow", String(Math.round(splitRatio() * 100)));
+    // aria 读在手值：偏好要到松手才写，读 splitRatio() 会让读屏一直停在旧数上
+    const v = splitSetRatio(ratioAt(e.clientX), false);
+    g.setAttribute("aria-valuenow", String(Math.round(v * 100)));
   };
   const onUp = () => {
     if (!dragging) return;
@@ -3148,13 +3205,83 @@ function splitBindGrip() {
   });
   const reset = () => { if (splitLive()) splitSetRatio(splitDefaultRatio(), true); };
   g.addEventListener("dblclick", reset);
+  g.addEventListener("contextmenu", (e) => { gripMenuOpen(e); });
   g.addEventListener("keydown", (e) => {
     if (!splitLive()) return;
-    if (e.key === "ArrowLeft") { splitSetRatio(splitRatio() - 0.02, true); e.preventDefault(); }
-    else if (e.key === "ArrowRight") { splitSetRatio(splitRatio() + 0.02, true); e.preventDefault(); }
+    const step = e.shiftKey ? 0.05 : 0.02;
+    if (e.key === "ArrowLeft") { splitSetRatio(splitRatio() - step, true); e.preventDefault(); }
+    else if (e.key === "ArrowRight") { splitSetRatio(splitRatio() + step, true); e.preventDefault(); }
     else if (e.key === "Enter" || e.key === "Home") { reset(); e.preventDefault(); }
   });
 }
+
+/* 把手右键：三档（均分 / 左宽 / 右宽）与「忘记这两台的宽度」。
+   选档 = 这对机器改用默认档：先落 splitDef，再把这一对的记忆删掉——不删的话旧记忆会一直压着，
+   用户点了「左宽」却看不出变化，那是最容易误判成「按钮坏了」的一种。 */
+let gripMenuKey = "";
+function gripMenuOpen(ev) {
+  if (!splitLive()) return;
+  ev.preventDefault();
+  gripMenuKey = splitPairKey();
+  const has = splitPairRatio(gripMenuKey) !== null;
+  const box = $("gripmenu");
+  if (!box) return;
+  menuFill(box, [
+    { k: "even", label: "均分" },
+    { k: "left", label: "左宽" },
+    { k: "right", label: "右宽" },
+    { sep: true },
+    { k: "forget", label: has ? "忘记这两格的宽度" : "这两格还没记过宽度" },
+  ]);
+  if (!has) {
+    const b = box.querySelector('[data-k="forget"]');
+    if (b) b.disabled = true;
+  }
+  menuAt(box, ev.clientX, ev.clientY);
+}
+function gripMenuClose() { const b = $("gripmenu"); if (b) b.hidden = true; gripMenuKey = ""; }
+function gripMenuRun(k) {
+  const key = gripMenuKey || splitPairKey();
+  gripMenuClose();
+  if (!splitLive()) return;
+  if (k === "even" || k === "left" || k === "right") {
+    saveSettings({ splitDef: k });
+    splitForget(key);
+    // 不写回记忆：挑档的语义是「这两格改用默认档」，写回等于把记忆又种上，
+    // 下次再点「忘记」还得再删一遍
+    splitSetRatio(splitDefaultRatio(), false);
+    toast(`这两格改用「${k === "even" ? "均分" : k === "left" ? "左宽" : "右宽"}」`);
+    return;
+  }
+  if (k === "forget") {
+    const had = splitForget(key);
+    splitSetRatio(splitDefaultRatio(), false);
+    toast(had ? "忘记这两台的宽度，回到默认档" : "这两台本来就没记过");
+  }
+}
+
+/* e2e 口（1.4.9-Alpha1）：分屏记忆按对分桶，只靠点界面证明不了「换一对不跟着改」——
+   要能拿到这一对的桶键、桶里的数，并把分屏临时换成指定的两台。 */
+window.__portioSplit = {
+  pair: () => splitPairKey(),
+  pairs: () => splitPairs(),
+  ratio: () => splitRatio(),
+  defs: () => ({ ...SPLIT_DEFS }),
+  remember: (key, r) => { splitRemember(key, Number(r)); return splitPairs(); },
+  forget: (key) => splitForget(key),
+  // 换一对：把两栏指到指定会话（不动其它状态），用来验证「这一对没有桶就回默认档」
+  use: (aId, bId) => {
+    const a = S.get(aId), b = S.get(bId);
+    if (!a || !b) return false;
+    split.on = true;
+    split.a = a.id;
+    split.b = b.id;
+    split.ratio = splitRatio();
+    paintSplit();
+    return true;
+  },
+  ids: () => [...S.values()].map((s) => s.id),
+};
 
 // 两栏各自重排 + 把真实行列告诉后端：分屏后每栏只有半宽，远端 shell 得知道
 function fitVisible() {
@@ -3174,6 +3301,7 @@ function toggleSplit() {
   split.on = true;
   split.a = a.id;
   split.b = b.id;
+  split.ratio = splitRatio();   // 开分屏从偏好取初值：桶里记过就用记过的，没有就默认档
   paintSplit();
   requestAnimationFrame(() => { try { b.term.focus(); } catch (_) {} });
 }
@@ -8188,6 +8316,7 @@ document.addEventListener("click", (e) => {
   if (!$("ctxmenu").hidden && !e.target.closest("#ctxmenu")) ctxClose();
   if (!$("q-capmenu").hidden && !e.target.closest("#q-capmenu, .q-capbtn")) qCapClose();
   if (!$("tabmenu").hidden && !e.target.closest("#tabmenu, #tabs .tab, #tabs .tabgroup")) tabMenuClose();
+  if (!$("gripmenu").hidden && !e.target.closest("#gripmenu, #pane-grip")) gripMenuClose();
 });
 
 // 设置
@@ -8205,11 +8334,14 @@ $("scheme-export").addEventListener("click", schemeExport);
 for (const b of $("s-accent").children) b.addEventListener("click", () => saveSettings({ accent: b.dataset.v }));
 for (const b of $("s-resume").children) b.addEventListener("click", () => saveSettings({ resumeMode: b.dataset.v }));
 for (const b of $("s-prefetch").children) b.addEventListener("click", () => saveSettings({ prefetchDepth: Number(b.dataset.v) }));
-/* 默认档：既决定「记住上次」关掉时的宽度，也决定双击把手的回落点；
-   点一下当场就把当前比例挪过去，避免「勾着记住、点默认档却没反应」。 */
+/* 默认档：既决定「记住比例」关掉时的宽度，也决定双击把手的回落点；
+   点一下当场就把当前比例挪过去，避免「记着这一对的宽度、点默认档却没反应」——
+   所以顺手把这一对的记忆删掉：换档就是「这对机器改用默认」，旧记忆不许压着。 */
 for (const b of $("s-splitdef").children) b.addEventListener("click", () => {
   const d = b.dataset.v;
-  saveSettings({ splitDef: d, splitRatio: SPLIT_DEFS[d] ?? 0.5 });
+  saveSettings({ splitDef: d });
+  splitForget(splitPairKey());
+  if (splitLive()) splitSetRatio(SPLIT_DEFS[d] ?? 0.5, readSettings().splitMem !== false);
 });
 $("s-splitmem").addEventListener("change", (e) => saveSettings({ splitMem: !!e.target.checked }));
 for (const b of $("s-drawermode").children) b.addEventListener("click", () => saveSettings({ drawerMode: b.dataset.v }));
@@ -8375,6 +8507,12 @@ $("tabmenu").addEventListener("click", (e) => {
   const k = e.target.closest("button[data-k]")?.dataset.k;
   if (!k) return;
   tabMenuRun(k);
+});
+// 分屏把手菜单：三档与「忘记这一对」，同样一颗按钮流（禁用项不响应，走 disabled 而不是判断 k）
+$("gripmenu").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-k]");
+  if (!b || b.disabled) return;
+  gripMenuRun(b.dataset.k);
 });
 
 // 同步面板：方向 / 路径 / 扫描 / 开始 / 取消 / 守护上传
