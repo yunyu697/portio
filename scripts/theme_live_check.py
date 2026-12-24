@@ -37,7 +37,16 @@ def wait_target(*args, **kwargs):
     from ssh_e2e import wait_target as _wait
 
     return _wait(*args, **kwargs)
-from ux_smoke import Cdp  # noqa: E402
+def Cdp(*args, **kwargs):
+    """按需取 ux_smoke.Cdp。
+
+    `ux_smoke` 在模块顶层读 `os.environ["LOCALAPPDATA"]`（Windows-only 的路径），
+    Linux 上一导入就 KeyError。这两条门禁本来只在 Windows 真机上跑，但它们的纯函数
+    要能在 CI 的单测里被导入，所以真机依赖一律等到用的时候再取。
+    """
+    from ux_smoke import Cdp as _Cdp
+
+    return _Cdp(*args, **kwargs)
 
 EXE = os.environ.get("PORTIO_EXE") or os.path.join(os.environ.get("LOCALAPPDATA", ""), "Portio", "portio-app.exe")
 CDP_PORT = int(os.environ.get("PORTIO_CDP_PORT", "9418"))
