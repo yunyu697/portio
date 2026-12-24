@@ -29,6 +29,10 @@
 - **证据**：155 张整轮重拍（17.08 MiB，四支拍图脚本各记 `takenAt`）；退役 7 张无生成入口的老图、清掉
   87 张无引用散图（9.6 MiB，不可逆删，删后核过盘余）；单测 **884 OK**；完整 RC **44 项 43 通过 / 0 失败 /
   1 未验**（A48 等资产回填），993.8s。
+- **还差一份 macOS 包**：tag CI 的 `macos-universal` 连续 4 次在托管池空等约 15 分钟后被取消
+  （一步没跑，`attempt=4`），Release 现在只挂 Windows / Linux 三件套。按「少一份不写清单」的规矩，
+  `docs/artifacts.json` 仍是 Alpha9 那一份，A48 因此记未验。池子有 runner 时：`gh run rerun
+  51607650353 --failed` 补出 dmg → `python scripts/release_assets.py` → A48 转绿。
 ## 1.4.9-Alpha9 补十五：设置页八页的行几何交给 A65（2026-12-24）
 
 - **这版在修什么**：用户报「设置界面有些地方还是变形错位」。不猜位置——在装好的那份上开 CDP，

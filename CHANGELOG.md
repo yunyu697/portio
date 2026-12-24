@@ -58,6 +58,10 @@ A31 只核「清单版本串 + 每张字节数对表」，而 `shots.py --sync` 
   （工作区减重与内衬同色的证据改由 A53 的 13 条断言守，比截图硬）。清单与 `rounds.json` 同步退行。
 - 清掉 `docs/shots/` 下 87 张不在清单、也不被任何文档引用的历史散图（释放 9.6 MiB）。
 
+**未完成**：macOS 包（`macos-universal`）本轮没出——tag CI 里该 job 连续 4 次在托管池空等约 15 分钟后被
+取消（一步没跑，`attempt=4`），Release 现在只挂 Windows / Linux 三件套。按「少一份不写清单」的规矩，
+`docs/artifacts.json` 未回填，A48 记未验；池子有 runner 时 `gh run rerun 51607650353 --failed` 补出 dmg，
+再跑 `python scripts/release_assets.py`。
 ## [1.4.9-Alpha9] - 2026-12-24
 
 这一版处理「设置界面还是变形错位」：不猜位置，先在真机上把八页的每一行量一遍，量出的五类
