@@ -33,9 +33,11 @@ def stamp(offset_seconds: int = 0) -> str:
     return (now + timedelta(seconds=offset_seconds)).isoformat(timespec="seconds")
 
 
-def git(repo, *args):
+def git(repo, *args, env=None):
+    full = dict(os.environ)
+    full.update(env or {})
     got = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True,
-                         encoding="utf-8", errors="replace")
+                         encoding="utf-8", errors="replace", env=full)
     if got.returncode != 0:
         raise AssertionError(f"git {' '.join(args)} 失败：{got.stderr.strip()}")
     return got.stdout.strip()
@@ -48,6 +50,9 @@ class ShotFreshTest(unittest.TestCase):
         (self.root / "ui").mkdir()
         (self.root / "docs" / "shots").mkdir(parents=True)
         (self.root / "ui" / "hig.css").write_text("a{}\n", encoding="utf-8")
+        # 版本串住在 ui/index.html 的标题里（`set_version.py` 就改这一行）
+        (self.root / "ui" / "index.html").write_text(
+            "<title>Portio 1.0.0-Alpha1</title>\n", encoding="utf-8")
         (self.root / "docs" / "shots" / "portio-light-main.png").write_bytes(b"\x89PNG\r\n\x1a\nx")
         git(self.root, "init", "-q")
         git(self.root, "config", "user.email", "t@example.com")
@@ -122,6 +127,50 @@ class ShotFreshTest(unittest.TestCase):
     def test_manifest_without_shots_is_skip(self):
         status, text = rc.shots_follow_ui({"shots": []}, self.root / "docs" / "shots", self.root)
         self.assertEqual(status, rc.SKIP, text)
+
+    # ---- 版本串不是界面改动（2026-12-24 实测：每版都因此假红） ----
+
+    def _commit_at(self, when: str, msg: str):
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-q", "-m", msg,
+            env={"GIT_COMMITTER_DATE": when, "GIT_AUTHOR_DATE": when})
+
+    def test_version_bump_commit_does_not_move_anchor(self):
+        # 10:00 真改界面 → 11:00 只换版本串。锚点必须停在 10:00，
+        # 否则「图拍在 10:30」会被 11:00 顶掉：155 张全判旧。
+        (self.root / "ui" / "hig.css").write_text("a{color:red}\n", encoding="utf-8")
+        self._commit_at("2026-12-24T10:00:00+08:00", "界面：加红")
+        (self.root / "ui" / "index.html").write_text(
+            "<title>Portio 1.0.0-Alpha2</title>\n", encoding="utf-8")
+        self._commit_at("2026-12-24T11:00:00+08:00", "版本串：Alpha2")
+        anchor, why = rc.ui_change_anchor(self.root)
+        want = datetime(2026, 12, 24, 10, 0, 0,
+                        tzinfo=timezone(timedelta(hours=8))).timestamp()
+        self.assertAlmostEqual(anchor, want, delta=1, msg=why)
+        self.manifest["shots"][0]["takenAt"] = "2026-12-24T10:30:00+08:00"
+        status, text = self.check()
+        self.assertEqual(status, rc.PASS, text)
+
+    def test_ui_change_after_version_bump_still_counts(self):
+        # 反过来：11:00 真的改了界面，10:30 的图仍然是旧的——别把版本串的豁免用成万能挡箭牌
+        (self.root / "ui" / "index.html").write_text(
+            "<title>Portio 1.0.0-Alpha2</title>\n", encoding="utf-8")
+        self._commit_at("2026-12-24T10:00:00+08:00", "版本串：Alpha2")
+        (self.root / "ui" / "hig.css").write_text("a{color:blue}\n", encoding="utf-8")
+        self._commit_at("2026-12-24T11:00:00+08:00", "界面：改蓝")
+        self.manifest["shots"][0]["takenAt"] = "2026-12-24T10:30:00+08:00"
+        status, text = self.check()
+        self.assertEqual(status, rc.FAIL, text)
+
+    def test_only_version_bump_recognizes_both_ways(self):
+        (self.root / "ui" / "index.html").write_text(
+            "<title>Portio 1.0.0-Alpha2</title>\n", encoding="utf-8")
+        self._commit_at("2026-12-24T10:00:00+08:00", "版本串：Alpha2")
+        sha = git(self.root, "rev-parse", "HEAD")
+        self.assertTrue(rc._only_version_bump(sha, self.root))
+        (self.root / "ui" / "hig.css").write_text("a{color:red}\n", encoding="utf-8")
+        self._commit_at("2026-12-24T11:00:00+08:00", "界面：加红")
+        self.assertFalse(rc._only_version_bump(git(self.root, "rev-parse", "HEAD"), self.root))
 
 
 class ShotsTakenAtTest(unittest.TestCase):

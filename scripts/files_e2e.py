@@ -34,11 +34,14 @@ sys.path.insert(0, HERE)
 
 import paramiko  # noqa: E402
 from shots_manifest import sync_manifest_bytes  # noqa: E402
-from ssh_e2e import Server, free_port, wait_for  # noqa: E402
+from ssh_e2e import Server, free_port, register_test_ports, wait_for  # noqa: E402
 from ux_smoke import Cdp, EXE, wait_target  # noqa: E402
 
 PORT = 2224
 CDP_PORT = 9414
+# 本脚本的 SSH 口必须登记：跑挂一次会在 known_hosts 留这一轮的密钥，下一轮新密钥
+# 被判「指纹变了」，从此稳定红。
+register_test_ports(PORT)
 TAKE_SHOTS = True   # `--no-shots` 关掉：RC 整跑只核功能，证据图由出包前单独跑一次
 APP_DATA = os.path.join(os.environ["APPDATA"], "io.portio.desktop")
 KEEP = ("sessions.json", "credentials.json", "known_hosts")

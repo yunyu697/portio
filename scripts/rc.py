@@ -769,34 +769,45 @@ def check_shots(manifest: dict | None, ver: str, out_dir: Path) -> tuple[str, st
 
 
 SHOTS_UI_PATHS = ("ui",)
+# 版本串长这样（`set_version.py` 会把它写进 ui/index.html 的标题与关于页）
+VERSION_BUMP_RE = re.compile(r"\d+\.\d+\.\d+-Alpha\d+")
 
 
-def git_out(args: list[str], cwd: Path = ROOT) -> tuple[int, str]:
-    """在仓库根跑一条 git，拿 (退出码, stdout)。跑不起来就当 1 / 空，由调用方按「判不了」处理。"""
-    try:
-        got = run(["git", *args], timeout=120, cwd=cwd)
-    except (OSError, subprocess.SubprocessError):
-        return 1, ""
-    return int(got.returncode or 0), (got.stdout or "").strip()
+def _only_version_bump(sha: str, root: Path = ROOT) -> bool:
+    """这次提交动 `ui/` 是不是只换了版本串。
 
-
-def _parse_stamp(text: str) -> datetime | None:
-    """读清单里的 `takenAt`（拍图那一刻，ISO 本地时刻带偏移）。读不出来返 None。"""
-    raw = str(text or "").strip()
-    if not raw:
-        return None
-    try:
-        got = datetime.fromisoformat(raw)
-    except ValueError:
-        return None
-    return got if got.tzinfo else got.astimezone()
+    必须排掉：版本串每版都改，而图是提交前拍的——把它算成「界面变了」，锚点就落到
+    提交时刻，**图永远赶不上**，A31 每轮都红（2026-12-24 实测：图拍在 14:0x、版本串
+    提交在 14:44，155 张全被判旧）。判法不写死路径：把 diff 的减/加行各自排好序、
+    抹掉版本串再比，一样就是「只有版本串变了」；有别的行不同、或新增/删除了整个文件，
+    都按真改动算（宁可红，不放过）。
+    """
+    code, out = git_out(["show", "--unified=0", "--format=", sha, "--", *SHOTS_UI_PATHS], root)
+    if code != 0 or not out:
+        return False
+    minus: list[str] = []
+    plus: list[str] = []
+    for line in out.splitlines():
+        if line.startswith(("+++", "---", "diff ", "index ", "@@", "new file ", "deleted file ",
+                           "old mode ", "new mode ", "similarity ", "rename ", "Binary files ")):
+            continue
+        if line.startswith("-"):
+            minus.append(line[1:])
+        elif line.startswith("+"):
+            plus.append(line[1:])
+    if not minus or not plus:
+        # 纯新增 / 纯删除（整份文件进出）不是版本串，按真改动
+        return False
+    strip = lambda ls: VERSION_BUMP_RE.sub("V", "\n".join(sorted(ls)))  # noqa: E731
+    return strip(minus) == strip(plus)
 
 
 def ui_change_anchor(root: Path = ROOT) -> tuple[float | None, str]:
-    """`ui/` 最后一次改动的时刻（epoch 秒），「图是不是本版拍的」拿它当锚。
+    """`ui/` 最后一次**实质**改动的时刻（epoch 秒），「图是不是本版拍的」拿它当锚。
 
-    干净时取最后一次提交的提交时刻；工作区里还有没提交的 `ui/` 改动时取这些文件里最新的
-    mtime——不然「改了界面还没提交」会被旧提交时刻盖过去，上一版的图照样判绿。
+    干净时取最近一次不是「只换版本串」的提交的提交时刻；工作区里还有没提交的 `ui/` 改动时
+    取这些文件里最新的 mtime——不然「改了界面还没提交」会被旧提交时刻盖过去，上一版的图
+    照样判绿。
     """
     code, dirty = git_out(["status", "--porcelain", "--", *SHOTS_UI_PATHS], root)
     if code != 0:
@@ -814,13 +825,41 @@ def ui_change_anchor(root: Path = ROOT) -> tuple[float | None, str]:
             continue
     if touched:
         return max(touched), f"{len(touched)} 处未提交改动"
-    code, out = git_out(["log", "-1", "--format=%ct", "--", *SHOTS_UI_PATHS], root)
+    code, out = git_out(["log", "-n", "40", "--format=%H %ct", "--", *SHOTS_UI_PATHS], root)
     if code != 0 or not out:
         return None, ""
+    for line in out.splitlines():
+        sha, _, stamp = line.strip().partition(" ")
+        if not sha or not stamp:
+            continue
+        if _only_version_bump(sha, root):
+            continue
+        try:
+            return float(stamp), "最后一次改界面的提交"
+        except ValueError:
+            return None, ""
+    return None, ""
+
+
+def _parse_stamp(text: str) -> datetime | None:
+    """读清单里的 `takenAt`（拍图那一刻，ISO 本地时刻带偏移）。读不出来返 None。"""
+    raw = str(text or "").strip()
+    if not raw:
+        return None
     try:
-        return float(out.splitlines()[0].strip()), "最后一次提交"
+        got = datetime.fromisoformat(raw)
     except ValueError:
-        return None, ""
+        return None
+    return got if got.tzinfo else got.astimezone()
+
+
+def git_out(args: list[str], cwd: Path = ROOT) -> tuple[int, str]:
+    """在仓库根跑一条 git，拿 (退出码, stdout)。跑不起来就当 1 / 空，由调用方按「判不了」处理。"""
+    try:
+        got = run(["git", *args], timeout=120, cwd=cwd)
+    except (OSError, subprocess.SubprocessError):
+        return 1, ""
+    return int(got.returncode or 0), (got.stdout or "").strip()
 
 
 def shots_follow_ui(manifest: dict | None, out_dir: Path, root: Path = ROOT) -> tuple[str, str]:

@@ -24,7 +24,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 
 import alpha3_e2e as a3  # noqa: E402
-from ssh_e2e import free_port, wait_for  # noqa: E402
+from ssh_e2e import free_port, register_test_ports, wait_for  # noqa: E402
 
 # 端口不与 alpha3 撞：两个脚本可以先后跑，不用等 TIME_WAIT
 PORT = 2235
@@ -33,6 +33,10 @@ ECHO_PORT = 2236
 a3.PORT = PORT
 a3.CDP_PORT = CDP_PORT
 a3.ECHO_PORT = ECHO_PORT
+# 2235 / 2236 必须进回环测试口名单：这个脚本跑挂一次会把那一轮的密钥留在 known_hosts 里，
+# 下一轮现生成的新密钥就被判「这台机器指纹变了」——2026-12-24 A67 在 RC 里红了两回，
+# 直跑也红，根因就是 2235 没登记（名单里只有 alpha3 那批 2225–2231）。
+register_test_ports(PORT, ECHO_PORT)
 
 MB = 1024 * 1024
 

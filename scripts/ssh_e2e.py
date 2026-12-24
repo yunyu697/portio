@@ -295,8 +295,19 @@ class App:
 
 
 # e2e 自己用的回环口：垫片与 mock 服务器每一轮都现生成主机密钥，端口却是固定的
-# （2223 是 ssh_e2e 自己的 mock，2225–2230 是 alpha3_e2e 的主机 / SCP / 垫片）
-LOOPBACK_TEST_PORTS = (2223, 2225, 2226, 2227, 2228, 2229, 2230, 2231)
+# （2223 是 ssh_e2e 自己的 mock，2224 是 files_e2e，2225–2231 是 alpha3_e2e 的主机 /
+# SCP / 垫片，2235–2236 是 alpha4_e2e）。**新脚本开新端口就在这里登记**，或调
+# register_test_ports()——漏登记的下场是：跑挂一次就把那一轮的密钥留在 known_hosts 里，
+# 下一轮新密钥被判「这台机器指纹变了」，脚本从此稳定红（2026-12-24 A67 实测，
+# 2235 不在名单里，连跑两次都是「30s 内没等到：两台会话」）。
+LOOPBACK_TEST_PORTS = [2223, 2224, 2225, 2226, 2227, 2228, 2229, 2230, 2231, 2235, 2236]
+
+
+def register_test_ports(*ports):
+    """脚本自己把用到的回环口登记进来（幂等），scrub 只清登记过的口。"""
+    for port in ports:
+        if port not in LOOPBACK_TEST_PORTS:
+            LOOPBACK_TEST_PORTS.append(int(port))
 
 
 def scrub_loopback_hosts():
