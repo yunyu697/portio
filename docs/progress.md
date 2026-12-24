@@ -1493,3 +1493,21 @@ SCP 回退通道连长度都得自己数——而这条路正是 dropbear / Open
 - 名字仍存在 WebView 的 `localStorage`，换 Windows 用户或清站点数据一起丢。
 
 **发版**
+
+
+## 工程 · 发版收口从「每版手抄一份脚本」坍成一条命令（1.4.9-Alpha6 补，2026-12-24）
+- **改了什么**：新增 `scripts/release_assets.py`，一条命令走完「按 tag 下载四资产 → 逐份核 sha256 与字节
+  （对 Release digest / size）→ 并 `docs/artifacts.json` → 跑门禁 A48」。参数 `[tag] [--dir] [--manifest]
+  [--no-download] [--no-gate]`；合并按「同 tag + 同资产」原地替换，可重跑；`MergeError` 保证**任何一份对不上
+  就整批不写**。它顶掉 `scripts/` 下 19 份一次性脚本（18 份 `merge_*_artifacts.py` + `fetch_release_assets.py`，
+  1,562 行 / 62,429 字节，已按不可逆方式删除，未进回收站）。
+- **为什么**：这些脚本彼此只差版本串与目录名，每版手抄一份；抄错一处就是清单里多一条假记录，而 A48 只核
+  「盘上真有的那几份」，抄错的 tag 它看不见——错在门禁的盲区里。
+- **怎么验的**：新增 `scripts/test_release_assets.py` 9 条离线单测（首次合并字段齐全、重跑幂等、坏字节 /
+  缺文件 / `release.json` 缺资产时清单零字节不变、tag 与版本不符与 `--no-download` 缺件直接拒跑、`download()`
+  用假 fetch 落盘、门禁退出码透传、护栏「`scripts/` 下不许再出现 `merge_*artifacts*.py`」），**9/9 OK**；
+  拿盘上真资产重跑 `v1.4.9-Alpha6 --no-download`：四份逐条 `✓`、`artifacts 现有 465 条（新增 0 条）`、
+  跑完 `git status docs/artifacts.json` 零改动（幂等实证）；再跑整链（含 A48）**exit 0、84.8 秒**，
+  A48 结论「465 条记录、盘上核 4 份、包体内版本串一致」。
+- **下一步**：`merge_*shots*.py` 那 30 份（2,220 行）同法再坍一次，差异在场景 key / caption / 清单合并粒度，
+  已进 backlog，先梳理再动。

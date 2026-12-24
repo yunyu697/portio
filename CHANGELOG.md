@@ -7,6 +7,16 @@
 
 下一版在整理中；最近发布的改动见下方 `[1.4.9-Alpha6]`。
 
+### Changed
+
+- **发版收口收成一条命令**：新增 `scripts/release_assets.py`，按 tag 下载四资产 → 逐份核 sha256 与字节
+  （对 Release digest / size）→ 并 `docs/artifacts.json`（同 tag + 同资产原地替换，可重跑）→ 跑门禁 A48；
+  `MergeError` 保证任何一份对不上就整批不写。它取代 `scripts/` 下 19 份一次性脚本
+  （18 份 `merge_*_artifacts.py` + `fetch_release_assets.py`，共 1,562 行），这些脚本已删除。
+- 新增 `scripts/test_release_assets.py`（9 条离线单测：首次合并、重跑幂等、坏字节 / 缺文件 / 清单缺资产时
+  零字节不变、tag 与版本不符与 `--no-download` 缺件拒跑、下载落盘、门禁退出码透传、以及护栏
+  「`scripts/` 下不许再出现 `merge_*artifacts*.py`」）。
+
 ## [1.4.9-Alpha6] - 2026-12-24
 
 这一版同样不碰界面，补的是上一版留下的两条「只能靠人」：**更新整圈**（真下载 → 真装 → 新版本真起来）
@@ -44,6 +54,15 @@
 
 - **A53 的偶发哑红**：`{}` 把「连接还挂着」与「压根没发出去」压成同一句话，门禁自己又不记假 SSH 侧的事实，
   红得没线索。现在失败时会说明是哪一种，并给出「应用一次都没连上来（握手都没发生）」这类明确结论。
+
+### Changed
+
+- **发版收口收成一条命令（收口补）**：新增 `scripts/release_assets.py`，按 tag 下载四资产 → 逐份核 sha256
+  与字节（对 Release digest / size）→ 并 `docs/artifacts.json`（同 tag + 同资产原地替换，可重跑）→ 跑门禁 A48；
+  `MergeError` 保证任何一份对不上就整批不写。它取代 `scripts/` 下 19 份一次性脚本
+  （18 份 `merge_*_artifacts.py` + `fetch_release_assets.py`，共 1,562 行），这些脚本已删除。
+- 新增 `scripts/test_release_assets.py`（9 条离线单测，含护栏「`scripts/` 下不许再出现 `merge_*artifacts*.py`」）。
+  真数据实证：`v1.4.9-Alpha6 --no-download` 重跑幂等（465 条、新增 0、清单零改动），整链含 A48 exit 0 / 84.8 s。
 
 ## [1.4.9-Alpha5] - 2026-12-23
 

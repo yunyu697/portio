@@ -34,6 +34,9 @@
 - ~~**要不要补 `scripts/render_design.py`**（2026-12-23 · 同一轮）：稿侧渲染一直靠手打无头 Edge 命令 + 肉眼找帧，
   帧边界与裁框坐标每次重找。~~ **已做 1.4.9-Alpha5**：`scripts/render_design.py`（门禁 A55）+ `design/render/frames.json`
   登记裁框，按登记能逐像素复现已提交的帧。
+- **`merge_*shots*.py` 那 30 份要不要同法坍成一个入口**（2026-12-24 · 收 artifacts 族时发现的剩下一半）：截图并清单
+  每版手抄一份，共 2,220 行。跟 artifacts 族不同，它们之间差的不只是版本串与目录名——还有场景 key、caption 写法、
+  清单合并粒度，直接套模板会把不同场景的帧挤成一条。**先梳理这三处差异再动**，别为减行数把判据揉掉。
 - ~~**1.4.9-Alpha5 的 macOS 包还没挂上**~~ **已补 1.4.9-Alpha5 收口**：Release 出包作业的 macos-universal
   连续四次卡在 `The job was not acquired by Runner of type hosted`（队列 15 分钟拿不到机器，不是构建失败），
   第五次重跑拿到机器出包，dmg 14,479,263 B 已挂上；`artifacts.json` 457 → 461，A48 转绿、整份 RC 31 项全绿。
