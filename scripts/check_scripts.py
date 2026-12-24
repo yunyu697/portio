@@ -19,8 +19,13 @@
 判据只认「引用」不看「时长」：一个脚本半年没跑没关系，只要它还挂在门禁 / 流水 / 入口表里，
 就是有人负责的；没人提的才算孤儿。
 
+3. 顺带管 `rc.py` 自己的接线：计划表（`CHECKS`）、分发处（`elif code == "Ax"`）、模块首部那行
+   `A1–Ax` 三段必须对得上。以前这三段只靠四条 `test_rc_*.py` 比对，而它们只在整库单测里跑——
+   1.4.9-Alpha6 加 A58 时计划表与分派都进了、首部没进位，单跑门禁与四道文档门禁全绿，
+   整库 703 条却有 4 红（`57 != 58`）。首部那行不是注释摆设，它是测试的真值来源。
+
 用法：
-    python scripts/check_scripts.py        # 0 = 全登记；1 = 有孤儿或台账指空；2 = 台账本身不在
+    python scripts/check_scripts.py        # 0 = 全登记且接线一致；1 = 有孤儿 / 台账指空 / 接线不一致；2 = 台账本身不在
 """
 
 import ast
@@ -31,6 +36,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DOC_REL = Path("docs") / "scripts.md"
 DOC_REF = re.compile(r"scripts/([A-Za-z0-9_\-]+\.(?:py|ps1))")
+RC_REL = Path("scripts") / "rc.py"
+HEADER = re.compile(r"A1\s*[–\-—]\s*A(\d+)")
+PLAN_ITEM = re.compile(r'\("A(\d+)"')
+DISPATCH = re.compile(r'^\s*(?:el)?if\s+code\s*==\s*"A(\d+)"', re.MULTILINE)
 
 
 def script_files(root: Path) -> list[Path]:
@@ -72,6 +81,78 @@ def imports_of(path: Path) -> set[str]:
     return {m + ".py" for m in out if m}
 
 
+def plan_codes(text: str) -> list[int]:
+    """计划表里的门禁号：优先按语法树取 `plan = [(...), ...]`，取不到再退回正则。
+
+    为什么不用正则一路扫：`rc.py` 后面还有 `results.append(("A49", …))` 这种结果元组，
+    全文正则会把同一个号数两遍，报出假的重号——判据自己先得是对的对象（DT-61）。
+    """
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        tree = None
+    best: list[str] = []
+    if tree is not None:
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Assign) or not isinstance(node.value, ast.List):
+                continue
+            if not any(isinstance(t, ast.Name) and t.id == "plan" for t in node.targets):
+                continue
+            codes = []
+            for elt in node.value.elts:
+                if not isinstance(elt, ast.Tuple) or not elt.elts:
+                    continue
+                first = elt.elts[0]
+                if isinstance(first, ast.Constant) and isinstance(first.value, str):
+                    codes.append(first.value)
+            if len(codes) > len(best):
+                best = codes
+    if not best:
+        return [int(m.group(1)) for m in PLAN_ITEM.finditer(text)]
+    return [int(c[1:]) for c in best if re.fullmatch(r"A\d+", c)]
+
+
+def parse_rc(text: str) -> dict:
+    """读 `rc.py` 的三段接线：首部编号、计划表、分发分支。
+
+    分派认 `if/elif code == "A<号>"`——一条门禁只要在任何地方写了分支就算数，
+    这样「删了计划表忘了删分支」也躲不过去。
+    `plan` 为空就当「这份不是 rc 本体」（夹具里的小文件），不掺和接线判定。
+    """
+    lines = text.splitlines()
+    header = None
+    for line in lines[:60]:
+        m = HEADER.search(line)
+        if m:
+            header = int(m.group(1))
+            break
+    dispatch = [int(m.group(1)) for m in DISPATCH.finditer(text)]
+    return {"header": header, "plan": plan_codes(text), "dispatch": dispatch}
+
+
+def wiring_issues(text: str) -> list[str]:
+    """三段对不上就说清差在哪：加门禁不是只改计划表一行。"""
+    got = parse_rc(text)
+    if not got["plan"]:
+        return []
+    issues = []
+    if got["header"] is None:
+        issues.append("首部没有 `A1–Ax` 编号行（它是四条 test_rc_* 的真值来源）")
+    dup = sorted({c for c in got["plan"] if got["plan"].count(c) > 1})
+    if dup:
+        issues.append("计划表里重号：" + "、".join(f"A{c}" for c in dup) + "（取号得跟着上一个往后排）")
+    last = max(got["plan"])
+    if got["header"] is not None and got["header"] != last:
+        issues.append(f"首部写 A1–A{got['header']}，计划表最大号是 A{last}（加/删门禁时这行要一起进位）")
+    missing = sorted(set(got["plan"]) - set(got["dispatch"]))
+    if missing:
+        issues.append("计划表点名、分发处没有分支：" + "、".join(f"A{c}" for c in missing))
+    extra = sorted(set(got["dispatch"]) - set(got["plan"]))
+    if extra:
+        issues.append("分发处有分支、计划表没点名：" + "、".join(f"A{c}" for c in extra))
+    return issues
+
+
 def survey(root: Path) -> dict:
     """把 scripts/ 逐个归类。返回 {files, how, orphans, dangling, doc, error}。"""
     root = Path(root)
@@ -108,7 +189,7 @@ def survey(root: Path) -> dict:
     all_names = {p.name for p in files}
     dangling = sorted(n for n in doc_names if n not in all_names)
     return {"error": None, "files": files, "how": how, "orphans": orphans, "dangling": dangling,
-            "doc": doc}
+            "wiring": wiring_issues(rc_text), "doc": doc}
 
 
 def main(argv=None, root=ROOT) -> int:
@@ -127,6 +208,11 @@ def main(argv=None, root=ROOT) -> int:
         print(f"台账指着不存在的脚本 {len(got['dangling'])} 个（docs/scripts.md 该改了）：")
         for name in got["dangling"]:
             print(f"  - scripts/{name}")
+        return 1
+    if got["wiring"]:
+        print("rc.py 三段接线对不上（计划表 / 分发处 / 首部编号）：")
+        for line in got["wiring"]:
+            print(f"  - {line}")
         return 1
     kinds = {}
     for kind in got["how"].values():

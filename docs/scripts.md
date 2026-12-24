@@ -2,6 +2,7 @@
 
 判据在 `scripts/check_scripts.py`（门禁 **A58**）：`scripts/` 下每个 `*.py` / `*.ps1` 必须是下面五类之一，
 否则红——删掉，或者登记进这一页。反过来也查：这一页点名的文件若已不在盘上，同样红。
+它还顺带核 `rc.py` 自己的接线（计划表 / 分发处 / 首部编号三段对得上），见「`rc.py` 的三段接线」一节。
 
 五类：**测试**（`test_*.py`，A35 的 discover 跑到）／**库**（被别的脚本 import）／**门禁**（`rc.py` 里点名调）／
 **流水**（`.github/workflows/*.yml` 里跑）／**入口**（这一页登记，人直接跑）。
@@ -34,9 +35,26 @@
 ## 由 `rc.py` 调的门禁本体
 
 `check_versions.py`（三处版本一致）、`check_changelog.py`（版本小节排版）、`check_changelog_facts.py`（这一版改的东西都写进更新内容）、
-`check_artifact_manifest.py`（交付物溯源，A48）、`check_rc_record.py`（RC 成绩单）、`check_site.py`（站点页）、
+`check_artifact_manifest.py`（交付物溯源，A48）、`check_rc_record.py`（RC 成绩单）、`check_site.py`（站点页，A28）、
 `check_mac_icon.py`（icns）、`check_disk.py`（盘余，A54）、`check_stale_artifacts.py`（假新鲜产物）、
 `check_scripts.py`（本页的门禁，A58）、`update_cycle_check.py`（更新整圈，A56）、`theme_live_check.py`（跟随系统，A57）。
+
+## `rc.py` 的三段接线（同一批改完）
+
+加或删一条门禁时，`rc.py` 里有**三处**必须一起动，缺一处就红：
+
+1. **计划表**——`main()` 里的 `plan = [(号, 说明, 是否跑), …]`；
+2. **分发处**——`elif code == "Ax"` 那个分支；
+3. **模块首部那行**——`对应 docs/rc-checklist.md §1 的 A1–Ax`。
+
+第 3 处看着像注释，其实是四条 `test_rc_*.py` 的真值来源（它们拿「首部最大号 == 计划表最大号」判接线完整）。
+A58 现在自己也核这三段：计划表重号、计划表点名而分发处没分支、分发处有分支而计划表没点名、
+首部没跟着进位，四种都判红并点名到号。
+
+来历：1.4.9-Alpha6 加 A58 时前两处进了、首部还写着 A57，单跑门禁和四道文档门禁全绿，
+整库 703 条单测却有 4 红（`57 != 58`）——门禁只覆盖自己看得见的两段，抓不到叙事行。
+这一版把这条从「靠人记」改成机器判，顺带查出 A28 早被从计划表里摘掉、`elif` 分支和 `check_site.py` 还留着
+（它的检查本身是绿的），已按「它还在用」重新接回计划表。
 
 ## 被复用的库
 
