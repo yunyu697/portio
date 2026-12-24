@@ -14,7 +14,7 @@
 ## 二、完成的判定（Definition of Done，每轮都适用）
 
 - `cargo check`/`cargo build` 通过，`cargo test` 全绿（新增逻辑必须带测试）。
-- 前端改动必须用 Chrome 无头 `--dump-dom` 或截图确认没有 JS 报错（标题里出现 `ERR:` 即为失败）。
+- 前端改动必须用 Chrome 无头 `--dump-dom` 或截图确认没有 JS 报错（标题里出现 `ERR:` 即为失败）。 <!-- token-ok: 命令行开关，不是 CSS 令牌 -->
 - 涉及真实窗口的改动，实机启动一次并截屏，确认没有视觉塌陷。
 - 提交信息用 `type(scope): 摘要`，正文写清验证方式。
 - 版本：每完成一个交付单元预发布位进一位（Alpha 阶段进 AlphaN，RC 阶段进 RCN）。写入用 `python scripts/set_version.py`，校验用 `python scripts/check_versions.py`。**现在是 RC 阶段**：只修 Bug，不加功能。

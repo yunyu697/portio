@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """一条命令跑完 Portio 的自动化回归项，逐项打印 PASS / FAIL / 未验。
 
-对应 docs/rc-checklist.md §1 的 A1–A60。以前这些步骤散在日志里，每轮都要手打一遍命令，
+对应 docs/rc-checklist.md §1 的 A1–A61。以前这些步骤散在日志里，每轮都要手打一遍命令，
 容易漏项也难对照；这里固定成一个入口，输出可以原样贴进清单的「回归记录」表。
 
 用法：
@@ -3488,6 +3488,7 @@ def main(argv: list[str]) -> int:
         ("A58", "`scripts/` 下每个脚本都说得出谁在用（check_scripts.py：每个 py/ps1 必须是测试 / 被 import 的库 / rc 里点名的门禁 / 流水里跑的 / docs/scripts.md 登记的入口之一，否则判红点名；反向也查——台账点名而文件不在同样红。另核 rc.py 自己的三段接线：计划表重号、计划表点名而分发处没分支、分发处有分支而计划表没点名、首部 A1–Ax 没跟着进位，四种都判红。一次性探针量完就该删，不许躺在 scripts/ 里冒充常备工具）", True),
         ("A59", "文档里点到的仓库路径都对得上现状（check_doc_refs.py：docs 顶层 md 与 README 里反引号点到的 scripts/ ui/ crates/ design/ .github/ assets/ 路径必须真在，带 * 的按 glob 判，一个都匹配不上也红；progress / autopilot-log / release-notes / audit-spacing 与 CHANGELOG 是记录不回改，带日期或三段版本号的行、围栏代码块、docs/shots 证据图不查）", True),
         ("A60", "界面文件里的颜色只许来自令牌（check_ui_colors.py：ui/index.html 与 ui/main.js 里出现 #hex / rgb / rgba / hsl 就必须带 token-ok 理由或落在 token-ok-begin/end 块里，理由为空或不足 4 字算没交代；注释里提到色值不算，锚点 #/hosts 与选择器不算；CSS 令牌本体不在扫描范围）", True),
+        ("A61", "文档点到的令牌名必须真在皮肤 CSS 里（check_doc_tokens.py：docs 顶层现状 md 与 README 的反引号里，纯令牌 `--x` 须有 `--x:` 定义、`var(--x)` 取名字判、家族 `--x-*` 至少一支存在；命令行开关这类就地写 <!-- token-ok: 理由 -->（同行或上一行，理由 ≥4 字）；围栏代码块、带日期或三段版本号的行、progress / autopilot-log / release-notes / audit-spacing / design-spec-v1 不查）", True),
         ("A35", "回归脚本自己那批单测（scripts/test_*.py 全跑，口径跟 CI 的 discover 一致；一条都没跑到也算红）", True),
         ("A36", "窗口起来了，门厅也真画出来了（走 WebView2 调试口进真 webview：加载完没、版本串是不是这一版、样式表加载了没、门厅与提示符在不在、DOM 有没有肉）", True),
         ("A43", "坏档急救在真 exe 上真跑一遍（把真 app-data 的 sessions.json 种成半截写入、拉起 release exe，核真后端有没有另存出 .broken-<毫秒>、副本逐字节对得上、原文件没被改写、提示条写清另存成了什么；再拿「还没有这份清单」跑一趟对照，好档一个副本都不许冒；跑完按原字节收回、独立复量）", True),
@@ -3653,6 +3654,9 @@ def main(argv: list[str]) -> int:
         elif code == "A60":
             # 界面色值：ui/index.html 与 ui/main.js 里的颜色只许来自令牌或就地交代理由
             status, detail = a_script("check_ui_colors.py", "界面色值来自令牌")
+        elif code == "A61":
+            # 文档令牌名：现状文档里点到的 CSS 令牌必须在皮肤 CSS 里真的定义过
+            status, detail = a_script("check_doc_tokens.py", "文档令牌名对账")
         elif code == "A35":
             # 回归脚本自己的单测：1s 量级，但以前整跑从没跑过
             status, detail = a35_script_tests()

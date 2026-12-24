@@ -29,7 +29,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TOPS = ("scripts/", "ui/", "crates/", "design/", ".github/", "assets/")
-HISTORY = {"progress.md", "autopilot-log.md", "release-notes.md", "audit-spacing.md"}
+HISTORY = {
+    "progress.md",
+    "autopilot-log.md",
+    "release-notes.md",
+    "audit-spacing.md",
+    # 四皮肤时代的旧规范，2026-12-06 界面重写后作废；写的是当时的事实，不回改
+    "design-spec-v1.md",
+}
 SKIP_ROOT = {"CHANGELOG.md"}
 SKIP_PREFIX = ("docs/shots/",)
 TICK = re.compile(r"`([^`\n]+)`")
