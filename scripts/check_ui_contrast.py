@@ -49,6 +49,17 @@ OFF_ALLOWED = (":disabled", ".off")
 SENTENCE_SELECTORS = (".hint", ".foot-note", ".p-note", ".compose-hint", ".foot-hint",
                       ".sy-dir-hint", ".empty", ".h-empty", ".p-empty", ".q-empty",
                       ".cmp-empty", ".cmdbar-empty")
+# 同一支令牌在这个皮肤里活在四个块里：:root（亮基础）、系统暗媒体查询、
+# 显式 [data-theme="light"] / [data-theme="dark"]。少写一处，那一档主题下就是「没这个值」。
+THEME_SYNC = ("--text", "--text-2", "--text-3", "--text-4", "--primary-ink",
+              "--error-ink", "--success-ink", "--warning-ink",
+              "--bg-layout", "--bg-container", "--term-bg", "--term-fg")
+THEME_BLOCKS = {
+    "亮（:root 基础）": r":root\s*\{",
+    "暗（系统偏好）": r"@media\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*:root\s*\{",
+    '亮（显式 data-theme="light"）': r':root\[data-theme="light"\]\s*\{',
+    '暗（显式 data-theme="dark"）': r':root\[data-theme="dark"\]\s*\{',
+}
 
 TOKEN_DEF = re.compile(r"(--[a-z0-9-]+)\s*:\s*([^;]+);")
 HEX = re.compile(r"^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
@@ -178,6 +189,24 @@ def code_of(cell):
     return cell.replace("`", "").strip()
 
 
+def theme_blocks(css_text):
+    """取出四个主题块的 {块名: {令牌: 值}}。天生的差异（shadow、h 档这类）不管，只比同步清单。"""
+    out = {}
+    for name, pat in THEME_BLOCKS.items():
+        m = re.search(pat, css_text)
+        if not m:
+            out[name] = None
+            continue
+        i = m.end()
+        j = css_text.index("}", i)
+        body = css_text[i:j]
+        pairs = {}
+        for decl in re.finditer(r"(--[a-z0-9-]+)\s*:\s*([^;]+);", body):
+            pairs[decl.group(1)] = decl.group(2).strip()
+        out[name] = pairs
+    return out
+
+
 def rules_of(css_text):
     """把 CSS 拆成 [(选择器, 声明体)]。@media 之类的外层花括号会带进来，够用于本门禁的两条核。"""
     return [(m.group(1), m.group(2))
@@ -299,6 +328,26 @@ def survey(root=None):
             if hit:
                 errors.append(f"「{' '.join(bare.split())[:50]}」是整句说明（{hit[0]}），"
                               f"却用提示档 --text-3 —— 一句话要读完才懂，得用说明档 --text-2")
+
+    # ⑥ 主题块同步：同一个皮肤的四个块，文字与底色令牌一处都不许缺；亮的两块、暗的两块值必须相等
+    blocks = theme_blocks(css_text)
+    for name, pairs in blocks.items():
+        if pairs is None:
+            errors.append(f"找不到主题块「{name}」——四个块少一个，那一档主题就没有令牌可用")
+            continue
+        for tok in THEME_SYNC:
+            if tok not in pairs:
+                errors.append(f"主题块「{name}」没定义 {tok}——那一档下这支令牌要么继承别的档、要么直接失效")
+    for light_name, dark_name in (("亮（:root 基础）", '亮（显式 data-theme="light"）'),
+                                  ("暗（系统偏好）", '暗（显式 data-theme="dark"）')):
+        a, b = blocks.get(light_name), blocks.get(dark_name)
+        if not a or not b:
+            continue
+        for tok in THEME_SYNC:
+            if tok in a and tok in b and a[tok] != b[tok]:
+                errors.append(f"{tok} 在两套同一档主题里不一样："
+                              f"{light_name} 是 {a[tok]}，{dark_name} 是 {b[tok]}"
+                              f" —— 手选主题与跟系统会露出两种颜色")
 
     stat = {"pairs": len(results), "failing": len(failing), "debt": len(debt),
             "min": min((min(r["light"], r["dark"]) for r in results), default=0.0),

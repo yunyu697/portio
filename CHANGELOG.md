@@ -5,17 +5,27 @@
 
 ## [Unreleased]
 
-下一版在整理中；最近发布的改动见下方 `[1.4.9-Alpha7]`。
+下一版在整理中；最近发布的改动见下方 `[1.4.9-Alpha8]`。
+
+## [1.4.9-Alpha8] - 2026-12-24
+
+### Fixed
+
+- 跟随系统主题在运行中真切暗色时，终端底色没跟着翻：系统偏好那一块少定义 `--term-bg` / `--term-fg`，切暗后终端仍是白底黑字。
+- 设置里手选亮/暗时，文字色与状态色跟系统那一档不一致：显式主题两块漏了上一版新加的 `--error-ink` / `--success-ink` / `--warning-ink`，`--text-3` 与 `--primary-ink` 也还是旧值。
 
 ### Changed
 
-- **发版收口收成一条命令**：新增 `scripts/release_assets.py`，按 tag 下载四资产 → 逐份核 sha256 与字节
-  （对 Release digest / size）→ 并 `docs/artifacts.json`（同 tag + 同资产原地替换，可重跑）→ 跑门禁 A48；
-  `MergeError` 保证任何一份对不上就整批不写。它取代 `scripts/` 下 19 份一次性脚本
-  （18 份 `merge_*_artifacts.py` + `fetch_release_assets.py`，共 1,562 行），这些脚本已删除。
-- 新增 `scripts/test_release_assets.py`（9 条离线单测：首次合并、重跑幂等、坏字节 / 缺文件 / 清单缺资产时
-  零字节不变、tag 与版本不符与 `--no-download` 缺件拒跑、下载落盘、门禁退出码透传、以及护栏
-  「`scripts/` 下不许再出现 `merge_*artifacts*.py`」）。
+- 同一支令牌在四个主题块（`:root` 亮基础、系统暗、显式亮、显式暗）里一处不缺、亮两套与暗两套同名同值。
+
+### Added
+
+- A64 加「主题块同步」核（`check_ui_contrast.py`）：四个主题块里有文字或底色令牌缺失判红，亮两套或暗两套同名令牌值不同也判红。
+
+### 验证方式
+
+- `python scripts/check_ui_contrast.py` → `OK 文字与底色 16 对按五档算过，没有一笔欠账`；单测 33 条。
+- `python scripts/rc.py A57` → 6 条全过（跟随系统由亮切暗，终端配色 `#ffffff → #161616`）。
 
 ## [1.4.9-Alpha7] - 2026-12-24
 

@@ -5116,6 +5116,50 @@
       "bytes": 87706104,
       "sha256": "5d062bc21f3ee4c3d012020e7cdb537e806230c76e49695bb5155accc9506522",
       "delivered": "2026-12-24"
+    },
+    {
+      "version": "1.4.9-Alpha7",
+      "platform": "windows-x64",
+      "source": "ci",
+      "tag": "v1.4.9-Alpha7",
+      "asset": "Portio_1.4.9-Alpha7_x64-setup.exe",
+      "file": "assets-1.4.9-Alpha7/Portio_1.4.9-Alpha7_x64-setup.exe",
+      "bytes": 4994069,
+      "sha256": "30a7bcc6ba840b0688025e3ebee6104f53663808447c02010c836382ccba0747",
+      "delivered": "2026-12-24"
+    },
+    {
+      "version": "1.4.9-Alpha7",
+      "platform": "macos-universal",
+      "source": "ci",
+      "tag": "v1.4.9-Alpha7",
+      "asset": "Portio_1.4.9-Alpha7_universal.dmg",
+      "file": "assets-1.4.9-Alpha7/Portio_1.4.9-Alpha7_universal.dmg",
+      "bytes": 14480526,
+      "sha256": "e0ec7115865a93fc621c1701275637f2a715d566e9eefcfeb1200a2415bef294",
+      "delivered": "2026-12-24"
+    },
+    {
+      "version": "1.4.9-Alpha7",
+      "platform": "linux-deb",
+      "source": "ci",
+      "tag": "v1.4.9-Alpha7",
+      "asset": "Portio_1.4.9-Alpha7_amd64.deb",
+      "file": "assets-1.4.9-Alpha7/Portio_1.4.9-Alpha7_amd64.deb",
+      "bytes": 9914894,
+      "sha256": "d7b6525f278bc48d1ea922707d04d81a759bdac06a6fd4c2591a6c7dacb3f2ba",
+      "delivered": "2026-12-24"
+    },
+    {
+      "version": "1.4.9-Alpha7",
+      "platform": "linux-appimage",
+      "source": "ci",
+      "tag": "v1.4.9-Alpha7",
+      "asset": "Portio_1.4.9-Alpha7_amd64.AppImage",
+      "file": "assets-1.4.9-Alpha7/Portio_1.4.9-Alpha7_amd64.AppImage",
+      "bytes": 87710200,
+      "sha256": "0175adc61a4b36232f44826605819275c3b9eda16a9a9fe820e54a087c11ee54",
+      "delivered": "2026-12-24"
     }
   ]
 }

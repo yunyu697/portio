@@ -16,7 +16,7 @@
 | 界面上每个元素有没有被条款盖到 | 门禁 **A62**（`scripts/check_ui_coverage.py`）+ `docs/ui-coverage.md` | 数值对不对（那要真机对稿） |
 | 皮肤档位（`hig.spec.json` ↔ CSS） | `scripts/skin_spec_check.py` | — |
 | 间距是不是偶数格、同类控件是不是同一个尺、圆角与令牌同不同源、并排的行是不是同尺 | 门禁 **A63**（`scripts/check_ui_scale.py`）+ 本页 §7 / §7.1 | 字号好不好看；某个数是「好看」还是「难看」（那要真机对稿） |
-| 这行字在它的底上读不读得清 | 门禁 **A64**（`scripts/check_ui_contrast.py`）+ 本页 §8；**使用面反向核**：淡色令牌不许当 `color`、禁用色只许在禁用态 | 字号与字重的实际观感；非文字色块（靠形状与文字双通道） |
+| 这行字在它的底上读不读得清 | 门禁 **A64**（`scripts/check_ui_contrast.py`）+ 本页 §8；**使用面反向核**：淡色令牌不许当 `color`、禁用色只许在禁用态、四个主题块一处不缺 | 字号与字重的实际观感；非文字色块（靠形状与文字双通道） |
 
 具体到「哪个元素、归哪一条、现在真写的是什么值、还缺什么」，看 `docs/ui-coverage.md`：
 那张表是元素的登记录，这页是条款。两边由门禁 A62 对着核（表里的选择器要真在界面里，
@@ -196,13 +196,17 @@
 | 警示文字（面板底） | 正文 | `--warning-ink` | `--bg-container` |
 | 警示文字（窗口底） | 正文 | `--warning-ink` | `--bg-layout` |
 
-反向核四条：① `--text` / `--text-2` / `--text-3` / `--text-off` / `--primary-ink` / `--error-ink` /
+反向核五条：① `--text` / `--text-2` / `--text-3` / `--text-off` / `--primary-ink` / `--error-ink` /
 `--success-ink` / `--warning-ink` 八支文字令牌，一支都不许漏在表外；② `--text-4` 是非文字淡色，
 `color: var(--text-4)` 一律破格；③ `color: var(--text-off)` 只许出现在带 `:disabled` 或 `.off` 的选择器里，
 普通文字拿禁用色充数就是「看着淡、其实读不清」；④ **整句说明与空态句**（`.hint` / `.foot-note` /
 `.p-note` / `.compose-hint` / `.foot-hint` / `.sy-dir-hint` / `.empty` / `.h-empty` / `.p-empty` /
 `.q-empty` / `.cmp-empty` / `.cmdbar-empty`）用「说明」档 `--text-2`，拿提示档 `--text-3` 凑也破格——
-一句话要读完才懂，跟列头计数不是一个层级。
+一句话要读完才懂，跟列头计数不是一个层级；⑤ **四个主题块同步**——同一支令牌活在 `:root`（亮基础）、
+系统暗媒体查询、`:root[data-theme="light"]`、`:root[data-theme="dark"]` 四处，十三支文字与底色令牌
+（§8 用到的 + `--term-bg` / `--term-fg`）一处都不许缺，亮的两块与暗的两块同名令牌值必须相等。
+只写一处、其余靠继承，等价于「手选主题」或「跟随系统」那一档根本没有这支令牌（上一版就是这么漏的：
+系统暗块没 `--term-bg`，切暗后终端还是白底）。
 
 ### 8.3 已知不达标（只减不增）
 

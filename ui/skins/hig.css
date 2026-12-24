@@ -107,6 +107,11 @@
     --success-ink: #4fd66a;
     --warning-ink: #ffb340;
 
+    /* 终端两色必须在这里也有：跟系统走的那一档 data-theme 是空的，
+       只靠下面 [data-theme="dark"] 那块覆盖，切暗之后终端还是白底（A57 量的）。 */
+    --term-bg: #161616;
+    --term-fg: #e6e6e6;
+
     --border: rgba(255, 255, 255, .16);
     --border-2: rgba(255, 255, 255, .09);
   }
@@ -1325,7 +1330,7 @@ body.drawer-push .side-panel.beside-drawer { right: var(--drawer-w, 320px); }
 /* ---------- 主题：显式覆盖（选择"亮/暗"时要压过系统偏好） ---------- */
 :root[data-theme="light"] {
   --primary-bg: rgba(0, 136, 255, .14);
-  --primary-ink: #0071d6;
+  --primary-ink: #0066c4;
   --bg-layout: #ececec;
   --bg-container: #ffffff;
   --bg-spot: rgba(255, 255, 255, .55);
@@ -1333,8 +1338,11 @@ body.drawer-push .side-panel.beside-drawer { right: var(--drawer-w, 320px); }
   --fill-2: rgba(0, 0, 0, .08);
   --text: rgba(0, 0, 0, .85);
   --text-2: rgba(0, 0, 0, .55);
-  --text-3: rgba(0, 0, 0, .40);
+  --text-3: rgba(0, 0, 0, .48);
   --text-4: rgba(0, 0, 0, .25);
+  --error-ink: #b42318;
+  --success-ink: #17742f;
+  --warning-ink: #8a5a00;
   --border: rgba(0, 0, 0, .14);
   --border-2: rgba(0, 0, 0, .08);
   --shadow: 0 1px 3px rgba(0, 0, 0, .10);
@@ -1355,6 +1363,9 @@ body.drawer-push .side-panel.beside-drawer { right: var(--drawer-w, 320px); }
   --text-2: rgba(255, 255, 255, .62);
   --text-3: rgba(255, 255, 255, .42);
   --text-4: rgba(255, 255, 255, .26);
+  --error-ink: #ff7a72;
+  --success-ink: #4fd66a;
+  --warning-ink: #ffb340;
   --border: rgba(255, 255, 255, .16);
   --border-2: rgba(255, 255, 255, .09);
   --shadow: 0 1px 3px rgba(0, 0, 0, .45);

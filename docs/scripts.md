@@ -40,7 +40,7 @@
 `check_scripts.py`（本页的门禁，A58）、`check_doc_refs.py`（文档引用对账，A59）、
 `check_ui_colors.py`（界面色值来自令牌，A60）、`check_doc_tokens.py`（文档令牌名对账，A61）、`check_ui_coverage.py`（元素覆盖矩阵，A62）、
 `check_ui_scale.py`（控件尺寸、间距、圆角与并排行，A63）、
-`check_ui_contrast.py`（文字与底色的对比，A64；含三条使用面反向核：`--text-4` 不许当 `color`、`--text-off` 只许在禁用态、整句说明不许用提示档）、
+`check_ui_contrast.py`（文字与底色的对比，A64；含四条使用面反向核：`--text-4` 不许当 `color`、`--text-off` 只许在禁用态、整句说明不许用提示档、四个主题块里十三支文字与底色令牌一处不缺且同名同值）、
 `update_cycle_check.py`（更新整圈，A56）、`theme_live_check.py`（跟随系统，A57）。
 
 ## `rc.py` 的三段接线（同一批改完）

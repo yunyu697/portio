@@ -10,6 +10,7 @@
 6. 反向：八支文字令牌一支都不许漏在登记表外；
 7. 使用面：`--text-4` 是非文字淡色，当 color 用红；`--text-off` 只许出现在 :disabled / .off 里；
    整句说明（.hint / .*-empty / .foot-note 这类）用提示档 `--text-3` 也红；
+   四个主题块里文字与底色令牌一处都不许缺、亮两套与暗两套同名必须同值；
 8. 暗色块没定义的令牌按继承算，但「跟着另一支令牌走、而那支暗色有定义」不算继承；
 9. 认不出的颜色值、缺失的令牌都红；规范或皮肤不在 → 退 2。
 """
@@ -70,8 +71,11 @@ ALL_ROWS = (
     + row("警示", "正文", "--warning-ink", "--bg-container")
 )
 
+# 四块主题：真实皮肤就是这么组织的（:root 亮基础 / 系统暗 / 显式亮 / 显式暗），
+# 门禁的「主题块同步」核要求四块都在、且亮的两块与暗的两块同名同值。
 CSS_OK = """:root {
   --bg-container: #ffffff;
+  --bg-layout: #ffffff;
   --text: #000000;
   --text-2: #595959;
   --text-3: #767676;
@@ -81,6 +85,52 @@ CSS_OK = """:root {
   --error-ink: #b42318;
   --success-ink: #17742f;
   --warning-ink: #8a5a00;
+  --term-bg: #ffffff;
+  --term-fg: rgba(0, 0, 0, .85);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg-container: #111111;
+    --bg-layout: #111111;
+    --text: #ffffff;
+    --text-2: #b0b0b0;
+    --text-3: #9a9a9a;
+    --text-4: #666666;
+    --primary-ink: #5aa9ff;
+    --error-ink: #ff7a72;
+    --success-ink: #4fd66a;
+    --warning-ink: #ffb340;
+    --term-bg: #161616;
+    --term-fg: #e6e6e6;
+  }
+}
+:root[data-theme="light"] {
+  --bg-container: #ffffff;
+  --bg-layout: #ffffff;
+  --text: #000000;
+  --text-2: #595959;
+  --text-3: #767676;
+  --text-4: #bdbdbd;
+  --primary-ink: #0060c8;
+  --error-ink: #b42318;
+  --success-ink: #17742f;
+  --warning-ink: #8a5a00;
+  --term-bg: #ffffff;
+  --term-fg: rgba(0, 0, 0, .85);
+}
+:root[data-theme="dark"] {
+  --bg-container: #111111;
+  --bg-layout: #111111;
+  --text: #ffffff;
+  --text-2: #b0b0b0;
+  --text-3: #9a9a9a;
+  --text-4: #666666;
+  --primary-ink: #5aa9ff;
+  --error-ink: #ff7a72;
+  --success-ink: #4fd66a;
+  --warning-ink: #ffb340;
+  --term-bg: #161616;
+  --term-fg: #e6e6e6;
 }
 .btn:disabled { color: var(--text-off); }
 """
@@ -255,20 +305,39 @@ class Reverse(Base):
         self.add_css(".list-head { color: var(--text-3); }")
         self.assertEqual(self.run_main(), 0)
 
-    def test_dark_inherit_is_flagged_not_failed(self) -> None:
-        errors, stat, _ = ct.survey(self.root)
-        self.assertEqual(errors, [])
-        self.assertIn("--error-ink", stat["inherit"])
+    def test_dark_block_missing_ink_is_red(self) -> None:
+        # 暗块漏一支 ink，暗色下那句红字就没有颜色可用（上一版就是这么漏的）
+        body = CSS_OK.replace("    --error-ink: #ff7a72;\n", "", 1)
+        self.css(body)
+        self.assertEqual(self.run_main(), 1)
+        self.assertIn("--error-ink", self.errors())
 
-    def test_dark_override_changes_dark_number(self) -> None:
-        # 暗色块把正文换成白、底换成黑：暗侧应接近 21，亮侧不变
-        self.css(CSS_OK + "\n@media (prefers-color-scheme: dark) {\n  :root {\n"
-                 "    --bg-container: #000000;\n    --text: #ffffff;\n  }\n}\n")
+    def test_dark_side_uses_dark_block_numbers(self) -> None:
+        # 暗块把底换黑、字换白：暗侧应接近 21，亮侧不变
+        self.css(CSS_OK.replace("    --bg-container: #111111;\n    --bg-layout: #111111;\n"
+                                "    --text: #ffffff;", "    --bg-container: #000000;\n"
+                                "    --bg-layout: #000000;\n    --text: #ffffff;", 3))
         _, _, results = ct.survey(self.root)
         body = [r for r in results if r["fg"] == "--text" and r["bg"] == "--bg-container"][0]
         self.assertAlmostEqual(body["light"], 21.0, places=1)
         self.assertAlmostEqual(body["dark"], 21.0, places=1)
         self.assertFalse(body["inherit"])
+
+    def test_missing_terminal_token_in_dark_block_is_red(self) -> None:
+        # 跟随系统那一档 data-theme 是空的，系统暗块少了 --term-bg，切暗后终端还是白底
+        self.css(CSS_OK.replace("    --term-bg: #161616;\n", "", 1))
+        self.assertEqual(self.run_main(), 1)
+        self.assertIn("--term-bg", self.errors())
+
+    def test_inconsistent_value_between_two_dark_blocks_is_red(self) -> None:
+        self.css(CSS_OK.replace('  --text-3: #9a9a9a;', '  --text-3: #8a8a8a;', 1))
+        self.assertEqual(self.run_main(), 1)
+        self.assertIn("两套同一档主题里不一样", self.errors())
+
+    def test_missing_theme_block_is_red(self) -> None:
+        self.css(CSS_OK.replace(':root[data-theme="light"] {', ':root[data-theme="lgt"] {', 1))
+        self.assertEqual(self.run_main(), 1)
+        self.assertIn("找不到主题块", self.errors())
 
     def test_missing_section_is_exit_2(self) -> None:
         (self.root / "docs" / "design-spec.md").write_text("# 规范\n\n没有第八节\n", encoding="utf-8")
