@@ -1361,8 +1361,8 @@ body.drawer-push .side-panel.beside-drawer { right: var(--drawer-w, 320px); }
 /* ---------- 密度（HIG 无密度档；产品保留开关，三档只改可选高度与顶栏） ---------- */
 :root[data-density="compact"] { --h: 24px; --h-sm: 20px; --h-lg: 32px; --bar-h: 44px; }
 :root[data-density="loose"] { --h: 32px; --h-sm: 26px; --h-lg: 40px; --bar-h: 60px; }
-:root[data-density="compact"] .list li { height: 28px; }
-:root[data-density="loose"] .list li { height: 38px; }
+:root[data-density="compact"] .list li, :root[data-density="compact"] .files li { height: 28px; }
+:root[data-density="loose"] .list li, :root[data-density="loose"] .files li { height: 38px; }
 :root[data-density="compact"] .tab, :root[data-density="compact"] .tabgroup { height: 24px; }
 :root[data-density="loose"] .tab, :root[data-density="loose"] .tabgroup { height: 32px; }
 

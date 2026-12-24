@@ -3490,7 +3490,7 @@ def main(argv: list[str]) -> int:
         ("A60", "界面文件里的颜色只许来自令牌（check_ui_colors.py：ui/index.html 与 ui/main.js 里出现 #hex / rgb / rgba / hsl 就必须带 token-ok 理由或落在 token-ok-begin/end 块里，理由为空或不足 4 字算没交代；注释里提到色值不算，锚点 #/hosts 与选择器不算；CSS 令牌本体不在扫描范围）", True),
         ("A61", "文档点到的令牌名必须真在皮肤 CSS 里（check_doc_tokens.py：docs 顶层现状 md 与 README 的反引号里，纯令牌 `--x` 须有 `--x:` 定义、`var(--x)` 取名字判、家族 `--x-*` 至少一支存在；命令行开关这类就地写 <!-- token-ok: 理由 -->（同行或上一行，理由 ≥4 字）；围栏代码块、带日期或三段版本号的行、progress / autopilot-log / release-notes / audit-spacing / design-spec-v1 不查）", True),
         ("A62", "界面元素覆盖矩阵对得上界面（check_ui_coverage.py：docs/ui-coverage.md 两张表每行六格都要有内容，选择器列的 `.类` / `#id` 必须真在 index.html / main.js / 皮肤 CSS 里出现（`.drop` 不能靠 `.drop-card` 蒙过），条款列须是 §N 且规范真有第 N 节，状态列只认 ✓ / ⚠ / ✗；反向：index.html 里 body 与 main 的直接子元素（script/style/svg 除外）必须都在「一、结构区域」登记过）", True),
- ("A63", "控件尺寸、间距与圆角（check_ui_scale.py：`padding*` / `margin*` / `gap*` 的裸像素只认 0、1、偶数，奇数须就地写 scale-ok: 理由（≥4 字，同行或上一行）；docs/design-spec.md §7 登记的三族（按钮 / 图标钮 / 输入）逐成员核有效高度与字号落在允许档位，标了同尺的族高度必须跟 --h 走、不许写死 px，反向核每个允许档位至少一个成员在用；`border-radius` 裸值若与某个 --r-* 令牌同值就判红，只放光学小档 1/2/4/8、胶囊 100、圈 50%、0 与 calc(var(--r) …))", True),
+ ("A63", "控件尺寸、间距、圆角与并排行（check_ui_scale.py：`padding*` / `margin*` / `gap*` 的裸像素只认 0、1、偶数，奇数须就地写 scale-ok: 理由（≥4 字，同行或上一行）；docs/design-spec.md §7 登记的三族（按钮 / 图标钮 / 输入）逐成员核有效高度与字号落在允许档位，标了同尺的族高度必须跟 --h 走、不许写死 px，反向核每个允许档位至少一个成员在用；`border-radius` 裸值若与某个 --r-* 令牌同值就判红，只放光学小档 1/2/4/8、胶囊 100、圈 50%、0 与 calc(var(--r) …)；docs/design-spec.md §7.1 登记的并排行族（文件双栏）在三档密度（常规/紧凑/宽松）下逐档核成员高度全等）", True),
         ("A35", "回归脚本自己那批单测（scripts/test_*.py 全跑，口径跟 CI 的 discover 一致；一条都没跑到也算红）", True),
         ("A36", "窗口起来了，门厅也真画出来了（走 WebView2 调试口进真 webview：加载完没、版本串是不是这一版、样式表加载了没、门厅与提示符在不在、DOM 有没有肉）", True),
         ("A43", "坏档急救在真 exe 上真跑一遍（把真 app-data 的 sessions.json 种成半截写入、拉起 release exe，核真后端有没有另存出 .broken-<毫秒>、副本逐字节对得上、原文件没被改写、提示条写清另存成了什么；再拿「还没有这份清单」跑一趟对照，好档一个副本都不许冒；跑完按原字节收回、独立复量）", True),
@@ -3664,7 +3664,7 @@ def main(argv: list[str]) -> int:
             status, detail = a_script("check_ui_coverage.py", "界面元素覆盖矩阵")
         elif code == "A63":
             # 控件尺寸与间距栅格：间距只许偶数格，同类控件的尺必须同源（输入族一律跟 --h 走）
-            status, detail = a_script("check_ui_scale.py", "控件尺寸、间距与圆角")
+            status, detail = a_script("check_ui_scale.py", "控件尺寸、间距、圆角与并排行")
         elif code == "A35":
             # 回归脚本自己的单测：1s 量级，但以前整跑从没跑过
             status, detail = a35_script_tests()

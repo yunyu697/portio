@@ -37,6 +37,13 @@ SPEC_HEAD = """# 规范
 | --- | --- | --- | --- | --- |
 """
 
+ROWS_HEAD = """### 7.1 并排的行
+
+| 族 | 成员选择器 | 走密度 |
+| --- | --- | --- |
+| 文件双栏行 | `.list li`、`.files li` | 三档都跟 |
+"""
+
 BUTTON_ROW = (
     f"| 按钮 | {TICK}.btn{TICK}、{TICK}.btn-sm{TICK} | 22 / 28 | 12 / 13 | — |\n"
 )
@@ -48,6 +55,9 @@ CSS_OK = """.btn { height: 28px; font-size: 13px; }
 .btn-sm { height: 22px; font-size: 12px; }
 .field input { height: var(--h); font-size: 13px; }
 .find input { height: calc(var(--h) - 2px); font-size: 13px; }
+.list li { height: 32px; }
+.files li { height: 32px; }
+:root[data-density="compact"] .list li, :root[data-density="compact"] .files li { height: 28px; }
 .bar { padding: 0 8px; gap: 6px; }
 .hair { border-bottom: 1px solid var(--border); margin-bottom: 1px; }
 """
@@ -68,7 +78,7 @@ class Base(unittest.TestCase):
         self._tmp.cleanup()
 
     def spec(self, rows: str) -> None:
-        (self.root / "docs" / "design-spec.md").write_text(SPEC_HEAD + rows, encoding="utf-8")
+        (self.root / "docs" / "design-spec.md").write_text(SPEC_HEAD + rows + "\n" + ROWS_HEAD, encoding="utf-8")
 
     def css(self, body: str) -> None:
         (self.root / "ui" / "skins" / "hig.css").write_text(body, encoding="utf-8")
@@ -237,6 +247,55 @@ class Radius(Base):
     def test_last_radius_wins(self) -> None:
         self.css(CSS_OK + ".card { border-radius: 8px; border-radius: var(--r); }\n")
         self.assertEqual(self.run_main(), 0)
+
+
+class Pairs(Base):
+    def test_same_in_all_densities_ok(self) -> None:
+        self.assertEqual(self.run_main(), 0)
+
+    def test_default_mismatch_is_red(self) -> None:
+        self.css(CSS_OK.replace(".files li { height: 32px; }", ".files li { height: 34px; }"))
+        self.assertEqual(self.run_main(), 1)
+        self.assertIn("行高不一致", self.bad())
+
+    def test_density_mismatch_is_red(self) -> None:
+        # 默认档一样，紧凑档只有一列跟 —— 这正是「并排跑着看才发现」的那种
+        self.css(CSS_OK.replace(
+            ':root[data-density="compact"] .list li, :root[data-density="compact"] .files li { height: 28px; }',
+            ':root[data-density="compact"] .list li { height: 28px; }'))
+        self.assertEqual(self.run_main(), 1)
+        self.assertIn("compact", self.bad())
+
+    def test_missing_height_is_red(self) -> None:
+        self.css(CSS_OK.replace(".files li { height: 32px; }", ".files li { padding: 0 6px; }"))
+        self.assertEqual(self.run_main(), 1)
+        self.assertIn("没有 height 规则", self.bad())
+
+    def test_single_member_is_red(self) -> None:
+        (self.root / "docs" / "design-spec.md").write_text(
+            SPEC_HEAD + BUTTON_ROW + INPUT_ROW + "\n### 7.1 并排的行\n\n"
+            "| 族 | 成员选择器 | 走密度 |\n| --- | --- | --- |\n"
+            f"| 文件双栏行 | {TICK}.list li{TICK} | 三档都跟 |\n", encoding="utf-8")
+        self.assertEqual(self.run_main(), 1)
+        self.assertIn("并排至少两个", self.bad())
+
+    def test_bad_cell_count_is_red(self) -> None:
+        (self.root / "docs" / "design-spec.md").write_text(
+            SPEC_HEAD + BUTTON_ROW + INPUT_ROW + "\n### 7.1 并排的行\n\n"
+            "| 族 | 成员选择器 | 走密度 |\n| --- | --- | --- |\n"
+            f"| 文件双栏行 | {TICK}.list li{TICK}、{TICK}.files li{TICK} |\n", encoding="utf-8")
+        self.assertEqual(self.run_main(), 1)
+        self.assertIn("应为 3 个", self.bad())
+
+    def test_no_pair_table_is_red(self) -> None:
+        (self.root / "docs" / "design-spec.md").write_text(SPEC_HEAD + BUTTON_ROW + INPUT_ROW, encoding="utf-8")
+        self.assertEqual(self.run_main(), 1)
+        self.assertIn("§7.1", self.bad())
+
+    def test_family_table_does_not_swallow_pair_table(self) -> None:
+        # §7.1 那张三格表不能被 §7 的五格判据串进去（串了会报「应为 5 个」）
+        self.assertEqual(self.run_main(), 0)
+        self.assertNotIn("应为 5 个", self.bad())
 
 
 class ExitCodes(Base):

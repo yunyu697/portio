@@ -38,6 +38,8 @@ SKINS = Path("ui") / "skins"
 INDEX = Path("ui") / "index.html"
 JS = Path("ui") / "main.js"
 FAMILY_HEAD = "## 7."
+ROWS_HEAD = "### 7.1"
+DENSITIES = (None, "compact", "loose")
 SPACE_PROPS = {
     "padding", "padding-top", "padding-right", "padding-bottom", "padding-left",
     "margin", "margin-top", "margin-right", "margin-bottom", "margin-left",
@@ -144,6 +146,10 @@ def family_rows(text: str):
         if line.startswith("## "):
             inside = line.startswith(FAMILY_HEAD)
             continue
+        if line.startswith("### "):
+            # §7 下面还有 §7.1（并排的行）等小节，各自有表，别串到这张
+            inside = False
+            continue
         if not inside or not line.lstrip().startswith("|"):
             continue
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
@@ -153,6 +159,44 @@ def family_rows(text: str):
             continue
         rows.append((no, cells))
     return rows
+
+
+def pair_rows(text: str):
+    """取 §7.1「并排的行」那张表：[(行号, [三格…])]。"""
+    rows = []
+    inside = False
+    for no, line in enumerate(text.splitlines(), start=1):
+        if line.startswith("## ") or line.startswith("### "):
+            inside = line.startswith(ROWS_HEAD)
+            if line.startswith("## "):
+                inside = False
+            continue
+        if not inside or not line.lstrip().startswith("|"):
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if all(re.fullmatch(r":?-{2,}:?", c) for c in cells if c):
+            continue
+        if cells and cells[0] in ("族", ""):
+            continue
+        rows.append((no, cells))
+    return rows
+
+
+def selector_members(sel: str) -> list[str]:
+    return [s.strip() for s in sel.split(",") if s.strip()]
+
+
+def height_under(ordered, sel: str, density):
+    """某个密度上下文下选择器的有效高度（同一条规则内后写盖先写，跨规则后写盖先写）。"""
+    got = None
+    for rule_sel, eff in ordered:
+        parts = selector_members(rule_sel)
+        hit = sel in parts
+        if density:
+            hit = hit or f':root[data-density="{density}"] {sel}' in parts
+        if hit and "height" in eff:
+            got = eff["height"]
+    return got
 
 
 def survey(root: Path = ROOT) -> dict:
@@ -312,6 +356,51 @@ def survey(root: Path = ROOT) -> dict:
                     continue
                 bad.append(f"{name}:{need_line} `{sel}` 的 {prop}: {val} {verdict}")
 
+    # ---------- 四、并排的行同尺 ----------
+    pair_sites = 0
+    ordered = []
+    for name, clean, marks, raw in clean_texts:
+        for m in RULE.finditer(clean):
+            sel = " ".join(m.group(1).split())
+            eff = {}
+            for d in DECL.finditer(m.group(2)):
+                eff[d.group(1).strip().lower()] = " ".join(d.group(2).split())
+            ordered.append((sel, eff))
+    prows = pair_rows(spec_text)
+    if not prows:
+        bad.append("规范 §7.1 里没有「并排的行」那张表（节号或表头改过？）")
+    for no, cells in prows:
+        if len(cells) != 3:
+            bad.append(f"§7.1 第 {no} 行：{len(cells)} 个格子，应为 3 个（族 / 成员 / 走密度）")
+            continue
+        family, member_cell, dens_cell = cells
+        group = [s for s in MEMBER_SPLIT.split(member_cell.replace("`", "").strip()) if s]
+        if len(group) < 2:
+            bad.append(f"§7.1 第 {no} 行（{family}）：只登记了 {len(group)} 个成员，并排至少两个")
+            continue
+        for density in DENSITIES:
+            got = {}
+            for sel in group:
+                h = height_under(ordered, sel, density)
+                pair_sites += 1 if density is DENSITIES[0] else 0
+                if h is None:
+                    bad.append(
+                        f"§7.1 第 {no} 行（{family}）：`{sel}` 在"
+                        f"{'常规' if density is None else density}密度下没有 height 规则"
+                    )
+                    continue
+                got[sel] = h
+            if len(got) != len(group):
+                continue
+            distinct = set(got.values())
+            if len(distinct) > 1:
+                detail = "、".join(f"`{k}` {v}" for k, v in got.items())
+                bad.append(
+                    f"§7.1 第 {no} 行（{family}）："
+                    f"{'常规' if density is None else density}密度下行高不一致 —— {detail}"
+                    f"；并排显示必须同尺（同一密度下逐档比，别只看默认档）"
+                )
+
     return {
         "error": None,
         "bad": bad,
@@ -320,6 +409,7 @@ def survey(root: Path = ROOT) -> dict:
             "families": families,
             "members": members,
             "radius": radius_sites,
+            "pair": pair_sites,
         },
     }
 
@@ -375,7 +465,8 @@ def main(argv=None, root=ROOT) -> int:
     print(
         f"OK 间距 {s['space']} 处全在偶数格上（1 只作发丝），"
         f"{s['families']} 个控件族 {s['members']} 个成员的尺都对得上，"
-        f"{s['radius']} 处圆角都在令牌或光学档上"
+        f"{s['radius']} 处圆角都在令牌或光学档上，"
+        f"{s['pair']} 处并排行在三档密度下同尺"
     )
     return 0
 
