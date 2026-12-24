@@ -20,8 +20,13 @@
   原打算退到 `macos-13`（Intel），查下来它**已被 GitHub 退役**，退过去等于把「偶尔拿不到机器」变成「永远拿不到」，
   于是改成保住 `macos-latest` + 夜间提前验。
 - **怎么验的**：单测 4/4；整库单测 **674 条 OK（skipped 1）**；`check_changelog` / `check_changelog_facts` /
-  `check_versions` 全绿；随后手动触发一次 `CI`（`workflow_dispatch`），看 macOS 作业真在托管机上把
-  universal 编出来。
+  `check_versions` 全绿；随后手动触发一次 `CI`（`workflow_dispatch`，run **51500822277**，headSha `1171952`），
+  macOS 作业（ID 159159595262）**接管成功、10.7 分钟走完、`conclusion=success`**——十一步全绿，
+  其中「两个 macOS 架构都要装」与 `npm run build -- --no-bundle --target universal-apple-darwin` 都过，
+  日志里两次 `Finished`（5m10s、4m16s）对应两个架构各编一遍，产物落在
+  `target/universal-apple-darwin/release/portio-app`。**这条就是这轮要的结论**：夜间那条流水编的就是发版发的
+  universal 包，不是宿主单架构，也不必等到打 tag 才第一次知道编不编得过。同轮 push 触发的 `51500807443` 也全绿。
+  遗留照实记：夜间跑不到托管机时作业会 `cancelled`（红的是队列不是代码），仍靠 `gh run rerun --failed` 兜。
 - **这一版不升版本号**：改的是流水与文档，产物二进制一个字节没变，升版本号只会让资产记录多出一条没有对应新包的版本。
 ## 1.4.9-Alpha6 更新整圈与跟随系统，收成两条门禁（2026-12-24）
 - **改了什么**：新增 `scripts/update_cycle_check.py`（门禁 **A56**，11 条）与 `scripts/theme_live_check.py`
