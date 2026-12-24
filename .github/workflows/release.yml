@@ -47,6 +47,10 @@ jobs:
             args: --bundles nsis
           # macos-13 已退役（没有可用 runner，作业会永远排队把所有 run 拖成 pending），
           # 所以 mac 只留一个作业，用 universal 二进制同时覆盖 Apple Silicon 与 Intel。
+          # 这条路容易撞 arm64 托管池空等（「The job was not acquired by Runner of type hosted」，
+          # 约 15 分钟后作业被 cancelled、一步没跑）——那是队列不是编译，重跑失败作业即可：
+          #   gh run rerun <run-id> --failed
+          # 编译本身成不成，由 ci.yml 里每晚那条 build-macos（同样编 universal）提前暴露。
           - name: macos-universal
             os: macos-latest
             args: --target universal-apple-darwin --bundles dmg

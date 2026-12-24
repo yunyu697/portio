@@ -6,6 +6,10 @@ on:
   pull_request:
   # 想单独编一次 macOS，手动触发并把下面的 build-macos 带上（见矩阵说明）
   workflow_dispatch:
+  # 每晚 18:00 UTC（北京时间 02:00）单跑一次 macOS 编译：macOS 不进 main 的必过矩阵，
+  # 但也不能等到打 tag 那一刻才第一次知道编不过——这条夜间流水就是那个提前量。
+  schedule:
+    - cron: "0 18 * * *"
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -73,10 +77,11 @@ jobs:
       - run: npm run build -- --no-bundle
 
   build-macos:
-    name: build (macos-latest, 手动)
+    name: build (macos-latest, 夜间或手动)
     needs: [check, version]
-    # 只在手动触发时跑：日常推 main 不必为它排 15 分钟还排不到
-    if: github.event_name == 'workflow_dispatch'
+    # 只在手动触发与夜间定时时跑：日常推 main 不必为它排 15 分钟还排不到。
+    # 排不到 runner 时这条会红（不是代码坏），重跑一次即可；它红的意义只有「编译真的过不去」。
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -86,5 +91,9 @@ jobs:
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+      # 编的必须是「发版真发的那一种」：universal 要两个架构同时在场，
+      # 只编宿主架构等于漏掉另一半（Intel 侧的链接与 dmg 合并都不会被验到）。
+      - name: 两个 macOS 架构都要装（与发版一致）
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
       - run: npm ci
-      - run: npm run build -- --no-bundle
+      - run: npm run build -- --no-bundle --target universal-apple-darwin

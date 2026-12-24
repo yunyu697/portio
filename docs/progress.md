@@ -10,6 +10,19 @@
 - 真链路门禁：`scripts/alpha3_e2e.py` 整份 **544 条**（起 SSH/SFTP 服务端、开真窗口、走 CDP 断言）；自动化回归 **A1–A57**
 - 安装包：NSIS x64（`Portio_<version>_x64-setup.exe`）+ AppImage / deb / dmg，tag 触发 CI 出四资产
 
+## 1.4.9-Alpha6 收口补：macOS 编译挪到夜间提前验（2026-12-24）
+- **改了什么**：只动流水与口径，不碰代码也不碰界面。`ci.yml` 加 `schedule`（每晚 18:00 UTC / 北京 02:00），
+  原来的手动 `build-macos` 变成「夜间 + 手动」两处跑，并且真编发版发的那种包
+  （`rustup target add` 两个架构 + `--target universal-apple-darwin`）；`release.yml` 的 macOS 作业写清
+  「排队 cancelled ≠ 编译失败，`gh run rerun <id> --failed` 重跑」。新增单测 `scripts/test_workflow_macos.py`（4 条）。
+- **为什么**：上一轮发版，macOS 作业第一次是**队列 15 分钟拿不到机器被 cancelled、一步没跑**，重跑才出包。
+  而 Alpha5 收口把 macOS 从 main 矩阵里摘出去之后，「日常没人编 macOS、打 tag 才发现编不过」就成了新风险。
+  原打算退到 `macos-13`（Intel），查下来它**已被 GitHub 退役**，退过去等于把「偶尔拿不到机器」变成「永远拿不到」，
+  于是改成保住 `macos-latest` + 夜间提前验。
+- **怎么验的**：单测 4/4；整库单测 **674 条 OK（skipped 1）**；`check_changelog` / `check_changelog_facts` /
+  `check_versions` 全绿；随后手动触发一次 `CI`（`workflow_dispatch`），看 macOS 作业真在托管机上把
+  universal 编出来。
+- **这一版不升版本号**：改的是流水与文档，产物二进制一个字节没变，升版本号只会让资产记录多出一条没有对应新包的版本。
 ## 1.4.9-Alpha6 更新整圈与跟随系统，收成两条门禁（2026-12-24）
 - **改了什么**：新增 `scripts/update_cycle_check.py`（门禁 **A56**，11 条）与 `scripts/theme_live_check.py`
   （门禁 **A57**，6 条），配一份单测（5 条）。界面一行没改。

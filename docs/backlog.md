@@ -37,11 +37,17 @@
 - ~~**1.4.9-Alpha5 的 macOS 包还没挂上**~~ **已补 1.4.9-Alpha5 收口**：Release 出包作业的 macos-universal
   连续四次卡在 `The job was not acquired by Runner of type hosted`（队列 15 分钟拿不到机器，不是构建失败），
   第五次重跑拿到机器出包，dmg 14,479,263 B 已挂上；`artifacts.json` 457 → 461，A48 转绿、整份 RC 31 项全绿。
-  留下的问题：macOS 作业要不要退到 `macos-13`（Intel）跑 universal，别每次都押在 arm64 队列上——这一条仍待拍板。
+  ~~留下的问题：macOS 作业要不要退到 `macos-13`（Intel）跑 universal——这一条仍待拍板。~~
+  **口径定于 1.4.9-Alpha6 收口补**：`macos-13` 已被 GitHub 退役（没有可用 runner，作业会一直排队），
+  退过去只会把「拿不到机器」变成「永远拿不到机器」；改成保住 `macos-latest` + 夜间提前验编译（见下一条）。
 - ~~**main 的 CI 一遍遍红在 macOS 队列上**~~ **已改 1.4.9-Alpha5 收口补**：`ci.yml` 的 build 矩阵只留
   windows + ubuntu，macOS 编译归位到 release.yml 的 tag 流水（发版必过）与新增的 `build-macos`（仅手动触发）。
   代价说清楚：macOS 的编译要到打 tag 那一刻才验，日常推 main 不再提前暴露 macOS 特有的编译失败。
-  如果这个代价不想吃，下一步是给 macOS 单独排一条夜间/手动流水，而不是把它塞回 main 的必过矩阵。
+  ~~如果这个代价不想吃，下一步是给 macOS 单独排一条夜间/手动流水，而不是把它塞回 main 的必过矩阵。~~
+  **已做 1.4.9-Alpha6 收口补**：`ci.yml` 加 `schedule`（每晚 18:00 UTC / 北京 02:00），`build-macos`
+  变成「夜间 + 手动」两处跑，并且编的是发版真发的 `--target universal-apple-darwin`（两个架构都 `rustup target add`），
+  不再是只编宿主架构。单测 `scripts/test_workflow_macos.py`（4 条）钉住：夜间必须带 schedule、必须编 universal、
+  发版流水也必须留 universal。剩下那点代价如实记着：夜间跑不到 runner 时这条会红，红的是队列不是编译。
 
 - ~~**A43 的「第二次拉起报哪份副本」判据偶发假红**：1.4.5 发版后完整 RC 首轮读到提示条为空（同一份坏档再拉一次，副本没涨、也没换名字），单跑与重跑都绿。嫌疑是上一趟进程没退净、第二次拉起被单实例转发到旧窗口，救急早跑完了、提示条不再出现。要么拉起前等旧进程真退（端口不再监听），要么把判据改成「副本没涨 + 日志里记着复用同一份」，别只认提示条文案。~~ **已做 1.4.6-Alpha1**：第二次拉起另用 `BROKEN_REUSE_WAIT = 24s`（原与第一趟共用 8s——那一趟是 webview2 被 reap 过的冷启动），并把首次读到提示条的秒数记进 `facts.reuse_toast_at`。放宽的是等待时间，判据一条没少：提示条、副本没涨、没换名字照查。
 - ~~**A13/A14 共用一份 e2e 缓存后一起红**：一次 e2e 起不来，两条判据同时红，第二条只写 `0.0s`、失败原因照抄前一条，

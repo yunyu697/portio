@@ -32,6 +32,11 @@
 
 - **`scripts/rc.py`**：计划表加 A56 / A57 与分派分支，模块头编号同步成 `A1–A57`；`a_script()` 支持
   `timeout`（A56 要跑几分钟，默认 180s 不够）。
+- **macOS 编译不再等到打 tag 才第一次验**：`ci.yml` 加 `schedule`（每晚 18:00 UTC / 北京 02:00），
+  把原来的手动 `build-macos` 改成「夜间 + 手动」两处跑，并且**编的就是发版真发的那种包**——
+  `rustup target add` 两个架构后按 `--target universal-apple-darwin` 编，Intel 侧那一半也进验；
+  这样一来「日常不验 macOS、打 tag 才发现编不过」的空窗就不存在了。新增单测 `scripts/test_workflow_macos.py`（4 条）
+  把这条口径钉住：夜间作业必须带 `schedule`、必须编 universal、发版流水也必须留 universal。
 - **回归脚本**：`scripts/workarea_check.py`（A53）的失败信息不再只有一句 `会话没建起来：{}`——连之前先探
   假 SSH 端口，失败时打出 promise 状态与假 SSH 收到的事件，只对「没量到」做一次进程级重启重量，量错照样红。
 
