@@ -28,6 +28,19 @@
   --error: #ff453a;
   --warning: #ff9f0a;
 
+  /* 色块芯片与规则标色：界面文件里不许再写色值（门禁 A60 扫 ui/index.html 与 ui/main.js），
+     芯片显示什么颜色必须与它真正生效的颜色同值——强调色五支见下面 data-accent 段，
+     规则标色四支见 main.js 的 RULE_COLORS（xterm 装饰层要 hex 拼接，取值以此为准）。 */
+  --accent-blue: #0088ff;
+  --accent-cyan: #00b8d4;
+  --accent-green: #28c840;
+  --accent-orange: #ff9f0a;
+  --accent-purple: #8944ab;
+  --rule-blue: #1677ff;
+  --rule-green: #52c41a;
+  --rule-orange: #fa8c16;
+  --rule-red: #ff4d4f;
+
   --bg-layout: #ececec;
   --bg-container: #ffffff;
   --bg-spot: rgba(255, 255, 255, .55);

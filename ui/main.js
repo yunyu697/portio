@@ -363,6 +363,7 @@ const DRAFT_KEY = "portio.draft";
 const RULES_KEY = "portio.rules";
 const RULES_MAX = 40;
 const UI_KEY = "portio.ui";
+// token-ok: 规则标色四支与 --rule-* 同值；xterm 装饰层要 hex 拼 rgba，取不了变量
 const RULE_COLORS = { blue: "#1677ff", green: "#52c41a", orange: "#fa8c16", red: "#ff4d4f" };
 const RULE_COOLDOWN = 3000;
 // 同一规则的回发冷却：3 秒内只发一次，别让一条刷屏把远端敲爆
@@ -2037,9 +2038,9 @@ function ruleHit(rule, line) {
 // xterm 只把这层做成空壳 div（背景色要宿主自己刷），所以底色与左侧色条都在 onRender 里写。
 function hexA(hex, a) {
   const h = String(hex || "").replace("#", "");
-  if (h.length !== 6) return `rgba(22, 119, 255, ${a})`;
+  if (h.length !== 6) return `rgba(22, 119, 255, ${a})`; // token-ok: 色值非法时退回品牌蓝，纯拼装
   const n = parseInt(h, 16);
-  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`; // token-ok: 同上，hex 拆通道拼装
 }
 function decorateLine(s, row, color) {
   try {
@@ -6603,12 +6604,14 @@ const ACCENTS = ["blue", "cyan", "green", "orange", "purple"];
 const SCHEME_KEY = "portio.termScheme";
 const SCHEME_ANSI = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"];
 const SCHEME_STATUS = [...SCHEME_ANSI, ...SCHEME_ANSI.map((k) => "bright" + k[0].toUpperCase() + k.slice(1))];
+// token-ok-begin: xterm ANSI 16 色是终端语义色，由配色方案定义，不是界面令牌
 const DEFAULT_ANSI = {
   black: "#000000", red: "#cd0000", green: "#00cd00", yellow: "#cdcd00",
   blue: "#0000ee", magenta: "#cd00cd", cyan: "#00cdcd", white: "#e5e5e5",
   brightBlack: "#7f7f7f", brightRed: "#ff0000", brightGreen: "#00ff00", brightYellow: "#ffff00",
   brightBlue: "#5c5cff", brightMagenta: "#ff00ff", brightCyan: "#00ffff", brightWhite: "#ffffff",
 };
+// token-ok-end
 
 function readSettings() {
   try { return JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}") || {}; } catch (_) { return {}; }
@@ -6638,8 +6641,8 @@ function readTermScheme() {
 function baseScheme() {
   const s = {
     name: "当前配色",
-    background: cssToken("--term-bg") || "#000000",
-    foreground: cssToken("--term-fg") || "rgba(255,255,255,.85)",
+    background: cssToken("--term-bg") || "#000000", // token-ok: 令牌读不到时兜底黑底
+    foreground: cssToken("--term-fg") || "rgba(255,255,255,.85)", // token-ok: 同上，兜底浅字
     selectionBackground: cssToken("--term-selection") || null,
   };
   for (const k of SCHEME_STATUS) s[k] = DEFAULT_ANSI[k];
@@ -6696,7 +6699,7 @@ function parseXcs(text, hintName) {
 }
 function schemeXcs(s) {
   const clean = String((s && s.name) || "Portio 配色").replace(/[\[\]\r\n]/g, " ").trim().slice(0, 40) || "Portio 配色";
-  const hex = (v) => (normHex(v) || "#000000").slice(1);
+  const hex = (v) => (normHex(v) || "#000000").slice(1); // token-ok: 非法色值的占位，导出 xcs 用
   const lines = [
     `[${clean}]`,
     `text=${hex(s.foreground)}`,
@@ -6717,8 +6720,8 @@ function schemePalette() {
   const out = {
     background: s.background,
     foreground: s.foreground,
-    cursor: s.cursor || cssToken("--primary") || "#1677ff",
-    selectionBackground: s.selectionBackground || "rgba(0,136,255,.35)",
+    cursor: s.cursor || cssToken("--primary") || "#1677ff", // token-ok: 末档兜底品牌蓝
+    selectionBackground: s.selectionBackground || "rgba(0,136,255,.35)", // token-ok: 末档兜底选中底色
   };
   for (const k of SCHEME_STATUS) out[k] = s[k];
   return out;
@@ -6801,12 +6804,16 @@ function termPalette() {
     if (custom) return custom;
   }
   const light = mode === "light" || (mode === "custom" && !window.matchMedia("(prefers-color-scheme: dark)").matches);
-  const primary = getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() || "#1677ff";
+  const primary = getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() || "#1677ff"; // token-ok: 兜底品牌蓝
+  // 底色与字色一律取终端令牌：容器那一圈边距就是 var(--term-bg)，
+  // 两处各写一套会在暗色下露出「画布比边距更黑」的接缝（历史值 #000000 / #ffffff）。
+  const termBg = cssToken("--term-bg");
+  const termFg = cssToken("--term-fg");
   return {
-    background: light ? "#ffffff" : "#000000",
-    foreground: light ? "rgba(0,0,0,.88)" : "rgba(255,255,255,.85)",
+    background: termBg || (light ? "#ffffff" : "#000000"), // token-ok: 令牌缺失时兜底
+    foreground: termFg || (light ? "rgba(0,0,0,.88)" : "rgba(255,255,255,.85)"), // token-ok: 同上
     cursor: primary,
-    selectionBackground: light ? "rgba(0,136,255,.28)" : "rgba(0,136,255,.35)",
+    selectionBackground: light ? "rgba(0,136,255,.28)" : "rgba(0,136,255,.35)", // token-ok: 选中底色，没有令牌
   };
 }
 

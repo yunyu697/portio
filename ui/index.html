@@ -247,10 +247,10 @@
       </div>
       <div class="rule-line">
         <div class="swatches rule-sw" id="rule-color" title="命中的行标成这个颜色">
-          <button type="button" data-v="blue" class="sw on" style="--sw:#1677ff" title="蓝"></button>
-          <button type="button" data-v="green" class="sw" style="--sw:#52c41a" title="绿"></button>
-          <button type="button" data-v="orange" class="sw" style="--sw:#fa8c16" title="橙"></button>
-          <button type="button" data-v="red" class="sw" style="--sw:#ff4d4f" title="红"></button>
+          <button type="button" data-v="blue" class="sw on" style="--sw:var(--rule-blue)" title="蓝"></button>
+          <button type="button" data-v="green" class="sw" style="--sw:var(--rule-green)" title="绿"></button>
+          <button type="button" data-v="orange" class="sw" style="--sw:var(--rule-orange)" title="橙"></button>
+          <button type="button" data-v="red" class="sw" style="--sw:var(--rule-red)" title="红"></button>
         </div>
         <label class="field r-send" id="rule-send-wrap" hidden><span class="label">回发内容（不补回车）</span><input id="rule-send" placeholder="echo hit" spellcheck="false" autocomplete="off"></label>
         <button class="btn btn-primary btn-sm" type="submit" id="rule-add">加一条</button>
@@ -490,11 +490,11 @@
           <div class="setting-row">
             <span class="label">强调色</span>
             <div class="swatches" id="s-accent">
-              <button type="button" data-v="blue" class="sw" style="--sw:#1677ff" title="蓝"></button>
-              <button type="button" data-v="cyan" class="sw" style="--sw:#13c2c2" title="青"></button>
-              <button type="button" data-v="green" class="sw" style="--sw:#52c41a" title="绿"></button>
-              <button type="button" data-v="orange" class="sw" style="--sw:#fa8c16" title="橙"></button>
-              <button type="button" data-v="purple" class="sw" style="--sw:#722ed1" title="紫"></button>
+              <button type="button" data-v="blue" class="sw" style="--sw:var(--accent-blue)" title="蓝"></button>
+              <button type="button" data-v="cyan" class="sw" style="--sw:var(--accent-cyan)" title="青"></button>
+              <button type="button" data-v="green" class="sw" style="--sw:var(--accent-green)" title="绿"></button>
+              <button type="button" data-v="orange" class="sw" style="--sw:var(--accent-orange)" title="橙"></button>
+              <button type="button" data-v="purple" class="sw" style="--sw:var(--accent-purple)" title="紫"></button>
             </div>
           </div>
           <p class="set-band">字号与密度</p>

@@ -38,9 +38,14 @@ HIG 落点（跨平台一致执行）：每个视图只留 1–2 个主按钮；
 
 ## 2. 色彩
 
-颜色只能来自 `ui/skins/hig.css` 顶部的令牌段，界面文件与 `ui/main.js` 里不许出现硬编码色值
-（原先的 `check_design_tokens.py` 已随四皮肤坍缩为单一 HIG 皮肤退场，目前这条靠评审与 diff 查，
-没有脚本兜底；补一条裸色值门禁记在 backlog）。
+颜色只能来自 `ui/skins/hig.css` 顶部的令牌段，界面文件（`ui/index.html`、`ui/main.js`）里不许出现硬编码色值。
+这条由门禁 **A60**（`scripts/check_ui_colors.py`）拦：每一处 `#hex` / `rgb()` / `rgba()` / `hsl()` 要么改用令牌，
+要么就地写 `token-ok: 理由`（成段写的用 `token-ok-begin` / `token-ok-end` 圈住），理由为空或不足 4 字算没交代；
+注释里提到色值不算，锚点与选择器不算。
+
+> 本节下面这张令牌表与 §3 的刻度表仍在描述**上一代令牌体系**（`--bg` / `--surface` / `--r-4` 那一套），
+> 与现行 `ui/skins/hig.css` 对不上：文档点到 61 个令牌名，其中 54 个在 CSS 里不存在。
+> 门禁 A60 只管「界面文件里有没有裸色值」，管不到「文档写的令牌名有没有这个令牌」；按真实现状重写这两张表记在 backlog。
 
 | 令牌 | 深色 | 浅色 | 用途 |
 | --- | --- | --- | --- |
@@ -108,7 +113,8 @@ HIG 落点（跨平台一致执行）：每个视图只留 1–2 个主按钮；
 | 终端内边距 | `4px 0 0 8px` | — | 与字符网格对齐的视觉留白 |
 
 **刻度纪律**（原先由 `check_ui_scale.py` 扫 `ui/index.html` 与 `ui/main.js` 强制；该脚本已退场，
-现在靠评审 + `scripts/skin_spec_check.py` 的档位自检把关，补回自动扫描记在 backlog）：
+现在靠评审 + `scripts/skin_spec_check.py` 的档位自检把关，补回自动扫描记在 backlog。
+颜色那条已经补上了（门禁 A60，见 §2），尺度这条还没有脚本）。
 - `gap / padding / margin` 只许 `0 / 1 / 2 / 4 / 8 / 12 / 16 / 24`；
 - `height` 只许 `--row / --ctl / --ctl-2 / --ctl-3` 或发丝档（1 / 2 / 3 / 6 / 8 / 9 / 16 / 18）；
 - `font-size` 只许令牌；`border-radius` 只许令牌或 `50%`（圆点）；
@@ -273,9 +279,9 @@ HIG 落点（跨平台一致执行）：每个视图只留 1–2 个主按钮；
 
 ## 13. 每轮 UI 改动的验收清单
 
-1. `python scripts/check_design_tokens.py` → `OK`（无硬编码色值）。
-2. `python scripts/check_ui_scale.py` → `OK`（字号/圆角/间距/高度在刻度内，圆角档位与按压/焦点状态族齐备）。
-3. `node --check ui/app.js` 通过；无头 `--dump-dom` 标题不含 `ERR:`。
+1. `python scripts/rc.py A60` → `PASS`（界面文件里没有裸色值，或每处都写明了理由）。
+2. `python scripts/skin_spec_check.py` → `OK`（档位自检）；字号 / 圆角 / 间距 / 高度仍要对表人工过一遍——尺度这一条还没有自动扫描。
+3. `node --check ui/main.js` 通过；无头 `--dump-dom` 标题不含 `ERR:`。
 4. 浅色、深色各一张；1440×900 与 1180×690 各看一次；窄窗口（1024×620）再确认不重叠不裁切。
 5. 结构线自检：五条结构线都在，相邻两条粗细一致。
 6. 标题条自检：会话 / 终端 / 文件 / 传输队列四条同高。
