@@ -39,8 +39,16 @@ DEBT_HEAD = "### 8.3"
 # 反向核：这些是「会当文字用的」令牌，一个都不许漏在秤外面。
 # 终端画布那两支（--term-bg / --term-fg）不在这里：它们由 main.js 的 termPalette 按八套配色写，
 # 跟主题块不同源，硬拉到这张表里量的是「默认值」，等于拿假数据充数。
-TEXT_TOKENS = ("--text", "--text-2", "--text-3", "--text-4",
-               "--primary-ink", "--error", "--success", "--warning")
+TEXT_TOKENS = ("--text", "--text-2", "--text-3", "--text-off",
+               "--primary-ink", "--error-ink", "--success-ink", "--warning-ink")
+# `--text-4` 退成非文字淡色（圆点、轨道、占位框线）：当 color 用一律破格
+NON_TEXT_TOKENS = ("--text-4",)
+# 只有这两种选择器可以拿禁用色当文字：真 disabled，以及列表项上的停用态 .off
+OFF_ALLOWED = (":disabled", ".off")
+# 整句说明与空态句（一句话、要读完才懂）：用「说明」档 --text-2，不许拿提示档凑
+SENTENCE_SELECTORS = (".hint", ".foot-note", ".p-note", ".compose-hint", ".foot-hint",
+                      ".sy-dir-hint", ".empty", ".h-empty", ".p-empty", ".q-empty",
+                      ".cmp-empty", ".cmdbar-empty")
 
 TOKEN_DEF = re.compile(r"(--[a-z0-9-]+)\s*:\s*([^;]+);")
 HEX = re.compile(r"^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
@@ -99,6 +107,26 @@ def parse_color(value):
     raise ValueError(f"认不出的颜色：{value}")
 
 
+VAR_ONLY = re.compile(r"^var\(\s*(--[a-z0-9-]+)\s*\)$")
+
+
+def resolve_value(table, value, seen=()):
+    """令牌值可能是另一支令牌（`--text-off: var(--text-4)`），一路解析到真值。
+
+    返回 (真值, 走过的令牌链)。只认「整条值就是一个 var()」这种写法——`calc()` 混在里面
+    就当算不出来，这里量的是颜色，不是算式。
+    """
+    m = VAR_ONLY.match(value.strip())
+    if not m:
+        return value.strip(), seen
+    name = m.group(1)
+    if name in seen:
+        raise ValueError(f"令牌循环引用：{' → '.join(seen + (name,))}")
+    if name not in table:
+        raise ValueError(f"令牌 {name} 没有定义")
+    return resolve_value(table, table[name], seen + (name,))
+
+
 def over(fg, bg):
     """前景按 alpha 叠在底上——`rgba(0,0,0,.55)` 真的算 .55，不按不透明算。"""
     fr, fgg, fb, fa = fg
@@ -150,6 +178,12 @@ def code_of(cell):
     return cell.replace("`", "").strip()
 
 
+def rules_of(css_text):
+    """把 CSS 拆成 [(选择器, 声明体)]。@media 之类的外层花括号会带进来，够用于本门禁的两条核。"""
+    return [(m.group(1), m.group(2))
+            for m in re.finditer(r"([^{}]+)\{([^{}]*)\}", css_text)]
+
+
 def load_spec(spec_path=SPEC):
     """读 §8 的三张表：档位（校验用）、登记对、已知不达标。"""
     text = Path(spec_path).read_text(encoding="utf-8")
@@ -175,6 +209,7 @@ def survey(root=None):
     css_path = base / "ui" / "skins" / "hig.css"
     tiers, pairs, debt = load_spec(spec_path)
     light, dark = read_tokens(css_path)
+    css_text = Path(css_path).read_text(encoding="utf-8")
 
     errors = []
     # ① 档位表必须与脚本里的下限一字不差：文档能写的只有引用，不许改数字
@@ -202,18 +237,19 @@ def survey(root=None):
             continue
         got = {}
         for name, table in (("亮", light), ("暗", dark or light)):
-            fg_val = table.get(fg, light[fg])
-            bg_val = table.get(bg, light[bg])
             try:
+                fg_val, fg_chain = resolve_value(table, table.get(fg, light[fg]))
+                bg_val, _bg_chain = resolve_value(table, table.get(bg, light[bg]))
                 got[name] = contrast(parse_color(fg_val), parse_color(bg_val))
             except ValueError as exc:
                 errors.append(f"§8.2「{role}」算不出来：{exc}")
                 got[name] = None
         if None in got.values():
             continue
+        followed_in_dark = fg not in dark and any(tok in dark for tok in fg_chain)
         results.append({"role": role, "tier": tier, "fg": fg, "bg": bg,
                         "light": got["亮"], "dark": got["暗"],
-                        "inherit": fg not in dark})
+                        "inherit": fg not in dark and not followed_in_dark})
 
     # ③ 不达标就得记账，账里的必须真不达标
     debt_keys = {(d[0], d[1]) for d in debt}
@@ -245,6 +281,24 @@ def survey(root=None):
             errors.append(f"{tok} 是文字令牌，但 §8.2 没登记它——漏在秤外面的文字色等于没量")
         if tok not in light:
             continue
+
+    # ⑤ 使用面反向核：淡色令牌不许当文字；禁用色只许出现在禁用态选择器里
+    for sel, body in rules_of(css_text):
+        bare = re.sub(r"/\*.*?\*/", "", sel, flags=re.S)
+        for tok in NON_TEXT_TOKENS:
+            if re.search(r"\bcolor:\s*var\(" + re.escape(tok) + r"\)", body):
+                errors.append(f"{tok} 是非文字淡色，却被当成文字色用了（{' '.join(bare.split())[:50]}）"
+                              f" —— 文字请用 §8.2 登记的那几支")
+        if re.search(r"\bcolor:\s*var\(--text-off\)", body):
+            if not any(k in bare for k in OFF_ALLOWED):
+                errors.append(f"--text-off 只给禁用态用，"
+                              f"但「{' '.join(bare.split())[:50]}」不是 :disabled / .off"
+                              f" —— 普通文字请用 --text-3")
+        if re.search(r"\bcolor:\s*var\(--text-3\)", body):
+            hit = [k for k in SENTENCE_SELECTORS if k in bare]
+            if hit:
+                errors.append(f"「{' '.join(bare.split())[:50]}」是整句说明（{hit[0]}），"
+                              f"却用提示档 --text-3 —— 一句话要读完才懂，得用说明档 --text-2")
 
     stat = {"pairs": len(results), "failing": len(failing), "debt": len(debt),
             "min": min((min(r["light"], r["dark"]) for r in results), default=0.0),

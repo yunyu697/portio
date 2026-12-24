@@ -4,11 +4,14 @@
 钉的口径：
 1. 档位下限钉在脚本里：文档把 4.5 写成 4.0 或加第六档都红（文档只能引用，不能改数字）；
 2. 带 alpha 的前景按 alpha 叠到底上再算，不按不透明算；
-3. 不达标就得记账：没记账红，账里记的已经达标也红（不留过期货），记的一对不在登记表里也红；
-4. 账里每行必须写计划（≥6 字）；
-5. 反向：八支文字令牌一支都不许漏在登记表外；
-6. 暗色块没定义的令牌按继承亮色算，并在结果里标出来；
-7. 认不出的颜色值、缺失的令牌都红；规范或皮肤不在 → 退 2。
+3. 令牌可以引用另一支令牌（`--text-off: var(--text-4)`）一路解析到真值；循环引用报错；
+4. 不达标就得记账：没记账红，账里记的已经达标也红（不留过期货），记的一对不在登记表里也红；
+5. 账里每行必须写计划（≥6 字）；
+6. 反向：八支文字令牌一支都不许漏在登记表外；
+7. 使用面：`--text-4` 是非文字淡色，当 color 用红；`--text-off` 只许出现在 :disabled / .off 里；
+   整句说明（.hint / .*-empty / .foot-note 这类）用提示档 `--text-3` 也红；
+8. 暗色块没定义的令牌按继承算，但「跟着另一支令牌走、而那支暗色有定义」不算继承；
+9. 认不出的颜色值、缺失的令牌都红；规范或皮肤不在 → 退 2。
 """
 
 from __future__ import annotations
@@ -60,11 +63,11 @@ ALL_ROWS = (
     row("正文", "正文", "--text", "--bg-container")
     + row("说明", "说明", "--text-2", "--bg-container")
     + row("提示", "提示", "--text-3", "--bg-container")
-    + row("占位", "占位", "--text-4", "--bg-container")
+    + row("禁用", "禁用", "--text-off", "--bg-container")
     + row("链接", "正文", "--primary-ink", "--bg-container")
-    + row("危险", "正文", "--error", "--bg-container")
-    + row("成功", "正文", "--success", "--bg-container")
-    + row("警示", "正文", "--warning", "--bg-container")
+    + row("危险", "正文", "--error-ink", "--bg-container")
+    + row("成功", "正文", "--success-ink", "--bg-container")
+    + row("警示", "正文", "--warning-ink", "--bg-container")
 )
 
 CSS_OK = """:root {
@@ -72,12 +75,14 @@ CSS_OK = """:root {
   --text: #000000;
   --text-2: #595959;
   --text-3: #767676;
-  --text-4: #8a8a8a;
+  --text-4: #bdbdbd;
+  --text-off: var(--text-4);
   --primary-ink: #0060c8;
-  --error: #c42222;
-  --success: #1f7a2e;
-  --warning: #8a5a00;
+  --error-ink: #b42318;
+  --success-ink: #17742f;
+  --warning-ink: #8a5a00;
 }
+.btn:disabled { color: var(--text-off); }
 """
 
 
@@ -99,6 +104,9 @@ class Base(unittest.TestCase):
 
     def css(self, body: str) -> None:
         (self.root / "ui" / "skins" / "hig.css").write_text(body, encoding="utf-8")
+
+    def add_css(self, extra: str) -> None:
+        self.css(CSS_OK + "\n" + extra + "\n")
 
     def run_main(self) -> int:
         return ct.main([], root=self.root)
@@ -128,6 +136,17 @@ class Colour(unittest.TestCase):
         self.assertGreater(half, 3.0)
 
 
+class Refs(unittest.TestCase):
+    def test_token_pointing_at_token_is_resolved(self) -> None:
+        value, chain = ct.resolve_value({"--a": "var(--b)", "--b": "#ffffff"}, "var(--a)")
+        self.assertEqual(value, "#ffffff")
+        self.assertEqual(chain, ("--a", "--b"))
+
+    def test_token_cycle_raises(self) -> None:
+        with self.assertRaises(ValueError):
+            ct.resolve_value({"--a": "var(--b)", "--b": "var(--a)"}, "var(--a)")
+
+
 class Tiers(Base):
     def test_all_pass_is_green(self) -> None:
         self.assertEqual(self.run_main(), 0)
@@ -154,7 +173,7 @@ class Tiers(Base):
 
 class Pairs(Base):
     def test_token_missing_in_root_is_red(self) -> None:
-        self.css(CSS_OK.replace("  --error: #c42222;\n", ""))
+        self.css(CSS_OK.replace("  --error-ink: #b42318;\n", ""))
         self.assertEqual(self.run_main(), 1)
         self.assertIn("没有定义", self.errors())
 
@@ -192,15 +211,54 @@ class Pairs(Base):
 class Reverse(Base):
     def test_text_token_outside_registry_is_red(self) -> None:
         # 把警示那行去掉：它就不在秤上了
-        rows = ALL_ROWS.replace(row("警示", "正文", "--warning", "--bg-container"), "")
+        rows = ALL_ROWS.replace(row("警示", "正文", "--warning-ink", "--bg-container"), "")
         self.spec(rows)
         self.assertEqual(self.run_main(), 1)
-        self.assertIn("--warning 是文字令牌", self.errors())
+        self.assertIn("--warning-ink 是文字令牌", self.errors())
+
+    def test_faint_token_as_colour_is_red(self) -> None:
+        self.add_css(".alias-arrow { color: var(--text-4); }")
+        self.assertEqual(self.run_main(), 1)
+        self.assertIn("--text-4 是非文字淡色", self.errors())
+
+    def test_off_token_outside_disabled_is_red(self) -> None:
+        self.add_css(".p-note { color: var(--text-off); }")
+        self.assertEqual(self.run_main(), 1)
+        self.assertIn("--text-off 只给禁用态用", self.errors())
+
+    def test_off_token_on_disabled_is_green(self) -> None:
+        self.add_css(".menu button:disabled { color: var(--text-off); }")
+        self.assertEqual(self.run_main(), 0)
+
+    def test_off_token_on_off_item_is_green(self) -> None:
+        self.add_css(".p-item.off .p-name { color: var(--text-off); }")
+        self.assertEqual(self.run_main(), 0)
+
+    def test_followed_token_is_not_counted_as_inherit(self) -> None:
+        # --text-off 自己没在暗色块里，但它跟着 --text-4 走，而那支暗色有定义
+        self.css(CSS_OK + "\n@media (prefers-color-scheme: dark) {\n  :root {\n"
+                 "    --bg-container: #111111;\n    --text-4: #666666;\n  }\n}\n")
+        _, stat, _ = ct.survey(self.root)
+        self.assertNotIn("--text-off", stat["inherit"])
+
+    def test_sentence_on_hint_tier_is_red(self) -> None:
+        self.add_css(".hint { margin: 0; font-size: 12px; color: var(--text-3); }")
+        self.assertEqual(self.run_main(), 1)
+        self.assertIn("是整句说明", self.errors())
+
+    def test_sentence_on_body_tier_is_green(self) -> None:
+        self.add_css(".hint { margin: 0; font-size: 12px; color: var(--text-2); }")
+        self.assertEqual(self.run_main(), 0)
+
+    def test_fragment_on_hint_tier_is_fine(self) -> None:
+        # 列头、计数这类碎片留着提示档是对的
+        self.add_css(".list-head { color: var(--text-3); }")
+        self.assertEqual(self.run_main(), 0)
 
     def test_dark_inherit_is_flagged_not_failed(self) -> None:
         errors, stat, _ = ct.survey(self.root)
         self.assertEqual(errors, [])
-        self.assertIn("--error", stat["inherit"])
+        self.assertIn("--error-ink", stat["inherit"])
 
     def test_dark_override_changes_dark_number(self) -> None:
         # 暗色块把正文换成白、底换成黑：暗侧应接近 21，亮侧不变

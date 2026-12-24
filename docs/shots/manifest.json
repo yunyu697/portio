@@ -1,6 +1,6 @@
 {
-  "version": "1.4.9-Alpha6",
-  "generated": "2026-12-24T07:36:59+08:00",
+  "version": "1.4.9-Alpha7",
+  "generated": "2026-12-24T18:38:19+08:00",
   "window": [
     1180,
     690
@@ -14,7 +14,7 @@
       "label": "门厅：地址栏 + 最近连接",
       "width": 2360,
       "height": 1380,
-      "bytes": 63540
+      "bytes": 64687
     },
     {
       "file": "portio-light-form.png",
@@ -50,7 +50,7 @@
       "label": "设置 · 外观：主题带（主题 / 强调色）、界面带（字号 / 密度）、文件面板带（布局），三组分区带（默认页）",
       "width": 2360,
       "height": 1380,
-      "bytes": 131897
+      "bytes": 131683
     },
     {
       "file": "portio-light-palette.png",
@@ -68,7 +68,7 @@
       "label": "门厅：地址栏 + 最近连接",
       "width": 2360,
       "height": 1380,
-      "bytes": 46539
+      "bytes": 64661
     },
     {
       "file": "portio-dark-form.png",
@@ -104,7 +104,7 @@
       "label": "设置 · 外观：主题带（主题 / 强调色）、界面带（字号 / 密度）、文件面板带（布局），三组分区带（默认页）",
       "width": 2360,
       "height": 1380,
-      "bytes": 152022
+      "bytes": 127536
     },
     {
       "file": "portio-dark-palette.png",
@@ -896,7 +896,7 @@
       "label": "设置 · 终端：一段「字号与配色」带（字号 / 配色 / 方案文件），三项各占一行、控件与行同高 32",
       "width": 2360,
       "height": 1380,
-      "bytes": 80898
+      "bytes": 80896
     },
     {
       "file": "portio-light-move.png",
@@ -914,7 +914,7 @@
       "label": "设置 · 更新：一段「更新检查」带（检查更新挂带右）+ 当前版本 / 渠道 / 检查周期三行，动作与进度排在全宽行下（此刻无可点动作，是空态）",
       "width": 2360,
       "height": 1380,
-      "bytes": 127918
+      "bytes": 127863
     },
     {
       "file": "portio-dark-term.png",
@@ -923,7 +923,7 @@
       "label": "设置 · 终端：一段「字号与配色」带（字号 / 配色 / 方案文件），三项各占一行、控件与行同高 32",
       "width": 2360,
       "height": 1380,
-      "bytes": 108671
+      "bytes": 77856
     },
     {
       "file": "portio-dark-move.png",
@@ -941,7 +941,7 @@
       "label": "设置 · 更新：一段「更新检查」带（检查更新挂带右）+ 当前版本 / 渠道 / 检查周期三行，动作与进度排在全宽行下（此刻无可点动作，是空态）",
       "width": 2360,
       "height": 1380,
-      "bytes": 155523
+      "bytes": 123617
     },
     {
       "file": "portio-light-vfy.png",
@@ -1175,7 +1175,7 @@
       "label": "同步：方向分段 + 两个路径 + 计划列表（新增 / 覆盖 / 冲突）+ 守护上传",
       "width": 2360,
       "height": 1380,
-      "bytes": 170388
+      "bytes": 145139
     },
     {
       "file": "portio-light-modalperm.png",
@@ -1229,7 +1229,7 @@
       "label": "同步：方向分段 + 两个路径 + 计划列表（新增 / 覆盖 / 冲突）+ 守护上传",
       "width": 2360,
       "height": 1380,
-      "bytes": 170388
+      "bytes": 141784
     },
     {
       "file": "portio-dark-modalperm.png",
