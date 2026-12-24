@@ -28,9 +28,10 @@ A31 只核「清单版本串 + 每张字节数对表」，而 `shots.py --sync` 
   `alpha3_e2e.py` / `alpha4_e2e.py` / `files_e2e.py` 共用，不再各写一份。
 - `files_e2e.py` 与 `alpha4_e2e.py` 支持 `--json` / `--no-shots`：与 `alpha3_e2e.py` 同一种
   JSON 形状，RC 整跑只核功能、不重拍证据图（图一换 A31 的字节对数就红）。
-- 单测 `scripts/test_rc_shot_fresh.py` 11 条：刚拍的绿、拍在改动之前红、没有拍摄时刻红、
-  乱写的时刻红、`ui/` 改了还没提交时按 mtime 判、两张里混一张旧时刻的只红旧的那张，
-  外加三条「`takenAt` 该写 / `--sync` 不许改 / e2e 也要写」。
+- 单测 `scripts/test_rc_shot_fresh.py` 14 条：刚拍的绿、拍在改动之前红、没有拍摄时刻红、
+  乱写的时刻红、`ui/` 改了还没提交时按 mtime 判、两张里混一张旧时刻的只红旧的那张、
+  只换版本串的提交不许顶掉锚点、版本串之后的真改动照样算改动，外加三条「`takenAt` 该写 /
+  `--sync` 不许改 / e2e 也要写」。
 
 ### Fixed
 
@@ -41,6 +42,13 @@ A31 只核「清单版本串 + 每张字节数对表」，而 `shots.py --sync` 
 - 155 张证据图按本版整轮重拍（`shots.py` 37 场 74 张 + `alpha3_e2e.py` 76 张 + `files_e2e.py` 5 张
   + `alpha4_e2e.py` 4 张），四个拍图脚本各按自己的场景记账；`shots_round.py` 并台账时不再抹掉
   `takenAt`（台账说不出哪一刻拍的，只能保留原值）。
+- A31 的锚点把「只换版本串的提交」也算成界面改动：`set_version.py` 每版都改 `ui/index.html` 的
+  标题，提交时刻必然晚于拍图时刻，**155 张永远判旧**（整跑实测红）。新增 `_only_version_bump()`——
+  把 diff 的减/加行排序后抹掉版本串再比，一样就跳过这次提交，锚点落到最近一次真改界面的提交。
+- `alpha4_e2e.py` 的 2235 / 2236 不在 `ssh_e2e.LOOPBACK_TEST_PORTS` 里：跑挂一次就把那轮主机密钥
+  留在产品的 `known_hosts`，下一轮现生成的新密钥被 HOSTKEY_CHANGED 拦下，症状恒为「30s 内没等到：
+  两台会话」（连跑两次稳定红）。名单补 2224 / 2235 / 2236，并加 `register_test_ports()` 让脚本
+  自己登记自己的口（`files_e2e.py` 已接）。
 
 ### Removed
 
