@@ -1,0 +1,304 @@
+#!/usr/bin/env python3
+"""控件尺寸与间距栅格门禁（A63）：间距只许偶数格、同类控件的尺必须同源。
+
+为什么要有这一条：A60 管颜色去哪取，A61 管令牌名真假，A62 管元素有没有被条款盖到，
+但**「这个数该是多少」没人管**——于是输入框高度散在 24 / 26 / 28 三处、`.find` 里的输入框
+比旁边同排的控件矮 4px 还大一号字、`.btn-sm` 的小字比 `.btn` 还大。这些都不是「某处写错」，
+而是**同一件事没有一个统一的尺**，只有真机盯才能发现。
+
+判据分两半：
+
+1. **间距栅格**：`padding*` / `margin*` / `gap*` 的裸像素值必须是 0、1（发丝线与微调）或偶数；
+   奇数（3 / 5 / 7 / 9 / 11 …）一律算破格，除非就地写 `scale-ok: 理由`（理由 ≥4 字，
+   写在同行或紧接的上一行注释里）。
+2. **控件尺寸族**：`docs/design-spec.md` §7 那张表登记了「按钮 / 图标钮 / 输入」三族，
+   每族写明成员选择器与允许的高度、字号档位。核三件事：
+   - 每个成员选择器在 CSS 里真有规则（登记了却没有 = 表过期）；
+   - 成员的**有效值**（同一规则内后写的盖先写的）落在允许档位里；
+   - 标了「同尺」的族，成员高度必须全部跟密度令牌走（`var(--h)` 或 `var(--h) - 2`），
+     不许再写死像素——写死的那一个，换密度时就会自己掉队。
+   另外反着核一遍：表里写进允许档位的每个值，至少得有一个成员真在用（防「先随手写一张档位表」）。
+
+不核「多少像素好看」——那只有真机能定；这条只管「同类东西是不是同一个尺」。
+
+用法：
+    python scripts/check_ui_scale.py      # 0 = 合判据；1 = 破格；2 = 规范或界面文件不在
+"""
+
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SPEC = Path("docs") / "design-spec.md"
+SKINS = Path("ui") / "skins"
+INDEX = Path("ui") / "index.html"
+JS = Path("ui") / "main.js"
+FAMILY_HEAD = "## 7."
+SPACE_PROPS = {
+    "padding", "padding-top", "padding-right", "padding-bottom", "padding-left",
+    "margin", "margin-top", "margin-right", "margin-bottom", "margin-left",
+    "gap", "row-gap", "column-gap",
+}
+MARK = re.compile(r"scale-ok\s*:\s*(.*?)\s*(?:\*/|$)")
+MIN_REASON = 4
+RULE = re.compile(r"([^{}]+)\{([^{}]*)\}")
+DECL = re.compile(r"([-a-zA-Z]+)\s*:\s*([^;]+)")
+PX = re.compile(r"(-?\d+(?:\.\d+)?)px")
+TOKEN = re.compile(r"var\(\s*(--[A-Za-z0-9_-]+)\s*\)")
+CALC = re.compile(r"calc\(\s*var\(\s*(--[A-Za-z0-9_-]+)\s*\)\s*([-+])\s*(\d+(?:\.\d+)?)px\s*\)")
+SHIFT = re.compile(r"^(--[A-Za-z0-9_-]+)\s*([-+])\s*(\d+(?:\.\d+)?)$")
+INLINE_STYLE = re.compile(r"style=\"([^\"]*)\"")
+JS_STYLE = re.compile(r"style\.([a-zA-Z]+)\s*=\s*['\"]([^'\"]+)['\"]")
+TIER_SPLIT = re.compile(r"\s*/\s*")
+MEMBER_SPLIT = re.compile(r"[、,]\s*")
+SEL_IN_TICK = re.compile(r"`([^`]+)`")
+
+
+def strip_comments(text: str):
+    """去掉注释，但把每行的 scale-ok 理由留在旁边（按行号回看用）。"""
+    lines = text.splitlines()
+    keep = []
+    for no, line in enumerate(lines, start=1):
+        m = MARK.search(line)
+        keep.append((no, m.group(1) if m else None))
+    return re.sub(r"/\*.*?\*/", "", text, flags=re.S), dict(keep)
+
+
+def rules_of(css: str) -> dict:
+    """选择器 → 该规则的有效声明（同一规则内后写的盖先写的）。"""
+    out: dict[str, dict] = {}
+    for m in RULE.finditer(css):
+        sel = " ".join(m.group(1).split())
+        eff = {}
+        for d in DECL.finditer(m.group(2)):
+            eff[d.group(1).strip().lower()] = " ".join(d.group(2).split())
+        out.setdefault(sel, {}).update(eff)
+    return out
+
+
+def line_of(css_text: str, needle: str) -> int:
+    for no, line in enumerate(css_text.splitlines(), start=1):
+        if needle in line:
+            return no
+    return 0
+
+
+def allowed_tiers(cell: str) -> set:
+    """`22 / 28 / 36` → {"22","28","36"}；`--h / --h - 2` → {"--h","--h-2"}；`—` → 空集。"""
+    cell = cell.strip()
+    if cell in ("—", "-", "—（不核）", "不核"):
+        return set()
+    got = set()
+    for part in TIER_SPLIT.split(cell):
+        part = part.strip()
+        if not part:
+            continue
+        part = part.replace("`", "")
+        calc = CALC.search(part)
+        token = TOKEN.search(part)
+        shift = SHIFT.match(part)
+        if calc:
+            got.add(f"{calc.group(1)}{calc.group(2)}{int(float(calc.group(3)))}")
+        elif token:
+            got.add(token.group(1))
+        elif shift:
+            got.add(f"{shift.group(1)}{shift.group(2)}{int(float(shift.group(3)))}")
+        else:
+            got.add(part.replace("px", ""))
+    return got
+
+
+def shape_of(value: str):
+    """把一个尺寸声明归一成可比较的形状 + 是否裸像素。"""
+    calc = CALC.search(value)
+    if calc:
+        return f"{calc.group(1)}{calc.group(2)}{int(float(calc.group(3)))}", False
+    token = TOKEN.search(value)
+    if token:
+        return token.group(1), False
+    px = PX.search(value)
+    if px:
+        num = float(px.group(1))
+        return (str(int(num)) if num == int(num) else str(num)), True
+    return None, False
+
+
+def family_rows(text: str):
+    """取 §7 那张表：[(行号, [五格…])]。"""
+    rows = []
+    inside = False
+    for no, line in enumerate(text.splitlines(), start=1):
+        if line.startswith("## "):
+            inside = line.startswith(FAMILY_HEAD)
+            continue
+        if not inside or not line.lstrip().startswith("|"):
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if all(re.fullmatch(r":?-{2,}:?", c) for c in cells if c):
+            continue
+        if cells and cells[0] in ("族", ""):
+            continue
+        rows.append((no, cells))
+    return rows
+
+
+def survey(root: Path = ROOT) -> dict:
+    root = Path(root)
+    spec = root / SPEC
+    skins = root / SKINS
+    if not spec.is_file() or not skins.is_dir():
+        return {"error": "docs/design-spec.md 或 ui/skins/ 不在", "bad": [], "stat": {}}
+    spec_text = spec.read_text(encoding="utf-8")
+    bad: list[str] = []
+
+    # ---------- 一、间距栅格 ----------
+    space_sites = 0
+    for css_path in sorted(skins.glob("*.css")):
+        raw = css_path.read_text(encoding="utf-8")
+        clean, marks = strip_comments(raw)
+        for m in RULE.finditer(clean):
+            sel = " ".join(m.group(1).split())
+            need_line = line_of(raw, sel)
+            eff = {}
+            for d in DECL.finditer(m.group(2)):
+                eff[d.group(1).strip().lower()] = " ".join(d.group(2).split())
+            for prop, val in eff.items():
+                if prop not in SPACE_PROPS:
+                    continue
+                for num in PX.findall(val):
+                    space_sites += 1
+                    v = float(num)
+                    if v in (0.0, 1.0) or v % 2 == 0:
+                        continue
+                    reason = marks.get(need_line) or marks.get(need_line - 1)
+                    if reason is not None and len(reason) >= MIN_REASON:
+                        continue
+                    bad.append(
+                        f"{css_path.name}:{need_line} `{sel}` 的 {prop}: {val} 是奇数间距"
+                        f"——改成偶数，或就地写 `scale-ok: 理由`"
+                    )
+    # 内联样式与脚本里改的间距
+    for path, pattern in ((INDEX, INLINE_STYLE), (JS, None)):
+        if not (root / path).is_file():
+            continue
+        text = (root / path).read_text(encoding="utf-8")
+        if pattern:
+            for m in pattern.finditer(text):
+                body = m.group(1)
+                for d in DECL.finditer(body):
+                    if d.group(1).strip().lower() not in SPACE_PROPS:
+                        continue
+                    for num in PX.findall(d.group(2)):
+                        space_sites += 1
+                        v = float(num)
+                        if v in (0.0, 1.0) or v % 2 == 0:
+                            continue
+                        no = text[: m.start()].count("\n") + 1
+                        bad.append(f"{path}:{no} 内联 {d.group(1).strip()}: {d.group(2).strip()} 是奇数间距")
+        else:
+            for m in JS_STYLE.finditer(text):
+                prop = re.sub(r"([A-Z])", lambda x: "-" + x.group(1).lower(), m.group(1))
+                if prop not in SPACE_PROPS:
+                    continue
+                for num in PX.findall(m.group(2)):
+                    space_sites += 1
+                    v = float(num)
+                    if v in (0.0, 1.0) or v % 2 == 0:
+                        continue
+                    no = text[: m.start()].count("\n") + 1
+                    bad.append(f"{path}:{no} 脚本设的 {prop}: {m.group(2)} 是奇数间距")
+
+    # ---------- 二、控件尺寸族 ----------
+    rows = family_rows(spec_text)
+    if not rows:
+        bad.append("规范 §7 里没有控件尺寸族那张表（表头或节号改过？）")
+    rule_map = {}
+    for css_path in sorted(skins.glob("*.css")):
+        clean, _ = strip_comments(css_path.read_text(encoding="utf-8"))
+        for sel, eff in rules_of(clean).items():
+            rule_map.setdefault(sel, {}).update(eff)
+
+    families = 0
+    members = 0
+    for no, cells in rows:
+        if len(cells) != 5:
+            bad.append(f"§7 第 {no} 行：{len(cells)} 个格子，应为 5 个（族 / 成员 / 高度 / 字号 / 同尺）")
+            continue
+        name, member_cell, h_cell, f_cell, same = cells
+        if not all((name, member_cell, h_cell)):
+            bad.append(f"§7 第 {no} 行：族名、成员、允许高度不能空着")
+            continue
+        if same not in ("✓", "—", "✓ 同尺", "同尺"):
+            bad.append(f"§7 第 {no} 行（{name}）：同尺列只认 ✓ 或 —")
+        strict = same.startswith("✓")
+        h_allowed = allowed_tiers(h_cell)
+        f_allowed = allowed_tiers(f_cell)
+        sels = [s for span in SEL_IN_TICK.findall(member_cell) for s in MEMBER_SPLIT.split(span) if s.strip()]
+        if len(sels) < 2:
+            bad.append(f"§7 第 {no} 行（{name}）：一族至少要登记两个成员，一个不叫族")
+            continue
+        families += 1
+        used_h, used_f = set(), set()
+        for sel in sels:
+            sel = sel.strip()
+            members += 1
+            rule = rule_map.get(sel)
+            if rule is None:
+                bad.append(f"§7 第 {no} 行（{name}）：成员 `{sel}` 在皮肤 CSS 里没有规则")
+                continue
+            raw_h = rule.get("height")
+            if not raw_h:
+                bad.append(f"§7 第 {no} 行（{name}）：成员 `{sel}` 没写 height，族里没法对尺")
+                continue
+            shape, is_px = shape_of(raw_h)
+            used_h.add(shape)
+            if shape not in h_allowed:
+                bad.append(
+                    f"§7 第 {no} 行（{name}）：`{sel}` 的高是 {raw_h}，不在允许档位 {h_cell} 里"
+                )
+            if strict and is_px:
+                bad.append(
+                    f"§7 第 {no} 行（{name}）：`{sel}` 的高写死了 {raw_h}——同尺族必须跟密度令牌走"
+                    f"（`var(--h)` 或 `calc(var(--h) - 2px)`）"
+                )
+            raw_f = rule.get("font-size")
+            if f_allowed and raw_f and not raw_f.startswith("var("):
+                fshape, _ = shape_of(raw_f)
+                used_f.add(fshape)
+                if fshape not in f_allowed:
+                    bad.append(
+                        f"§7 第 {no} 行（{name}）：`{sel}` 的字号是 {raw_f}，不在允许档位 {f_cell} 里"
+                    )
+        for tier in h_allowed - used_h:
+            bad.append(f"§7 第 {no} 行（{name}）：允许档位 `{tier}` 没有任何成员在用，删掉或补成员")
+        for tier in f_allowed - used_f:
+            bad.append(f"§7 第 {no} 行（{name}）：允许字号 `{tier}` 没有任何成员在用，删掉或补成员")
+
+    return {
+        "error": None,
+        "bad": bad,
+        "stat": {"space": space_sites, "families": families, "members": members},
+    }
+
+
+def main(argv=None, root=ROOT) -> int:
+    got = survey(root)
+    if got["error"]:
+        print(got["error"], file=sys.stderr)
+        return 2
+    if got["bad"]:
+        print(f"控件尺寸与间距栅格 {len(got['bad'])} 处破格：")
+        for item in got["bad"]:
+            print(f"  - {item}")
+        return 1
+    s = got["stat"]
+    print(
+        f"OK 间距 {s['space']} 处全在偶数格上（1 只作发丝），"
+        f"{s['families']} 个控件族 {s['members']} 个成员的尺都对得上"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

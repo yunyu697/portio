@@ -1,0 +1,206 @@
+#!/usr/bin/env python3
+"""`check_ui_scale.py`（A63）的单测：造小幅规范与假皮肤，不碰真仓库。
+
+钉的口径：
+1. 间距只认 0 / 1 / 偶数，奇数红；理由 ≥4 字才免，且只认同行或紧接的上一行；
+2. 注释掉了的声明不算破格（注释里的 7px 不该报）；
+3. 族表每个成员的选择器必须在皮肤 CSS 里有规则，没有就红；
+4. 成员的有效高度 / 字号不在允许档位里就红；同尺族写死像素也红；
+5. 反向：允许档位里没有成员在用的值，判红（防先铺空档位表）；
+6. 表列数不对、同尺列乱写、一族只有一个成员都红；
+7. 规范或皮肤目录不在 → 退 2。
+"""
+
+from __future__ import annotations
+
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import check_ui_scale as us  # noqa: E402
+
+TICK = chr(96)
+
+SPEC_HEAD = """# 规范
+
+## 4. 尺度
+
+没门禁的部分。
+
+## 7. 控件尺寸族与间距栅格
+
+| 族 | 成员选择器 | 允许高度 | 允许字号 | 同尺 |
+| --- | --- | --- | --- | --- |
+"""
+
+BUTTON_ROW = (
+    f"| 按钮 | {TICK}.btn{TICK}、{TICK}.btn-sm{TICK} | 22 / 28 | 12 / 13 | — |\n"
+)
+INPUT_ROW = (
+    f"| 输入 | {TICK}.field input{TICK}、{TICK}.find input{TICK} | {TICK}--h{TICK} / {TICK}--h - 2{TICK} | 13 | ✓ |\n"
+)
+
+CSS_OK = """.btn { height: 28px; font-size: 13px; }
+.btn-sm { height: 22px; font-size: 12px; }
+.field input { height: var(--h); font-size: 13px; }
+.find input { height: calc(var(--h) - 2px); font-size: 13px; }
+.bar { padding: 0 8px; gap: 6px; }
+.hair { border-bottom: 1px solid var(--border); margin-bottom: 1px; }
+"""
+
+
+class Base(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        (self.root / "docs").mkdir()
+        (self.root / "ui" / "skins").mkdir(parents=True)
+        (self.root / "ui" / "index.html").write_text("<html><body><div class='bar'></div></body></html>", encoding="utf-8")
+        (self.root / "ui" / "main.js").write_text("var a = 1;\n", encoding="utf-8")
+        self.spec(rows=BUTTON_ROW + INPUT_ROW)
+        self.css(CSS_OK)
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def spec(self, rows: str) -> None:
+        (self.root / "docs" / "design-spec.md").write_text(SPEC_HEAD + rows, encoding="utf-8")
+
+    def css(self, body: str) -> None:
+        (self.root / "ui" / "skins" / "hig.css").write_text(body, encoding="utf-8")
+
+    def run_main(self) -> int:
+        return us.main(root=self.root)
+
+    def bad(self) -> str:
+        return "\n".join(us.survey(self.root)["bad"])
+
+
+class Space(Base):
+    def test_even_and_hairline_ok(self) -> None:
+        self.assertEqual(self.run_main(), 0)
+
+    def test_odd_padding_is_red(self) -> None:
+        self.css(CSS_OK + ".chip { padding: 0 7px; }\n")
+        self.assertEqual(self.run_main(), 1)
+        self.assertIn("奇数间距", self.bad())
+
+    def test_odd_gap_is_red(self) -> None:
+        self.css(CSS_OK + ".lights { gap: 9px; }\n")
+        self.assertEqual(self.run_main(), 1)
+
+    def test_odd_margin_is_red(self) -> None:
+        self.css(CSS_OK + ".x { margin-top: 3px; }\n")
+        self.assertEqual(self.run_main(), 1)
+
+    def test_negative_even_margin_ok(self) -> None:
+        self.css(CSS_OK + ".x { margin: 0 -8px; }\n")
+        self.assertEqual(self.run_main(), 0)
+
+    def test_comment_reason_frees_it(self) -> None:
+        self.css(CSS_OK + "/* scale-ok: 徽标内距跟着行高走 */\n.chip { padding: 0 7px; }\n")
+        self.assertEqual(self.run_main(), 0)
+
+    def test_same_line_reason_frees_it(self) -> None:
+        self.css(CSS_OK + ".chip { padding: 0 7px; } /* scale-ok: 徽标内距 */\n")
+        self.assertEqual(self.run_main(), 0)
+
+    def test_short_reason_is_red(self) -> None:
+        self.css(CSS_OK + "/* scale-ok: 好看 */\n.chip { padding: 0 7px; }\n")
+        self.assertEqual(self.run_main(), 1)
+
+    def test_reason_two_lines_above_does_not_count(self) -> None:
+        self.css(CSS_OK + "/* scale-ok: 徽标内距 */\n\n.chip { padding: 0 7px; }\n")
+        self.assertEqual(self.run_main(), 1)
+
+    def test_commented_out_decl_is_ignored(self) -> None:
+        self.css(CSS_OK + "/* .chip { padding: 0 7px; } */\n")
+        self.assertEqual(self.run_main(), 0)
+
+    def test_last_value_wins(self) -> None:
+        # 先写 7 再写 8：有效的那个是 8，不该红
+        self.css(CSS_OK + ".chip { padding: 0 7px; padding: 0 8px; }\n")
+        self.assertEqual(self.run_main(), 0)
+
+    def test_inline_style_is_checked(self) -> None:
+        (self.root / "ui" / "index.html").write_text(
+            '<html><body><div class="bar" style="padding: 0 9px"></div></body></html>', encoding="utf-8"
+        )
+        self.assertEqual(self.run_main(), 1)
+
+    def test_js_style_is_checked(self) -> None:
+        (self.root / "ui" / "main.js").write_text("el.style.paddingLeft = '9px';\n", encoding="utf-8")
+        self.assertEqual(self.run_main(), 1)
+
+
+class Families(Base):
+    def test_member_missing_rule_is_red(self) -> None:
+        self.spec(rows=BUTTON_ROW.replace(f"{TICK}.btn-sm{TICK}", f"{TICK}.btn-ghost{TICK}") + INPUT_ROW)
+        self.assertEqual(self.run_main(), 1)
+        self.assertIn("没有规则", self.bad())
+
+    def test_height_out_of_tier_is_red(self) -> None:
+        self.css(CSS_OK.replace(".btn-sm { height: 22px;", ".btn-sm { height: 26px;"))
+        self.assertEqual(self.run_main(), 1)
+        self.assertIn("不在允许档位", self.bad())
+
+    def test_font_out_of_tier_is_red(self) -> None:
+        self.css(CSS_OK.replace(".btn-sm { height: 22px; font-size: 12px; }",
+                                ".btn-sm { height: 22px; font-size: 14px; }"))
+        self.assertEqual(self.run_main(), 1)
+
+    def test_same_scale_rejects_hardcoded_px(self) -> None:
+        self.css(CSS_OK.replace("height: calc(var(--h) - 2px);", "height: 26px;"))
+        self.assertEqual(self.run_main(), 1)
+        self.assertIn("写死", self.bad())
+
+    def test_unused_tier_is_red(self) -> None:
+        self.spec(rows=BUTTON_ROW.replace("22 / 28", "22 / 28 / 34") + INPUT_ROW)
+        self.assertEqual(self.run_main(), 1)
+        self.assertIn("没有任何成员在用", self.bad())
+
+    def test_single_member_family_is_red(self) -> None:
+        self.spec(rows=f"| 按钮 | {TICK}.btn{TICK} | 28 | 13 | — |\n" + INPUT_ROW)
+        self.assertEqual(self.run_main(), 1)
+
+    def test_bad_cell_count_is_red(self) -> None:
+        self.spec(rows=f"| 按钮 | {TICK}.btn{TICK}、{TICK}.btn-sm{TICK} | 22 / 28 |\n" + INPUT_ROW)
+        self.assertEqual(self.run_main(), 1)
+
+    def test_bad_same_flag_is_red(self) -> None:
+        self.spec(rows=BUTTON_ROW.replace("— |", "算了吧 |") + INPUT_ROW)
+        self.assertEqual(self.run_main(), 1)
+
+    def test_no_family_table_is_red(self) -> None:
+        (self.root / "docs" / "design-spec.md").write_text("# 规范\n\n## 7. 控件尺寸族与间距栅格\n\n没表。\n",
+                                                          encoding="utf-8")
+        self.assertEqual(self.run_main(), 1)
+
+    def test_var_font_is_skipped(self) -> None:
+        # 字号走令牌时不拟合档位（令牌自己会变）；档位表里只留真在用的那档
+        self.spec(rows=f"| 按钮 | {TICK}.btn{TICK}、{TICK}.btn-sm{TICK} | 22 / 28 | 13 | — |\n" + INPUT_ROW)
+        self.css(CSS_OK.replace(".btn-sm { height: 22px; font-size: 12px; }",
+                                ".btn-sm { height: 22px; font-size: var(--fs); }"))
+        self.assertEqual(self.run_main(), 0)
+
+
+class ExitCodes(Base):
+    def test_no_spec_is_two(self) -> None:
+        (self.root / "docs" / "design-spec.md").unlink()
+        self.assertEqual(self.run_main(), 2)
+
+    def test_no_skins_is_two(self) -> None:
+        (self.root / "ui" / "skins" / "hig.css").unlink()
+        (self.root / "ui" / "skins").rmdir()
+        self.assertEqual(self.run_main(), 2)
+
+
+class RealRepo(unittest.TestCase):
+    def test_repo_is_green(self) -> None:
+        self.assertEqual(us.main(root=us.ROOT), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

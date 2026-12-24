@@ -141,7 +141,7 @@ h1, h2 { margin: 0; font-weight: 600; }
 }
 /* 窗口三钮 —— macOS 支（左侧三圆点）：kit Window Controls 68×14、间距 9、12 圆点；
    图形只在悬停时出现（macOS 行为），平时是纯色点。Windows 支见本段末 data-os="windows"。 */
-.lights { display: flex; align-items: center; gap: 9px; width: 68px; flex: none; margin-right: 10px; }
+.lights { display: flex; align-items: center; gap: 8px; width: 68px; flex: none; margin-right: 10px; }
 .bar .lights .icon-btn { width: 12px; height: 12px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; transition: filter var(--motion); }
 .lights #btn-close { background: #ff5f57; }
 .lights #btn-min { background: #febc2e; }
@@ -265,7 +265,7 @@ h1, h2 { margin: 0; font-weight: 600; }
 .tab.pend {
   color: var(--text-3);
   border: 1px dashed var(--border-2);
-  padding: 0 9px;
+  padding: 0 10px;
   border-radius: 100px;
 }
 .tab.pend:hover { color: var(--text-2); background: var(--fill); border-color: var(--border); }
@@ -341,8 +341,8 @@ h1, h2 { margin: 0; font-weight: 600; }
   font-size: 15px;
   border-radius: 100px;
 }
-.btn-sm { height: 22px; padding: 0 7px; font-size: 14px; border-radius: var(--r-sm);
-  padding: 0 9px;
+.btn-sm { height: 22px; padding: 0 10px; font-size: 14px; border-radius: var(--r-sm);
+  padding: 0 10px;
   font-size: 12px;
   border-radius: 5px;
 }
@@ -473,7 +473,7 @@ h1, h2 { margin: 0; font-weight: 600; }
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 8px 3px 12px;
+  padding: 0 8px 2px 12px;
   min-height: 44px;
   background: var(--bg-container);
   border-bottom: 1px solid var(--border-2);
@@ -494,7 +494,7 @@ h1, h2 { margin: 0; font-weight: 600; }
   fill: none; stroke: currentColor; stroke-width: 1.4;
   stroke-linecap: round; stroke-linejoin: round;
 }
-.updbar-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; padding: 0; }
+.updbar-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 0; }
 .updbar-row { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
 .updbar-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 18px; }
 .updbar-meta {
@@ -833,7 +833,7 @@ body.drawer-push .side-panel.beside-drawer { right: var(--drawer-w, 320px); }
 .field { display: block; margin-bottom: 16px; }
 .field .label { display: block; margin-bottom: 4px; font-size: 14px; }
 .field input {
-  width: 100%; height: var(--h); padding: 4px 11px;
+  width: 100%; height: var(--h); padding: 4px 10px;
   border: 1px solid var(--border); border-radius: 5px;
   background: var(--bg-container); outline: none;
   transition: border-color var(--motion), box-shadow var(--motion);
@@ -1288,10 +1288,10 @@ body.drawer-push .side-panel.beside-drawer { right: var(--drawer-w, 320px); }
   box-shadow: var(--shadow-2);
 }
 .find input {
-  width: 180px; height: 24px; padding: 0 6px;
+  width: 180px; height: calc(var(--h) - 2px); padding: 0 6px;
   border: 1px solid transparent; border-radius: var(--r-sm);
   background: var(--fill); color: var(--text); outline: none;
-  font-size: 14px;
+  font-size: 13px;
 }
 .find input:focus { border-color: var(--primary); background: var(--bg-container); }
 .find-count { min-width: 46px; font-size: 12px; color: var(--text-3); font-family: var(--mono); text-align: right; }
@@ -1439,7 +1439,7 @@ body.drawer-push .side-panel.beside-drawer { right: var(--drawer-w, 320px); }
 /* 搜索框要看得见：独立的框，聚焦时描主色 */
 .p-search {
   flex: none;
-  display: flex; align-items: center; gap: 7px;
+  display: flex; align-items: center; gap: 8px;
   margin: 6px 10px 8px;
   height: 32px; padding: 0 10px;
   border: 1px solid var(--border);
@@ -1582,7 +1582,7 @@ body.drawer-push .side-panel.beside-drawer { right: var(--drawer-w, 320px); }
 .chip {
   flex: none;
   display: inline-flex; align-items: center; gap: 6px;
-  height: 26px; max-width: 240px; padding: 0 9px;
+  height: 26px; max-width: 240px; padding: 0 10px;
   border: 1px solid var(--border); border-radius: var(--r);
   background: var(--bg-container); color: var(--text);
   font-size: 12px; cursor: pointer;
@@ -2032,7 +2032,7 @@ button.q-act:focus-visible { outline: 2px solid var(--primary); outline-offset: 
 .lib-group .lib-n { flex: none; margin-left: auto; font-size: 12px; color: var(--text-4); }
 /* 站点标签：标了别的机器的分组灰着显示（还能点，只是别误当成这台的命令） */
 .lib-site {
-  flex: 0 1 auto; min-width: 0; max-width: 64px; margin-left: 6px; padding: 0 5px;
+  flex: 0 1 auto; min-width: 0; max-width: 64px; margin-left: 6px; padding: 0 6px;
   border: 1px solid var(--border); border-radius: var(--r-sm);
   font-size: 12px; line-height: 15px; color: var(--text-4);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -2041,24 +2041,24 @@ button.q-act:focus-visible { outline: 2px solid var(--primary); outline-offset: 
 .lib-group.offsite { opacity: .55; }
 .lib-group.offsite .p-name { color: var(--text-3); }
 .lib-group-form { flex: none; display: flex; gap: 6px; padding: 6px 8px 8px; border-top: 1px solid var(--border-2); }
-.lib-group-form input { flex: 1 1 auto; min-width: 0; height: 26px; padding: 0 6px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--bg-container); font-size: 12px; color: var(--text); }
-/* 全库搜索（1.2.8-Alpha9）：26px 高、圆角 4、放大镜 13px，跟分组表单的输入框同一套数值 */
+.lib-group-form input { flex: 1 1 auto; min-width: 0; height: var(--h); padding: 0 6px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--bg-container); font-size: 12px; color: var(--text); }
+/* 全库搜索（1.2.8-Alpha9）：高跟 `--h` 走（A63：输入族一律由密度令牌定尺），圆角 4、放大镜 13px */
 .lib-search {
   flex: none; display: flex; align-items: center; gap: 6px;
-  margin: 0 12px 6px; padding: 0 4px 0 8px; height: 26px;
+  margin: 0 12px 6px; padding: 0 4px 0 8px; height: var(--h);
   border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--bg-container);
 }
 .lib-search:focus-within { border-color: var(--primary); }
 .lib-search > svg { flex: none; width: 13px; height: 13px; fill: none; stroke: var(--text-4); stroke-width: 1.5; stroke-linejoin: round; }
 .lib-search input {
-  flex: 1 1 auto; min-width: 0; height: 24px; border: 0; outline: 0;
+  flex: 1 1 auto; min-width: 0; height: 100%; border: 0; outline: 0;
   background: transparent; font-size: 12px; color: var(--text);
 }
 .lib-search input::placeholder { color: var(--text-4); }
 .lib-search .icon-btn { flex: none; width: 20px; height: 20px; margin-left: 0; }
 /* 命中行的小徽标「分组 · 站点」：排在命令尾巴上，不进命令正文 */
 .lib-cmd .lib-where {
-  flex: none; max-width: 34%; margin-left: 8px; padding: 0 5px;
+  flex: none; max-width: 34%; margin-left: 8px; padding: 0 6px;
   border: 1px solid var(--border); border-radius: var(--r-sm);
   font-size: 12px; line-height: 15px; color: var(--text-4);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;

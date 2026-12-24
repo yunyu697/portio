@@ -13,7 +13,7 @@
 
 | 脚本 | 怎么跑 | 干什么 | 什么时候跑 |
 | --- | --- | --- | --- |
-| `scripts/rc.py` | `python scripts/rc.py` / `python scripts/rc.py A31` | 自动化回归总入口（A1–A62），单跑某一项也行 | 每轮改完、发版前整跑 |
+| `scripts/rc.py` | `python scripts/rc.py` / `python scripts/rc.py A31` | 自动化回归总入口（A1–A63），单跑某一项也行 | 每轮改完、发版前整跑 |
 | `scripts/shots.py` | `python scripts/shots.py` | 出发布截图（基础场景 × 明暗），顺手写 `docs/shots/manifest.json` | 界面变了要重出物料时 |
 | `scripts/shots_round.py` | `python scripts/shots_round.py [--check]` | 把 `docs/shots/rounds.json` 的标签台账并进截图清单（e2e 重拍的图按盘上刷字节） | e2e 跑完、换图之后 |
 | `scripts/alpha3_e2e.py` | `python scripts/alpha3_e2e.py` | 真链路 e2e 大盘（起假 SSH/SFTP、开真窗口、走 CDP 断言，含证据图） | 每轮功能改动后；A52 也调它 |
@@ -39,6 +39,7 @@
 `check_mac_icon.py`（icns）、`check_disk.py`（盘余，A54）、`check_stale_artifacts.py`（假新鲜产物）、
 `check_scripts.py`（本页的门禁，A58）、`check_doc_refs.py`（文档引用对账，A59）、
 `check_ui_colors.py`（界面色值来自令牌，A60）、`check_doc_tokens.py`（文档令牌名对账，A61）、`check_ui_coverage.py`（元素覆盖矩阵，A62）、
+`check_ui_scale.py`（控件尺寸与间距栅格，A63）、
 `update_cycle_check.py`（更新整圈，A56）、`theme_live_check.py`（跟随系统，A57）。
 
 ## `rc.py` 的三段接线（同一批改完）
