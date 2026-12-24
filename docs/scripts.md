@@ -39,7 +39,7 @@
 `check_mac_icon.py`（icns）、`check_disk.py`（盘余，A54）、`check_stale_artifacts.py`（假新鲜产物）、
 `check_scripts.py`（本页的门禁，A58）、`check_doc_refs.py`（文档引用对账，A59）、
 `check_ui_colors.py`（界面色值来自令牌，A60）、`check_doc_tokens.py`（文档令牌名对账，A61）、`check_ui_coverage.py`（元素覆盖矩阵，A62）、
-`check_ui_scale.py`（控件尺寸与间距栅格，A63）、
+`check_ui_scale.py`（控件尺寸、间距与圆角，A63）、
 `update_cycle_check.py`（更新整圈，A56）、`theme_live_check.py`（跟随系统，A57）。
 
 ## `rc.py` 的三段接线（同一批改完）

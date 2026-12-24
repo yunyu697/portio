@@ -8,7 +8,9 @@
 4. 成员的有效高度 / 字号不在允许档位里就红；同尺族写死像素也红；
 5. 反向：允许档位里没有成员在用的值，判红（防先铺空档位表）；
 6. 表列数不对、同尺列乱写、一族只有一个成员都红；
-7. 规范或皮肤目录不在 → 退 2。
+7. 圆角：裸值等于某个 `--r-*` 令牌的值就红（同值不同源），只放光学小档 1/2/4/8、胶囊 100、
+   圈 50%、0、`var()` 与 `calc(var(--r) …)`；
+8. 规范或皮肤目录不在 → 退 2。
 """
 
 from __future__ import annotations
@@ -183,6 +185,57 @@ class Families(Base):
         self.spec(rows=f"| 按钮 | {TICK}.btn{TICK}、{TICK}.btn-sm{TICK} | 22 / 28 | 13 | — |\n" + INPUT_ROW)
         self.css(CSS_OK.replace(".btn-sm { height: 22px; font-size: 12px; }",
                                 ".btn-sm { height: 22px; font-size: var(--fs); }"))
+        self.assertEqual(self.run_main(), 0)
+
+
+class Radius(Base):
+    ROOT = ":root { --r-sm: 5px; --r: 6px; --r-lg: 10px; }\n"
+
+    def css(self, body: str) -> None:
+        super().css(self.ROOT + body)
+
+    def test_same_value_bare_is_red(self) -> None:
+        # 值一样≠来源一样：令牌哪天变，写死的那处不掉队
+        self.css(CSS_OK + ".card { border-radius: 6px; }\n")
+        self.assertEqual(self.run_main(), 1)
+        self.assertIn("同值却写成裸值", self.bad())
+
+    def test_token_form_ok(self) -> None:
+        self.css(CSS_OK + ".card { border-radius: var(--r); }\n")
+        self.assertEqual(self.run_main(), 0)
+
+    def test_calc_off_token_ok(self) -> None:
+        self.css(CSS_OK + ".palette { border-radius: calc(var(--r) + 2px); }\n")
+        self.assertEqual(self.run_main(), 0)
+
+    def test_off_tier_is_red(self) -> None:
+        self.css(CSS_OK + ".badge { border-radius: 7px; }\n")
+        self.assertEqual(self.run_main(), 1)
+        self.assertIn("不在圆角档上", self.bad())
+
+    def test_optical_small_ok(self) -> None:
+        self.css(CSS_OK + ".seg button { border-radius: 4px; }\n.x { border-radius: 2px; }\n")
+        self.assertEqual(self.run_main(), 0)
+
+    def test_pill_circle_zero_ok(self) -> None:
+        self.css(CSS_OK + ".tab { border-radius: 100px; }\n.avatar { border-radius: 50%; }\n"
+                       ".flat { border-radius: 0; }\n")
+        self.assertEqual(self.run_main(), 0)
+
+    def test_corner_prop_is_checked(self) -> None:
+        self.css(CSS_OK + ".card { border-top-left-radius: 6px; }\n")
+        self.assertEqual(self.run_main(), 1)
+
+    def test_reason_frees_same_value(self) -> None:
+        self.css(CSS_OK + ".card { border-radius: 6px; } /* scale-ok: 跟随外框圆角 */\n")
+        self.assertEqual(self.run_main(), 0)
+
+    def test_short_reason_is_red(self) -> None:
+        self.css(CSS_OK + "/* scale-ok: 好看 */\n.card { border-radius: 6px; }\n")
+        self.assertEqual(self.run_main(), 1)
+
+    def test_last_radius_wins(self) -> None:
+        self.css(CSS_OK + ".card { border-radius: 8px; border-radius: var(--r); }\n")
         self.assertEqual(self.run_main(), 0)
 
 

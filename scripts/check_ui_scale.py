@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""控件尺寸与间距栅格门禁（A63）：间距只许偶数格、同类控件的尺必须同源。
+"""控件尺寸与间距栅格门禁（A63）：间距只许偶数格、同类控件的尺必须同源、圆角与令牌同值就得用令牌。
 
 为什么要有这一条：A60 管颜色去哪取，A61 管令牌名真假，A62 管元素有没有被条款盖到，
 但**「这个数该是多少」没人管**——于是输入框高度散在 24 / 26 / 28 三处、`.find` 里的输入框
 比旁边同排的控件矮 4px 还大一号字、`.btn-sm` 的小字比 `.btn` 还大。这些都不是「某处写错」，
 而是**同一件事没有一个统一的尺**，只有真机盯才能发现。
 
-判据分两半：
+判据分三半：
 
 1. **间距栅格**：`padding*` / `margin*` / `gap*` 的裸像素值必须是 0、1（发丝线与微调）或偶数；
    奇数（3 / 5 / 7 / 9 / 11 …）一律算破格，除非就地写 `scale-ok: 理由`（理由 ≥4 字，
@@ -18,8 +18,11 @@
    - 标了「同尺」的族，成员高度必须全部跟密度令牌走（`var(--h)` 或 `var(--h) - 2`），
      不许再写死像素——写死的那一个，换密度时就会自己掉队。
    另外反着核一遍：表里写进允许档位的每个值，至少得有一个成员真在用（防「先随手写一张档位表」）。
+3. **圆角同源**：`border-radius` 的裸像素值如果**等于某个 `--r-*` 令牌的值**，必须写成 `var()`——
+   同值不同源，改令牌那天它不掉队；剩下的只认光学小档 1 / 2 / 4 / 8、胶囊 100、圈 50%、0，
+   以及「对令牌做有限位移」的 `calc(var(--r) + 2px)`。
 
-不核「多少像素好看」——那只有真机能定；这条只管「同类东西是不是同一个尺」。
+不核「多少像素好看」——那只有真机能定；这条只管「同类东西是不是同一个尺、同一个来源」。
 
 用法：
     python scripts/check_ui_scale.py      # 0 = 合判据；1 = 破格；2 = 规范或界面文件不在
@@ -42,6 +45,15 @@ SPACE_PROPS = {
 }
 MARK = re.compile(r"scale-ok\s*:\s*(.*?)\s*(?:\*/|$)")
 MIN_REASON = 4
+RADIUS_PROPS = {
+    "border-radius",
+    "border-top-left-radius", "border-top-right-radius",
+    "border-bottom-left-radius", "border-bottom-right-radius",
+}
+# 圆角的光学小档：比最小令牌还小，靠肉眼看，不跟令牌走；胶囊与圈另有写法
+RADIUS_OPTICAL = {"1", "2", "4", "8"}
+RADIUS_PILL = "100px"
+ROOT_BLOCK = re.compile(r":root\s*\{([^}]*)\}")
 RULE = re.compile(r"([^{}]+)\{([^{}]*)\}")
 DECL = re.compile(r"([-a-zA-Z]+)\s*:\s*([^;]+)")
 PX = re.compile(r"(-?\d+(?:\.\d+)?)px")
@@ -214,8 +226,11 @@ def survey(root: Path = ROOT) -> dict:
     if not rows:
         bad.append("规范 §7 里没有控件尺寸族那张表（表头或节号改过？）")
     rule_map = {}
+    clean_texts = []
     for css_path in sorted(skins.glob("*.css")):
-        clean, _ = strip_comments(css_path.read_text(encoding="utf-8"))
+        raw = css_path.read_text(encoding="utf-8")
+        clean, marks = strip_comments(raw)
+        clean_texts.append((css_path.name, clean, marks, raw))
         for sel, eff in rules_of(clean).items():
             rule_map.setdefault(sel, {}).update(eff)
 
@@ -275,11 +290,75 @@ def survey(root: Path = ROOT) -> dict:
         for tier in f_allowed - used_f:
             bad.append(f"§7 第 {no} 行（{name}）：允许字号 `{tier}` 没有任何成员在用，删掉或补成员")
 
+    # ---------- 三、圆角同源 ----------
+    radius_sites = 0
+    tok_by_value = radius_tokens(clean_texts)
+    for name, clean, marks, raw in clean_texts:
+        for m in RULE.finditer(clean):
+            sel = " ".join(m.group(1).split())
+            eff = {}
+            for d in DECL.finditer(m.group(2)):
+                eff[d.group(1).strip().lower()] = " ".join(d.group(2).split())
+            need_line = line_of(raw, sel)
+            for prop, val in eff.items():
+                if prop not in RADIUS_PROPS:
+                    continue
+                radius_sites += 1
+                verdict = judge_radius(val, tok_by_value)
+                if verdict is None:
+                    continue
+                reason = marks.get(need_line) or marks.get(need_line - 1)
+                if reason is not None and len(reason) >= MIN_REASON:
+                    continue
+                bad.append(f"{name}:{need_line} `{sel}` 的 {prop}: {val} {verdict}")
+
     return {
         "error": None,
         "bad": bad,
-        "stat": {"space": space_sites, "families": families, "members": members},
+        "stat": {
+            "space": space_sites,
+            "families": families,
+            "members": members,
+            "radius": radius_sites,
+        },
     }
+
+
+def radius_tokens(clean_texts) -> dict:
+    """`{5.0: "--r-sm", 6.0: "--r", 10.0: "--r-lg"}`，只看 `--r` 一族。"""
+    out = {}
+    for entry in clean_texts:
+        clean = entry[1]
+        for block in ROOT_BLOCK.finditer(clean):
+            for d in DECL.finditer(block.group(1)):
+                name = d.group(1).strip()
+                if not name.startswith("--r"):
+                    continue
+                px = PX.search(d.group(2))
+                if px:
+                    out[float(px.group(1))] = name
+    return out
+
+
+def judge_radius(val: str, tok_by_value: dict):
+    """返回 None 表示合判据；返回字符串表示该怎么改。"""
+    v = val.strip()
+    if v in ("0", "0px"):
+        return None
+    if v.startswith("var(") or v.startswith("calc("):
+        return None
+    if v == RADIUS_PILL or v in ("50%", "9999px"):
+        return None
+    px = PX.fullmatch(v)
+    if not px:
+        return "既不是像素也不是令牌，圆角只认 px / var / calc / 50%"
+    num = float(px.group(1))
+    key = str(int(num)) if num == int(num) else str(num)
+    if num in tok_by_value:
+        return f"与令牌 `{tok_by_value[num]}` 同值却写成裸值——改用 `var({tok_by_value[num]})`"
+    if key in RADIUS_OPTICAL:
+        return None
+    return "不在圆角档上（令牌 `--r-*` / 光学小档 1 / 2 / 4 / 8 / 胶囊 100 / 圈 50%）"
 
 
 def main(argv=None, root=ROOT) -> int:
@@ -295,7 +374,8 @@ def main(argv=None, root=ROOT) -> int:
     s = got["stat"]
     print(
         f"OK 间距 {s['space']} 处全在偶数格上（1 只作发丝），"
-        f"{s['families']} 个控件族 {s['members']} 个成员的尺都对得上"
+        f"{s['families']} 个控件族 {s['members']} 个成员的尺都对得上，"
+        f"{s['radius']} 处圆角都在令牌或光学档上"
     )
     return 0
 
