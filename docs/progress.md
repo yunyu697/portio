@@ -6,9 +6,9 @@
 `docs/scripts.md`（脚本台账：谁在跑、什么时候跑），
 这里只留结论与口径。
 
-- 当前版本：**1.4.9-Alpha6**（把更新整圈与跟随系统两条手工活收成脚本：门禁 A56 / A57；补二把两族一次性脚本收成入口，补三加 A58 脚本台账）
+- 当前版本：**1.4.9-Alpha6**（把更新整圈与跟随系统两条手工活收成脚本：门禁 A56 / A57；补二把两族一次性脚本收成入口，补三加 A58 脚本台账、补四把 rc 三段接线交机器判、补五加 A59 文档引用对账）
 - 远端：<https://github.com/yunyu697/portio>　分支 `main`
-- 真链路门禁：`scripts/alpha3_e2e.py` 整份 **544 条**（起 SSH/SFTP 服务端、开真窗口、走 CDP 断言）；自动化回归 **A1–A58**
+- 真链路门禁：`scripts/alpha3_e2e.py` 整份 **544 条**（起 SSH/SFTP 服务端、开真窗口、走 CDP 断言）；自动化回归 **A1–A59**
 - 安装包：NSIS x64（`Portio_<version>_x64-setup.exe`）+ AppImage / deb / dmg，tag 触发 CI 出四资产
 
 ## 1.4.9-Alpha6 收口补：macOS 编译挪到夜间提前验（2026-12-24）
@@ -1561,3 +1561,20 @@ SCP 回退通道连长度都得自己数——而这条路正是 dropbear / Open
 - **怎么验的**：`scripts/test_check_scripts.py` 从 7 条加到 **15 条**（多出三段接线的正例、首部退版、缺分派、
   多余分派、重号、无计划表不判、结果元组不算计划表项、真仓库 rc 接线一致），**15/15 OK**；对真 `rc.py`
   注入三种已知错（首部退版 / 分派改号 / 元组重号）各都点出了正确的号，基线为 0 问题；单跑 `A28`、`A58` 均 PASS。
+## 工程 · 文档里说的文件得真在：门禁 A59（1.4.9-Alpha6 补五，2026-12-24）
+- **起因**：`docs/design-spec.md` 写着「颜色只能来自 `ui/tokens.css`，`check_design_tokens.py` 会拦」
+  「刻度由 `check_ui_scale.py` 强制」——令牌早搬进 `ui/skins/hig.css`、`app.js` 已改名 `main.js`、
+  那两个脚本随四皮肤坍缩退场。文档一副理所当然的样子，读的人照着做才发现没有这个文件。
+  A58 只管 `scripts/` 里的脚本有没有人用，管不到「文档说它存在」。
+- **改了什么**：新增门禁 **A59**（`scripts/check_doc_refs.py`）。扫 `docs/` 顶层 md 与根 `README.md`，
+  反引号里以 `scripts/` `ui/` `crates/` `design/` `.github/` `assets/` 开头的路径必须真在盘上；带 `*` 的按 glob 判，
+  一个都匹配不上也红。历史记录不回改：`progress.md` / `autopilot-log.md` / `release-notes.md` / `audit-spacing.md`
+  与 `CHANGELOG.md` 整份跳过，带日期或三段版本号的行、围栏代码块、`docs/shots/` 证据图也跳过；
+  `docs/ui/**` 是对稿与实测记录，同样不查。`路径:行号` 的后缀剥掉再判。
+- **查出来并改掉的 6 处**：`ui/tokens.css` ×2（design-spec / design-tokens）、`ui/app.js`、`check_design_tokens.py`、
+  `check_ui_scale.py` ×2。改写按现状说，不留「以前是这样」的含糊话。
+- **顺带记进 backlog 的能力缺口**：裸色值扫描与刻度扫描现在**都没有脚本在管**（只剩 `skin_spec_check.py` 核
+  `hig.spec.json` ↔ CSS 的档位）；用户反复强调的「界面数值只许来自令牌」目前只靠评审，已写成 backlog 第一条。
+- **怎么验的**：`scripts/test_check_doc_refs.py` **14 条离线单测**（在/不在、glob 命中与落空、行号后缀、README、
+  占位串不算、历史文档/日期行/版本行/围栏块/证据图各自跳过、docs 不在 exit 2、真仓库实跑须绿），**14/14 OK**；
+  对真 `design-tokens.md` 注入一个不存在的路径能红，复原即绿；单跑 `python scripts/rc.py A59` PASS（1.3s）。

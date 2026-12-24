@@ -77,8 +77,16 @@
   反向也查台账点名而文件已不在。配套新增 `docs/scripts.md`（入口表：怎么跑 + 干什么 + 什么时候跑）。
   按这条清掉两个 2026-11-18 现场量完就没人碰的一次性探针（`desktop_icon_compare.py`、`desktop_icon_size.py`），
   留下真在用的 `icon_fit.py`、`refresh-icon-cache.ps1` 并登记进台账。新增 `scripts/test_check_scripts.py`（7 条单测）。
-- **`scripts/rc.py` 模块头编号同步成 `A1–A58`**：A53 那次就栽在这行没跟着进位——四条 `test_rc_*.py` 拿
-  「首部计数 = 计划表最大号」把整组单测判红（703 条里 4 红），而门禁自己是绿的。这次加完 A58 一并补上。
+- **新增门禁 A59「文档引用对账」**（`scripts/check_doc_refs.py`）：现状文档（`docs/` 顶层 md 与根 `README.md`）
+  反引号里点到的仓库路径（`scripts/` `ui/` `crates/` `design/` `.github/` `assets/`）必须真在盘上，带 `*` 按 glob 判。
+  历史记录不回改——`docs/progress.md` / `autopilot-log.md` / `release-notes.md` / `audit-spacing.md` 与 `CHANGELOG.md`
+  整份跳过，带日期或三段版本号的行、围栏代码块、`docs/shots/` 证据图也跳过。
+  一跑就查出 6 处空头支票：规范里写的令牌文件名与前端脚本名都换过（`tokens.css`、`app.js` 这两个名字库里早没了）、
+  `check_design_tokens.py` 与 `check_ui_scale.py` 两个脚本随四皮肤坍缩退场，规范仍写着它们会把关。
+  文档按现状改写；「补回裸色值与刻度的自动扫描」记进 backlog。新增 `scripts/test_check_doc_refs.py` 14 条离线单测。
+- **`scripts/rc.py` 接入 A59**：计划表 + 分发分支 + 首部编号三处一起进位到 `A1–A59`（A58 的接线判据当场核过）。
+- **`scripts/rc.py` 模块头编号曾经没跟着进位**：A53 那次就栽在这行——四条 `test_rc_*.py` 拿
+  「首部计数 = 计划表最大号」把整组单测判红（703 条里 4 红），而门禁自己是绿的。加完 A58 时一并补上。
 - **A58 补一条判据：`rc.py` 自己的三段接线**（计划表 / 分发处 / 首部编号）。以前这三段只靠四条
   `test_rc_*.py` 比对，而那四条文只在整库单测里跑，单跑门禁与文档门禁都看不见。现在 A58 直接判四种错：
   计划表重号、计划表点名而分发处没分支、分发处有分支而计划表没点名、首部没跟着进位，都点到具体号。

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """一条命令跑完 Portio 的自动化回归项，逐项打印 PASS / FAIL / 未验。
 
-对应 docs/rc-checklist.md §1 的 A1–A58。以前这些步骤散在日志里，每轮都要手打一遍命令，
+对应 docs/rc-checklist.md §1 的 A1–A59。以前这些步骤散在日志里，每轮都要手打一遍命令，
 容易漏项也难对照；这里固定成一个入口，输出可以原样贴进清单的「回归记录」表。
 
 用法：
@@ -3486,6 +3486,7 @@ def main(argv: list[str]) -> int:
         ("A56", "更新整圈在真网、真安装器上跑通（update_cycle_check.py 共 11 条：从 docs/artifacts.json 取本版 setup 资产，真发一次 update_download 走网络——进度单调、终态哈希与清单一致、落点在系统下载目录、盘上字节对得上；再真发 update_install{auto}——应用自己退出、NSIS 静默装、看门进程拉新版本、盘上那份 == 包里那份、exe 版本是清单那版、窗口能出标题、跑完机器装回在测那版；网络不通记未验、不记红）", True),
         ("A57", "跟随系统在运行中真切一遍亮暗（theme_live_check.py 共 6 条：档位 auto 且 data-theme 为空；改注册表 AppsUseLightTheme 并广播 WM_SETTINGCHANGE 后 prefers-color-scheme 翻、解析结果翻、body 底色真变、JS 侧终端配色也翻、设置行状态位文案对得上；跑完把注册表按原值写回并复查）", True),
         ("A58", "`scripts/` 下每个脚本都说得出谁在用（check_scripts.py：每个 py/ps1 必须是测试 / 被 import 的库 / rc 里点名的门禁 / 流水里跑的 / docs/scripts.md 登记的入口之一，否则判红点名；反向也查——台账点名而文件不在同样红。另核 rc.py 自己的三段接线：计划表重号、计划表点名而分发处没分支、分发处有分支而计划表没点名、首部 A1–Ax 没跟着进位，四种都判红。一次性探针量完就该删，不许躺在 scripts/ 里冒充常备工具）", True),
+        ("A59", "文档里点到的仓库路径都对得上现状（check_doc_refs.py：docs 顶层 md 与 README 里反引号点到的 scripts/ ui/ crates/ design/ .github/ assets/ 路径必须真在，带 * 的按 glob 判，一个都匹配不上也红；progress / autopilot-log / release-notes / audit-spacing 与 CHANGELOG 是记录不回改，带日期或三段版本号的行、围栏代码块、docs/shots 证据图不查）", True),
         ("A35", "回归脚本自己那批单测（scripts/test_*.py 全跑，口径跟 CI 的 discover 一致；一条都没跑到也算红）", True),
         ("A36", "窗口起来了，门厅也真画出来了（走 WebView2 调试口进真 webview：加载完没、版本串是不是这一版、样式表加载了没、门厅与提示符在不在、DOM 有没有肉）", True),
         ("A43", "坏档急救在真 exe 上真跑一遍（把真 app-data 的 sessions.json 种成半截写入、拉起 release exe，核真后端有没有另存出 .broken-<毫秒>、副本逐字节对得上、原文件没被改写、提示条写清另存成了什么；再拿「还没有这份清单」跑一趟对照，好档一个副本都不许冒；跑完按原字节收回、独立复量）", True),
@@ -3645,6 +3646,9 @@ def main(argv: list[str]) -> int:
         elif code == "A58":
             # 脚本台账：每个脚本都得挂在一个有人用的地方（最终处置只有两种：删掉，或进 docs/scripts.md）
             status, detail = a_script("check_scripts.py", "脚本台账")
+        elif code == "A59":
+            # 文档引用：现状文档里点到的仓库路径必须真在（历史记录与带日期/版本号的行不回改）
+            status, detail = a_script("check_doc_refs.py", "文档引用对账")
         elif code == "A35":
             # 回归脚本自己的单测：1s 量级，但以前整跑从没跑过
             status, detail = a35_script_tests()
