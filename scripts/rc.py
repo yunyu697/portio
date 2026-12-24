@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """一条命令跑完 Portio 的自动化回归项，逐项打印 PASS / FAIL / 未验。
 
-对应 docs/rc-checklist.md §1 的 A1–A65。以前这些步骤散在日志里，每轮都要手打一遍命令，
+对应 docs/rc-checklist.md §1 的 A1–A67。以前这些步骤散在日志里，每轮都要手打一遍命令，
 容易漏项也难对照；这里固定成一个入口，输出可以原样贴进清单的「回归记录」表。
 
 用法：
@@ -344,6 +344,38 @@ def a_script_args(script: str, label: str, extra: list[str],
         if skip_exit is not None and proc.returncode == skip_exit:
             return SKIP, (out.splitlines()[-1] if out else label) or label
         return FAIL, tail(proc.stdout + proc.stderr)
+    return PASS, (out.splitlines()[-1] if out else label)
+
+
+def a_e2e_script(script: str, label: str, timeout: int = 420) -> tuple[str, str]:
+    """另起一份自己的 e2e 脚本（`files_e2e.py` / `alpha4_e2e.py`），按退出码判。
+
+    这两份脚本以前都不在 RC 里，于是各自烂了没人知道：`alpha4_e2e.py` 把端口常量改成 2235，
+    却骗不到 `SshServer(port=PORT)` 那个默认参数（定义时就绑了 2225），服务端起在 2225、
+    客户端连 2235，一跑就「30s 内没等到两台会话」——它的 4 张证据图因此停在 12-07；
+    `files_e2e.py` 的 5 张图同理。进 RC 才有人每轮替它们跑一次。
+
+    被测对象统一是仓库当次构建产物（`PORTIO_EXE`），不测安装目录那份：
+    安装那份属于 A50/A53/A56 的口径，混着用会「代码改了但量的是旧包」。
+    """
+    path = ROOT / "scripts" / script
+    if not path.exists():
+        return SKIP, f"脚本不存在：scripts/{script}"
+    exe, _kind = find_app_exe(app_exe_dirs())
+    if exe is None:
+        return SKIP, "还没构建 portio-app.exe（先 tauri build）"
+    env = dict(os.environ)
+    env["PORTIO_EXE"] = str(exe)
+    _reap_leftover_app()
+    _free_e2e_ports()
+    try:
+        # RC 只核功能不重拍图：图一换 A31 的字节对数就红，证据图由出包前单独跑一次并 upsert。
+        proc = run([sys.executable, str(path), "--no-shots"], timeout, env=env)
+    except subprocess.TimeoutExpired:
+        return FAIL, f"{script} 超过 {timeout}s 没跑完"
+    out = (proc.stdout or "").strip()
+    if proc.returncode != 0:
+        return FAIL, tail((proc.stdout or "") + (proc.stderr or ""))
     return PASS, (out.splitlines()[-1] if out else label)
 
 
@@ -736,6 +768,112 @@ def check_shots(manifest: dict | None, ver: str, out_dir: Path) -> tuple[str, st
     return PASS, f"{len(shots)} 张全是 {ver} 的（{mib:.2f} MiB，清单与图逐张对上）"
 
 
+SHOTS_UI_PATHS = ("ui",)
+
+
+def git_out(args: list[str], cwd: Path = ROOT) -> tuple[int, str]:
+    """在仓库根跑一条 git，拿 (退出码, stdout)。跑不起来就当 1 / 空，由调用方按「判不了」处理。"""
+    try:
+        got = run(["git", *args], timeout=120, cwd=cwd)
+    except (OSError, subprocess.SubprocessError):
+        return 1, ""
+    return int(got.returncode or 0), (got.stdout or "").strip()
+
+
+def _parse_stamp(text: str) -> datetime | None:
+    """读清单里的 `takenAt`（拍图那一刻，ISO 本地时刻带偏移）。读不出来返 None。"""
+    raw = str(text or "").strip()
+    if not raw:
+        return None
+    try:
+        got = datetime.fromisoformat(raw)
+    except ValueError:
+        return None
+    return got if got.tzinfo else got.astimezone()
+
+
+def ui_change_anchor(root: Path = ROOT) -> tuple[float | None, str]:
+    """`ui/` 最后一次改动的时刻（epoch 秒），「图是不是本版拍的」拿它当锚。
+
+    干净时取最后一次提交的提交时刻；工作区里还有没提交的 `ui/` 改动时取这些文件里最新的
+    mtime——不然「改了界面还没提交」会被旧提交时刻盖过去，上一版的图照样判绿。
+    """
+    code, dirty = git_out(["status", "--porcelain", "--", *SHOTS_UI_PATHS], root)
+    if code != 0:
+        return None, ""
+    touched: list[float] = []
+    for line in dirty.splitlines():
+        # `git_out` 会 strip 首尾空白，porcelain 第 1–2 列的状态位贴到了行首，别按固定列宽切：
+        # 状态位（`M` / `??` / `MM` 这类）后面紧跟空白，剩下的才是路径。
+        rel = re.sub(r"^[ MADRCU?!]{1,2}\s+", "", line).strip().strip('"')
+        if " -> " in rel:
+            rel = rel.split(" -> ")[-1].strip().strip('"')
+        try:
+            touched.append(os.path.getmtime(root / rel))
+        except OSError:
+            continue
+    if touched:
+        return max(touched), f"{len(touched)} 处未提交改动"
+    code, out = git_out(["log", "-1", "--format=%ct", "--", *SHOTS_UI_PATHS], root)
+    if code != 0 or not out:
+        return None, ""
+    try:
+        return float(out.splitlines()[0].strip()), "最后一次提交"
+    except ValueError:
+        return None, ""
+
+
+def shots_follow_ui(manifest: dict | None, out_dir: Path, root: Path = ROOT) -> tuple[str, str]:
+    """每张图要拍在 `ui/` 最后一次改动之后（看清单里的 `takenAt`）。
+
+    只对字节数（`check_shots` 那条）挡不住「清单被盖上新版本号、图一张没重拍」：
+    `shots.py --sync` 不给任何一张图盖章，却把 version 与每条的 bytes 全对齐了，
+    于是版本串对、字节对，A31 绿——1.4.9-Alpha9 就是这样把修前的设置页当本版证据交出去的，
+    靠人翻图才发现（DT-1946）。
+
+    口径取**拍摄时刻**而不是 git 拓扑：重拍后字节没变的图（界面压根没动的那几个场景）
+    在 `git status` 里看不见，按拓扑判会把它们全判成旧的（第一次跑就误红 16 张）；
+    拍摄时刻是拍图脚本自己落的，重拍一次盖一次，与提交无关。
+    """
+    code, inside = git_out(["rev-parse", "--is-inside-work-tree"], root)
+    if code != 0 or inside.lower() != "true":
+        return SKIP, "不在 git 工作区里，「截图跟着 UI 改动走」这条判不了"
+    anchor, why = ui_change_anchor(root)
+    if anchor is None:
+        return SKIP, "取不到 ui/ 最后一次改动的时刻，这条跳过"
+    shots = [row for row in ((manifest or {}).get("shots") or []) if isinstance(row, dict)]
+    stale: list[str] = []
+    unstamped: list[str] = []
+    fresh = 0
+    for row in shots:
+        name = str(row.get("file") or "").strip()
+        if not name:
+            continue
+        shot_at = _parse_stamp(row.get("takenAt"))
+        if shot_at is None:
+            unstamped.append(name)  # 清单是 --sync 对齐来的：只有版本与字节，没有拍图时刻
+            continue
+        if shot_at.timestamp() + 1.0 < anchor:  # 留 1s 余量：同一次操作里的取整
+            stale.append(name)
+        else:
+            fresh += 1
+    if stale or unstamped:
+        parts: list[str] = []
+        if stale:
+            more = f" 等 {len(stale)} 张" if len(stale) > 3 else ""
+            parts.append("这些图拍在 ui/ 最后一次改动之前（清单的版本串与字节都对，但图还是旧界面）："
+                         + "、".join(stale[:3]) + more)
+        if unstamped:
+            more = f" 等 {len(unstamped)} 张" if len(unstamped) > 3 else ""
+            parts.append("这些图清单里没有拍摄时刻（只对齐了字节，没真重拍）："
+                         + "、".join(unstamped[:3]) + more)
+        parts.append("重拍：python scripts/shots.py（整轮）+ python scripts/alpha3_e2e.py（它拍 e2e 那批）")
+        return FAIL, "；".join(parts)
+    if not fresh:
+        return SKIP, "清单里一张图也没有，这条判不了"
+    return PASS, f"{fresh} 张都拍在 ui/ 最后一次改动（{why}）之后"
+
+
 def check_shot_rounds(manifest: dict | None, data_path: Path, out_dir: Path) -> tuple[str, str]:
     """标签台账与清单是不是说同一件事（台账本身写坏了也算红）。
 
@@ -761,11 +899,17 @@ def a31_shots() -> tuple[str, str]:
     status, text = check_shots(manifest, current_version(), SHOTS_DIR)
     if status != PASS:
         return status, text
+    # 第二条：图本身得是本版拍的。第一条只核「清单版本 + 字节数对表」，
+    # `shots.py --sync` 能把这两样都对齐而图一张不重拍（DT-1946），
+    # 所以再核一遍「每张图的 takenAt 晚于 ui/ 最后一次改动」。
+    status, fresh = shots_follow_ui(manifest, SHOTS_DIR)
+    if status != PASS:
+        return status, f"{text}；但 {fresh}" if fresh else fresh
     # 标签台账（docs/shots/rounds.json）与清单得说同一件事：三十份手抄 merge 脚本收成一个入口后，
     # 台账是「这张图叫什么、属于哪个场景」的唯一出处；两处不对上就说明有人只改了清单、没改台账，
     # 下一轮照台账重跑会把改过的标签又盖回去——这种漂移没人看得见，只能靠这条判据。
     status, more = check_shot_rounds(manifest, SHOTS_ROUNDS, SHOTS_DIR)
-    return status, f"{text}；{more}" if status == PASS else more
+    return status, f"{text}；{fresh}；{more}" if status == PASS else more
 
 
 # ---------- A32：格式与 lint 闸 -------------------------------------------------
@@ -3493,6 +3637,8 @@ def main(argv: list[str]) -> int:
  ("A63", "控件尺寸、间距、圆角与并排行（check_ui_scale.py：`padding*` / `margin*` / `gap*` 的裸像素只认 0、1、偶数，奇数须就地写 scale-ok: 理由（≥4 字，同行或上一行）；docs/design-spec.md §7 登记的三族（按钮 / 图标钮 / 输入）逐成员核有效高度与字号落在允许档位，标了同尺的族高度必须跟 --h 走、不许写死 px，反向核每个允许档位至少一个成员在用；`border-radius` 裸值若与某个 --r-* 令牌同值就判红，只放光学小档 1/2/4/8、胶囊 100、圈 50%、0 与 calc(var(--r) …)；docs/design-spec.md §7.1 登记的并排行族（文件双栏）在三档密度（常规/紧凑/宽松）下逐档核成员高度全等）", True),
     ("A64", "文字与底色的对比（check_ui_contrast.py：按 docs/design-spec.md §8 的五档（正文 4.5 / 说明 4.5 / 提示 3.0 / 占位 3.0 / 禁用 1.6）逐对算 WCAG 相对对比，带 alpha 的前景按 alpha 叠到底上再算，浅深各算一遍取更差的那一侧；不达标的每一对必须在 §8.3 记账并写清计划，账里记的已经达标也要红（不留过期货）；反向核八支文字令牌一支都不许漏在登记表外）", True),
     ("A65", "设置页八页的行几何（settings_layout_check.py 共 11 条：装机那份上真开设置，八页逐页量——八页不许横向溢出；行内开关控件右缘落在同一条竖线；不许有元素被压成窄条（宽<24 且高>60，「文字竖排」的量化形态）；说明句左缘与行名齐；关于页六行值列同一左缘、行名与值首行上下齐；键位页三段共用同一对键位轨道（量键位本身，不量段框）；站点页说明与输入行间距≥6；八页共用同一个右缘；再切到字号大+密度紧凑重量一遍，同样不许溢出不许压窄。读数来源是装好的那份 exe + CDP，视口 1180×690 @2x，临时 user data 目录读完就删）", True),
+    ("A66", "文件操作真链路（files_e2e.py 共 11 条：本机起真 SSH/SFTP 服务端，走界面自己的 doMkdir / doRename / doDelete / editRemote / saveEditor，站在服务端磁盘上核远端新建/改名/删除、本机三条、远端编辑写回、预发布态稳定通道置灰并写明原因、后端走的是真 SFTP 动作；跑完把 sessions.json / credentials.json / known_hosts 按跑前字节收回）", True),
+    ("A67", "同步、守护上传与分屏真链路（alpha4_e2e.py 共 28 条：单向上传的新增/更新/冲突/子目录、双向合并的两侧保留、守护上传的立即返回/基线先建/新改自动传/停止后 running=false、分屏两栏等宽扣掉栏间缝正好铺满、活动栏只有一栏、切栏不散、Ctrl+\\ 退出）", True),
         ("A35", "回归脚本自己那批单测（scripts/test_*.py 全跑，口径跟 CI 的 discover 一致；一条都没跑到也算红）", True),
         ("A36", "窗口起来了，门厅也真画出来了（走 WebView2 调试口进真 webview：加载完没、版本串是不是这一版、样式表加载了没、门厅与提示符在不在、DOM 有没有肉）", True),
         ("A43", "坏档急救在真 exe 上真跑一遍（把真 app-data 的 sessions.json 种成半截写入、拉起 release exe，核真后端有没有另存出 .broken-<毫秒>、副本逐字节对得上、原文件没被改写、提示条写清另存成了什么；再拿「还没有这份清单」跑一趟对照，好档一个副本都不许冒；跑完按原字节收回、独立复量）", True),
@@ -3673,6 +3819,12 @@ def main(argv: list[str]) -> int:
         elif code == "A65":
             # 设置页行几何：八页 + 字号大/紧凑两态，量的是几何不是色值
             status, detail = a_script("settings_layout_check.py", "设置页八页的行几何", timeout=420)
+        elif code == "A66":
+            # 文件操作真链路：远端/本机各三条 + 远端编辑 + 预发布态，11 条（files_e2e.py 自 1.2.6 起没进过 RC）
+            status, detail = a_e2e_script("files_e2e.py", "文件操作真链路", timeout=420)
+        elif code == "A67":
+            # 同步 / 双向合并 / 守护上传 / 分屏，28 条（alpha4_e2e.py 烂了半个多月没人知道，进了 RC 才有人跑）
+            status, detail = a_e2e_script("alpha4_e2e.py", "同步、守护上传与分屏真链路", timeout=600)
         elif code == "A35":
             # 回归脚本自己的单测：1s 量级，但以前整跑从没跑过
             status, detail = a35_script_tests()

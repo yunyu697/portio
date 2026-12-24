@@ -401,13 +401,6 @@
       "round": "valsfan"
     },
     {
-      "file": "portio-dark-aliaslist.png",
-      "scene": "settings-site",
-      "theme": "dark",
-      "label": "设置（深色）：同一组分组的别名表，芯片与删除钮在位",
-      "round": "alias5"
-    },
-    {
       "file": "portio-light-aliasfull.png",
       "scene": "settings",
       "theme": "light",

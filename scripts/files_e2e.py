@@ -33,11 +33,13 @@ SHOTS = os.path.join(ROOT, "docs", "shots")
 sys.path.insert(0, HERE)
 
 import paramiko  # noqa: E402
+from shots_manifest import sync_manifest_bytes  # noqa: E402
 from ssh_e2e import Server, free_port, wait_for  # noqa: E402
 from ux_smoke import Cdp, EXE, wait_target  # noqa: E402
 
 PORT = 2224
 CDP_PORT = 9414
+TAKE_SHOTS = True   # `--no-shots` 关掉：RC 整跑只核功能，证据图由出包前单独跑一次
 APP_DATA = os.path.join(os.environ["APPDATA"], "io.portio.desktop")
 KEEP = ("sessions.json", "credentials.json", "known_hosts")
 
@@ -272,6 +274,8 @@ class App:
 
     def shot(self, name):
         """顺手留证据：与 shots.py 同口径 1180×690@2x，直接进 docs/shots。"""
+        if not TAKE_SHOTS:
+            return 0
         self.cdp.call("Emulation.setDeviceMetricsOverride",
                       {"width": 1180, "height": 690, "deviceScaleFactor": 2, "mobile": False})
         time.sleep(0.3)
@@ -279,6 +283,7 @@ class App:
         os.makedirs(SHOTS, exist_ok=True)
         with open(os.path.join(SHOTS, name), "wb") as f:
             f.write(data)
+        sync_manifest_bytes(name, len(data))  # 谁写图谁记账：A31 要看这张是不是本版拍的
         print(f"  shot {name}  {len(data)} B")
         return len(data)
 
@@ -313,7 +318,14 @@ def restore_bytes(keep):
             os.remove(p)
 
 
-def main():
+def main(argv=None):
+    args = list(sys.argv[1:] if argv is None else argv)
+    json_path = ""
+    global TAKE_SHOTS
+    if "--json" in args:
+        json_path = args[args.index("--json") + 1]
+    if "--no-shots" in args:
+        TAKE_SHOTS = False
     if not os.path.isfile(EXE):
         raise SystemExit(f"没有待测 exe：{EXE}")
     for port in (PORT, CDP_PORT):
@@ -488,6 +500,14 @@ def main():
 
     bad = [c for c in checks if not c[1]]
     print(f"\n{len(checks) - len(bad)}/{len(checks)} 通过")
+    if json_path:
+        # 与 alpha3_e2e 同一个 JSON 形状：rc.py 的 A66 直接读它，不用再解析 stdout。
+        payload = {"passed": len(checks) - len(bad), "total": len(checks),
+                   "checks": [{"name": n, "ok": bool(ok), "detail": d, "group": "files"}
+                              for n, ok, d in checks]}
+        with open(json_path, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=2)
+            f.write("\n")
     return 0 if checks and not bad else 1
 
 

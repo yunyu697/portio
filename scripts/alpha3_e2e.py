@@ -62,45 +62,7 @@ E2E_ONLY_LABELS = {
     "sync-plan": "同步预览：树形勾选与计划说明",
     "namebox": "新建文件夹名框（列表内就地输入）",
 }
-
-
-def sync_manifest_bytes(name, size=None):
-    """重拍一张图就把清单里那条的字节数跟上。
-
-    `docs/shots/manifest.json` 是 A31 与 press-kit 的唯一真值；这里以前是「只在 shots.py 里写清单」，
-    于是 e2e 自己重拍的那几张（例如队列：进度百分比与速率是活的）在清单里永远是上一次的字节数，
-    A31 一跑就报「图跟清单记的对不上」。谁写图谁记账，才不会出现这种假红。
-    """
-    path = os.path.join(SHOTS, "manifest.json")
-    if size is None:
-        full = os.path.join(SHOTS, name)
-        if not os.path.isfile(full):
-            return
-        size = os.path.getsize(full)
-    try:
-        with open(path, encoding="utf-8") as f:
-            doc = json.load(f)
-    except (OSError, ValueError):
-        return
-    rows = doc.get("shots") or []
-    for row in rows:
-        if row.get("file") == name:
-            if row.get("bytes") != size:
-                row["bytes"] = size
-                with open(path, "w", encoding="utf-8") as f:
-                    json.dump(doc, f, ensure_ascii=False, indent=2)
-            return
-    # 清单里没有这张（e2e 独有的场景，shots.py 拍不到：终端 ⋯ 要已连接会话）——
-    # 盘上有图就必须有账，否则 A31 反过来会报「盘上的图不在清单」。照文件名拆场景与主题。
-    theme = "dark" if name.startswith("portio-dark-") else "light"
-    scene = name[len("portio-"):].rsplit(".", 1)[0]
-    scene = scene[len("dark-"):] if scene.startswith("dark-") else scene[len("light-"):]
-    rows.append({"file": name, "scene": scene, "theme": theme,
-                 "label": E2E_ONLY_LABELS.get(scene, ""),
-                 "width": 2360, "height": 1380, "bytes": size})
-    doc["shots"] = rows
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(doc, f, ensure_ascii=False, indent=2)
+from shots_manifest import sync_manifest_bytes  # noqa: E402,F401  拍图记账：字节数 + 拍摄时刻
 from ssh_e2e import free_port, scrub_loopback_hosts, wait_for  # noqa: E402
 from ux_smoke import Cdp, wait_target  # noqa: E402
 
@@ -7538,7 +7500,7 @@ return {okc,gone,blank,a:ra,b:rb}})()""" % (json.dumps(iso_a), json.dumps(iso_b)
         # 抬异常的类型、消息、最后一个栈帧（哪一行）都带出来。
         tb = traceback.extract_tb(exc.__traceback__)
         last = tb[-1] if tb else None
-        where = (f"{Path(last.filename).name}:{last.lineno} {last.name}"
+        where = (f"{os.path.basename(last.filename)}:{last.lineno} {last.name}"
                  if last else "（栈里没有帧）")
         check("执行未抛异常", False,
               f"{type(exc).__name__}: {exc}"[:200] + f"（最后一帧 {where}）")

@@ -121,6 +121,10 @@ def merge(manifest, rows, out_dir, ver, stamp, update_labels=False, allow_missin
                 relabeled.append(row["file"])
         new = {"file": row["file"], "scene": row["scene"], "theme": row["theme"],
                "label": row["label"], "width": w, "height": h, "bytes": n}
+        if old is not None and old.get("takenAt"):
+            # 台账只说「这张图该叫什么、多大」，说不出它是哪一刻拍的：
+            # 保留原时刻，否则每次并台账都会把刚拍的图抹成「没有拍摄时刻」（A31 转红）。
+            new["takenAt"] = old["takenAt"]
         if old is None:
             index[row["file"]] = len(shots)
             shots.append(new)

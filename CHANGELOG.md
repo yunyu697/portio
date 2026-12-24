@@ -5,7 +5,50 @@
 
 ## [Unreleased]
 
-下一版在整理中；最近发布的改动见下方 `[1.4.9-Alpha9]`。
+下一版在整理中；最近发布的改动见下方 `[1.4.9-Alpha10]`。
+
+## [1.4.9-Alpha10] - 2026-12-24
+
+这一版只修一件事：**证据图不许再骗人**。Alpha9 收口时 A31 判绿，图里却仍是修前的设置页——
+A31 只核「清单版本串 + 每张字节数对表」，而 `shots.py --sync` 能把这两样全对齐、一张图不重拍。
+现在 A31 加第二条判据（看拍摄时刻），并把两份从未进过回归的 e2e 接进 RC：它们的证据图烂了半个多月，
+没人替它们跑过，也就没人发现。
+
+### Added
+
+- A31 第二条：**每张图都要拍在 `ui/` 最后一次改动之后**（`rc.shots_follow_ui` 读清单里的 `takenAt`，
+  锚点取 `ui/` 最后一次提交的提交时刻；工作区里还有没提交的 `ui/` 改动时改取那些文件的 mtime，
+  否则「改了界面还没提交」会被旧提交时刻盖过去）。这一条当场抓出 **148 张停在旧时刻的图**，
+  最旧的是 12-07 拍的，而原判据一直判绿。
+- 门禁 **A66**（`scripts/files_e2e.py` 共 11 条）：文件操作真链路终于进回归——本机起真 SSH/SFTP
+  服务端，走界面自己的 `doMkdir` / `doRename` / `doDelete` / `editRemote` / `saveEditor`，
+  站在服务端磁盘上核远端三条、本机三条、远端编辑写回、预发布态置灰。
+- 门禁 **A67**（`scripts/alpha4_e2e.py` 共 28 条）：同步、双向合并、守护上传与分屏也进回归。
+- 新脚本 `scripts/shots_manifest.py`：拍图记账收成一处（谁写图谁记账：字节数 + `takenAt`），
+  `alpha3_e2e.py` / `alpha4_e2e.py` / `files_e2e.py` 共用，不再各写一份。
+- `files_e2e.py` 与 `alpha4_e2e.py` 支持 `--json` / `--no-shots`：与 `alpha3_e2e.py` 同一种
+  JSON 形状，RC 整跑只核功能、不重拍证据图（图一换 A31 的字节对数就红）。
+- 单测 `scripts/test_rc_shot_fresh.py` 11 条：刚拍的绿、拍在改动之前红、没有拍摄时刻红、
+  乱写的时刻红、`ui/` 改了还没提交时按 mtime 判、两张里混一张旧时刻的只红旧的那张，
+  外加三条「`takenAt` 该写 / `--sync` 不许改 / e2e 也要写」。
+
+### Fixed
+
+- `alpha4_e2e.py` 端口常量改成 2235 却骗不到 `SshServer(port=PORT)` 那个默认参数（定义时就绑了
+  2225）：服务端起在 2225、客户端连 2235，一跑就是「30s 内没等到两台会话」。显式传端口后 28/28 转绿。
+- `alpha4_e2e.py` 的「两栏各占一半」按舞台宽直接除 2，两栏之间那条 9 px 缝被判成没占满
+  （586+586 vs 1180）：改成用两栏实际 left 差量出缝宽再对半分。
+- 155 张证据图按本版整轮重拍（`shots.py` 37 场 74 张 + `alpha3_e2e.py` 76 张 + `files_e2e.py` 5 张
+  + `alpha4_e2e.py` 4 张），四个拍图脚本各按自己的场景记账；`shots_round.py` 并台账时不再抹掉
+  `takenAt`（台账说不出哪一刻拍的，只能保留原值）。
+
+### Removed
+
+- 退役 7 张没有生成入口的老图：`portio-dark-aliaslist.png`（同场景浅色版已重拍、另有
+  `portio-dark-aliasgroup.png`）、`hig-updbar.png`（同场景 `portio-light/dark-updbar.png` 已重拍）、
+  `hig-workspace-light/dark.png`、`portio-light/dark-workspace.png`、`portio-dark-drawerpush.png`
+  （工作区减重与内衬同色的证据改由 A53 的 13 条断言守，比截图硬）。清单与 `rounds.json` 同步退行。
+- 清掉 `docs/shots/` 下 87 张不在清单、也不被任何文档引用的历史散图（释放 9.6 MiB）。
 
 ## [1.4.9-Alpha9] - 2026-12-24
 

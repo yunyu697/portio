@@ -52,7 +52,11 @@ def read(path):
         return f.read()
 
 
-def main():
+def main(argv=None):
+    args = list(sys.argv[1:] if argv is None else argv)
+    json_path = args[args.index("--json") + 1] if "--json" in args else ""
+    if "--no-shots" in args:
+        a3.TAKE_SHOTS = False   # shot() 读的是 alpha3_e2e 的模块全局
     if not os.path.isfile(a3.EXE):
         raise SystemExit(f"没有待测 exe：{a3.EXE}")
     for port in (PORT, CDP_PORT, ECHO_PORT):
@@ -108,7 +112,10 @@ def main():
         return app.js(expr)
 
     try:
-        server = a3.SshServer(k1, [], cli_key, root, ECHO_PORT)
+        # 端口必须显式传：`a3.SshServer` 的 `port=PORT` 默认值在定义时就绑定了 alpha3 的 2225，
+        # 光改模块常量（L33 `a3.PORT = PORT`）骗不到默认参数——服务端起在 2225、客户端连 2235，
+        # 于是「两台会话」30s 等不到，脚本静默烂了半个多月（图片物料停在 12-07）。
+        server = a3.SshServer(k1, [], cli_key, root, ECHO_PORT, PORT)
         app = a3.App()
         url = json.dumps(ck)
         for _ in range(2):
@@ -124,12 +131,22 @@ def main():
         cols_before = js("cur.term.cols")
         layout = js("""(() => {
           toggleSplit();
-          const stage = document.getElementById('views').getBoundingClientRect();
+          const stageEl = document.getElementById('views');
+          const stage = stageEl.getBoundingClientRect();
           const panes = [...document.querySelectorAll('#views .view.pane-a, #views .view.pane-b')];
           return {
             on: splitLive(),
             n: panes.length,
             stage: Math.round(stage.width),
+            gap: parseFloat(getComputedStyle(stageEl).columnGap) || 0,
+            stagePad: [parseFloat(getComputedStyle(stageEl).paddingLeft) || 0,
+                       parseFloat(getComputedStyle(stageEl).paddingRight) || 0],
+            paneBox: panes.map(v => {
+              const cs = getComputedStyle(v), r = v.getBoundingClientRect();
+              return {ml: parseFloat(cs.marginLeft) || 0, mr: parseFloat(cs.marginRight) || 0,
+                      bl: parseFloat(cs.borderLeftWidth) || 0, br: parseFloat(cs.borderRightWidth) || 0,
+                      l: Math.round(r.left), w: Math.round(r.width)};
+            }),
             widths: panes.map(v => Math.round(v.offsetWidth)),
             visible: panes.filter(v => v.offsetWidth > 0 && v.offsetHeight > 0).length,
             active: panes.filter(v => v.classList.contains('active')).length,
@@ -138,9 +155,17 @@ def main():
         })()""")
         check("分屏开启：两栏都可见", layout["on"] and layout["visible"] == 2,
               f"panes={layout['n']} visible={layout['visible']}")
-        check("两栏各占一半", abs(sum(layout["widths"]) - layout["stage"]) <= 4
-              and min(layout["widths"]) > layout["stage"] * 0.4,
-              f"{layout['widths']} / stage {layout['stage']}")
+        # 「各占一半」按舞台宽扣掉**真实栏间空隙**再对半分：两栏之间有一条缝（实测 9px），
+        # 硬拿舞台宽除 2 会把那条缝判成「没占满」（586+586 vs 1180）。空隙从两栏的 left 差量，
+        # 不读 columnGap——这里不是 grid/flex gap，读了是 0。
+        boxes = layout["paneBox"]
+        gap_px = (boxes[1]["l"] - (boxes[0]["l"] + boxes[0]["w"])) if len(boxes) == 2 else 0
+        half = (layout["stage"] - gap_px) / 2
+        check("两栏各占一半（等宽、扣掉栏间那条缝正好铺满）",
+              abs(boxes[0]["w"] - boxes[1]["w"]) <= 2
+              and abs(min(layout["widths"]) - half) <= 3
+              and layout["stage"] - (boxes[1]["l"] + boxes[1]["w"]) <= 2,
+              f"{layout['widths']} 缝 {gap_px} / stage {layout['stage']}（每栏应 {half:.0f}）")
         check("活动栏只有一栏", layout["active"] == 1, f"active={layout['active']}")
         check("分屏后终端列数变小", min(layout["cols"]) < cols_before,
               f"cols {cols_before} → {layout['cols']}")
@@ -340,6 +365,14 @@ def main():
         for name, ok, detail in checks:
             if not ok:
                 print(f"FAILED {name} · {detail}")
+        if json_path:
+            # 与 alpha3_e2e 同一个 JSON 形状：rc.py 的 A67 直接读它。
+            payload = {"passed": passed, "total": len(checks),
+                       "checks": [{"name": n, "ok": bool(ok), "detail": d, "group": "a4"}
+                                  for n, ok, d in checks]}
+            with open(json_path, "w", encoding="utf-8") as f:
+                json.dump(payload, f, ensure_ascii=False, indent=2)
+                f.write("\n")
         return 0 if passed == len(checks) else 1
     finally:
         if app:

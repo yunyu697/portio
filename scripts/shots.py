@@ -855,11 +855,16 @@ def main(argv):
         with open(MANIFEST, "w", encoding="utf-8") as f:
             json.dump(doc, f, ensure_ascii=False, indent=2)
         print(f"清单同步：v{ver} · {len(doc.get('shots') or [])} 张、{changed} 条字节数更新、缺 {len(missing)} 张")
+        # 只对齐字节数：`takenAt` 与每张图本身一概不动。这条注释是给下一个想「顺手把版本号盖上」
+        # 的人看的——A31 判的是图本身是不是本版拍的，盖版本号只会让门禁绿得毫无意义（DT-1946）。
         return 0
     exe = exe_path()
     if not os.path.isfile(exe):
         raise SystemExit(f"没有待测 exe：{exe}")
     ver = version()
+    # 本轮出图的时刻：每条新拍的图都带上它（`takenAt`）。A31 靠这条 + git 拓扑判
+    # 「这张图是不是本版拍的」——`--sync` 不写它，所以给清单盖新版本号是骗不过去的（DT-1946）。
+    stamp = datetime.now(timezone(timedelta(hours=8))).isoformat(timespec="seconds")
     old = load_manifest()
     saved = snapshot()
 
@@ -911,7 +916,7 @@ def main(argv):
                     f.write(data)
                 w, h = png_size(data)
                 shots.append({"file": file, "scene": name, "theme": theme, "label": label,
-                              "width": w, "height": h, "bytes": len(data)})
+                              "width": w, "height": h, "bytes": len(data), "takenAt": stamp})
                 print(f"  {file}  {w}×{h}  {len(data)} B  {label}", flush=True)
                 pending.pop(0)
         except CdpDead as exc:

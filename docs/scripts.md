@@ -13,11 +13,12 @@
 
 | 脚本 | 怎么跑 | 干什么 | 什么时候跑 |
 | --- | --- | --- | --- |
-| `scripts/rc.py` | `python scripts/rc.py` / `python scripts/rc.py A31` | 自动化回归总入口（A1–A65），单跑某一项也行 | 每轮改完、发版前整跑 |
-| `scripts/shots.py` | `python scripts/shots.py` | 出发布截图（基础场景 × 明暗），顺手写 `docs/shots/manifest.json` | 界面变了要重出物料时 |
+| `scripts/rc.py` | `python scripts/rc.py` / `python scripts/rc.py A31` | 自动化回归总入口（A1–A67），单跑某一项也行 | 每轮改完、发版前整跑 |
+| `scripts/shots.py` | `python scripts/shots.py [--only a,b] [--theme light,dark] [--sync]` | 出发布截图（基础场景 × 明暗），顺手写 `docs/shots/manifest.json` 与每条的 `takenAt`；带 sync 开关时只对齐字节数，**不改 `takenAt`、不重拍** | 界面变了要重出物料时（A31 会核图是不是本版拍的） |
 | `scripts/shots_round.py` | `python scripts/shots_round.py [--check]` | 把 `docs/shots/rounds.json` 的标签台账并进截图清单（e2e 重拍的图按盘上刷字节） | e2e 跑完、换图之后 |
 | `scripts/alpha3_e2e.py` | `python scripts/alpha3_e2e.py` | 真链路 e2e 大盘（起假 SSH/SFTP、开真窗口、走 CDP 断言，含证据图） | 每轮功能改动后；A52 也调它 |
-| `scripts/alpha4_e2e.py` | `python scripts/alpha4_e2e.py` | 同步 / 双向合并 / 守护上传 / 分屏的专项 e2e（G6、G7 的取证脚本） | 动到同步或分屏时按需 |
+| `scripts/alpha4_e2e.py` | `python scripts/alpha4_e2e.py [--no-shots] [--json PATH]` | 同步 / 双向合并 / 守护上传 / 分屏的专项 e2e（G6、G7 的取证脚本），28 条；拍完自己记账（字节 + `takenAt`） | 动到同步或分屏时按需；RC 的 A67 每轮跑一次（跑时不拍图） |
+| `scripts/files_e2e.py` | `python scripts/files_e2e.py [--no-shots] [--json PATH]` | 文件操作真链路（G1 / G2 / G3 / G12），11 条：假 SSH/SFTP 服务端 + 界面自己的动作，结论站在服务端磁盘上核；拍完自己记账 | 动到文件操作、编辑、预发布态时按需；RC 的 A66 每轮跑一次（跑时不拍图） |
 | `scripts/release_assets.py` | `python scripts/release_assets.py v<版本>` | 发版收口一条命令：下载四资产 → 核 sha256/字节 → 并 `docs/artifacts.json` → 跑 A48 | 每次发版 |
 | `scripts/release_gate.py` | `python scripts/release_gate.py` | 发版前的闸：版本一致性 + 改动范围检查 | tag 之前（流水里也跑） |
 | `scripts/set_version.py` | `python scripts/set_version.py <版本>` | 一处改版本号，五个落点一起写 | 升版 |
@@ -66,7 +67,9 @@ A58 现在自己也核这三段：计划表重号、计划表点名而分发处�
 
 `version.py`（版本号的唯一读法）、`check_versions.py`（也被 `release_assets.py` 用）、`vdesktop.py`（把被测应用放进私有桌面）、
 `ux_smoke.py`（CDP 通道）、`ssh_e2e.py` / `files_e2e.py`（假 SSH/SFTP 服务端）、`icon_fit.py`（图标包围盒测量）、
-`release_assets.py`（`shots_round.py` 借用它的 `current_version`）、`shots_round.py`（`rc.py` 的 A31 借用它的台账校验）。
+`release_assets.py`（`shots_round.py` 借用它的 `current_version`）、`shots_round.py`（`rc.py` 的 A31 借用它的台账校验）、
+`shots_manifest.py`（拍图记账：`alpha3_e2e.py` / `alpha4_e2e.py` / `files_e2e.py` 拍完一张就把字节数与 `takenAt` 写进
+`docs/shots/manifest.json`，A31 的「图是不是本版拍的」就靠这个时刻）。
 
 ## 测试
 
