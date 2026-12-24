@@ -13,7 +13,7 @@
 
 | 脚本 | 怎么跑 | 干什么 | 什么时候跑 |
 | --- | --- | --- | --- |
-| `scripts/rc.py` | `python scripts/rc.py` / `python scripts/rc.py A31` | 自动化回归总入口（A1–A63），单跑某一项也行 | 每轮改完、发版前整跑 |
+| `scripts/rc.py` | `python scripts/rc.py` / `python scripts/rc.py A31` | 自动化回归总入口（A1–A65），单跑某一项也行 | 每轮改完、发版前整跑 |
 | `scripts/shots.py` | `python scripts/shots.py` | 出发布截图（基础场景 × 明暗），顺手写 `docs/shots/manifest.json` | 界面变了要重出物料时 |
 | `scripts/shots_round.py` | `python scripts/shots_round.py [--check]` | 把 `docs/shots/rounds.json` 的标签台账并进截图清单（e2e 重拍的图按盘上刷字节） | e2e 跑完、换图之后 |
 | `scripts/alpha3_e2e.py` | `python scripts/alpha3_e2e.py` | 真链路 e2e 大盘（起假 SSH/SFTP、开真窗口、走 CDP 断言，含证据图） | 每轮功能改动后；A52 也调它 |
@@ -29,6 +29,7 @@
 | `scripts/latency_proxy.py` | `python scripts/latency_proxy.py` | 给 SSH 端口加固定延迟的垫片（分片实测用，`alpha3_e2e.py` 也会起） | 量分片策略 |
 | `scripts/skin_spec_check.py` | `python scripts/skin_spec_check.py` | 核皮肤规格（`hig.spec.json` 的档位与 CSS 实际值） | 动样式令牌 |
 | `scripts/workarea_check.py` | `python scripts/workarea_check.py` | 核窄窗口 / 贴边 / 溢出这类几何判据 | 动布局 |
+| `scripts/settings_layout_check.py` | `python scripts/settings_layout_check.py` | 设置页八页的行几何（11 条，见 design-spec §9；A65 就是跑它） | 动了设置页任何一行 |
 | `scripts/refresh-icon-cache.ps1` | `pwsh -File scripts/refresh-icon-cache.ps1` | 救急用：停 Explorer → 删 `iconcache_*.db` → 重启 → `ie4uinit -show`（安装不再自动刷缓存，只在图标没更新时手动跑一次） | 装完新图标迟迟不生效 |
 | `scripts/icon_fit.py` | `python scripts/icon_fit.py --inspect <png>` / `--fix <src> <outdir>` | 按 alpha 求内容包围盒、裁掉画布透明留白后按目标留白重排，出各尺寸 png + ico（只吃标准库） | 换了主图、图标在桌面上显得偏小；或想量现有 PNG 实际占了多少画布 |
 
@@ -41,6 +42,7 @@
 `check_ui_colors.py`（界面色值来自令牌，A60）、`check_doc_tokens.py`（文档令牌名对账，A61）、`check_ui_coverage.py`（元素覆盖矩阵，A62）、
 `check_ui_scale.py`（控件尺寸、间距、圆角与并排行，A63）、
 `check_ui_contrast.py`（文字与底色的对比，A64；含四条使用面反向核：`--text-4` 不许当 `color`、`--text-off` 只许在禁用态、整句说明不许用提示档、四个主题块里十三支文字与底色令牌一处不缺且同名同值）、
+`settings_layout_check.py`（设置页八页的行几何，A65；11 条量的是几何不是色值——八页不溢出、行内开关控件右缘同一条线、不许有元素被压成窄条（宽<24 且高>60）、说明句与行名左缘齐、关于页值列同一左缘且行名与值首行上下齐、键位页三段共用同一对键位轨道、站点页说明与输入行间距≥6、八页同一个右缘，再切字号大+紧凑重量一遍）、
 `update_cycle_check.py`（更新整圈，A56）、`theme_live_check.py`（跟随系统，A57）。
 
 ## `rc.py` 的三段接线（同一批改完）

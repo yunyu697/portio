@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """一条命令跑完 Portio 的自动化回归项，逐项打印 PASS / FAIL / 未验。
 
-对应 docs/rc-checklist.md §1 的 A1–A64。以前这些步骤散在日志里，每轮都要手打一遍命令，
+对应 docs/rc-checklist.md §1 的 A1–A65。以前这些步骤散在日志里，每轮都要手打一遍命令，
 容易漏项也难对照；这里固定成一个入口，输出可以原样贴进清单的「回归记录」表。
 
 用法：
@@ -3492,6 +3492,7 @@ def main(argv: list[str]) -> int:
         ("A62", "界面元素覆盖矩阵对得上界面（check_ui_coverage.py：docs/ui-coverage.md 两张表每行六格都要有内容，选择器列的 `.类` / `#id` 必须真在 index.html / main.js / 皮肤 CSS 里出现（`.drop` 不能靠 `.drop-card` 蒙过），条款列须是 §N 且规范真有第 N 节，状态列只认 ✓ / ⚠ / ✗；反向：index.html 里 body 与 main 的直接子元素（script/style/svg 除外）必须都在「一、结构区域」登记过）", True),
  ("A63", "控件尺寸、间距、圆角与并排行（check_ui_scale.py：`padding*` / `margin*` / `gap*` 的裸像素只认 0、1、偶数，奇数须就地写 scale-ok: 理由（≥4 字，同行或上一行）；docs/design-spec.md §7 登记的三族（按钮 / 图标钮 / 输入）逐成员核有效高度与字号落在允许档位，标了同尺的族高度必须跟 --h 走、不许写死 px，反向核每个允许档位至少一个成员在用；`border-radius` 裸值若与某个 --r-* 令牌同值就判红，只放光学小档 1/2/4/8、胶囊 100、圈 50%、0 与 calc(var(--r) …)；docs/design-spec.md §7.1 登记的并排行族（文件双栏）在三档密度（常规/紧凑/宽松）下逐档核成员高度全等）", True),
     ("A64", "文字与底色的对比（check_ui_contrast.py：按 docs/design-spec.md §8 的五档（正文 4.5 / 说明 4.5 / 提示 3.0 / 占位 3.0 / 禁用 1.6）逐对算 WCAG 相对对比，带 alpha 的前景按 alpha 叠到底上再算，浅深各算一遍取更差的那一侧；不达标的每一对必须在 §8.3 记账并写清计划，账里记的已经达标也要红（不留过期货）；反向核八支文字令牌一支都不许漏在登记表外）", True),
+    ("A65", "设置页八页的行几何（settings_layout_check.py 共 11 条：装机那份上真开设置，八页逐页量——八页不许横向溢出；行内开关控件右缘落在同一条竖线；不许有元素被压成窄条（宽<24 且高>60，「文字竖排」的量化形态）；说明句左缘与行名齐；关于页六行值列同一左缘、行名与值首行上下齐；键位页三段共用同一对键位轨道（量键位本身，不量段框）；站点页说明与输入行间距≥6；八页共用同一个右缘；再切到字号大+密度紧凑重量一遍，同样不许溢出不许压窄。读数来源是装好的那份 exe + CDP，视口 1180×690 @2x，临时 user data 目录读完就删）", True),
         ("A35", "回归脚本自己那批单测（scripts/test_*.py 全跑，口径跟 CI 的 discover 一致；一条都没跑到也算红）", True),
         ("A36", "窗口起来了，门厅也真画出来了（走 WebView2 调试口进真 webview：加载完没、版本串是不是这一版、样式表加载了没、门厅与提示符在不在、DOM 有没有肉）", True),
         ("A43", "坏档急救在真 exe 上真跑一遍（把真 app-data 的 sessions.json 种成半截写入、拉起 release exe，核真后端有没有另存出 .broken-<毫秒>、副本逐字节对得上、原文件没被改写、提示条写清另存成了什么；再拿「还没有这份清单」跑一趟对照，好档一个副本都不许冒；跑完按原字节收回、独立复量）", True),
@@ -3669,6 +3670,9 @@ def main(argv: list[str]) -> int:
         elif code == "A64":
             # 文字与底色：五档对比逐对算，不达标必须在 §8.3 记账，账里不许留过期货
             status, detail = a_script("check_ui_contrast.py", "文字与底色的对比")
+        elif code == "A65":
+            # 设置页行几何：八页 + 字号大/紧凑两态，量的是几何不是色值
+            status, detail = a_script("settings_layout_check.py", "设置页八页的行几何", timeout=420)
         elif code == "A35":
             # 回归脚本自己的单测：1s 量级，但以前整跑从没跑过
             status, detail = a35_script_tests()

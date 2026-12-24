@@ -1003,7 +1003,11 @@ body.drawer-push .side-panel.beside-drawer { right: var(--drawer-w, 320px); }
 }
 .site-tab:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 .site-pane[hidden] { display: none; }
-.set-panes { padding: 16px 24px 12px; max-height: calc(100vh - 200px); overflow: auto; min-width: 0; }
+/* 滚动条槽常驻：外观页、传输页内容比别的页高，会出竖向滚动条，
+   滚动条一占宽，这两页的控件右缘就比其余页左移 10 px（实测 844 vs 854），
+   切页时右栏控件整体左右抖一下。gutter 常驻让八页永远同一个右缘。 */
+.set-panes { padding: 16px 24px 12px; max-height: calc(100vh - 200px); overflow: auto; min-width: 0;
+  scrollbar-gutter: stable; }
 .set-pane[hidden] { display: none; }
 .set-note { margin: 4px 0 16px; }
 /* 说明句统一 12/18 + text-2：12px 配 25% 灰在浅底上只有 1.9:1（DPP §7.14 R2 要求 4.5:1）。
@@ -1029,16 +1033,31 @@ body.drawer-push .side-panel.beside-drawer { right: var(--drawer-w, 320px); }
 .vfy-n { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
 /* 设置「文件面板」：段器照旧靠右，说明另起一行铺满（12px 注，键位走等宽）。
    说明取 --text-2：--text-3 只有 3.0:1，DPP §7.14 R2 要求 4.5:1，读长句会费劲。 */
+/* 带说明的行必须换行：说明要独占一整行，控件留在上面那一行。
+   `flex: 1 0 100%` 只在 flex-wrap 的行里成立；行上漏了 .fp-row 时它不换行，
+   而是跟控件抢宽度——2026-12-24 用户看到的「变形」就是这条：
+   「记住上次比例」那行的复选框被挤到 43 px，文字竖排、行高从 32 涨到 224；
+   「默认比例」那行的段器被顶到行中间（左缘 522，其它行都在 844 收右），
+   说明句宽 386 一路伸出内容右界，外观页凭空多一条横向滚动条（scrollWidth 646 / clientWidth 410）。
+   所以 :has 再兜一层：类漏写也不许把布局压坏。 */
+.setting-row:has(> .fp-note) { flex-wrap: wrap; }
 .setting-row.fp-row { flex-wrap: wrap; }
-.fp-note { flex: 1 0 100%; margin: 6px 0 0; font-size: 12px; line-height: 18px; color: var(--text-2); }
+.fp-note { flex: 1 0 100%; min-width: 0; margin: 6px 0 0; font-size: 12px; line-height: 18px; color: var(--text-2); }
 .fp-note .kbd { font-size: 12px; color: var(--text-2); font-family: var(--mono); }
 /* 关于（1.2.10-Alpha4）：版本一行、两个路径、一排导入导出。
    右列宽 360 跟别名表同口径；路径只占一行、末尾省略、悬停看全，读长路径不把弹窗撑宽。 */
+/* 关于页：值列要有固定起点。label 原来按文字宽度自适应（「版本」26、「安装位置」52），
+   .about-box 右对齐到 844、左缘跟着 label 浮动，于是六行的值起点在 496 与 522 之间跳 26 px
+   （2026-12-24 用户看到的「错位」之一）。label 定 4em（13 px 字号下正好 52，字号放大跟着放大，
+   正好是中文四个字），四字 label 不换行，值列一律从 522 起。
+   padding-top 6 也去掉：label 文字中心落在 6..22 的 14，而路径框 22 高、文字中心 11，label 低 3 px；
+   改成 line-height 22 无 padding，两边文字中心都在 11，与路径文字、与 .about-line 首行同一条线。 */
 .setting-row.about-row { align-items: flex-start; }
-.about-row > .label { padding-top: 6px; }
+/* 特异性要压过下面 1127 行的 `.setting-row > .label { flex: 0 0 auto }`，否则 4em 不生效 */
+.setting-row.about-row > .label { flex: 0 0 4em; line-height: 22px; }
 .about-box { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; width: 360px; max-width: 100%; min-width: 0; }
 .about-box p { margin: 0; }
-.about-line { display: flex; align-items: baseline; gap: 6px; font-size: 14px; color: var(--text); }
+.about-line { display: flex; align-items: baseline; gap: 6px; font-size: 14px; line-height: 22px; color: var(--text); }
 .about-path {
   width: 100%; height: 22px; padding: 0 6px; line-height: 22px;
   border: 1px solid var(--border-2); border-radius: var(--r-sm); background: var(--bg-spot);
@@ -1061,23 +1080,28 @@ body.drawer-push .side-panel.beside-drawer { right: var(--drawer-w, 320px); }
    放不下，就让键位换到第二行右对齐（此前靠 wide 独占整行，正是多出来的那两行）。
    页顶那句「抽屉里与面板里的键只在对应对象打开时才算」是三个组的共同前提，浮在表格上方要读者
    拿它和后面才出现的组名对照；现在拆进每个带的右端 .sk-scope，读到哪一组就知道这一组何时生效。 */
+/* 缩进只在这里算一次：原来 12 挂在 .sk-rows 与 .sk-group 上，
+   全局段（跨两列，内部再两列）与下面两个半宽段各按自己的框加 12，
+   于是同页出现两套列线：全局段第 1 列键位右缘与「文件抽屉里」的差 26 px
+   （2026-12-24 用户看到的「错位」）。挪到 grid 上，三个段共用一套列线。 */
 .sk-grid {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: 24px; row-gap: 8px; min-width: 0;
+  padding: 0 12px;
 }
 .sk-sec { min-width: 0; }
 .sk-sec.sk-wide { grid-column: 1 / -1; }
 .sk-group {
   position: sticky; top: 0; z-index: 1;
   margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  height: 32px; padding: 0 12px;
+  height: 32px; padding: 0;
   background: var(--bg-container); border-bottom: 1px solid var(--border-2);
   font-size: 12px; letter-spacing: .02em; color: var(--text); font-weight: 600;
 }
 .sk-scope { font-size: 11px; font-weight: 400; letter-spacing: 0; color: var(--text-2); white-space: nowrap; }
 .sk-rows {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 24px; padding: 0 12px;
+  column-gap: 24px;
 }
 .sk-sec:not(.sk-wide) .sk-rows { grid-template-columns: minmax(0, 1fr); }
 .sk-item {
@@ -1260,7 +1284,9 @@ body.drawer-push .side-panel.beside-drawer { right: var(--drawer-w, 320px); }
 }
 .alias-add input:focus { border-color: var(--primary); outline: none; }
 .alias-arrow { flex: none; font-size: 12px; color: var(--text-3); }
-.alias-note { margin: 8px 0 0; padding: 0 12px; }
+/* 说明句与输入行之间要留 8：`.alias-note` 这条被 `#set-panes .set-note` 的 0 上边距盖掉，
+   实测说明紧贴输入框（间距 0）。这里把特异性提到同一条线上（2026-12-24）。 */
+#set-panes .alias-note { margin: 8px 0 12px; padding: 0 12px; }
 
 /* 断点续传（第六刀）：原来「三档分段 + 阈值输入 + KB 以下不续」挤在一行靠右，
    阈值是「自动」档的参数，却和档位并排，读不出从属关系。现在拆两行：策略一段、阈值一段，
