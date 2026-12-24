@@ -63,6 +63,14 @@
   （18 份 `merge_*_artifacts.py` + `fetch_release_assets.py`，共 1,562 行），这些脚本已删除。
 - 新增 `scripts/test_release_assets.py`（9 条离线单测，含护栏「`scripts/` 下不许再出现 `merge_*artifacts*.py`」）。
   真数据实证：`v1.4.9-Alpha6 --no-download` 重跑幂等（465 条、新增 0、清单零改动），整链含 A48 exit 0 / 84.8 s。
+- **证据图合并也收成「一份代码 + 一张台账」**：新增 `scripts/shots_round.py` 与数据文件
+  `docs/shots/rounds.json`（73 条标签台账，一张图一条），取代 30 份 `merge_*_shots.py`（2,220 行，已删除）——
+  那些脚本彼此差三处：版本号来源三种、老图字节刷新策略三种、同一张图被多份脚本重复登记（13 张 ×2～×3）。
+  新入口：按文件名 upsert → 老条目按盘上刷新字节 → 版本从 `package.json` 取 → 原子写；台账重复登记、
+  清单标签与台账不一致（要改须显式 `--update-labels`）、台账有盘上无（`--allow-missing` 才放行）都整批不写；
+  另有护栏单测「`scripts/` 下不许再出现 `merge_*shots*.py`」。新增 `scripts/test_shots_round.py` 13 条离线单测。
+- **A31 补一条判据**：除「清单 vs 盘上」，还核「标签台账 vs 清单 vs 盘上」三方一致——只改清单不改台账的漂移
+  以前没人看得见，而下一轮照台账重跑会把改过的标签盖回去。
 
 ## [1.4.9-Alpha5] - 2026-12-23
 

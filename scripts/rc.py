@@ -674,6 +674,7 @@ def a11_bundle() -> tuple[str, str]:
 SHOTS_DIR = ROOT / "docs" / "shots"
 SHOTS_MANIFEST = SHOTS_DIR / "manifest.json"
 SHOTS_MIN = 10  # scripts/shots.py 是五场景 × 深浅两套
+SHOTS_ROUNDS = SHOTS_DIR / "rounds.json"  # 证据图标签台账（scripts/shots_round.py 的唯一数据源）
 
 
 def load_manifest(path: Path) -> dict | None:
@@ -735,8 +736,36 @@ def check_shots(manifest: dict | None, ver: str, out_dir: Path) -> tuple[str, st
     return PASS, f"{len(shots)} 张全是 {ver} 的（{mib:.2f} MiB，清单与图逐张对上）"
 
 
+def check_shot_rounds(manifest: dict | None, data_path: Path, out_dir: Path) -> tuple[str, str]:
+    """标签台账与清单是不是说同一件事（台账本身写坏了也算红）。
+
+    口径只在 `scripts/shots_round.py` 一处：这里只调它的 `load_data` / `check`，
+    不再另写一套比对逻辑——两处各写一套正是以前标签漂移的来源。
+    """
+    if not data_path.is_file():
+        return FAIL, f"标签台账不在：{data_path.name}（每版证据图的场景/说明都指着它）"
+    try:
+        import shots_round
+        rows = shots_round.load_data(data_path)
+        bad = shots_round.check(manifest or {}, rows, out_dir)
+    except Exception as exc:  # noqa: BLE001  台账坏了本身就是问题，别让整轮挂掉
+        return FAIL, f"标签台账读不动（{data_path.name}）：{exc}"
+    if bad:
+        more = f" 等 {len(bad)} 处" if len(bad) > 2 else ""
+        return FAIL, "台账与截图清单对不上：" + "；".join(bad[:2]) + more
+    return PASS, f"台账 {len(rows)} 条的标签与字节跟清单、盘上逐条对上"
+
+
 def a31_shots() -> tuple[str, str]:
-    return check_shots(load_manifest(SHOTS_MANIFEST), current_version(), SHOTS_DIR)
+    manifest = load_manifest(SHOTS_MANIFEST)
+    status, text = check_shots(manifest, current_version(), SHOTS_DIR)
+    if status != PASS:
+        return status, text
+    # 标签台账（docs/shots/rounds.json）与清单得说同一件事：三十份手抄 merge 脚本收成一个入口后，
+    # 台账是「这张图叫什么、属于哪个场景」的唯一出处；两处不对上就说明有人只改了清单、没改台账，
+    # 下一轮照台账重跑会把改过的标签又盖回去——这种漂移没人看得见，只能靠这条判据。
+    status, more = check_shot_rounds(manifest, SHOTS_ROUNDS, SHOTS_DIR)
+    return status, f"{text}；{more}" if status == PASS else more
 
 
 # ---------- A32：格式与 lint 闸 -------------------------------------------------
