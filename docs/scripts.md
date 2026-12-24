@@ -1,0 +1,54 @@
+# 脚本台账（`scripts/` 里每个脚本谁在用）
+
+判据在 `scripts/check_scripts.py`（门禁 **A58**）：`scripts/` 下每个 `*.py` / `*.ps1` 必须是下面五类之一，
+否则红——删掉，或者登记进这一页。反过来也查：这一页点名的文件若已不在盘上，同样红。
+
+五类：**测试**（`test_*.py`，A35 的 discover 跑到）／**库**（被别的脚本 import）／**门禁**（`rc.py` 里点名调）／
+**流水**（`.github/workflows/*.yml` 里跑）／**入口**（这一页登记，人直接跑）。
+
+登记的写法就一句：**怎么跑 + 干什么 + 什么时候跑**。半年没跑不算罪，没人提才算孤儿。
+
+## 人直接跑的入口
+
+| 脚本 | 怎么跑 | 干什么 | 什么时候跑 |
+| --- | --- | --- | --- |
+| `scripts/rc.py` | `python scripts/rc.py` / `python scripts/rc.py A31` | 自动化回归总入口（A1–A58），单跑某一项也行 | 每轮改完、发版前整跑 |
+| `scripts/shots.py` | `python scripts/shots.py` | 出发布截图（基础场景 × 明暗），顺手写 `docs/shots/manifest.json` | 界面变了要重出物料时 |
+| `scripts/shots_round.py` | `python scripts/shots_round.py [--check]` | 把 `docs/shots/rounds.json` 的标签台账并进截图清单（e2e 重拍的图按盘上刷字节） | e2e 跑完、换图之后 |
+| `scripts/alpha3_e2e.py` | `python scripts/alpha3_e2e.py` | 真链路 e2e 大盘（起假 SSH/SFTP、开真窗口、走 CDP 断言，含证据图） | 每轮功能改动后；A52 也调它 |
+| `scripts/alpha4_e2e.py` | `python scripts/alpha4_e2e.py` | 同步 / 双向合并 / 守护上传 / 分屏的专项 e2e（G6、G7 的取证脚本） | 动到同步或分屏时按需 |
+| `scripts/release_assets.py` | `python scripts/release_assets.py v<版本>` | 发版收口一条命令：下载四资产 → 核 sha256/字节 → 并 `docs/artifacts.json` → 跑 A48 | 每次发版 |
+| `scripts/release_gate.py` | `python scripts/release_gate.py` | 发版前的闸：版本一致性 + 改动范围检查 | tag 之前（流水里也跑） |
+| `scripts/set_version.py` | `python scripts/set_version.py <版本>` | 一处改版本号，五个落点一起写 | 升版 |
+| `scripts/render_design.py` | `python scripts/render_design.py --all-entries` | 按 `design/render/frames.json` 重渲稿侧帧（A55 就是跑它） | 改设计稿之后 |
+| `scripts/app_icon.py` | `python scripts/app_icon.py` | 由一张主图生成各尺寸 ico / png | 换图标 |
+| `scripts/make_mac_icon.py` | `python scripts/make_mac_icon.py` | 生成 macOS 的 icns（`check_mac_icon.py` 核它） | 换图标、出 dmg 前 |
+| `scripts/install_quiet.py` | `python scripts/install_quiet.py <setup.exe>` | 静默装一次安装包（A56 复用它） | 手动复现更新流程 |
+| `scripts/queue_shots.py` | `python scripts/queue_shots.py` | 单拍传输队列那几张图 | 只动队列界面、不想整片重拍 |
+| `scripts/latency_proxy.py` | `python scripts/latency_proxy.py` | 给 SSH 端口加固定延迟的垫片（分片实测用，`alpha3_e2e.py` 也会起） | 量分片策略 |
+| `scripts/skin_spec_check.py` | `python scripts/skin_spec_check.py` | 核皮肤规格（`hig.spec.json` 的档位与 CSS 实际值） | 动样式令牌 |
+| `scripts/workarea_check.py` | `python scripts/workarea_check.py` | 核窄窗口 / 贴边 / 溢出这类几何判据 | 动布局 |
+| `scripts/refresh-icon-cache.ps1` | `pwsh -File scripts/refresh-icon-cache.ps1` | 救急用：停 Explorer → 删 `iconcache_*.db` → 重启 → `ie4uinit -show`（安装不再自动刷缓存，只在图标没更新时手动跑一次） | 装完新图标迟迟不生效 |
+| `scripts/icon_fit.py` | `python scripts/icon_fit.py --inspect <png>` / `--fix <src> <outdir>` | 按 alpha 求内容包围盒、裁掉画布透明留白后按目标留白重排，出各尺寸 png + ico（只吃标准库） | 换了主图、图标在桌面上显得偏小；或想量现有 PNG 实际占了多少画布 |
+
+## 由 `rc.py` 调的门禁本体
+
+`check_versions.py`（三处版本一致）、`check_changelog.py`（版本小节排版）、`check_changelog_facts.py`（这一版改的东西都写进更新内容）、
+`check_artifact_manifest.py`（交付物溯源，A48）、`check_rc_record.py`（RC 成绩单）、`check_site.py`（站点页）、
+`check_mac_icon.py`（icns）、`check_disk.py`（盘余，A54）、`check_stale_artifacts.py`（假新鲜产物）、
+`check_scripts.py`（本页的门禁，A58）、`update_cycle_check.py`（更新整圈，A56）、`theme_live_check.py`（跟随系统，A57）。
+
+## 被复用的库
+
+`version.py`（版本号的唯一读法）、`check_versions.py`（也被 `release_assets.py` 用）、`vdesktop.py`（把被测应用放进私有桌面）、
+`ux_smoke.py`（CDP 通道）、`ssh_e2e.py` / `files_e2e.py`（假 SSH/SFTP 服务端）、`icon_fit.py`（图标包围盒测量）、
+`release_assets.py`（`shots_round.py` 借用它的 `current_version`）、`shots_round.py`（`rc.py` 的 A31 借用它的台账校验）。
+
+## 测试
+
+`test_*.py` 由 A35 用 `python -m unittest discover -s scripts -p "test_*.py"` 全跑；一条都没跑到也算红。
+
+## 一次性的东西不留在 `scripts/`
+
+现场量完就再没人碰的探针（量桌面图标占位这类）不占这个目录：结论写进文档或台账，脚本删掉，
+要看过程翻 git 历史。门禁 A58 就是拦这个。

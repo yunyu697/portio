@@ -40,7 +40,8 @@
 
 ### Changed
 
-- **`scripts/rc.py`**：计划表加 A56 / A57 与分派分支，模块头编号同步成 `A1–A57`；`a_script()` 支持
+- **`scripts/rc.py`**：计划表加 A56 / A57 与分派分支，模块头编号同步成 `A1–A57`（A58 落地时再进位到
+  `A1–A58`，见本版末条）；`a_script()` 支持
   `timeout`（A56 要跑几分钟，默认 180s 不够）。
 - **macOS 编译不再等到打 tag 才第一次验**：`ci.yml` 加 `schedule`（每晚 18:00 UTC / 北京 02:00），
   把原来的手动 `build-macos` 改成「夜间 + 手动」两处跑，并且**编的就是发版真发的那种包**——
@@ -71,6 +72,13 @@
   另有护栏单测「`scripts/` 下不许再出现 `merge_*shots*.py`」。新增 `scripts/test_shots_round.py` 13 条离线单测。
 - **A31 补一条判据**：除「清单 vs 盘上」，还核「标签台账 vs 清单 vs 盘上」三方一致——只改清单不改台账的漂移
   以前没人看得见，而下一轮照台账重跑会把改过的标签盖回去。
+- **新增门禁 A58「脚本台账」**（`scripts/check_scripts.py`）：`scripts/` 下每个 py/ps1 必须说得出谁在用——
+  测试 / 被 import 的库 / `rc.py` 点名的门禁 / 流水里跑的 / `docs/scripts.md` 登记的入口，一样不占就判红点名；
+  反向也查台账点名而文件已不在。配套新增 `docs/scripts.md`（入口表：怎么跑 + 干什么 + 什么时候跑）。
+  按这条清掉两个 2026-11-18 现场量完就没人碰的一次性探针（`desktop_icon_compare.py`、`desktop_icon_size.py`），
+  留下真在用的 `icon_fit.py`、`refresh-icon-cache.ps1` 并登记进台账。新增 `scripts/test_check_scripts.py`（7 条单测）。
+- **`scripts/rc.py` 模块头编号同步成 `A1–A58`**：A53 那次就栽在这行没跟着进位——四条 `test_rc_*.py` 拿
+  「首部计数 = 计划表最大号」把整组单测判红（703 条里 4 红），而门禁自己是绿的。这次加完 A58 一并补上。
 
 ## [1.4.9-Alpha5] - 2026-12-23
 

@@ -2,12 +2,13 @@
 
 一页看进度：**做到哪、怎么验的、下一步是什么**。每版收口时更新这一页；细到每一行改动的证据在
 `CHANGELOG.md`、`docs/release-notes.md`、`docs/ui/layers.md`、`docs/ui/parity-alpha10.md`（面板内部）、
-`docs/ui/parity-alpha11.md`（抽屉头与「更多」）、`docs/ui/parity-alpha12.md`（四个入口面板）、`docs/ui/feature-audit-a2.md`（功能 · 入口 · 展示 · 步数自查），
+`docs/ui/parity-alpha11.md`（抽屉头与「更多」）、`docs/ui/parity-alpha12.md`（四个入口面板）、`docs/ui/feature-audit-a2.md`（功能 · 入口 · 展示 · 步数自查）、
+`docs/scripts.md`（脚本台账：谁在跑、什么时候跑），
 这里只留结论与口径。
 
-- 当前版本：**1.4.9-Alpha6**（把更新整圈与跟随系统两条手工活收成脚本：门禁 A56 / A57）
+- 当前版本：**1.4.9-Alpha6**（把更新整圈与跟随系统两条手工活收成脚本：门禁 A56 / A57；补二把两族一次性脚本收成入口，补三加 A58 脚本台账）
 - 远端：<https://github.com/yunyu697/portio>　分支 `main`
-- 真链路门禁：`scripts/alpha3_e2e.py` 整份 **544 条**（起 SSH/SFTP 服务端、开真窗口、走 CDP 断言）；自动化回归 **A1–A57**
+- 真链路门禁：`scripts/alpha3_e2e.py` 整份 **544 条**（起 SSH/SFTP 服务端、开真窗口、走 CDP 断言）；自动化回归 **A1–A58**
 - 安装包：NSIS x64（`Portio_<version>_x64-setup.exe`）+ AppImage / deb / dmg，tag 触发 CI 出四资产
 
 ## 1.4.9-Alpha6 收口补：macOS 编译挪到夜间提前验（2026-12-24）
@@ -1531,3 +1532,18 @@ SCP 回退通道连长度都得自己数——而这条路正是 dropbear / Open
 - **顺手补的判据**：A31 现在不只核「清单 vs 盘上」，还核「标签台账 vs 清单 vs 盘上」三方一致（`check_shot_rounds`，
   口径只调 `shots_round.load_data/check`，不另写一套比对）——只改清单不改台账的漂移，以前没人看得见，
   下一轮照台账重跑还会把改过的标签盖回去。单跑 A31 由 PASS。
+
+## 工程 · 脚本台账：门禁 A58 管住「没人用的脚本」（1.4.9-Alpha6 补三，2026-12-24）
+- **起因**：两轮坍缩把「一版一份」的脚本收掉之后，`scripts/` 还有 70 多个 py，其中一批是某轮现场量完就
+  再没人碰的一次性探针。它们不会报错，只会让人以为「这东西还在用」——比删错更糟的是没人知道该不该删。
+- **改了什么**：新增门禁 **A58**（`scripts/check_scripts.py`）与配套 `docs/scripts.md`（脚本台账）。每个
+  `scripts/*.py` / `*.ps1` 必须占住五者之一：`test_*`（A35 discover 跑）/ 被别的脚本 `import` / `rc.py` 点名 /
+  `.github/workflows` 里跑 / 台账登记的人跑入口；一样不占就判红点名，处置只有两种——删掉，或登记。
+  反向也查：台账点名而文件已不在，同样红（文档写着「跑 python scripts/<名>.py」而文件早删了，比没写更坑）。
+  判据只认「引用」不看「多久没跑」：挂在门禁 / 流水 / 入口表里就是有人负责的。
+- **按这条处置的**：删掉两个 2026-11-18 的探针（`desktop_icon_compare.py` 55 行、`desktop_icon_size.py` 66 行，
+  量桌面上图标占多少像素用的，结论早已落进图标那次的结论里）；留下真在用的 `icon_fit.py`（裁透明留白、出各尺寸 ico）
+  与 `refresh-icon-cache.ps1`（装完图标没更新时手动救急），都登记进台账。
+- **怎么验的**：新增 `scripts/test_check_scripts.py` **7 条离线单测**（五类各能过账、孤儿红、`test_*.ps1` 不算测试、
+  台账指空红、台账不在 exit 2、字符串里提到不算 import、真仓库实跑须绿），**7/7 OK**；单跑 `python scripts/rc.py A58`
+  PASS：**71 个脚本全都说得出谁在用**（入口 9 / 库 21 / 测试 36 / 门禁 5）。
