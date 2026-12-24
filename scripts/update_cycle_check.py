@@ -33,7 +33,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 
-from ssh_e2e import wait_target  # noqa: E402
+def wait_target(*args, **kwargs):
+    """按需取 ssh_e2e.wait_target。
+
+    ssh_e2e 一进门就 `import paramiko`；CI 的「进位规则单测」只装 Pillow（Pillow 是给
+    render_design 的帧扫描用的），在模块顶层拉它会让 import 直接炸。等真要起窗口时再取。
+    """
+    from ssh_e2e import wait_target as _wait
+
+    return _wait(*args, **kwargs)
 from ux_smoke import Cdp  # noqa: E402
 
 MANIFEST = os.path.join(ROOT, "docs", "artifacts.json")

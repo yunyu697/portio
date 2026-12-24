@@ -20,11 +20,19 @@ HERE = Path(__file__).resolve().parent
 
 
 def load(name):
-    spec = importlib.util.spec_from_file_location(name, HERE / f"{name}.py")
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod
-    spec.loader.exec_module(mod)
-    return mod
+    """导入门禁模块；依赖不全就跳过整组，而不是把 CI 弄红。
+
+    这两条门禁只在 Windows 真机上跑，`ux_smoke` 还要 `websocket-client`。CI 的
+    「进位规则单测」只装 Pillow，装不上就老实记 skipped，别报 error 冒充代码坏了。
+    """
+    try:
+        spec = importlib.util.spec_from_file_location(name, HERE / f"{name}.py")
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[name] = mod
+        spec.loader.exec_module(mod)
+        return mod
+    except ImportError as exc:  # 少了 websocket / paramiko 这类真机依赖
+        raise unittest.SkipTest(f"这条门禁的依赖没装齐（{exc}），本机跳过")
 
 
 class SetupAssetTest(unittest.TestCase):
@@ -54,19 +62,19 @@ class SetupAssetTest(unittest.TestCase):
 
 
 class DownloadsDirTest(unittest.TestCase):
+    @unittest.skipUnless(os.name == "nt", "系统「下载」目录靠注册表 User Shell Folders 解析，只有 Windows 有")
     def test_resolves_to_existing_dir(self):
         mod = load("update_cycle_check")
         got = mod.known_downloads()
         self.assertTrue(os.path.isdir(got), got)
         # 不许把「猜的」当结果：真解析到了就必须是系统登记的那条
-        if os.name == "nt":
-            import winreg
+        import winreg
 
-            key = r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders"
-            guid = "{374DE290-123F-4565-9164-39C4925E467B}"
-            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key) as k:
-                raw, _ = winreg.QueryValueEx(k, guid)
-            self.assertEqual(os.path.normcase(got), os.path.normcase(os.path.expandvars(raw)))
+        key = r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders"
+        guid = "{374DE290-123F-4565-9164-39C4925E467B}"
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key) as k:
+            raw, _ = winreg.QueryValueEx(k, guid)
+        self.assertEqual(os.path.normcase(got), os.path.normcase(os.path.expandvars(raw)))
 
 
 class ThemeRegistryPathTest(unittest.TestCase):
