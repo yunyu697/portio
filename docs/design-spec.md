@@ -13,8 +13,13 @@
 | 界面文件里有没有裸色值 | 门禁 **A60**（`scripts/check_ui_colors.py`） | 值对不对、两处是否同源（同源靠令牌本身） |
 | 文档点到的令牌名是否存在 | 门禁 **A61**（`scripts/check_doc_tokens.py`） | 令牌用得对不对 |
 | 文档点到的文件是否存在 | 门禁 **A59**（`scripts/check_doc_refs.py`） | — |
+| 界面上每个元素有没有被条款盖到 | 门禁 **A62**（`scripts/check_ui_coverage.py`）+ `docs/ui-coverage.md` | 数值对不对（那要真机对稿） |
 | 皮肤档位（`hig.spec.json` ↔ CSS） | `scripts/skin_spec_check.py` | — |
-| 间距 / 字号 / 圆角是不是刻度内的值 | **没有脚本**（见 §4 缺口） | — |
+| 间距 / 字号 / 圆角是不是刻度内的值 | **没有脚本**（见 §4 缺口与 `docs/ui-coverage.md` §三的实测分布） | — |
+
+具体到「哪个元素、归哪一条、现在真写的是什么值、还缺什么」，看 `docs/ui-coverage.md`：
+那张表是元素的登记录，这页是条款。两边由门禁 A62 对着核（表里的选择器要真在界面里，
+界面骨架里的每个区域都得在表里有一行）。
 
 ## 2. 色彩
 
