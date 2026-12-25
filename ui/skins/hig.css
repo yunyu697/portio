@@ -2037,6 +2037,21 @@ button.q-act:focus-visible { outline: 2px solid var(--primary); outline-offset: 
    头部与另外三个弹窗同形——标题 + 右侧说明 + 关闭钮，脚部只剩「确定」 */
 .modal-name { width: 420px; max-width: calc(100vw - 32px); }
 
+/* 私钥行：输入框 + 一颗「生成…」。把造密钥这一步收进弹窗，
+   用户不必再开一个终端敲 ssh-keygen。输入框吃掉剩余宽度，按钮保持 28 档不缩。 */
+.field-row { display: flex; align-items: center; gap: 8px; }
+.field-row > input { flex: 1 1 auto; min-width: 0; }
+.field-row > .btn { flex: 0 0 auto; }
+
+/* 生成密钥：两个档位的分段控件 + 一句落点说明，与改名弹窗同宽 */
+.modal-key { width: 420px; max-width: calc(100vw - 32px); }
+.modal-key .setting-row { margin-bottom: 12px; }
+
+/* 服务器提问：一行一个提问，标签就是服务器原话（可能带冒号，原样显示不加工） */
+#authp-fields .field { margin-bottom: 12px; }
+#authp-fields .field:last-child { margin-bottom: 0; }
+#authp-fields .label { word-break: break-word; }
+
 /* 目录比较：一行四列（名称 / 本机 / 远端 / 状态），状态只用文字与左侧 2px 色条区分，
    不靠底色——暗色下底色一铺就看不清时间列。
    表格语法与同步的计划表同一套：表头 32、行 32、内距 12、方角、hover --fill、行间不画线。

@@ -259,6 +259,10 @@ class SshServer:
         self.sftp_root = sftp_root
         self.echo_port = echo_port
         self.fs_ops = []
+        # 想换一套认证/通道行为的测试台（比如只挂 keyboard-interactive、或把 exec 交给真 shell）
+        # 就填这个工厂：签名 (events, allowed_key, echo_port) -> ServerInterface。
+        # 留 None 时走 Srv，行为与以前一字不差。
+        self.make_srv = None
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self.sock.bind(("127.0.0.1", port))
@@ -287,7 +291,8 @@ class SshServer:
             self.transports.append(t)
             t.add_server_key(self.key)
             t.set_subsystem_handler("sftp", paramiko.SFTPServer, DemoIface, self.sftp_root)
-            srv = Srv(self.events, self.allowed_key, self.echo_port)
+            srv = (self.make_srv(self.events, self.allowed_key, self.echo_port)
+                   if self.make_srv else Srv(self.events, self.allowed_key, self.echo_port))
             srv.fs_ops = self.fs_ops
             self._srv = srv
             t.start_server(server=srv)

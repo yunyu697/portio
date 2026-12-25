@@ -101,7 +101,7 @@
 
       <div class="list-head"><span>最近连接</span><span class="muted" id="recent-count"></span></div>
       <ul class="list" id="recent"></ul>
-      <p class="verline"><span class="ver">1.4.10-Alpha3</span></p>
+      <p class="verline"><span class="ver">1.5.0-Alpha1</span></p>
     </div>
   </section>
 
@@ -330,6 +330,7 @@
   <button role="menuitem" id="tml-compose">撰写窗格<span class="kbd">Ctrl Shift E</span></button>
   <button role="menuitem" id="tml-rules">触发规则<span class="kbd">Ctrl Shift R</span></button>
   <button role="menuitem" id="tml-log">会话日志</button>
+  <button role="menuitem" id="tml-deploy">部署公钥到这台…</button>
   <button role="menuitem" id="tml-find">查找<span class="kbd">Ctrl F</span></button>
 </div>
 
@@ -349,7 +350,12 @@
       <div class="modal-body">
         <p class="mono small muted" id="ask-who"></p>
         <label class="field"><span class="label">口令</span><input id="a-pass" type="password" placeholder="留空则用私钥" autocomplete="off"></label>
-        <label class="field"><span class="label">私钥</span><input id="a-key" placeholder="C:\Users\你\.ssh\id_ed25519" autocomplete="off" spellcheck="false"></label>
+        <div class="field"><span class="label">私钥</span>
+          <div class="field-row">
+            <input id="a-key" placeholder="C:\Users\你\.ssh\id_ed25519" autocomplete="off" spellcheck="false">
+            <button type="button" class="btn" id="a-keygen">生成…</button>
+          </div>
+        </div>
         <label class="check"><input type="checkbox" id="a-keep" checked><span>记住此主机</span></label>
       </div>
       <div class="modal-foot">
@@ -360,8 +366,48 @@
   </div>
 </div>
 
-<!-- 同机提示记满 40 对：挑一条让它退场（1.2.10-Alpha10） -->
-<div class="modal-wrap" id="twinpick" hidden>
+<!-- 服务器提问（keyboard-interactive）：只挂交互认证的机器（RHEL 系、堡垒机）走到这里。
+     问几项就摆几行；echo 为假的用口令框，输入不进终端历史。 -->
+<div class="modal-wrap" id="authp" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="authp-title">
+    <div class="modal-head"><h2 id="authp-title">服务器要求应答</h2></div>
+    <form id="authp-form" autocomplete="off">
+      <div class="modal-body">
+        <p class="small muted" id="authp-note"></p>
+        <div id="authp-fields"></div>
+      </div>
+      <div class="modal-foot">
+        <span class="foot-spacer"></span>
+        <button type="button" class="btn" id="authp-cancel">取消</button>
+        <button type="submit" class="btn btn-primary" id="authp-ok">继续</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 生成密钥：类型二选一，生成完把私钥路径填回调用方 -->
+<div class="modal-wrap" id="keygen" hidden>
+  <div class="modal modal-key" role="dialog" aria-modal="true" aria-labelledby="kg-title">
+    <div class="modal-head"><h2 id="kg-title">生成密钥</h2></div>
+    <div class="modal-body">
+      <div class="setting-row">
+        <span class="label">类型</span>
+        <div class="seg" id="kg-kind">
+          <button type="button" data-v="ed25519" class="on">ed25519</button>
+          <button type="button" data-v="rsa-3072">rsa-3072</button>
+        </div>
+      </div>
+      <p class="small muted" id="kg-where"></p>
+    </div>
+    <div class="modal-foot">
+      <span class="foot-spacer"></span>
+      <button type="button" class="btn" id="kg-cancel">取消</button>
+      <button type="button" class="btn btn-primary" id="kg-ok">生成</button>
+    </div>
+  </div>
+</div>
+
+<!-- 同机提示记满 40 对：挑一条让它退场（1.2.10-Alpha10） --><div class="modal-wrap" id="twinpick" hidden>
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="twinpick-title">
     <div class="modal-head"><h2 id="twinpick-title">同机提示已满 40 对</h2></div>
     <div class="modal-body">
@@ -410,7 +456,12 @@
           </div>
         </div>
         <label class="field" id="c-pass-field"><span class="label">口令</span><input id="c-pass" type="password" autocomplete="off" placeholder="不填则在连接时询问"></label>
-        <label class="field" id="c-key-field" hidden><span class="label">私钥文件</span><input id="c-key" placeholder="留空用默认 C:\Users\你\.ssh\id_ed25519" spellcheck="false"></label>
+        <div class="field" id="c-key-field" hidden><span class="label">私钥文件</span>
+          <div class="field-row">
+            <input id="c-key" placeholder="留空用默认 C:\Users\你\.ssh\id_ed25519" spellcheck="false">
+            <button type="button" class="btn" id="c-keygen">生成…</button>
+          </div>
+        </div>
         <details class="more-fields" id="c-jump-wrap">
           <summary>通过跳板机连接（可选）</summary>
           <div class="grid2">

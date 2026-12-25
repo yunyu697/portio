@@ -5,6 +5,7 @@
 
 pub mod client;
 pub mod compare;
+pub mod keys;
 pub mod known_hosts;
 pub mod mask;
 pub mod resume;
@@ -15,8 +16,12 @@ pub mod verify;
 
 use portio_core::HostId;
 
-pub use client::{options, PtySize, RemoteRoute, ShellCommand, ShellEvent, SshSession};
+pub use client::{
+    no_prompter, options, AuthChallenge, AuthPrompt, AuthReply, Prompter, PtySize, RemoteRoute,
+    ShellCommand, ShellEvent, SshSession,
+};
 pub use compare::{compare, By, Plan as ComparePlan, Side, Totals, MTIME_SLACK};
+pub use keys::{generate as generate_key, load_private, KeyError, KeyFiles, KeyKind};
 pub use known_hosts::{HostKeyVerdict, KnownHostRecord, KnownHosts};
 pub use mask::Mask;
 pub use resume::{
@@ -45,6 +50,12 @@ pub enum AuthMethod {
     Password {
         password: String,
     },
+    /// 只走 keyboard-interactive，凭据全靠现场问。
+    ///
+    /// 存在的理由：一批机器（RHEL 系、多数堡垒机）根本没开 password 方法，
+    /// 只在键盘交互里收口令。用户既不想把口令存本机、也没有私钥时，
+    /// 这条路是唯一能进去的——不给它一个变体，界面就只能报「缺少认证方式」。
+    Interactive,
 }
 
 impl AuthMethod {
@@ -53,6 +64,7 @@ impl AuthMethod {
         match self {
             AuthMethod::PrivateKeyFile { .. } => "private-key",
             AuthMethod::Password { .. } => "password",
+            AuthMethod::Interactive => "keyboard-interactive",
         }
     }
 }

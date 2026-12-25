@@ -19,6 +19,7 @@
 | `scripts/alpha3_e2e.py` | `python scripts/alpha3_e2e.py` | 真链路 e2e 大盘（起假 SSH/SFTP、开真窗口、走 CDP 断言，含证据图） | 每轮功能改动后；A52 也调它 |
 | `scripts/alpha4_e2e.py` | `python scripts/alpha4_e2e.py [--no-shots] [--json PATH]` | 同步 / 双向合并 / 守护上传 / 分屏 / 远端移动的专项 e2e（G6、G7、F7 的取证脚本），37 条；拍完自己记账（字节 + `takenAt`） | 动到同步、分屏或移动时按需；RC 的 A67 每轮跑一次（跑时不拍图） |
 | `scripts/files_e2e.py` | `python scripts/files_e2e.py [--no-shots] [--json PATH]` | 文件操作真链路（G1 / G2 / G3 / G12），11 条：假 SSH/SFTP 服务端 + 界面自己的动作，结论站在服务端磁盘上核；拍完自己记账 | 动到文件操作、编辑、预发布态时按需；RC 的 A66 每轮跑一次（跑时不拍图） |
+| `scripts/auth_e2e.py` | `python scripts/auth_e2e.py [--no-shots] [--json PATH]` | 认证与密钥真链路（F2 / F1），16 条：一台只挂 keyboard-interactive 的假服务器 + 一台把 exec 交给本机 Git Bash 真跑的假服务器，判据落在服务器侧事件与 `authorized_keys` 字节上 | 动到认证、密钥生成或部署公钥时按需；RC 的 A69 每轮跑一次（跑时不拍图） |
 | `scripts/release_assets.py` | `python scripts/release_assets.py v<版本>` | 发版收口一条命令：下载四资产 → 核 sha256/字节 → 并 `docs/artifacts.json` → 跑 A48 | 每次发版 |
 | `scripts/release_gate.py` | `python scripts/release_gate.py` | 发版前的闸：版本一致性 + 改动范围检查 | tag 之前（流水里也跑） |
 | `scripts/set_version.py` | `python scripts/set_version.py <版本>` | 一处改版本号，五个落点一起写 | 升版 |

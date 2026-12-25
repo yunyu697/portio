@@ -4,20 +4,24 @@
 //! 翻译成前端事件。协议细节一律在 `portio-ssh` 里，不在这里重复。
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::future::Future;
 use std::path::PathBuf;
+use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use portio_ssh::{
-    options, perm_string, start_forward, AuthMethod, ForwardInfo, ForwardKind, ForwardRuntime,
-    ForwardSpec, HostKeyVerdict, KnownHosts, Limits, Mask, PauseGate, PtySize, RateGate,
-    RemoteEntry, Resume, ResumeMode, Sftp, ShellCommand, ShellEvent, SshError, SshSession,
+    generate_key, options, perm_string, start_forward, AuthChallenge, AuthMethod, AuthReply,
+    ForwardInfo, ForwardKind, ForwardRuntime, ForwardSpec, HostKeyVerdict, KeyKind, KnownHosts,
+    Limits, Mask, PauseGate, Prompter, PtySize, RateGate, RemoteEntry, Resume, ResumeMode, Sftp,
+    ShellCommand, ShellEvent, SshError, SshSession,
 };
 use serde::{Deserialize, Serialize};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::sync::mpsc::{unbounded_channel, UnboundedSender};
+use tokio::sync::oneshot;
 use tokio::sync::Mutex as AsyncMutex;
 
 use crate::session_log::{self, LogSpec, SessionLog, Stamp};
@@ -91,6 +95,53 @@ pub struct Registry {
     /// 但远端只给一两个句柄的 NAS 上，开太多只会白占句柄——所以做成用户能选的档，
     /// 出厂 6，后端仍会在句柄不够时自动按拿到的条数降级。
     prefetch: Mutex<usize>,
+    /// 交互认证的等待表。协议层问一句、这里挂一条，界面答完才让握手往下走。
+    /// 单独包一层 `Arc` 是为了能把它 clone 进 prompter 闭包——命令里的 `State`
+    /// 活得没闭包久，直连借用过不了编译。
+    auths: Arc<AuthWaits>,
+}
+
+/// 交互认证的提问等待表：id → 应答通道。
+///
+/// 一次连接可能问多轮（口令一轮、验证码一轮），每轮一条 id，答一轮删一条。
+/// 界面取消时回 `None`，协议层据此判失败并按「取消即断开」收尾。
+/// 一轮提问的应答：`Some(答案)` 是照答，`None` 是界面取消。
+type Answers = Option<Vec<String>>;
+/// 开一条等待：拿到的 id 递给界面，receivers 那一头由认证协程等。
+type AuthWait = (u64, oneshot::Receiver<Answers>);
+
+#[derive(Default)]
+pub struct AuthWaits {
+    next: Mutex<u64>,
+    waits: Mutex<HashMap<u64, oneshot::Sender<Answers>>>,
+}
+
+impl AuthWaits {
+    fn open(&self) -> Result<AuthWait, String> {
+        let (tx, rx) = oneshot::channel();
+        let id = {
+            let mut n = self.next.lock().map_err(|_| "内部锁出错")?;
+            *n += 1;
+            *n
+        };
+        self.waits.lock().map_err(|_| "内部锁出错")?.insert(id, tx);
+        Ok((id, rx))
+    }
+
+    fn answer(&self, id: u64, answers: Option<Vec<String>>) -> bool {
+        let tx = self.waits.lock().ok().and_then(|mut w| w.remove(&id));
+        match tx {
+            // 会话已经走了（超时或用户断开）时 send 会失败，这不算界面的错
+            Some(tx) => tx.send(answers).is_ok(),
+            None => false,
+        }
+    }
+
+    /// 给 `auths` 拍个快照，供单测与诊断看「还挂着几条」。
+    #[cfg_attr(not(test), allow(dead_code))]
+    fn pending(&self) -> usize {
+        self.waits.lock().map(|w| w.len()).unwrap_or(0)
+    }
 }
 
 /// 守护上传的共享状态：任务线程写，命令读，前端轮询。
@@ -409,6 +460,267 @@ fn connect_error_text(e: portio_ssh::SshError) -> String {
     e.hostkey_changed_tag().unwrap_or_else(|| e.to_string())
 }
 
+/// 交互认证的对外提问口。
+///
+/// 两件事在这里定死：
+/// 1. 只有「一问、要的是不回显的口令、手头也确实存了口令」才自动用口令答，且只许用一次。
+///    多问（口令 + 验证码）或要回显的输入一律问人——猜错会锁账号。
+/// 2. 其余情况推给界面等，等 3 分钟没人答就按取消处理，否则连接一直吊着，
+///    用户看到的是「点了连接没反应」。
+fn auth_prompter(
+    auths: Arc<AuthWaits>,
+    on_auth: Channel<String>,
+    password: Option<String>,
+) -> Prompter {
+    let used_pw = Arc::new(AtomicBool::new(false));
+    Arc::new(move |ch: AuthChallenge| {
+        let auths = auths.clone();
+        let on_auth = on_auth.clone();
+        let used_pw = used_pw.clone();
+        let pw = password.clone();
+        Box::pin(async move {
+            if ch.prompts.len() == 1 && !ch.prompts[0].echo {
+                if let Some(p) = pw.as_deref().filter(|p| !p.is_empty()) {
+                    if !used_pw.swap(true, Ordering::SeqCst) {
+                        return Ok(vec![p.to_string()]);
+                    }
+                }
+            }
+
+            let (id, rx) = auths
+                .open()
+                .map_err(|e| SshError::AuthFailed(format!("建不了提问通道：{e}")))?;
+            let payload = serde_json::json!({
+                "id": id,
+                "name": ch.name,
+                "instructions": ch.instructions,
+                "prompts": ch.prompts
+                    .iter()
+                    .map(|p| serde_json::json!({ "text": p.text, "echo": p.echo }))
+                    .collect::<Vec<_>>(),
+            });
+            if on_auth.send(payload.to_string()).is_err() {
+                auths.answer(id, None);
+                return Err(SshError::AuthFailed("界面已经走了，提问没处问".into()));
+            }
+
+            match tokio::time::timeout(Duration::from_secs(180), rx).await {
+                Err(_) => {
+                    // 顺手把留在表里的通道删掉，免得越挂越多
+                    auths.answer(id, None);
+                    Err(SshError::AuthFailed(
+                        "服务器提问等了三分钟没有应答，已放弃本次连接".into(),
+                    ))
+                }
+                Ok(Err(_)) => Err(SshError::AuthFailed("提问通道已关闭".into())),
+                Ok(Ok(None)) => Err(SshError::AuthFailed("已取消服务器提问".into())),
+                Ok(Ok(Some(answers))) => Ok(answers),
+            }
+        }) as Pin<Box<dyn Future<Output = AuthReply> + Send>>
+    })
+}
+
+/// 界面作答。返回 false 表示这条提问已经过期（连接超时、已断开）。
+#[tauri::command]
+pub fn ssh_auth_answer(reg: State<'_, Registry>, prompt_id: u64, answers: Vec<String>) -> bool {
+    reg.auths.answer(prompt_id, Some(answers))
+}
+
+/// 界面取消。协议层据此判失败并断开，不留半连的会话。
+#[tauri::command]
+pub fn ssh_auth_cancel(reg: State<'_, Registry>, prompt_id: u64) -> bool {
+    reg.auths.answer(prompt_id, None)
+}
+
+/// 生成密钥的结果。字段全部给人看或给界面填表，不藏在后端。
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct KeyView {
+    kind: String,
+    private_path: String,
+    public_path: String,
+    public_line: String,
+    fingerprint: String,
+    bits: usize,
+}
+
+/// 密钥默认落在哪里：用户主目录下的 `.ssh`，和 OpenSSH 一个地方。
+fn default_key_dir() -> Result<PathBuf, String> {
+    let home = std::env::var("USERPROFILE")
+        .or_else(|_| std::env::var("HOME"))
+        .map_err(|_| "拿不到用户主目录，请手动指定密钥目录".to_string())?;
+    Ok(PathBuf::from(home).join(".ssh"))
+}
+
+/// 生成一对密钥。同名已存在时往后顺延，绝不覆盖。
+#[tauri::command]
+pub fn ssh_keygen(
+    kind: String,
+    comment: Option<String>,
+    dir: Option<String>,
+) -> Result<KeyView, String> {
+    let kind = KeyKind::parse(&kind)
+        .ok_or_else(|| format!("不支持的密钥类型：{kind}（可选 ed25519、rsa-3072）"))?;
+    let target = match dir.filter(|d| !d.trim().is_empty()) {
+        Some(d) => PathBuf::from(d),
+        None => default_key_dir()?,
+    };
+    let files = generate_key(
+        kind,
+        comment.as_deref().unwrap_or("portio"),
+        target.as_path(),
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(KeyView {
+        kind: files.kind.as_str().to_string(),
+        private_path: files.private_path.display().to_string(),
+        public_path: files.public_path.display().to_string(),
+        public_line: files.public_line,
+        fingerprint: files.fingerprint,
+        bits: files.bits,
+    })
+}
+
+/// 公钥行是否只含安全字符。它要被原样塞进远端 shell 的单引号里，
+/// 所以连换行、单引号、反引号都不能放过去。
+fn safe_key_line(line: &str) -> bool {
+    let line = line.trim();
+    if line.is_empty() || !line.contains(' ') {
+        return false;
+    }
+    let ok_type = line
+        .split_whitespace()
+        .next()
+        .map(|t| {
+            matches!(
+                t,
+                "ssh-ed25519"
+                    | "ssh-rsa"
+                    | "ecdsa-sha2-nistp256"
+                    | "ecdsa-sha2-nistp384"
+                    | "ecdsa-sha2-nistp521"
+                    | "sk-ssh-ed25519@openssh.com"
+                    | "sk-ecdsa-sha2-nistp256@openssh.com"
+            )
+        })
+        .unwrap_or(false);
+    ok_type
+        && line
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || " +/=@._-".contains(c))
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeployView {
+    added: bool,
+    target: String,
+}
+
+/// 读出一把密钥的公钥行：给 `.pub` 就直接读，给私钥就现导。
+fn public_line_of(key_path: &std::path::Path) -> Result<String, String> {
+    let as_pub = if key_path
+        .extension()
+        .map(|e| e.eq_ignore_ascii_case("pub"))
+        .unwrap_or(false)
+    {
+        key_path.to_path_buf()
+    } else {
+        let mut p = key_path.to_path_buf().into_os_string();
+        p.push(".pub");
+        PathBuf::from(p)
+    };
+    if as_pub.is_file() {
+        let text = std::fs::read_to_string(&as_pub)
+            .map_err(|e| format!("读 {} 失败：{e}", as_pub.display()))?;
+        return text
+            .lines()
+            .map(str::trim)
+            .find(|l| !l.is_empty() && !l.starts_with('#'))
+            .map(|l| l.to_string())
+            .ok_or_else(|| format!("{} 里没有公钥行", as_pub.display()));
+    }
+    // 只剩私钥也能用：现导一份，省得用户先去 ssh-keygen -y
+    let key = portio_ssh::load_private(key_path).map_err(|e| {
+        format!(
+            "{} 既没有同名 .pub，也当私钥读不了：{e}",
+            key_path.display()
+        )
+    })?;
+    key.public_key()
+        .to_openssh()
+        .map_err(|e| format!("从私钥导出公钥失败：{e}"))
+}
+
+/// 把公钥追加到**已连接会话**那台机器的 `~/.ssh/authorized_keys`。
+///
+/// 已经在了就什么都不写（返回 `added: false`）；不碰既有权限制——
+/// 用户那台机器上 sshd 可能开着 StrictModes，动权限反而会把登录弄坏。
+#[tauri::command]
+pub async fn ssh_deploy_key(
+    reg: State<'_, Registry>,
+    id: u32,
+    key_path: String,
+) -> Result<DeployView, String> {
+    let path = PathBuf::from(key_path.trim());
+    if !path.is_file() {
+        return Err(format!("找不到密钥文件：{}", path.display()));
+    }
+    let public_line = public_line_of(&path)?;
+    if !safe_key_line(&public_line) {
+        return Err("公钥格式不对：应形如「ssh-ed25519 AAAA… 注释」，且不含引号与换行".into());
+    }
+    let session = {
+        let entries = reg.entries.lock().map_err(|_| "内部锁出错")?;
+        let entry = entries.get(&id).ok_or("会话不存在或已断开")?;
+        entry.session.clone().ok_or("会话没有活动的连接")?
+    };
+    let quoted = format!("'{}'", public_line.trim());
+    let target = "~/.ssh/authorized_keys".to_string();
+
+    let (code, ..) = session
+        .exec_capture(
+            &format!("grep -qxF {quoted} {target} 2>/dev/null"),
+            Duration::from_secs(15),
+        )
+        .await
+        .map_err(|e| format!("检查是否已有该公钥失败：{e}"))?;
+    if code == 0 {
+        return Ok(DeployView {
+            added: false,
+            target,
+        });
+    }
+
+    let script = format!(
+        "umask 077; mkdir -p ~/.ssh || exit 1; touch {target} || exit 1; \
+         grep -qxF {quoted} {target} || printf '%s\\n' {quoted} >> {target}"
+    );
+    let (code, out, err) = session
+        .exec_capture(&script, Duration::from_secs(20))
+        .await
+        .map_err(|e| format!("写入公钥失败：{e}"))?;
+    if code != 0 {
+        let detail = if err.trim().is_empty() {
+            out.trim()
+        } else {
+            err.trim()
+        };
+        return Err(format!(
+            "写入公钥被拒绝（退出码 {code}）：{}",
+            if detail.is_empty() {
+                "远端没有说明原因"
+            } else {
+                detail
+            }
+        ));
+    }
+    Ok(DeployView {
+        added: true,
+        target,
+    })
+}
+
 /// 建连 + 认证 + 开 PTY。成功后返回会话 id，之后的输入/改尺寸都带这个 id。
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
@@ -425,11 +737,24 @@ pub async fn ssh_connect(
     jump: Option<JumpInput>,
     log: Option<LogInput>,
     on_handshake: Channel<String>,
+    // 服务器要人答话时的出口（keyboard-interactive）。必传：只挂交互认证的机器
+    // （RHEL 系、堡垒机）不给通道就连不上，与其留个静默失败的口子，不如让前端每次都给。
+    on_auth: Channel<String>,
 ) -> Result<u32, String> {
+    let prompter = auth_prompter(
+        reg.auths.clone(),
+        on_auth,
+        match &password {
+            Some(p) if !p.is_empty() => Some(p.clone()),
+            _ => None,
+        },
+    );
     let auth = match (password, keyfile) {
-        (Some(password), _) => AuthMethod::Password { password },
+        (Some(password), _) if !password.is_empty() => AuthMethod::Password { password },
         (None, Some(keyfile)) => AuthMethod::PrivateKeyFile { path: keyfile },
-        _ => return Err("缺少认证方式：要么给密码，要么给私钥路径".into()),
+        // 既没口令也没私钥：只挂键盘交互的机器（RHEL 系、堡垒机）就靠现场问。
+        // 以前这里直接报「缺少认证方式」，那类机器永远进不去。
+        _ => AuthMethod::Interactive,
     };
 
     let opts = options(host, Some(port), user, auth);
@@ -451,7 +776,8 @@ pub async fn ssh_connect(
             ) {
                 (Some(password), _) => AuthMethod::Password { password },
                 (None, Some(keyfile)) => AuthMethod::PrivateKeyFile { path: keyfile },
-                _ => return Err("跳板机缺少认证方式：密码或私钥路径".into()),
+                // 堡垒机最常见的形态就是「只挂键盘交互」：凭据全靠现场问
+                _ => AuthMethod::Interactive,
             };
             Some(options(
                 jhost,
@@ -472,12 +798,13 @@ pub async fn ssh_connect(
     let (session, fingerprint, jump_fingerprint): (SshSession, String, Option<String>) =
         match jump_opts.as_ref() {
             Some(j) => {
-                let (session, fingerprint, jump_fingerprint) = SshSession::connect_via_jump(
+                let (session, fingerprint, jump_fingerprint) = SshSession::connect_via_jump_with(
                     &opts,
                     expected,
                     j,
                     jump_expected,
                     Duration::from_secs(12),
+                    prompter.clone(),
                 )
                 .await
                 .map_err(|e| match e {
@@ -493,7 +820,7 @@ pub async fn ssh_connect(
             }
             None => {
                 let (session, fingerprint) =
-                    SshSession::connect(&opts, expected, Duration::from_secs(12))
+                    SshSession::connect_with(&opts, expected, Duration::from_secs(12), prompter)
                         .await
                         .map_err(connect_error_text)?;
                 (session, fingerprint, None)
@@ -4230,5 +4557,69 @@ mod tests {
         assert!(rels.contains(&"sub/a.txt"), "大小变了要重传");
         assert!(rels.contains(&"later"), "新建目录要建远端目录");
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// 公钥行要进远端 shell 的单引号里：换行、单引号、反引号一律不许过。
+    #[test]
+    fn key_line_whitelist_rejects_shell_metacharacters() {
+        assert!(safe_key_line(
+            "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIabcdefg portio@ms-7b54"
+        ));
+        assert!(safe_key_line(
+            "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQ== me@host"
+        ));
+        assert!(safe_key_line("ecdsa-sha2-nistp256 AAAAE2VjZHNh me@host"));
+        // 注进去的东西
+        assert!(!safe_key_line("ssh-ed25519 AAAA'; rm -rf ~; echo '"));
+        assert!(!safe_key_line("ssh-ed25519 AAAA\nssh-ed25519 BBBB"));
+        assert!(!safe_key_line("ssh-ed25519 $(id) x"));
+        assert!(!safe_key_line("ssh-ed25519 `id` x"));
+        // 形态不对的
+        assert!(!safe_key_line(""));
+        assert!(!safe_key_line("AAAAonlyblob"));
+        assert!(!safe_key_line("ssh-dss AAAAB3Nza x"));
+    }
+
+    #[test]
+    fn keygen_reports_paths_that_actually_exist() {
+        let dir = std::env::temp_dir().join(format!("portio-keygen-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let view = ssh_keygen(
+            "ed25519".into(),
+            Some("portio@test".into()),
+            Some(dir.display().to_string()),
+        )
+        .expect("生成密钥");
+        assert!(std::path::Path::new(&view.private_path).exists());
+        assert!(std::path::Path::new(&view.public_path).exists());
+        assert!(view.public_line.contains("portio@test"));
+        assert_eq!(view.kind, "ed25519");
+        // 界面会拿它显示「已生成」，位数与指纹不能是空的
+        assert_eq!(view.bits, 256);
+        assert!(view.fingerprint.starts_with("SHA256:"));
+        // 不支持的类型要明确报错，而不是生成一把别的
+        assert!(ssh_keygen("dsa".into(), None, Some(dir.display().to_string())).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 提问表的两种收尾：答了要能取回、取消了要能被认出来，且都只生效一次。
+    #[test]
+    fn auth_wait_table_answers_once() {
+        let t = AuthWaits::default();
+        let (id, rx) = t.open().unwrap();
+        assert_eq!(t.pending(), 1);
+        assert!(t.answer(id, Some(vec!["654321".into()])));
+        assert_eq!(
+            rx.blocking_recv().unwrap(),
+            Some(vec!["654321".to_string()])
+        );
+        assert_eq!(t.pending(), 0);
+        // 同一条再答一次就没人接了：界面双击「继续」不能把上一次的答案顶掉
+        assert!(!t.answer(id, Some(vec!["1".into()])));
+
+        let (id2, rx2) = t.open().unwrap();
+        assert!(t.answer(id2, None));
+        assert_eq!(rx2.blocking_recv().unwrap(), None);
+        assert_eq!(t.pending(), 0);
     }
 }

@@ -3427,12 +3427,16 @@ async function connect(t, password, keyfile, keep, jump, rememberPass, stripReus
   const btn = $("a-go");
   btn.disabled = true; btn.textContent = "连接中…";
 
+  // 认证阶段的提问走这条通道：只挂交互认证的机器（RHEL 系、堡垒机）靠它才能登进去
+  const onAuth = new core.Channel();
+  onAuth.onmessage = (m) => openAuthPrompt(m);
+
   try {
     const id = await call("ssh_connect", {
       host: t.host, port: t.port, user: t.user,
       password: password || null, keyfile: keyfile || null, jump: jump || null,
       log: logPayload(t),
-      cols: 120, rows: 32, onHandshake: new core.Channel(),
+      cols: 120, rows: 32, onHandshake: new core.Channel(), onAuth,
     });
     unask();
     hideAlert();
@@ -3453,6 +3457,8 @@ async function connect(t, password, keyfile, keep, jump, rememberPass, stripReus
     return { ok: true };
   } catch (err) {
     const msg = String(err);
+    // 连接已经结束，还挂着的提问没有意义：关掉它，免得用户对着一个死弹窗填答案
+    if (!$("authp").hidden) closeAuthPrompt();
     // 主机指纹变了：后端把新旧指纹用 | 分开递上来，这里必须给一条出口，
     // 否则用户会永远卡在这台机器上（旧界面有「已知主机」面板，重写后一度没有）
     const hk = /HOSTKEY_CHANGED\|([^|]*)\|(.*)$/.exec(msg);
@@ -6265,6 +6271,124 @@ function askConfirm(opt, run) {
 }
 function closeConfirm() { $("confirm").hidden = true; confirmRun = null; }
 
+/* 服务器提问（keyboard-interactive）：后端问一轮、这里答一轮。
+   弹窗只做一件事——把服务器原话摆出来，答案原样回传；取消即作废这次连接。 */
+let authPrompt = null;
+
+function openAuthPrompt(msg) {
+  let req;
+  try { req = JSON.parse(msg); } catch (_) { return; }
+  authPrompt = req;
+  const banner = [req.name, req.instructions].filter((x) => String(x || "").trim()).join(" · ");
+  $("authp-note").textContent = banner || "该服务器要求交互式认证，请按提示逐项填写。";
+  const box = $("authp-fields");
+  box.textContent = "";
+  (req.prompts || []).forEach((p, i) => {
+    const wrap = document.createElement("div");
+    wrap.className = "field";
+    const label = document.createElement("span");
+    label.className = "label";
+    label.textContent = p.text || `第 ${i + 1} 项`;
+    const input = document.createElement("input");
+    input.type = p.echo ? "text" : "password";
+    input.autocomplete = "off";
+    input.spellcheck = false;
+    input.dataset.i = String(i);
+    wrap.append(label, input);
+    box.append(wrap);
+  });
+  $("authp").hidden = false;
+  const first = box.querySelector("input");
+  if (first) first.focus();
+}
+
+function closeAuthPrompt() {
+  $("authp").hidden = true;
+  $("authp-fields").textContent = "";
+  authPrompt = null;
+}
+
+async function submitAuthPrompt() {
+  const req = authPrompt;
+  if (!req) return;
+  const answers = [...$("authp-fields").querySelectorAll("input")].map((i) => i.value);
+  closeAuthPrompt();
+  try {
+    const ok = await call("ssh_auth_answer", { promptId: req.id, answers });
+    if (!ok) toast("这条提问已过期：连接可能已经超时或断开");
+  } catch (e) { toast(String(e && e.message ? e.message : e)); }
+}
+
+async function cancelAuthPrompt() {
+  const req = authPrompt;
+  closeAuthPrompt();
+  if (!req) return;
+  try { await call("ssh_auth_cancel", { promptId: req.id }); } catch (_) {}
+  note("已取消服务器提问，本次连接作废");
+}
+
+/* 生成密钥：先选类型，生成完把私钥路径填回调用方（连接表单或凭据表单）。
+   记住最后一把的路径，后端的「部署公钥」在没有配私钥的会话里也能用它。 */
+const KEY_LAST = "portio.keypath";
+let keygenRun = null;
+
+function lastKeyPath() {
+  try { return localStorage.getItem(KEY_LAST) || ""; } catch (_) { return ""; }
+}
+function setLastKeyPath(p) {
+  try { if (p) localStorage.setItem(KEY_LAST, p); } catch (_) {}
+}
+
+function openKeygen(fill) {
+  keygenRun = fill;
+  setSeg("kg-kind", "ed25519");
+  const last = lastKeyPath();
+  $("kg-where").textContent = last
+    ? `新密钥写在用户主目录的 .ssh 下，重名自动顺延、绝不覆盖。上次生成：${last}`
+    : "新密钥写在用户主目录的 .ssh 下，重名自动顺延，绝不覆盖已有文件。";
+  $("keygen").hidden = false;
+  $("kg-ok").focus();
+}
+function closeKeygen() { $("keygen").hidden = true; keygenRun = null; }
+
+async function doKeygen() {
+  const kind = segOf("kg-kind") || "ed25519";
+  const btn = $("kg-ok");
+  btn.disabled = true; btn.textContent = "生成中…";
+  try {
+    const k = await call("ssh_keygen", {
+      kind, comment: "portio",
+      // 测试口：e2e 指到临时目录，正式跑留空＝后端默认的 ~/.ssh
+      dir: window.__portioKeygenDir || null,
+    });
+    setLastKeyPath(k.privatePath);
+    const run = keygenRun;
+    closeKeygen();
+    if (run) run(k);
+    toast(`已生成 ${k.kind}（${k.bits} 位）：${k.privatePath}`);
+  } catch (e) {
+    toast(String(e && e.message ? e.message : e));
+  } finally {
+    btn.disabled = false; btn.textContent = "生成";
+  }
+}
+
+/* 部署公钥：拿当前会话配的那把（没有就用最近生成的那把）追加到远端 authorized_keys。
+   已在就一个字节都不写，也不碰既有权限。 */
+async function deployKey() {
+  if (!cur) return;
+  if (cur.demo) { note("（演示）部署公钥"); return; }
+  const key = (cur.t && cur.t.keyfile) || lastKeyPath();
+  if (!key) {
+    note("本会话没有配置私钥：先在连接设置里指定或生成一把，再部署");
+    return;
+  }
+  try {
+    const r = await call("ssh_deploy_key", { id: cur.id, keyPath: key });
+    note(r.added ? `已把公钥追加到 ${r.target}` : `${r.target} 里已有这把公钥，未改动`);
+  } catch (e) { toast(String(e && e.message ? e.message : e)); }
+}
+
 function doMkdir(inside) {
   if (!cur) return;
   const dir = inside || fsDir();
@@ -8550,6 +8674,19 @@ $("form").addEventListener("submit", (e) => {
 });
 $("a-cancel").addEventListener("click", unask);
 $("ask").addEventListener("click", (e) => { if (e.target === $("ask")) unask(); });
+
+// 服务器提问：回车提交，取消即断开；点遮罩也算取消
+$("authp-form").addEventListener("submit", (e) => { e.preventDefault(); submitAuthPrompt(); });
+$("authp-cancel").addEventListener("click", cancelAuthPrompt);
+$("authp").addEventListener("click", (e) => { if (e.target === $("authp")) cancelAuthPrompt(); });
+
+// 生成密钥：两处入口（连接弹窗、补全信息弹窗）填回各自的私钥输入框
+$("c-keygen").addEventListener("click", () => openKeygen((k) => { setConnAuth("key"); $("c-key").value = k.privatePath; }));
+$("a-keygen").addEventListener("click", () => openKeygen((k) => { $("a-key").value = k.privatePath; }));
+$("kg-ok").addEventListener("click", doKeygen);
+$("kg-cancel").addEventListener("click", closeKeygen);
+$("keygen").addEventListener("click", (e) => { if (e.target === $("keygen")) closeKeygen(); });
+for (const b of $("kg-kind").children) b.addEventListener("click", () => setSeg("kg-kind", b.dataset.v));
 // 记满 40 对时挑一条退场：取消就原样不动，点外面也算取消
 $("twinpick-cancel").addEventListener("click", twinOffPickClose);
 $("twinpick").addEventListener("click", (e) => { if (e.target === $("twinpick")) twinOffPickClose(); });
@@ -8597,6 +8734,7 @@ $("tml").addEventListener("click", (e) => {
   else if (id === "tml-compose") toggleCompose(true);
   else if (id === "tml-rules") openRules();
   else if (id === "tml-log") openSessionLog();
+  else if (id === "tml-deploy") deployKey();
   else if (id === "tml-find") openFind();
 });
 // 会话面板脚「导入」

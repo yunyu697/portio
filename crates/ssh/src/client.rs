@@ -3,13 +3,15 @@
 //! 设计原则：这一层只做协议，不碰 UI、不碰配置存储路径——存储由调用方传进来，
 //! 这样 `portio-ssh` 可以独立被 CLI 或测试驱动。
 
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use russh::client::{self, Handle};
+use russh::client::{self, AuthResult, Handle, KeyboardInteractiveAuthResponse};
 use russh::keys::ssh_key::{HashAlg, PublicKey};
 use russh::keys::{load_secret_key, PrivateKeyWithHashAlg};
-use russh::{Channel, ChannelMsg, Disconnect};
+use russh::{Channel, ChannelMsg, Disconnect, MethodKind};
 use tokio::io::copy_bidirectional;
 use tokio::net::TcpStream;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
@@ -122,6 +124,57 @@ impl client::Handler for Handler {
     }
 }
 
+/// 服务器提出的一问。`echo` 为假表示输入不该回显（口令类），界面要用密码框。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AuthPrompt {
+    pub text: String,
+    pub echo: bool,
+}
+
+/// 服务器的**一轮**提问。多轮认证时每收到一轮就来一次；`name` / `instructions`
+/// 是服务端给的说明（比如「密码已过期，请设置新密码」），界面要原样显示。
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct AuthChallenge {
+    pub name: String,
+    pub instructions: String,
+    pub prompts: Vec<AuthPrompt>,
+}
+
+/// 一轮提问的答案。数量必须与 `prompts` 一致；拒绝（用户取消、没有通道）就返回 Err。
+pub type AuthReply = Result<Vec<String>, SshError>;
+
+/// 应答通道。协议层只负责把问题交出去，怎么答（读已填口令、弹窗、直接拒绝）由上层定。
+///
+/// 做成 trait object 而不是 `ConnectOptions` 的字段，是因为连接参数要能 `Debug + Clone`，
+/// 而应答过程带着异步与界面状态，塞进参数里会让这条类型到处传染。
+pub type Prompter =
+    Arc<dyn Fn(AuthChallenge) -> Pin<Box<dyn Future<Output = AuthReply> + Send>> + Send + Sync>;
+
+/// 没有应答通道时的默认实现：明确报错，而不是拿空串去猜。
+///
+/// 空串应答比报错更坏——服务端会把它当"输错一次"，连续几次之后把账号锁掉。
+pub fn no_prompter() -> Prompter {
+    Arc::new(|ch: AuthChallenge| {
+        Box::pin(async move {
+            let what = if ch.prompts.is_empty() {
+                ch.name.clone()
+            } else {
+                ch.prompts
+                    .iter()
+                    .map(|p| p.text.trim())
+                    .collect::<Vec<_>>()
+                    .join(" / ")
+            };
+            Err(SshError::AuthFailed(format!(
+                "服务器要求交互认证（{what}），但本次连接没有提供应答通道"
+            )))
+        })
+    })
+}
+
+/// 一轮问不完、服务端可以继续追问；这里封顶，免得对端无限追问把连接吊住。
+const MAX_AUTH_ROUNDS: usize = 8;
+
 pub struct SshSession {
     /// SFTP 走同一条连接、另开一条 channel——所以句柄要给同 crate 的 `sftp` 模块用。
     pub(crate) handle: Handle<Handler>,
@@ -166,16 +219,99 @@ fn new_handler(expected: Option<String>) -> (Handler, SeenFingerprint, RemoteRou
     )
 }
 
-async fn authenticate(handle: &mut Handle<Handler>, opts: &ConnectOptions) -> Result<(), SshError> {
+/// 密码被拒之后，服务端是否还留了 keyboard-interactive 这道门。
+///
+/// 留了就必须再试一次：RHEL 系与大量堡垒机的 PAM 只挂 keyboard-interactive，
+/// 用户明明填了口令，`password` 认证却永远是拒绝——以前这里直接报「密码被拒绝」，
+/// 用户只能去换别的工具验证自己的口令没错。
+///
+/// 服务端不给剩余方式列表时也试一次：老服务端常常回一个空的列表，而这时
+/// 「多走一轮」的代价只是一次往返，比让人怀疑自己输错口令便宜。
+fn failure_allows_keyboard_interactive(res: &AuthResult) -> bool {
+    match res {
+        AuthResult::Success => false,
+        AuthResult::Failure {
+            remaining_methods, ..
+        } => {
+            remaining_methods.is_empty()
+                || remaining_methods.contains(&MethodKind::KeyboardInteractive)
+        }
+    }
+}
+
+/// 走 keyboard-interactive：服务端问一轮、我们答一轮，直到成功或失败。
+///
+/// 这里的每一轮都交给 `prompter`——「口令 + OTP」这类两问认证，第一问能用已保存的口令
+/// 自动答，第二问必须由人来输，是否自动由上层决定，协议层不猜。
+async fn keyboard_interactive(
+    handle: &mut Handle<Handler>,
+    opts: &ConnectOptions,
+    prompter: &Prompter,
+) -> Result<(), SshError> {
+    let mut resp = handle
+        .authenticate_keyboard_interactive_start(opts.user.clone(), None)
+        .await
+        .map_err(|e| SshError::AuthFailed(e.to_string()))?;
+
+    for _ in 0..MAX_AUTH_ROUNDS {
+        match resp {
+            KeyboardInteractiveAuthResponse::Success => return Ok(()),
+            KeyboardInteractiveAuthResponse::Failure { .. } => {
+                return Err(SshError::AuthFailed("交互认证被拒绝".into()));
+            }
+            KeyboardInteractiveAuthResponse::InfoRequest {
+                name,
+                instructions,
+                prompts,
+            } => {
+                let challenge = AuthChallenge {
+                    name,
+                    instructions,
+                    prompts: prompts
+                        .into_iter()
+                        .map(|p| AuthPrompt {
+                            text: p.prompt,
+                            echo: p.echo,
+                        })
+                        .collect(),
+                };
+                let want = challenge.prompts.len();
+                let answers = prompter(challenge).await?;
+                if answers.len() != want {
+                    // 数量对不上时服务端只会回一个笼统的失败，这里先拦下来把原因说清楚。
+                    return Err(SshError::AuthFailed(format!(
+                        "交互认证的应答数量不对：服务器问了 {want} 项，回传了 {} 项",
+                        answers.len()
+                    )));
+                }
+                resp = handle
+                    .authenticate_keyboard_interactive_respond(answers)
+                    .await
+                    .map_err(|e| SshError::AuthFailed(e.to_string()))?;
+            }
+        }
+    }
+    Err(SshError::AuthFailed("交互认证追问过多，已中止".into()))
+}
+
+async fn authenticate(
+    handle: &mut Handle<Handler>,
+    opts: &ConnectOptions,
+    prompter: &Prompter,
+) -> Result<(), SshError> {
     match &opts.auth {
         AuthMethod::Password { password } => {
             let res = handle
                 .authenticate_password(&opts.user, password.as_str())
                 .await
                 .map_err(|e| SshError::AuthFailed(e.to_string()))?;
-            if !res.success() {
-                return Err(SshError::AuthFailed("密码被拒绝".into()));
+            if res.success() {
+                return Ok(());
             }
+            if failure_allows_keyboard_interactive(&res) {
+                return keyboard_interactive(handle, opts, prompter).await;
+            }
+            return Err(SshError::AuthFailed("密码被拒绝".into()));
         }
         AuthMethod::PrivateKeyFile { path } => {
             let key = load_secret_key(path, None)
@@ -193,10 +329,13 @@ async fn authenticate(handle: &mut Handle<Handler>, opts: &ConnectOptions) -> Re
                 return Err(SshError::AuthFailed("私钥被拒绝".into()));
             }
         }
+        // 只挂键盘交互的机器：一句不问直接开问，凭据全靠 prompter
+        AuthMethod::Interactive => {
+            return keyboard_interactive(handle, opts, prompter).await;
+        }
     }
     Ok(())
 }
-
 fn handshake_error(
     expected: Option<&String>,
     seen: &Arc<Mutex<Option<String>>>,
@@ -224,10 +363,23 @@ fn handshake_error(
 
 impl SshSession {
     /// 建连 + 认证。返回会话和本次握手看到的主机指纹，指纹由调用方决定怎么存。
+    ///
+    /// 这条路没有应答通道：服务端要求交互认证就当场报错。要做交互认证请用
+    /// [`SshSession::connect_with`]——那里把每一轮提问交出去。
     pub async fn connect(
         opts: &ConnectOptions,
         expected_fingerprint: Option<String>,
         timeout: Duration,
+    ) -> Result<(Self, String), SshError> {
+        Self::connect_with(opts, expected_fingerprint, timeout, no_prompter()).await
+    }
+
+    /// 与 [`SshSession::connect`] 相同，但把服务器的每一轮提问交给 `prompter`。
+    pub async fn connect_with(
+        opts: &ConnectOptions,
+        expected_fingerprint: Option<String>,
+        timeout: Duration,
+        prompter: Prompter,
     ) -> Result<(Self, String), SshError> {
         let (handler, seen, routes) = new_handler(expected_fingerprint.clone());
         let addr = (opts.host.host.clone(), opts.host.port);
@@ -251,7 +403,7 @@ impl SshSession {
         };
 
         let fingerprint = fp_now(&seen);
-        authenticate(&mut session, opts).await?;
+        authenticate(&mut session, opts, &prompter).await?;
 
         Ok((
             Self {
@@ -274,15 +426,36 @@ impl SshSession {
         jump_expected: Option<String>,
         timeout: Duration,
     ) -> Result<(Self, String, String), SshError> {
-        let (bastion, jump_fp) =
-            Self::connect(jump, jump_expected, timeout)
-                .await
-                .map_err(|e| match e {
-                    SshError::HostKeyMismatch { expected, actual } => {
-                        SshError::JumpHostKeyMismatch { expected, actual }
-                    }
-                    other => other,
-                })?;
+        Self::connect_via_jump_with(
+            opts,
+            expected_fingerprint,
+            jump,
+            jump_expected,
+            timeout,
+            no_prompter(),
+        )
+        .await
+    }
+
+    /// 与 [`SshSession::connect_via_jump`] 相同，但把两台的交互提问都交给同一个 `prompter`。
+    ///
+    /// 跳板机自己也可能要 OTP（堡垒机几乎都是这种），所以应答通道只设一个、两台共用。
+    pub async fn connect_via_jump_with(
+        opts: &ConnectOptions,
+        expected_fingerprint: Option<String>,
+        jump: &ConnectOptions,
+        jump_expected: Option<String>,
+        timeout: Duration,
+        prompter: Prompter,
+    ) -> Result<(Self, String, String), SshError> {
+        let (bastion, jump_fp) = Self::connect_with(jump, jump_expected, timeout, prompter.clone())
+            .await
+            .map_err(|e| match e {
+                SshError::HostKeyMismatch { expected, actual } => {
+                    SshError::JumpHostKeyMismatch { expected, actual }
+                }
+                other => other,
+            })?;
 
         let channel = tokio::time::timeout(
             timeout,
@@ -331,7 +504,7 @@ impl SshSession {
             }
         };
         let fingerprint = fp_now(&seen);
-        authenticate(&mut session, opts).await?;
+        authenticate(&mut session, opts, &prompter).await?;
 
         Ok((
             Self {
@@ -341,6 +514,49 @@ impl SshSession {
             },
             fingerprint,
             jump_fp,
+        ))
+    }
+
+    /// 跑一条命令，收回 stdout / stderr 与退出码。
+    ///
+    /// 只给「一句话就能问完」的场景用（部署公钥、探测远端有没有某个工具）；
+    /// 输出会边跑边涨的东西走 shell 通道，别拿它当管道。
+    pub async fn exec_capture(
+        &self,
+        command: &str,
+        timeout: Duration,
+    ) -> Result<(u32, String, String), SshError> {
+        let mut channel = self
+            .handle
+            .channel_open_session()
+            .await
+            .map_err(|e| SshError::Protocol(format!("打开通道失败：{e}")))?;
+        channel
+            .exec(true, command.as_bytes().to_vec())
+            .await
+            .map_err(|e| SshError::Protocol(format!("远端拒绝执行命令：{e}")))?;
+        let mut out = Vec::new();
+        let mut err = Vec::new();
+        let mut code = 0u32;
+        loop {
+            match tokio::time::timeout(timeout, channel.wait()).await {
+                Ok(Some(ChannelMsg::Data { data })) => out.extend_from_slice(&data),
+                Ok(Some(ChannelMsg::ExtendedData { data, .. })) => err.extend_from_slice(&data),
+                Ok(Some(ChannelMsg::ExitStatus { exit_status })) => code = exit_status,
+                Ok(Some(ChannelMsg::Eof)) | Ok(Some(ChannelMsg::Close)) | Ok(None) => break,
+                Ok(Some(_)) => {}
+                Err(_) => {
+                    return Err(SshError::Protocol(format!(
+                        "远端命令超时（{} 秒）",
+                        timeout.as_secs()
+                    )))
+                }
+            }
+        }
+        Ok((
+            code,
+            String::from_utf8_lossy(&out).into_owned(),
+            String::from_utf8_lossy(&err).into_owned(),
         ))
     }
 
