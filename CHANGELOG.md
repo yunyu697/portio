@@ -5,7 +5,54 @@
 
 ## [Unreleased]
 
-下一版在整理中；最近发布的改动见下方 `[1.4.9-Alpha10]`。
+下一版在整理中；最近发布的改动见下方 `[1.4.10-Alpha1]`。
+
+## [1.4.10-Alpha1] - 2026-12-25
+
+这一版补的是「按 HIG 做」在**材质与字形**这两层欠的账。形状与尺度一直是对的——`--r-sm 5 / --r 6 /
+--r-lg 10`、`--h-sm 22 / --h 28 / --h-lg 36` 与 HIG 桌面档一致，正文 13px 等于 body 13pt；差的是
+玻璃一刀没做、字体不是 SF Pro、以及把描边当成了主要分层手段（1px 边框 70 处 vs 阴影 34 处）。
+
+字体这一层先做了举证，不靠猜：canvas 量同一串字符，`"SF Pro Text"` = `"SF Pro Display"` =
+故意写错的名字 = `"Segoe UI Variable"` = **2106.44**，只有 `"Segoe UI"` = 1999.71。也就是说字体栈里
+排在 Segoe UI 前面的四个名字**在本机一个都不存在**，落地的一直是 Segoe UI。顺带纠了一个错判：
+`document.fonts.check('13px "SF Pro Text"')` 对本地字体恒返回 true，此前一直靠它以为栈在生效。
+
+### Changed
+
+- **玻璃降级为薄底色**：浅色 `--bar-glass` / `--stage-glass` 压到 `.45`，暗色直接回 `--bg-layout`
+  实色。真玻璃只对浅色有收益、且吃壁纸；Mica Dark 比界面还暗，顶栏和画布会糊成一片。
+- **顶栏与画布的分层改由阴影承担**：`.bar` 补 `inset 0 -1px 0 var(--hairline)`，撤掉玻璃之后靠这条
+  1px 的 6%/7% 线把两层分开。
+- **去描边**：新增 `--edge`（浅 7% / 暗 9%）与 `--hairline`（浅 6% / 暗 7%）；四边框 34 处从
+  14%/8% 降到 `--edge`，结构线 34 处改用 `--hairline`。旧 `--border` 令牌引用归零并删掉 4 处定义
+  （`--border-2` 保留 3 处非边框用途：菜单分隔线、进度轨道、滚动条）。
+- **字号令牌化 190 处** → `--fs-10 … --fs-23`，**数值一个没改**：改值会连锁行高与固定容器高，
+  这一版只做改名，密度迁移留给单独的批次。
+- **随包一支 Inter**：`ui/fonts/inter-latin-variable.woff2`（48 KB，wght 100–900 一个文件，
+  SIL OFL 1.1，`unicode-range` 钉在拉丁区间），`:root[data-os="windows"]` 才把 Inter 排进栈首；
+  macOS 保持原栈（`-apple-system` 就是 SF）。SF Pro 不许随包分发，所以 Windows 上只能用等价的
+  开源字重。汉字仍由 `PingFang SC` / `Microsoft YaHei` 接住。
+- **设置页右栏不再硬算高度**：`.set-panes` 原来写 `max-height: calc(100vh - 200px)`，那个 200 是
+  「头 57 + 脚 53 + 猜 90」，视口一变就跟真实可用高对不上、最后一行被脚线压掉一半。改成
+  `.set-body` 走 `grid-template-rows: minmax(0, 1fr)`、`.set-panes` 只留 `min-height: 0`。
+
+### Fixed
+
+- **A63 在字号令牌化之后会整表作废、还反过来说「没有成员在用」**：原判据 `if not raw_f.startswith("var(")`
+  直接跳过令牌字号，令牌一铺开档位表就空了；`DECL` 正则 `([-a-zA-Z]+)` 也不认 `--fs-13` 这种带数字的
+  令牌名。现在先用 `px_tokens()` / `resolve_tokens()` 解析回真值再对档位，解析不出报「解析不出档位」
+  （`var(--fs)` 未定义是真缺陷，不再放过）。单测 `test_var_font_is_skipped` 拆成
+  `test_font_token_is_resolved_and_checked` 与 `test_unknown_font_token_is_red`，884 → 885 项。
+
+### 验证方式
+
+- `document.fonts` 里 `{family:"Inter", status:"loaded", weight:"100 900"}`；body 计算栈首位 Inter；
+  canvas 测宽 `Inter` 2091.11 / 不存在的名字 2106.44 / `Segoe UI` 1999.71 —— 三者互不相同，
+  字体真加载（比 Segoe UI 宽约 4.6%，逐张看过五张机侧图，没有溢出或错位）。
+- 构建产物 20249600 字节，比上一版多 49152，正好是字体体积加对齐，资源确实进包。
+- 设置 sheet 600×642、键位 sheet 600×580，两页 x 都是 290；页面里 `scrollWidth > clientWidth`
+  的元素一个都没有。
 
 ## [1.4.9-Alpha10] - 2026-12-24
 

@@ -64,12 +64,52 @@ fn theme_of_mode(mode: &str) -> Option<tauri::Theme> {
 }
 
 /// 窗口底色跟着主题走：深色 #0D1014、浅色 #F4F7F9。
+/// 玻璃平台用不到这一层（底色已全透明），留着给「关掉玻璃」的开关和无系统背板的平台用。
+#[allow(dead_code)]
 fn theme_bg(theme: &str) -> Color {
     if theme == "light" {
         Color(244, 247, 249, 255)
     } else {
         Color(13, 16, 20, 255)
     }
+}
+
+/// 玻璃预览：窗口背板的材质。
+///
+/// macOS 与 Windows 不是同一种东西，别指望一个值两边都对：
+/// - Windows 11 只有 Mica（DWM 取桌面壁纸做主色的雾面背板，静态、不跟随窗口后面的内容，
+///   所以它像「有色的磨砂底」，不像 macOS 那种实时模糊）；
+/// - macOS 26 起才有 Liquid Glass，更早的系统只有 vibrancy（UnderWindowBackground）。
+///
+/// 亮暗分档必须自己给：Mica 的跟随是跟**系统**的深浅，而这个应用的深浅是用户自己选的，
+/// 让系统决定就会出现「应用选了亮色、背板却是暗的」。
+#[cfg(target_os = "windows")]
+fn window_glass(theme: &str) -> tauri::utils::config::WindowEffectsConfig {
+    use tauri::window::{Effect, EffectState, EffectsBuilder};
+    let e = if theme == "light" {
+        Effect::MicaLight
+    } else {
+        Effect::MicaDark
+    };
+    EffectsBuilder::new()
+        .effect(e)
+        .state(EffectState::Active)
+        .build()
+}
+
+#[cfg(target_os = "macos")]
+fn window_glass(_theme: &str) -> tauri::utils::config::WindowEffectsConfig {
+    use tauri::window::{Effect, EffectState, EffectsBuilder};
+    EffectsBuilder::new()
+        .effect(Effect::LiquidGlassRegular)
+        .state(EffectState::Active)
+        .build()
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+fn window_glass(_theme: &str) -> tauri::utils::config::WindowEffectsConfig {
+    use tauri::window::EffectsBuilder;
+    EffectsBuilder::new().build()
 }
 
 /// 前端每次换主题都会调一次：theme 是**解析后**的 light/dark（落盘给下次启动定窗口底色），
@@ -348,7 +388,11 @@ pub fn run() {
             // 主题按用户上次选的那一档来：跟随系统就不设（WebView2 才会跟系统），
             // 选了亮/暗就在建窗时就钉住，省得首帧先按系统的画一遍再翻。
             .theme(theme_of_mode(&read_theme_mode(app.handle())))
-            .background_color(theme_bg(&theme))
+            // 玻璃预览：底色必须全透明，实色会把系统背板（Mica / Liquid Glass）挡死；
+            // CSS 那边的 body 也已经改成透明，两层都不能再铺色。
+            .transparent(true)
+            .background_color(Color(0, 0, 0, 0))
+            .effects(window_glass(&theme))
             .visible(false)
             .center()
             .build()

@@ -39,8 +39,10 @@ SHOTS = os.path.join(ROOT, "docs", "shots")
 SHOTS_NAME = os.path.basename(SHOTS)
 # 皮肤注册值（ui/skins/hig.spec.json）：几何断言一律从这里取数，不写字面量。
 # 换皮肤＝改 spec + skins/*.css，断言不用动；spec 与 CSS 的一致性由 scripts/skin_spec_check.py 守。
-# 线的颜色按 HIG 令牌 --border：明 14% 黑、暗 16% 白（不是 ant 的 217/66）
-BORDER_COLORS = ("rgba(0, 0, 0, 0.14)", "rgba(255, 255, 255, 0.16)")
+# 线的颜色按 HIG 令牌 --hairline（结构线）：明 6% 黑、暗 7% 白（不是 ant 的 217/66）。
+# 2026-12-25 起四边框走 --edge（明 7% / 暗 9%）、结构线走 --hairline（明 6% / 暗 7%），
+# 原来的 --border（明 14% / 暗 16%）引用归零并删掉了；下面两条断言量的都是结构线，按 --hairline 判。
+HAIRLINE_COLORS = ("rgba(0, 0, 0, 0.06)", "rgba(255, 255, 255, 0.07)")
 # 说明句 / 次要字按 HIG --text-2：明 55% 黑、暗 62% 白（ant 那套 65% 已随皮肤下线）
 TEXT2_COLORS = ("rgba(0, 0, 0, 0.55)", "rgba(255, 255, 255, 0.62)")
 SK_PATH = os.path.join(ROOT, "ui", "skins", "hig.spec.json")
@@ -4816,9 +4818,9 @@ def main():
                   and sn_st.get("fw") == "500" and sn_st.get("r") == "5px"
                   and "inset" not in (sn_st.get("sh") or "")
                   and sn_st.get("offBg") == "rgba(0, 0, 0, 0)", str(sn_st)[:240])
-            check("setnav 左栏与内容区之间是 1px 实线（--border，非 colorSplit 那种白底看不见的线）",
+            check("setnav 左栏与内容区之间是 1px 细线（--hairline，非 colorSplit 那种白底看不见的线）",
                   sn_st.get("nvBr") == "1px"
-                  and sn_st.get("nvBc") in BORDER_COLORS, str(sn_st)[:160])
+                  and sn_st.get("nvBc") in HAIRLINE_COLORS, str(sn_st)[:160])
 
             sn_g = json.loads(app.js(
                 "JSON.stringify({groups:[...document.querySelectorAll('#set-nav .set-nav-group')].map(g=>g.textContent.trim()),"
@@ -5969,10 +5971,10 @@ def main():
               json.dumps(k, ensure_ascii=False))
         # 弹窗三块的层级按 Ant kit 的带子高度：头 56+1 线、标题 16、脚 52+1 线。
         # 头脚的线成对出现：只给脚不给头，滚动中的内容会压在标题底下没有边界（半个对称）。
-        # 线色必须是 --border（217,217,217 / 66,66,66）：写成 --border-2（240,240,240）在白底上 1.07:1，
+        # 线色必须是 --hairline（明 6% 黑 / 暗 7% 白）：写成 --border-2（240,240,240）在白底上 1.07:1，
         # 像素采样就是「画了看不见的线」，用户会当它不存在。
-        LINE_COLORS = BORDER_COLORS
-        check("设置弹窗：头 56（+1 线）/ 标题 16 / 脚 52（+1 线）、线色可见（--border 而非 colorSplit）、内容区左右内距 24",
+        LINE_COLORS = HAIRLINE_COLORS
+        check("设置弹窗：头 56（+1 线）/ 标题 16 / 脚 52（+1 线）、线色可见（--hairline 而非 colorSplit）、内容区左右内距 24",
               k.get("headH") in (56, 57) and k.get("titleFs") == "16px" and k.get("footH") in (52, 53)
               and (k.get("panePad") or "").startswith("16px 24px")
               and (k.get("headLine") or "0px").startswith("1px")

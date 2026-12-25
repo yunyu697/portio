@@ -190,12 +190,24 @@ class Families(Base):
                                                           encoding="utf-8")
         self.assertEqual(self.run_main(), 1)
 
-    def test_var_font_is_skipped(self) -> None:
-        # 字号走令牌时不拟合档位（令牌自己会变）；档位表里只留真在用的那档
-        self.spec(rows=f"| 按钮 | {TICK}.btn{TICK}、{TICK}.btn-sm{TICK} | 22 / 28 | 13 | — |\n" + INPUT_ROW)
+    def test_font_token_is_resolved_and_checked(self) -> None:
+        # 字号令牌化之后仍要核档位：解析回真值，档里就绿
+        tokened = CSS_OK.replace(".btn-sm { height: 22px; font-size: 12px; }",
+                                 ".btn-sm { height: 22px; font-size: var(--fs-12); }")
+        self.css(":root { --fs-12: 12px; --fs-13: 13px; }\n" + tokened)
+        self.assertEqual(self.run_main(), 0)
+
+        # 令牌值一改出档，门禁必须红——否则令牌化就等于把档位表废掉了
+        self.css(":root { --fs-12: 14px; --fs-13: 13px; }\n" + tokened)
+        self.assertEqual(self.run_main(), 1)
+        self.assertIn("不在允许档位", self.bad())
+
+    def test_unknown_font_token_is_red(self) -> None:
+        # `var(--fs)` 没定义 = 这句字号根本不生效，不能当「跳过」放过去
         self.css(CSS_OK.replace(".btn-sm { height: 22px; font-size: 12px; }",
                                 ".btn-sm { height: 22px; font-size: var(--fs); }"))
-        self.assertEqual(self.run_main(), 0)
+        self.assertEqual(self.run_main(), 1)
+        self.assertIn("解析不出档位", self.bad())
 
 
 class Radius(Base):

@@ -7,8 +7,8 @@
 ## UI / 体验
 
 - ~~**面板内分段选中态看不出边界**（2026-12-22 · 面板层第二批稿侧帧发现）：`.p-tabs button.on` 是「面板底色 + 一层 `.06` 阴影」，
-  而面板底色本身就是 surface，两态只差一层几乎看不见的阴影，明暗都一样；稿里给选中钮补一圈 1px `--border`（`box-shadow` 0 0 0 1px）。
-  改法只动这一条，别把 `.seg` 的通用档也一起加描边（抽屉里的分段在 --fill 轨道上本来就分得开）。~~ **已完成 1.4.7-Alpha1**：`.p-tabs button.on` 补 `box-shadow: 0 0 0 1px var(--border)`，e2e 加一条读 computedStyle 的断言。
+  而面板底色本身就是 surface，两态只差一层几乎看不见的阴影，明暗都一样；稿里给选中钮补一圈 1px `--edge`（`box-shadow` 0 0 0 1px）。
+  改法只动这一条，别把 `.seg` 的通用档也一起加描边（抽屉里的分段在 --fill 轨道上本来就分得开）。~~ **已完成 1.4.7-Alpha1**：`.p-tabs button.on` 补 `box-shadow: 0 0 0 1px var(--edge)`，e2e 加一条读 computedStyle 的断言。
 - ~~**队列行 32 装不下两行字**（2026-12-22 · 同上）：`.q-row` 现值 32（`hig.css` L1553），内容 = 名 14×1.25 + 副 12×1.25 + gap 1 +
   副行下留 4 = 37.5，注释自己写的「36 装得下」也少算了那 4；稿侧帧按 40 / `padding-bottom` 6 画。
   要注册成 `qRow=40`，同时把 `.q-row` 注释里的 36 改掉，再把 e2e 里读队列行高的断言一起改。~~ **已完成 1.4.7-Alpha1**：`qRow=40` 进 `hig.spec.json`、`skin_spec_check` 改读它，`.q-main` 副行下留 4→6，e2e 加「行高 = 40 且内容不溢出」。

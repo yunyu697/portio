@@ -67,6 +67,8 @@ PROBE = """(()=>{
     sysDark: t.sysDark?t.sysDark():null,
     dataTheme: root.dataset.theme||'',
     bodyBg: getComputedStyle(document.body).backgroundColor,
+    stageBg: (()=>{const st=document.querySelector('.stage');
+                   return st?getComputedStyle(st).backgroundColor:null})(),
     termBg: pal?pal.background:null,
     holderBg: holder?getComputedStyle(holder).backgroundColor:null,
     nowText: now?now.textContent.trim():null
@@ -150,9 +152,11 @@ def main():
         check("解析结果跟着翻",
               p1.get("resolved") and p1.get("resolved") != p0.get("resolved"),
               f"resolved {p0.get('resolved')} → {p1.get('resolved')}")
+        # body 从 1.4.10-Alpha1 起是透明的（窗口吃 DWM 材质，底色由 .stage 那层画），
+        # 量 body 恒得 rgba(0, 0, 0, 0) → 翻不翻都一样，是「状态位翻了、屏幕没翻」的假绿。
         check("真画出来的底色变了，不只是状态位变了",
-              p1.get("bodyBg") and p1.get("bodyBg") != p0.get("bodyBg"),
-              f"bodyBg {p0.get('bodyBg')} → {p1.get('bodyBg')}")
+              p1.get("stageBg") and p1.get("stageBg") != p0.get("stageBg"),
+              f"stageBg {p0.get('stageBg')} → {p1.get('stageBg')}（body 是透明的，量舞台那层）")
         check("JS 侧那套终端配色也翻了（holder 底色吃它，不补就界面翻了终端还是旧底）",
               p1.get("termBg") and p1.get("termBg") != p0.get("termBg"),
               f"termBg {p0.get('termBg')} → {p1.get('termBg')}")

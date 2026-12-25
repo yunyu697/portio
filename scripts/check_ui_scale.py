@@ -57,7 +57,7 @@ RADIUS_OPTICAL = {"1", "2", "4", "8"}
 RADIUS_PILL = "100px"
 ROOT_BLOCK = re.compile(r":root\s*\{([^}]*)\}")
 RULE = re.compile(r"([^{}]+)\{([^{}]*)\}")
-DECL = re.compile(r"([-a-zA-Z]+)\s*:\s*([^;]+)")
+DECL = re.compile(r"([-a-zA-Z][-a-zA-Z0-9]*)\s*:\s*([^;]+)")
 PX = re.compile(r"(-?\d+(?:\.\d+)?)px")
 TOKEN = re.compile(r"var\(\s*(--[A-Za-z0-9_-]+)\s*\)")
 CALC = re.compile(r"calc\(\s*var\(\s*(--[A-Za-z0-9_-]+)\s*\)\s*([-+])\s*(\d+(?:\.\d+)?)px\s*\)")
@@ -278,6 +278,8 @@ def survey(root: Path = ROOT) -> dict:
         for sel, eff in rules_of(clean).items():
             rule_map.setdefault(sel, {}).update(eff)
 
+    px_tok = px_tokens(clean_texts)
+
     families = 0
     members = 0
     for no, cells in rows:
@@ -322,8 +324,15 @@ def survey(root: Path = ROOT) -> dict:
                     f"（`var(--h)` 或 `calc(var(--h) - 2px)`）"
                 )
             raw_f = rule.get("font-size")
-            if f_allowed and raw_f and not raw_f.startswith("var("):
-                fshape, _ = shape_of(raw_f)
+            if f_allowed and raw_f:
+                # 字号走令牌（`var(--fs-12)`）时要解析回真值再对档位，
+                # 否则整张档位表都成了摆设、还会反过来报「没有成员在用」。
+                resolved_f = resolve_tokens(raw_f, px_tok)
+                fshape, _ = shape_of(resolved_f)
+                if fshape is None or "var(" in resolved_f:
+                    bad.append(f"§7 第 {no} 行（{name}）：`{sel}` 的字号 {raw_f} 解析不出档位"
+                               f"（令牌在 :root 里没定义成像素？）")
+                    continue
                 used_f.add(fshape)
                 if fshape not in f_allowed:
                     bad.append(
@@ -412,6 +421,32 @@ def survey(root: Path = ROOT) -> dict:
             "pair": pair_sites,
         },
     }
+
+
+def px_tokens(clean_texts) -> dict:
+    """`{"--fs-12": "12px", "--h": "28px" …}`：:root 里所有 `--x: Npx` 的令牌。
+
+    字号令牌化之后，规则里写的是 `var(--fs-12)`，不解析回来就核不到档位——
+    而且解析回来才守得住「改令牌值会不会掉出档位」这件事。
+    """
+    out = {}
+    for entry in clean_texts:
+        for block in ROOT_BLOCK.finditer(entry[1]):
+            for d in DECL.finditer(block.group(1)):
+                name = d.group(1).strip()
+                if not name.startswith("--"):
+                    continue
+                px = PX.fullmatch(d.group(2).strip())
+                if px:
+                    out[name] = f"{px.group(1)}px"
+    return out
+
+
+def resolve_tokens(value: str, tokens: dict) -> str:
+    """把 `var(--fs-12)` 换成它定义的值，好让后面的 shape_of 拿到真尺寸。"""
+    def sub(m):
+        return tokens.get(m.group(1), m.group(0))
+    return TOKEN.sub(sub, value)
 
 
 def radius_tokens(clean_texts) -> dict:
