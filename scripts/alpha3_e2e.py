@@ -621,6 +621,16 @@ class App:
         # 整份 e2e 就此中断，后面 queue/forward 组一条结果都没有（A13 报「没有分组结果」）。
         wait_for(lambda: self.cdp.eval("typeof $==='function' && typeof qActive==='function'"),
                  25, "main.js 已执行")
+        # 视口在起窗时就钉死，而不是等第一次截图才设：`--no-shots` 只表示「不拍图」，不表示
+        # 「按真窗口量」。窗口尺寸是记忆值，被别的门禁（A43 / A50 / A65）改小过一次之后，
+        # 布局那组断言就会整排塌：抽屉 640 被 `max-width: 92vw` 压成 592.5、双栏列头不出现、
+        # 键位页 fit 从 0 变成 -137。2026-12-25 复现：真窗口 644 宽，7 条红全在 term / layout 组。
+        # 这里与 shot() 用同一个 1180×690 @2x，两种跑法量到的是同一块画布。
+        self.set_viewport()
+
+    def set_viewport(self):
+        self.cdp.call("Emulation.setDeviceMetricsOverride",
+                      {"width": 1180, "height": 690, "deviceScaleFactor": 2, "mobile": False})
 
     def js(self, expr):
         if TRACE:
@@ -631,8 +641,7 @@ class App:
     def shot(self, name):
         if not TAKE_SHOTS:
             return 0
-        self.cdp.call("Emulation.setDeviceMetricsOverride",
-                      {"width": 1180, "height": 690, "deviceScaleFactor": 2, "mobile": False})
+        self.set_viewport()
         self.js("document.activeElement && document.activeElement.blur()")
         time.sleep(0.35)
         data = base64.b64decode(self.cdp.call("Page.captureScreenshot", {"format": "png"})["data"])
