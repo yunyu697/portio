@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """一条命令跑完 Portio 的自动化回归项，逐项打印 PASS / FAIL / 未验。
 
-对应 docs/rc-checklist.md §1 的 A1–A67。以前这些步骤散在日志里，每轮都要手打一遍命令，
+对应 docs/rc-checklist.md §1 的 A1–A68。以前这些步骤散在日志里，每轮都要手打一遍命令，
 容易漏项也难对照；这里固定成一个入口，输出可以原样贴进清单的「回归记录」表。
 
 用法：
@@ -3678,6 +3678,7 @@ def main(argv: list[str]) -> int:
     ("A65", "设置页八页的行几何（settings_layout_check.py 共 11 条：装机那份上真开设置，八页逐页量——八页不许横向溢出；行内开关控件右缘落在同一条竖线；不许有元素被压成窄条（宽<24 且高>60，「文字竖排」的量化形态）；说明句左缘与行名齐；关于页六行值列同一左缘、行名与值首行上下齐；键位页三段共用同一对键位轨道（量键位本身，不量段框）；站点页说明与输入行间距≥6；八页共用同一个右缘；再切到字号大+密度紧凑重量一遍，同样不许溢出不许压窄。读数来源是装好的那份 exe + CDP，视口 1180×690 @2x，临时 user data 目录读完就删）", True),
     ("A66", "文件操作真链路（files_e2e.py 共 11 条：本机起真 SSH/SFTP 服务端，走界面自己的 doMkdir / doRename / doDelete / editRemote / saveEditor，站在服务端磁盘上核远端新建/改名/删除、本机三条、远端编辑写回、预发布态稳定通道置灰并写明原因、后端走的是真 SFTP 动作；跑完把 sessions.json / credentials.json / known_hosts 按跑前字节收回）", True),
     ("A67", "同步、守护上传与分屏真链路（alpha4_e2e.py 共 28 条：单向上传的新增/更新/冲突/子目录、双向合并的两侧保留、守护上传的立即返回/基线先建/新改自动传/停止后 running=false、分屏两栏等宽扣掉栏间缝正好铺满、活动栏只有一栏、切栏不散、Ctrl+\\ 退出）", True),
+        ("A68", "界面文案正式化（check_ui_wording.py：扫 ui/index.html 与 ui/main.js 的每段中文串，命中口语词表就红——口语动作（点一下/点开）、语气词（啦吧呢嘛呀）、第二人称训导（你自己）、无「请」的「先删/先连」；宽词不误伤（站点/重点/返回一个值）；Windows 用户名占位路径 C:\\Users\\你 豁免；确属内部串的就地写 `wording-ok: 理由`，空理由不算交代。词表 25 条，单测 7 条）", True),
         ("A35", "回归脚本自己那批单测（scripts/test_*.py 全跑，口径跟 CI 的 discover 一致；一条都没跑到也算红）", True),
         ("A36", "窗口起来了，门厅也真画出来了（走 WebView2 调试口进真 webview：加载完没、版本串是不是这一版、样式表加载了没、门厅与提示符在不在、DOM 有没有肉）", True),
         ("A43", "坏档急救在真 exe 上真跑一遍（把真 app-data 的 sessions.json 种成半截写入、拉起 release exe，核真后端有没有另存出 .broken-<毫秒>、副本逐字节对得上、原文件没被改写、提示条写清另存成了什么；再拿「还没有这份清单」跑一趟对照，好档一个副本都不许冒；跑完按原字节收回、独立复量）", True),
@@ -3864,6 +3865,9 @@ def main(argv: list[str]) -> int:
         elif code == "A67":
             # 同步 / 双向合并 / 守护上传 / 分屏，28 条（alpha4_e2e.py 烂了半个多月没人知道，进了 RC 才有人跑）
             status, detail = a_e2e_script("alpha4_e2e.py", "同步、守护上传与分屏真链路", timeout=600)
+        elif code == "A68":
+            # 文案：界面上的中文只许正式表述（「点一下」「先删一条」这类不许再写回界面）
+            status, detail = a_script("check_ui_wording.py", "界面文案正式化")
         elif code == "A35":
             # 回归脚本自己的单测：1s 量级，但以前整跑从没跑过
             status, detail = a35_script_tests()

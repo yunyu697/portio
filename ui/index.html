@@ -50,7 +50,7 @@
 <div class="alert" id="alert" hidden>
   <div class="alert-row">
     <span id="alert-msg"></span>
-    <button class="alert-link" id="alert-more-btn" hidden title="在条内展开，不用去「已知主机」面板">核对指纹</button>
+    <button class="alert-link" id="alert-more-btn" hidden title="在提示条内展开核对，无需进入「已知主机」面板">核对指纹</button>
     <button class="alert-link" id="alert-alt" hidden></button>
     <button class="alert-act" id="alert-act" hidden></button>
     <button class="icon-btn" id="alert-x" title="关闭"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
@@ -79,7 +79,7 @@
   <div class="updbar-acts">
     <button class="btn btn-primary btn-sm" id="updbar-act" type="button" hidden></button>
     <button class="btn btn-text btn-sm" id="updbar-alt" type="button" hidden></button>
-    <button class="icon-btn" id="updbar-x" type="button" title="稍后再说（下载会继续）">
+    <button class="icon-btn" id="updbar-x" type="button" title="稍后处理（下载继续进行）">
       <svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg>
     </button>
   </div>
@@ -90,18 +90,18 @@
     <div class="gate-inner">
       <p class="brandline">PORTIO</p>
       <h1>连接到服务器</h1>
-      <p class="muted">输入一条 ssh 命令，或选一台最近的机器。</p>
+      <p class="muted">输入 ssh 命令，或选择最近连接的服务器。</p>
 
       <div class="input-group">
         <span class="addon mono">ssh</span>
         <input id="go" placeholder="root@10.0.8.12 -p 2222" autocomplete="off" autocapitalize="off" spellcheck="false">
         <button class="btn btn-primary btn-lg" id="btn-connect">连接</button>
       </div>
-      <p class="hint" id="tip">回车即可 · 口令与私钥在下一步补</p>
+      <p class="hint" id="tip">按 Enter 继续 · 口令与私钥在下一步填写</p>
 
       <div class="list-head"><span>最近连接</span><span class="muted" id="recent-count"></span></div>
       <ul class="list" id="recent"></ul>
-      <p class="verline"><span class="ver">1.4.10-Alpha1</span></p>
+      <p class="verline"><span class="ver">1.4.10-Alpha2</span></p>
     </div>
   </section>
 
@@ -169,19 +169,19 @@
           <span>分组</span>
           <span class="p-count" id="lib-hidden"></span>
           <span class="lib-sub-btns">
-            <button class="icon-btn" id="lib-here-only" type="button" aria-pressed="false" title="只看本站：藏起别的机器的分组（通用分组仍在）"><svg viewBox="0 0 16 16"><path d="M3 3.6h10l-4 4.2v5.2l-2-1.2V7.8z"/></svg></button>
-            <button class="icon-btn" id="lib-group-site" type="button" title="给这组标一台机器（留空 = 通用）"><svg viewBox="0 0 16 16"><path d="M3.2 4.2h9.6v7.6H3.2zM3.2 6.6h9.6M6 4.2v2.4M8 4.2v2.4"/></svg></button>
+            <button class="icon-btn" id="lib-here-only" type="button" aria-pressed="false" title="仅显示本站：隐藏其他站点的分组（通用分组保留）"><svg viewBox="0 0 16 16"><path d="M3 3.6h10l-4 4.2v5.2l-2-1.2V7.8z"/></svg></button>
+            <button class="icon-btn" id="lib-group-site" type="button" title="为本分组标注站点（留空 = 通用）"><svg viewBox="0 0 16 16"><path d="M3.2 4.2h9.6v7.6H3.2zM3.2 6.6h9.6M6 4.2v2.4M8 4.2v2.4"/></svg></button>
             <button class="icon-btn" id="lib-group-add" type="button" title="新建分组"><svg viewBox="0 0 16 16"><path d="M8 3.4v9.2M3.4 8h9.2"/></svg></button>
           </span>
         </div>
         <ul class="p-list lib-group-list" id="lib-groups"></ul>
         <form class="lib-group-form" id="lib-group-form" autocomplete="off" hidden>
           <input id="lib-group-name" maxlength="16" placeholder="分组名" spellcheck="false">
-          <button class="btn btn-primary btn-sm" type="submit">建</button>
+          <button class="btn btn-primary btn-sm" type="submit">创建</button>
         </form>
         <form class="lib-group-form lib-site-form" id="lib-site-form" autocomplete="off" hidden>
           <input id="lib-site-name" maxlength="24" placeholder="站点（主机名，留空 = 通用）" spellcheck="false">
-          <button class="btn btn-primary btn-sm" type="submit">定</button>
+          <button class="btn btn-primary btn-sm" type="submit">确定</button>
         </form>
       </div>
       <div class="lib-cmds">
@@ -197,10 +197,10 @@
     <form class="lib-form" id="lib-form" autocomplete="off">
       <label class="field l-name"><span class="label">名称</span><input id="lib-name" placeholder="可留空" maxlength="16" spellcheck="false"></label>
       <label class="field l-cmd"><span class="label">命令</span><input id="lib-cmd" placeholder="docker restart {{svc}}" spellcheck="false" autocomplete="off"></label>
-      <button class="btn btn-primary btn-sm" type="submit" id="lib-add">加一条</button>
+      <button class="btn btn-primary btn-sm" type="submit" id="lib-add">添加</button>
     </form>
     <div class="p-foot">
-      <span class="p-note" id="lib-note">点名字填占位符、挑会话 · 星标进命令栏 · 分组可标站点（别站的分组灰着显示） · 只存本机</span>
+      <span class="p-note" id="lib-note">选择命令后填写占位符并选择会话 · 星标命令进入命令栏 · 分组可标注站点（其他站点分组灰显） · 仅保存在本机</span>
       <button class="btn btn-sm btn-text" id="lib-group-del" type="button">删分组</button>
       <button class="btn btn-sm btn-text" id="quick-clear" type="button">清空命令栏</button>
     </div>
@@ -220,7 +220,7 @@
     <div class="lib-sub run-sub"><span>发到</span><span class="p-count" id="cmdrun-count"></span></div>
     <ul class="p-list run-targets" id="cmdrun-targets"></ul>
     <div class="p-foot">
-      <span class="p-note">每台都补一个回车 · 只发到勾上的会话</span>
+      <span class="p-note">每台会话自动补回车 · 仅发送至勾选的会话</span>
       <button class="btn btn-sm btn-primary" id="cmdrun-send" type="button">发送</button>
     </div>
   </div>
@@ -252,19 +252,19 @@
           <button type="button" data-v="orange" class="sw" style="--sw:var(--rule-orange)" title="橙"></button>
           <button type="button" data-v="red" class="sw" style="--sw:var(--rule-red)" title="红"></button>
         </div>
-        <label class="field r-send" id="rule-send-wrap" hidden><span class="label">回发内容（不补回车）</span><input id="rule-send" placeholder="echo hit" spellcheck="false" autocomplete="off"></label>
-        <button class="btn btn-primary btn-sm" type="submit" id="rule-add">加一条</button>
+        <label class="field r-send" id="rule-send-wrap" hidden><span class="label">回发内容（不附加回车）</span><input id="rule-send" placeholder="echo hit" spellcheck="false" autocomplete="off"></label>
+        <button class="btn btn-primary btn-sm" type="submit" id="rule-add">添加</button>
       </div>
     </form>
     <div class="p-foot">
-      <span class="p-note">同一规则同一行只触发一次 · 发送冷却 3 秒 · 只对已连接会话的新输出生效</span>
+      <span class="p-note">同一规则对同一行仅触发一次 · 发送冷却 3 秒 · 仅对已连接会话的新输出生效</span>
       <button class="btn btn-sm btn-text" id="rules-clear" type="button">清空</button>
     </div>
   </div>
 </div>
 
 <aside class="drawer" id="drawer" hidden aria-label="文件">
-  <div class="crumb-row" id="crumb-row" title="点空白处或 Ctrl+L 直接输路径">
+  <div class="crumb-row" id="crumb-row" title="点击空白处或按 Ctrl+L 直接输入路径">
     <div class="seg" id="mode">
       <button type="button" data-m="remote" class="on">远端</button><button type="button" data-m="local">本机</button>
     </div>
@@ -273,7 +273,7 @@
       <svg viewBox="0 0 16 16"><path d="M5.6 4.4h7M5.6 8h7M5.6 11.6h7"/><path d="M3 4.4h.01M3 8h.01M3 11.6h.01" stroke-width="2"/></svg>
       <span class="q-badge" id="q-badge" hidden></span>
     </button>
-    <button class="icon-btn" id="d-more" title="更多：书签、同步、比较、掩码、新建文件夹" aria-haspopup="menu" aria-expanded="false">
+    <button class="icon-btn" id="d-more" title="更多：书签与最近目录" aria-haspopup="menu" aria-expanded="false">
       <svg viewBox="0 0 16 16"><path d="M3.4 8h.01M8 8h.01M12.6 8h.01" stroke-width="2"/></svg>
     </button>
     <button class="icon-btn" id="d-close" title="关闭"><svg viewBox="0 0 16 16"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg></button>
@@ -290,7 +290,7 @@
     <button class="icon-btn" id="ft-mkdir" type="button" title="新建文件夹（Ctrl+Shift+N）">
       <svg viewBox="0 0 16 16"><path d="M2.6 5.4h3.9l1.2 1.4h4.7a1 1 0 0 1 1 1v4.2a1 1 0 0 1-1 1H3.6a1 1 0 0 1-1-1z"/><path d="M8 7.4v4M6 9.4h4"/></svg>
     </button>
-    <button class="mask-chip" id="ft-mask" type="button" title="掩码：只看想看的名字">过滤</button>
+    <button class="mask-chip" id="ft-mask" type="button" title="掩码：仅显示匹配的名称">过滤</button>
   </div>
   <!-- 双面板（1.4.0-Alpha4）：单栏时只有一列，双栏时本机在左、远端在右，各带自己的路径行。
        两个列表 id 固定：#files 永远是远端日志，#files-l 永远是本机；单栏只是把没用到的那个藏起来。 -->
@@ -320,7 +320,7 @@
 </div>
 
 <div class="drop" id="drop" hidden>
-  <div class="drop-card"><b id="drop-to"></b><span id="drop-what">松手即上传到当前目录</span></div>
+  <div class="drop-card"><b id="drop-to"></b><span id="drop-what">松开鼠标即上传至当前目录</span></div>
 </div>
 
 <!-- 终端条 ⋯（1.4.0-Alpha3）：终端自己的动作（历史 / 撰写 / 规则 / 日志 / 查找）挂在命令栏条右端，
@@ -350,7 +350,7 @@
         <p class="mono small muted" id="ask-who"></p>
         <label class="field"><span class="label">口令</span><input id="a-pass" type="password" placeholder="留空则用私钥" autocomplete="off"></label>
         <label class="field"><span class="label">私钥</span><input id="a-key" placeholder="C:\Users\你\.ssh\id_ed25519" autocomplete="off" spellcheck="false"></label>
-        <label class="check"><input type="checkbox" id="a-keep" checked><span>记住这台机器</span></label>
+        <label class="check"><input type="checkbox" id="a-keep" checked><span>记住此主机</span></label>
       </div>
       <div class="modal-foot">
         <button type="button" class="btn" id="a-cancel">取消</button>
@@ -369,7 +369,7 @@
       <div class="twin-pick-list" id="twinpick-list"></div>
     </div>
     <div class="modal-foot">
-      <button type="button" class="btn" id="twinpick-cancel">先不记</button>
+      <button type="button" class="btn" id="twinpick-cancel">暂不记录</button>
     </div>
   </div>
 </div>
@@ -383,7 +383,7 @@
       <div class="twin-pick-list" id="aliaspick-list"></div>
     </div>
     <div class="modal-foot">
-      <button type="button" class="btn" id="aliaspick-cancel">先不记</button>
+      <button type="button" class="btn" id="aliaspick-cancel">暂不记录</button>
     </div>
   </div>
 </div>
@@ -395,7 +395,7 @@
     <form id="conn-form" autocomplete="off">
       <div class="modal-body">
         <div class="grid2">
-          <label class="field"><span class="label">名称</span><input id="c-name" placeholder="可留空，默认用 用户@主机"></label>
+          <label class="field"><span class="label">名称</span><input id="c-name" placeholder="可留空，默认使用 用户@主机"></label>
           <label class="field"><span class="label">用户名</span><input id="c-user" placeholder="root" spellcheck="false"></label>
         </div>
         <div class="grid2">
@@ -424,8 +424,8 @@
         </details>
         <details class="more-fields" id="c-log-wrap">
           <summary>记录会话日志（可选）</summary>
-          <label class="check"><input type="checkbox" id="c-log-on"><span>连上后自动记录终端输出</span></label>
-          <label class="check"><input type="checkbox" id="c-log-ask"><span>连接前先问保存位置（取消则本次不记录）</span></label>
+          <label class="check"><input type="checkbox" id="c-log-on"><span>连接后自动记录终端输出</span></label>
+          <label class="check"><input type="checkbox" id="c-log-ask"><span>连接前询问保存位置（取消则本次不记录）</span></label>
           <div class="grid2">
             <label class="field"><span class="label">日志目录</span><input id="c-log-dir" placeholder="留空用默认目录" spellcheck="false"></label>
             <label class="field"><span class="label">文件名模板</span><input id="c-log-tpl" value="{name}-{date}.log" spellcheck="false"></label>
@@ -481,7 +481,7 @@
         <section class="set-pane" id="setpane-look" data-sec="look" role="tabpanel" aria-labelledby="setnav-look">
           <p class="set-band">配色</p>
           <div class="setting-row theme-row">
-            <span class="label">主题<button type="button" class="set-q" id="s-theme-q" title="跟随系统：读 Windows 的「应用」模式（设置 › 个性化 › 颜色 › 选择默认应用模式），跟的是这一项，不是「Windows 模式」；亮 / 暗是固定档，不看系统。" aria-label="主题说明：跟随系统读的是 Windows 应用模式">?</button></span>
+            <span class="label">主题<button type="button" class="set-q" id="s-theme-q" title="跟随系统：读取 Windows「应用」模式（设置 › 个性化 › 颜色 › 选择默认应用模式）；亮 / 暗为固定档，不随系统变化。" aria-label="主题说明：跟随系统读的是 Windows 应用模式">?</button></span>
             <span class="set-now" id="s-theme-now" aria-live="polite"></span>
             <div class="seg" id="s-theme">
               <button type="button" data-v="auto">跟随系统</button><button type="button" data-v="light">亮</button><button type="button" data-v="dark">暗</button>
@@ -516,14 +516,14 @@
             <div class="seg" id="s-fmpane">
               <button type="button" data-v="single">单栏</button><button type="button" data-v="dual">双栏</button>
             </div>
-            <p class="fp-note">按 <span class="kbd">Ctrl Shift D</span> 也能切；抽屉「更多」第一行同样是这件事</p>
+            <p class="fp-note">也可按 <span class="kbd">Ctrl Shift D</span> 切换；抽屉「更多」第一项为同一动作</p>
           </div>
           <div class="setting-row fp-row">
             <span class="label">打开时</span>
             <div class="seg" id="s-drawermode">
-              <button type="button" data-v="overlay">浮在上面</button><button type="button" data-v="push">挤开终端</button>
+              <button type="button" data-v="overlay">浮层</button><button type="button" data-v="push">并排</button>
             </div>
-            <p class="fp-note">浮在上面不挡命令、终端不变宽；挤开终端时文件栏是并排的一栏，终端让出宽度</p>
+            <p class="fp-note">浮层模式不遮挡命令区，终端宽度不变；并排模式文件栏占独立一列，终端让出宽度</p>
           </div>
           <p class="set-band">分屏</p>
           <div class="setting-row fp-row">
@@ -531,12 +531,12 @@
             <div class="seg" id="s-splitdef">
               <button type="button" data-v="even">均分</button><button type="button" data-v="left">左宽</button><button type="button" data-v="right">右宽</button>
             </div>
-            <p class="fp-note">拖两栏中间那道把手也能改，双击把手回到这一档；把手上右键可挑一档，或忘掉这两台的宽度</p>
+            <p class="fp-note">拖动两栏之间的把手也可调整，双击把手恢复当前档位；右键把手可选择档位，或清除此两栏的宽度记忆</p>
           </div>
           <div class="setting-row fp-row">
             <span class="label">记住上次比例</span>
-            <label class="check"><input type="checkbox" id="s-splitmem"><span>这两格下次分屏还用这个宽度</span></label>
-            <p class="fp-note">按这两格分别记：同一台机器开两格也各记各的，换一对标签不会跟着改</p>
+            <label class="check"><input type="checkbox" id="s-splitmem"><span>下次分屏沿用此宽度</span></label>
+            <p class="fp-note">按此两栏分别记录：同一主机开两栏时各自独立，更换标签组合不受影响</p>
           </div>
         </section>
         <section class="set-pane" id="setpane-term" data-sec="term" role="tabpanel" aria-labelledby="setnav-term">
@@ -571,9 +571,9 @@
           <p class="set-band">掉线重连</p>
           <div class="setting-row">
             <span class="label">自动连回</span>
-            <label class="check"><input type="checkbox" id="s-recon"><span>断了就自己连回来</span></label>
+            <label class="check"><input type="checkbox" id="s-recon"><span>断线后自动重连</span></label>
           </div>
-          <p class="set-note">只有这一轮里连着过的机器才自动连：口令与私钥只在内存里，不落盘、不跨重启。连回来会接着传上次没传完的队列。</p>
+          <p class="set-note">仅本进程内连接过的会话自动重连：口令与私钥只保留在内存中，不写入磁盘、不跨重启。重连后会继续传输上次未完成的队列。</p>
           <p class="set-band">断点续传</p>
           <div class="setting-row">
             <span class="label">策略</span>
@@ -588,7 +588,7 @@
               <span class="small muted">KB</span>
             </label>
           </div>
-          <p class="set-note">只有「自动」用它：半截文件比这个数小就不续传，整份重来。</p>
+          <p class="set-note">仅「自动」档使用：半截文件小于此值时不再续传，重新传输完整文件。</p>
           <p class="set-band">读前取</p>
           <div class="setting-row">
             <span class="label">并发读片</span>
@@ -596,15 +596,15 @@
               <button type="button" data-v="1">逐片</button><button type="button" data-v="4">4</button><button type="button" data-v="6">6</button><button type="button" data-v="8">8</button>
             </div>
           </div>
-          <p class="set-note">只管下载。6 是本机实测的拐点（100 ms 往返下 1 片 1.77、6 片 2.65 MB/s）；远端只给一两个句柄的机器选「逐片」或 4，句柄不够时也会按实际拿到的条数自动降级。上传固定 2 个句柄——实测 4、6 都比 2 慢两三成，这一档不影响上传。</p>
+          <p class="set-note">仅作用于下载。6 为本机实测拐点（100 ms 往返下 1 片 1.77、6 片 2.65 MB/s）；远端句柄数量较少的服务器建议选择「逐片」或 4，句柄不足时会按实际可用数量自动降级。上传固定 2 个句柄——实测 4、6 均比 2 慢 20%–30%，此档不影响上传。</p>
           <!-- 队列的机制说明原来整段铺在侧栏脚上（420 宽里是一堵五行灰字墙，而且常驻），
                挪到这里：侧栏脚只留一句状态 + 出口，细则归设置。 -->
           <p class="set-band">队列与限速</p>
-          <p class="set-note">队列「暂停」只停新任务；要冻住正在传的那一条，用行尾「暂停」——SFTP 会在 32 KB 分片边界停住。空出来的并发位先给小文件（同大小按加入顺序），大文件等满 8 秒按原顺序放行。侧栏的「同时 / 限速」是这条会话的合计，行尾「跟随 / ≤1M」是单条上限，两道串联，实际速度取更紧的那条。</p>
+          <p class="set-note">队列「暂停」仅停止新任务；需要冻结正在传输的条目，请使用行尾「暂停」——SFTP 会在 32 KB 分片边界停住。空出的并发位优先分配给小文件（同大小按加入顺序），大文件等待满 8 秒后按原顺序放行。侧栏的「同时 / 限速」是该会话的合计值，行尾「跟随 / ≤1M」是单条上限，两道串联生效，实际速度取较严的一侧。</p>
           <p class="set-band">传完核对</p>
           <div class="setting-row">
             <span class="label">核对内容</span>
-            <label class="check"><input type="checkbox" id="s-verify"><span>传完算一遍 sha256</span></label>
+            <label class="check"><input type="checkbox" id="s-verify"><span>传输完成后校验 sha256</span></label>
           </div>
           <div class="setting-row">
             <span class="label">核对记录</span>
@@ -613,9 +613,9 @@
           <div class="vfy-recent" id="vfy-recent" hidden>
             <ul class="vfy-rows" id="vfy-rows" aria-label="最近核对记录"></ul>
           </div>
-          <p class="set-note" id="vfy-empty">还没有核对记录——勾上核对、传完一个文件，这里就会多一条。</p>
-          <p class="set-note">只核对单文件：传完向远端要一份 sha256，和本机算的比。远端没有 sha256sum / shasum / openssl 时标「未核对」，不算失败。</p>
-          <p class="set-note">每次核对都记一条（时间、会话、方向、两端路径、两端摘要、结论），放在数据目录的 verify 里，清空队列也还在；导出成 CSV 就是一张能对账的表。</p>
+          <p class="set-note" id="vfy-empty">暂无核对记录。启用核对并完成一次传输后，此处将新增记录。</p>
+          <p class="set-note">仅核对单个文件：传输完成后向远端请求 sha256，与本机计算结果比对。远端缺少 sha256sum / shasum / openssl 时标记「未核对」，不计为失败。</p>
+          <p class="set-note">每次核对均记录一条（时间、会话、方向、两端路径、两端摘要、结论），存入数据目录的 verify 下，清空队列后仍保留；导出为 CSV 即为可对账的表格。</p>
         </section>
         <section class="set-pane" id="setpane-site" data-sec="site" role="tabpanel" aria-labelledby="setnav-site">
           <div class="site-tabs" id="site-tabs" role="tablist" aria-label="站点分组">
@@ -635,13 +635,13 @@
               <input id="alias-to" type="text" placeholder="站点键：10.0.0.5" spellcheck="false">
               <button class="btn" id="alias-add" type="button">添加</button>
             </div>
-            <p class="set-note alias-note">一个站点键可以挂多种写法：左边用逗号或空格隔开一次加几个。掩码、「上次填过的值」、命令库「只看本站」都按站点认。</p>
+            <p class="set-note alias-note">一个站点键可关联多种写法：左侧用逗号或空格分隔可一次添加多个。掩码、「上次使用的值」、命令库「仅显示本站」均按站点识别。</p>
           </div>
           <div class="site-pane" id="site-pane-twin" data-page="twin" role="tabpanel" aria-labelledby="site-tab-twin" hidden>
             <p class="set-band">已忽略的同机对<button class="btn btn-text set-band-btn" id="twin-off-clear" type="button">全部恢复</button></p>
             <div class="twin-off-list" id="twin-off-list"></div>
             <p class="alias-count" id="twin-off-count"></p>
-            <p class="set-note alias-note">同指纹的两种写法会被提示「同机」。同镜像、克隆盘其实是两台时，在命令面板那行点「×」就记到这里，之后这两个写法之间不再提示；要撤掉其中一对，点这一对后面的 ×。</p>
+            <p class="set-note alias-note">相同指纹的两种写法会提示「同机」。若同镜像或克隆盘实为两台主机，可在命令面板相应行点击「×」记录到此列表，之后这两个写法之间不再提示；需要撤销某一对时，点击该项后的「×」。</p>
           </div>
         </section>
         <section class="set-pane" id="setpane-upd" data-sec="upd" role="tabpanel" aria-labelledby="setnav-upd">
@@ -675,7 +675,7 @@
               <button type="button" data-v="manual">等我点安装</button><button type="button" data-v="auto">自动安装并重启</button>
             </div>
           </div>
-          <p class="set-note alias-note" id="u-auto-note">默认下载完停在「已就绪」，Portio 不会自己关掉；点「重新启动并安装」才退出。</p>
+          <p class="set-note alias-note" id="u-auto-note">下载完成后停留在「已就绪」状态，Portio 不会自行退出；点击「重新启动并安装」后才退出。</p>
           <div class="upd-extra">
             <div class="upd-btns" id="u-actions" hidden>
               <button class="btn btn-primary" id="u-act" type="button" hidden>更新</button>
@@ -702,13 +702,13 @@
               <button type="button" data-v="quit">退出程序</button><button type="button" data-v="tray">留在托盘</button>
             </div>
           </div>
-          <p class="set-note">留在托盘时点叉只是把窗口收起来：托盘左键叫回来，右键菜单里有「退出 Portio」。托盘没建起来时这条不生效，点叉照旧退出。</p>
+          <p class="set-note">选择「留在托盘」时，关闭按钮仅收起窗口：单击托盘图标恢复窗口，右键菜单包含「退出 Portio」。托盘未创建时此项不生效，关闭按钮仍直接退出。</p>
           <p class="set-band">事件通知</p>
           <div class="setting-row">
             <span class="label">通知</span>
-            <label class="check"><input type="checkbox" id="s-events"><span>传完、更新就绪、重连放弃时说一声</span></label>
+            <label class="check"><input type="checkbox" id="s-events"><span>传输完成、更新就绪、重连中止时发送通知</span></label>
           </div>
-          <p class="set-note">只在窗口不在前面时才发：你正看着界面，界面里已经有落脚句了，再弹一条就是打扰。</p>
+          <p class="set-note">仅在窗口不在前台时发送：界面内已有对应状态提示，重复通知会造成打扰。</p>
         </section>
         <section class="set-pane" id="setpane-about" data-sec="about" role="tabpanel" aria-labelledby="setnav-about" hidden>
           <p class="set-band">本机</p>
@@ -743,7 +743,7 @@
           <div class="setting-row about-row">
             <span class="label">检查更新</span>
             <div class="about-box">
-              <p class="about-line" id="ab-last">还没查过</p>
+              <p class="about-line" id="ab-last">尚未检查</p>
               <button class="btn btn-sm btn-text about-btn" id="ab-check" type="button">立即检查</button>
             </div>
           </div>
@@ -795,7 +795,7 @@
               </div>
             </section>
             <section class="sk-sec">
-              <p class="sk-group">面板里<span class="sk-scope">该面板打开时</span></p>
+              <p class="sk-group">面板内<span class="sk-scope">该面板打开时</span></p>
               <div class="sk-rows">
                 <div class="sk-item">查找：下一个 / 上一个<span class="kbd">Enter / Shift Enter</span></div>
                 <div class="sk-item">掩码、权限：应用<span class="kbd">Enter</span></div>
@@ -814,7 +814,7 @@
     <!-- 底注从内容区挪到脚：它讲的是「这些设置存在哪」，对所有页签都成立，
          留在内容区会让每一页都多出一行、把键位页顶到要滚。 -->
     <div class="modal-foot">
-      <span class="foot-hint">设置只存本机；换机器用「关于 · 导出设置」带走。</span>
+      <span class="foot-hint">设置仅保存在本机；跨设备迁移请使用「关于 · 导出设置」。</span>
       <button class="btn btn-primary" id="s-close">完成</button>
     </div>
   </div>
@@ -828,7 +828,7 @@
       <p class="small muted mono" id="hosts-path"></p>
       <label class="field"><span class="label">过滤主机 / 指纹</span><input id="hosts-q" placeholder="输入主机名、端口或指纹片段" autocomplete="off" spellcheck="false"></label>
       <ul class="list hosts" id="hosts-list"></ul>
-      <p class="small muted">删掉一条后，下次连这台会重新记指纹。</p>
+      <p class="small muted">删除记录后，下次连接该主机会重新记录指纹。</p>
     </div>
     <div class="modal-foot"><button class="btn btn-primary" id="h-close">关闭</button></div>
   </div>
@@ -849,11 +849,11 @@
     <div id="p-sess">
       <div class="p-search">
         <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.4"/><path d="M10.3 10.3L14 14"/></svg>
-        <input id="p-q" placeholder="搜索名字、主机或用户名" autocomplete="off" spellcheck="false">
+        <input id="p-q" placeholder="搜索名称、主机或用户名" autocomplete="off" spellcheck="false">
       </div>
       <ul class="p-list" id="p-list" role="listbox"></ul>
       <div class="p-foot">
-        <span class="p-note">↑↓ 选 · Enter 打开 · Ctrl+N 新建</span>
+        <span class="p-note">↑↓ 选择 · Enter 打开 · Ctrl+N 新建</span>
         <button class="btn btn-sm btn-text" id="p-import" type="button" aria-haspopup="menu" aria-expanded="false">导入</button>
       </div>
     </div>
@@ -883,7 +883,7 @@
           <label class="field field-port" id="fwd-tport-wrap"><span class="label">端口</span><input id="fwd-tport" value="80" inputmode="numeric" spellcheck="false"></label>
           <button class="btn btn-primary btn-sm" type="submit" id="fwd-add">开始</button>
         </div>
-        <p class="small muted" id="fwd-hint">本地端口填 0 由系统分配，实际端口显示在列表里。</p>
+        <p class="small muted" id="fwd-hint">本地端口填 0 时由系统分配，实际端口显示在列表中。</p>
       </form>
     </div>
   </div>
@@ -977,7 +977,7 @@
       </div>
     </div>
     <ul class="q-list" id="q-list"></ul>
-    <p class="small muted" id="q-note">暂停只停新任务；单条变速用行尾档位。机制与并发口径见「设置 · 传输」。</p>
+    <p class="small muted" id="q-note">暂停仅停新任务；单条限速用行尾档位。机制见「设置 · 传输」。</p>
   </div>
 </aside>
 
@@ -1001,10 +1001,10 @@
         <label class="field"><span class="label">本机目录</span><input id="sy-local" placeholder="C:\Users\你\项目" spellcheck="false" autocomplete="off"></label>
         <label class="field"><span class="label">远端目录</span><input id="sy-remote" placeholder="/srv/app" spellcheck="false" autocomplete="off"></label>
       </div>
-      <label class="check"><input type="checkbox" id="sy-over"><span>目标端较新也覆盖（默认不碰，列进冲突）</span></label>
+      <label class="check"><input type="checkbox" id="sy-over"><span>目标端较新时也覆盖（默认跳过，列入冲突）</span></label>
       <div class="sy-plan">
         <div class="sy-plan-head">
-          <span id="sy-sum">还没扫描</span>
+          <span id="sy-sum">尚未扫描</span>
           <span class="q-spacer"></span>
           <span class="sy-count" id="sy-count"></span>
         </div>
@@ -1017,11 +1017,11 @@
           <span class="sy-watch-state" id="sy-watch-state">未开启</span>
           <button class="btn btn-sm" id="sy-watch-btn" type="button">开启</button>
         </div>
-        <p class="small muted sy-watch-note">开启后每 1.5 秒比一次本机目录：开之后新改的文件自动传到远端。删除不同步，远端改动不覆盖；首次全量仍点上面的「开始同步」。</p>
+        <p class="small muted sy-watch-note">开启后每 1.5 秒比对一次本机目录：开启后变更的文件自动传输至远端。不执行删除，远端变更不反向覆盖；首次全量请使用「开始同步」。</p>
       </div>
     </div>
     <div class="modal-foot">
-      <span class="foot-hint">扫描只出计划，不动文件</span>
+      <span class="foot-hint">扫描仅生成计划，不改动文件</span>
       <button type="button" class="btn" id="sy-cancel" hidden>取消同步</button>
       <button type="button" class="btn" id="sy-scan">扫描</button>
       <button type="button" class="btn btn-primary" id="sy-apply" disabled>开始同步</button>
@@ -1053,15 +1053,15 @@
         <span class="q-spacer"></span>
         <button class="btn btn-sm" type="button" id="cmp-rescan">重新比较</button>
       </div>
-      <p class="small muted" id="cmp-sum">还没比较</p>
+      <p class="small muted" id="cmp-sum">尚未比较</p>
       <div class="cmp-head"><span>名称</span><span>本机</span><span>远端</span><span>状态</span><span class="cmp-act-h">操作</span></div>
       <ul class="p-list cmp-list" id="cmp-list"></ul>
-      <p class="small muted cmp-foot" id="cmp-act-hint">大小不同 / 类型冲突不给一键：这两类方向判不出来，按哪边覆盖都可能拿旧盖新；整棵树要比就用「同步」。</p>
+      <p class="small muted cmp-foot" id="cmp-act-hint">大小不同 / 类型冲突不提供一键操作：这两类无法判定方向，任一方向覆盖都可能以旧替新；需要整树比较请使用「同步」。</p>
     </div>
   </div>
 </div>
 
-<!-- 掩码：只看想看的名字，语法照 WinSCP 的 file mask（* ? [abc] [a-z]，; , 分隔，| 前包含后排除） -->
+<!-- 掩码：仅显示匹配的名称，语法照 WinSCP 的 file mask（* ? [abc] [a-z]，; , 分隔，| 前包含后排除） -->
 <div class="modal-wrap" id="mask" hidden>
   <div class="modal modal-mask" role="dialog" aria-modal="true" aria-labelledby="mask-title">
     <div class="modal-head">
@@ -1076,11 +1076,11 @@
         <label class="field"><span class="label">本机</span><input id="mask-local" class="mono" spellcheck="false" autocomplete="off" placeholder="例如 *.log;*.txt|debug*"></label>
         <label class="field"><span class="label">远端</span><input id="mask-remote" class="mono" spellcheck="false" autocomplete="off" placeholder="例如 *.conf|*.bak"></label>
       </div>
-      <p class="small muted" id="mask-sum">两侧都没设掩码</p>
-      <p class="small muted" id="mask-scope">按当前这台记；别的机器用通用那条，没设过就两边都不藏</p>
+      <p class="small muted" id="mask-sum">两侧均未设置掩码</p>
+      <p class="small muted" id="mask-scope">按当前站点记录；其他站点使用通用掩码，未设置时两侧均不隐藏</p>
     </div>
     <div class="modal-foot">
-      <span class="foot-hint">掩码只管看得见什么，不动任何文件</span>
+      <span class="foot-hint">掩码仅影响显示，不改动任何文件</span>
       <button type="button" class="btn btn-text" id="mask-clear">两侧都清空</button>
       <button type="button" class="btn btn-primary" id="mask-apply">应用</button>
     </div>
@@ -1117,7 +1117,7 @@
         <button class="btn btn-sm btn-text" type="button" data-p="644">644</button>
         <button class="btn btn-sm btn-text" type="button" data-p="600">600</button>
       </div>
-      <p class="small muted" id="perm-hint">只收 000–777 三位八进制；只改权限位，不跟符号链接。</p>
+      <p class="small muted" id="perm-hint">仅接受 000–777 三位八进制；仅修改权限位，不跟随符号链接。</p>
     </div>
     <div class="modal-foot">
       <button class="btn" id="perm-cancel" type="button">取消</button>
@@ -1131,7 +1131,7 @@
   <span class="pb-name" id="pb-name"></span>
   <span class="pb-track"><span class="pb-fill" id="pb-fill"></span></span>
   <span class="pb-pct" id="pb-pct">0%</span>
-  <button class="btn btn-sm btn-text" id="pb-cancel" title="取消取回（只停这一条，同会话其它传输继续）">取消</button>
+  <button class="btn btn-sm btn-text" id="pb-cancel" title="取消取回（仅停止此任务，同会话其他传输继续）">取消</button>
 </div>
 
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>

@@ -781,7 +781,7 @@ def close_scene(cdp, kind):
         elif kind in ("modalask", "modalname", "modalnew", "modalsync", "modalperm", "modaledit",
                       "modalmask", "modaltwinpick", "modalaliaspick",
                       "modalaskfocus", "modalsyncscan"):
-            # 弹窗层：拍完把窗收掉；同步那屏还顺手把计划清回「还没扫描」，
+            # 弹窗层：拍完把窗收掉；同步那屏还顺手把计划清回「尚未扫描」，
             # 免得后面哪张图里留着一份假计划（真状态 sy.plan 本来就没动过）。
             # 扫描中那屏要先 sySetBusy(false) 解锁，否则后面所有场都点不动同步。
             hid = {"modalask": "ask", "modalname": "namebox", "modalnew": "namebox",
@@ -792,7 +792,7 @@ def close_scene(cdp, kind):
             cdp.eval("(()=>{const w=document.getElementById('%s');if(w)w.hidden=true;"
                      "if(('%s'==='syncbox')&&typeof sySetBusy==='function'){sySetBusy(false);}"
                      "if('%s'==='syncbox'){const s=document.getElementById('sy-sum');"
-                     "if(s)s.textContent='还没扫描';const l=document.getElementById('sy-list');"
+                     "if(s)s.textContent='尚未扫描';const l=document.getElementById('sy-list');"
                      "if(l)l.textContent='';const c=document.getElementById('sy-count');"
                      "if(c)c.textContent='';const a=document.getElementById('sy-apply');"
                      "if(a){a.disabled=true;a.textContent='开始同步'}}"

@@ -82,7 +82,7 @@ function recordTermInput(s, data) {
   }
 }
 function openHistory() {
-  if (!cur) { toast("先连一台机器，命令历史才有内容"); return; }
+  if (!cur) { toast("请先连接会话，命令历史才有内容"); return; }
   closeFavs();
   histRows = readHistory();
   histIdx = -1;
@@ -107,7 +107,7 @@ function renderHistory(q) {
   if (!histRows.length) {
     const li = document.createElement("li");
     li.className = "p-empty";
-    li.textContent = query ? "没有匹配的命令" : "还没有记录；在终端里敲一条命令再回来";
+    li.textContent = query ? "没有匹配的命令" : "暂无记录。在终端中执行一条命令后返回";
     list.append(li);
     return;
   }
@@ -138,7 +138,7 @@ function histPick(cmd, send) {
     s.term.paste(cmd);
     if (send && !s.demo) call("ssh_input", { id: s.id, data: "\r" }).catch(() => {});
     else if (send && s.demo) s.term.write("\r\n");
-  } catch (_) { toast("这条命令填不进终端"); }
+  } catch (_) { toast("该命令无法填入终端"); }
 }
 
 /* ---------- 书签 / 最近目录（1.2.6-Alpha9） ----------
@@ -203,12 +203,12 @@ function paintFav() {
   if (!btn) return;
   const on = !!cur && fmode === "remote" && isFav(cur.cwd);
   btn.classList.toggle("on", on);
-  btn.title = on ? "已收藏当前目录 · 点开管理" : "书签与最近目录";
+  btn.title = on ? "已收藏当前目录 · 点击管理" : "书签与最近目录";
 }
 function toggleFavCurrent() {
-  if (!cur || fmode !== "remote") { toast("先切到远端文件栏"); return; }
+  if (!cur || fmode !== "remote") { toast("请先切换到远端文件栏"); return; }
   const p = normRemotePath(cur.cwd);
-  if (!p) { toast("还没有可收藏的远端目录"); return; }
+  if (!p) { toast("当前没有可收藏的远端目录"); return; }
   const site = bookmarkSite();
   const db = readBookmarks();
   const b = bmBucket(db, site);
@@ -216,7 +216,7 @@ function toggleFavCurrent() {
     b.bookmarks = b.bookmarks.filter((x) => x !== p);
     toast(`已取消收藏 ${p}`);
   } else {
-    if (b.bookmarks.length >= BM_MAX) { toast(`每个站点最多 ${BM_MAX} 个书签，先删一个`); return; }
+    if (b.bookmarks.length >= BM_MAX) { toast(`每个站点最多 ${BM_MAX} 个书签，请先删除一个`); return; }
     b.bookmarks = [p, ...b.bookmarks];
     toast(`已收藏 ${p}`);
   }
@@ -283,7 +283,7 @@ function renderFavs() {
   if (!b.bookmarks.length) {
     const empty = document.createElement("li");
     empty.className = "p-empty";
-    empty.textContent = "当前站点还没有书签";
+    empty.textContent = "当前站点尚无书签";
     list.append(empty);
   } else b.bookmarks.forEach((p) => list.append(favRow(p, "bookmark")));
   const rg = document.createElement("li");
@@ -293,13 +293,13 @@ function renderFavs() {
   if (!b.recent.length) {
     const empty = document.createElement("li");
     empty.className = "p-empty";
-    empty.textContent = "还没有打开过远端目录";
+    empty.textContent = "尚未打开远端目录";
     list.append(empty);
   } else b.recent.forEach((p) => list.append(favRow(p, "recent")));
   $("fav-add").textContent = isFav(cur?.cwd) ? "取消收藏当前" : "收藏当前";
 }
 function openFavs() {
-  if (!cur) { toast("先连一台机器"); return; }
+  if (!cur) { toast("请先连接会话"); return; }
   closeHistory();
   renderFavs();
   $("favs").hidden = false;
@@ -308,7 +308,7 @@ function closeFavs() { $("favs").hidden = true; }
 
 // 会话日志：拿到路径就在资源管理器里定位；没开日志就说清楚在哪儿开
 async function openSessionLog() {
-  if (!cur) { toast("先连一台机器，再打开它的日志"); return; }
+  if (!cur) { toast("请先连接会话，再打开其日志"); return; }
   if (cur.demo) { toast("示例会话不写日志"); return; }
   let p = cur.logPath || "";
   if (!p && cur.id) {
@@ -316,7 +316,7 @@ async function openSessionLog() {
     cur.logPath = p;
   }
   if (!p) {
-    toast("这台会话没开日志：连接设置 →「记录会话日志」，下次连接开始记");
+    toast("此会话未启用日志：连接设置 →「记录会话日志」，下次连接开始记录");
     return;
   }
   try { await call("reveal_path", { path: p }); } catch (err) { toast(`打开日志失败：${err}`); }
@@ -436,7 +436,7 @@ function bgPaint() {
   b.setAttribute("aria-pressed", cur && readUi().cmdbar ? "true" : "false");
 }
 function toggleCmdbar(force) {
-  if (!cur) { toast("先连一台机器，命令栏才有可发的地方"); return; }
+  if (!cur) { toast("请先连接会话，命令栏才有可发送的对象"); return; }
   const on = force === undefined ? !readUi().cmdbar : !!force;
   saveUi({ cmdbar: on });
   for (const s of S.values()) applyPaneUi(s);
@@ -527,7 +527,7 @@ function defaultChipName(cmd) {
 }
 function quickAdd(name, cmd) {
   const text = libText(cmd);
-  if (!text) return { ok: false, why: "命令不能为空，空命令不存" };
+  if (!text) return { ok: false, why: "命令不能为空" };
   const lib = readLib();
   const hit = lib.cmds.find((c) => c.cmd === text);
   if (hit) {
@@ -536,13 +536,13 @@ function quickAdd(name, cmd) {
     if (name) hit.name = libName(name);
     if (libGroupSel && lib.groups.some((g) => g.id === libGroupSel)) hit.group = libGroupSel;
     writeLib(lib); paintQuick();
-    return { ok: true, row: hit, why: "这条已经在库里，补了星标" };
+    return { ok: true, row: hit, why: "该命令已在库中，已补充星标" };
   }
   if (lib.cmds.filter((c) => c.star).length >= QUICK_MAX) {
-    return { ok: false, why: `命令栏最多 ${QUICK_MAX} 条，先取消一条星标` };
+    return { ok: false, why: `命令栏最多 ${QUICK_MAX} 条，请先取消一条星标` };
   }
   if (lib.cmds.length >= LIB_CMD_MAX) {
-    return { ok: false, why: `命令库最多 ${LIB_CMD_MAX} 条，先删一条` };
+    return { ok: false, why: `命令库最多 ${LIB_CMD_MAX} 条，请先删除一条` };
   }
   const group = libGroupSel && lib.groups.some((g) => g.id === libGroupSel) ? libGroupSel : lib.groups[0].id;
   const row = { id: libUid("c"), group, name: libName(name), cmd: text, star: true };
@@ -576,7 +576,7 @@ function renderCmdbar(s) {
   if (!list.length) {
     const tip = document.createElement("span");
     tip.className = "cmdbar-empty";
-    tip.textContent = "还没有快捷命令：点右边 + 加一条";
+    tip.textContent = "暂无快捷命令：点击右侧「+」添加";
     box.append(tip);
     return;
   }
@@ -615,8 +615,8 @@ function sendQuick(item) {
   if (cmdParams(item.cmd).length) return openRun(item.cmd, item.name || "命令栏");
   const data = item.cmd + "\r";
   if (s.demo) s.term.write(`${item.cmd}\r\n`);
-  else if (s.id) call("ssh_input", { id: s.id, data }).catch(() => toast("这条命令没发出去"));
-  else { toast("当前会话还没连上"); return false; }
+  else if (s.id) call("ssh_input", { id: s.id, data }).catch(() => toast("该命令发送失败"));
+  else { toast("当前会话尚未连接"); return false; }
   pushHistory(item.cmd);
   s.term.focus();
   return true;
@@ -705,7 +705,7 @@ function libCmdRow(c, group) {
   li.className = "p-item lib-cmd";
   li.dataset.id = c.id;
   li.tabIndex = 0;
-  li.title = `${c.cmd}（点击填参数并挑会话）`;
+  li.title = `${c.cmd}（点击填写参数并选择会话）`;
   const name = document.createElement("span");
   name.className = "p-name";
   name.textContent = c.name;
@@ -782,7 +782,7 @@ function renderLib() {
       li.dataset.site = g.site || "";
       li.tabIndex = 0;
       li.title = g.site
-        ? (here ? `为 ${g.site} 备的分组（当前会话就是这台）` : `为 ${g.site} 备的分组（当前会话不是这台，灰着显示）`)
+        ? (here ? `为 ${g.site} 准备的分组（当前会话即此站点）` : `为 ${g.site} 准备的分组（当前会话非此站点，灰显）`)
         : "通用分组：哪台机器都能用";
       const name = document.createElement("span");
       name.className = "p-name";
@@ -838,7 +838,7 @@ function renderLib() {
       : "";
     empty.textContent = hits
       ? (narrow || "全库里没有匹配的命令：名字、命令、分组名、站点都能搜")
-      : "这个分组还没有命令；下面填一条，或把别的分组里的命令打上星标放上命令栏";
+      : "该分组尚无命令；可在下方添加，或将其他分组的命令标星后放入命令栏";
     list.append(empty);
     return;
   }
@@ -856,10 +856,10 @@ function renderLib() {
 
 function libAdd(name, cmd) {
   const text = libText(cmd);
-  if (!text) return { ok: false, why: "命令不能为空，空命令不存" };
+  if (!text) return { ok: false, why: "命令不能为空" };
   const lib = readLib();
-  if (lib.cmds.some((c) => c.cmd === text)) return { ok: false, why: "这条命令已经在库里" };
-  if (lib.cmds.length >= LIB_CMD_MAX) return { ok: false, why: `命令库最多 ${LIB_CMD_MAX} 条，先删一条` };
+  if (lib.cmds.some((c) => c.cmd === text)) return { ok: false, why: "该命令已在库中" };
+  if (lib.cmds.length >= LIB_CMD_MAX) return { ok: false, why: `命令库最多 ${LIB_CMD_MAX} 条，请先删除一条` };
   const group = libGroupSel && lib.groups.some((g) => g.id === libGroupSel) ? libGroupSel : lib.groups[0].id;
   const row = { id: libUid("c"), group, name: libName(name), cmd: text, star: false };
   lib.cmds.unshift(row);
@@ -869,7 +869,7 @@ function libAdd(name, cmd) {
 function libDelete(id) {
   const lib = readLib();
   const row = lib.cmds.find((c) => c.id === id);
-  if (!row) return { ok: false, why: "这条不在了" };
+  if (!row) return { ok: false, why: "该条目已不存在" };
   lib.cmds = lib.cmds.filter((c) => c.id !== id);
   writeLib(lib); paintQuick();
   return { ok: true, cmd: row.cmd };
@@ -877,9 +877,9 @@ function libDelete(id) {
 function libStar(id) {
   const lib = readLib();
   const row = lib.cmds.find((c) => c.id === id);
-  if (!row) return { ok: false, why: "这条不在了" };
+  if (!row) return { ok: false, why: "该条目已不存在" };
   if (!row.star && lib.cmds.filter((c) => c.star).length >= QUICK_MAX) {
-    toast(`命令栏最多 ${QUICK_MAX} 条，先摘一条星标`);
+    toast(`命令栏最多 ${QUICK_MAX} 条，请先取消一条星标`);
     return { ok: false, why: `命令栏最多 ${QUICK_MAX} 条` };
   }
   row.star = !row.star;
@@ -890,7 +890,7 @@ function libGroupAdd(name) {
   const lib = readLib();
   const text = libName(name);
   if (!text) return { ok: false, why: "分组名不能为空" };
-  if (lib.groups.some((g) => g.name === text)) return { ok: false, why: "这个分组已经有了" };
+  if (lib.groups.some((g) => g.name === text)) return { ok: false, why: "该分组已存在" };
   if (lib.groups.length >= LIB_GROUP_MAX) return { ok: false, why: `最多 ${LIB_GROUP_MAX} 个分组` };
   const g = { id: libUid("g"), name: text };
   lib.groups.push(g);
@@ -902,7 +902,7 @@ function libGroupAdd(name) {
 // 删分组不删命令：这一组的命令整体挪到另一个分组，谁写的命令都不能被一次点没了
 function libGroupDel() {
   const lib = readLib();
-  if (lib.groups.length <= 1) return { ok: false, why: "只剩一个分组，删不掉" };
+  if (lib.groups.length <= 1) return { ok: false, why: "仅剩一个分组，无法删除" };
   const keep = lib.groups.find((g) => g.id !== libGroupSel) || lib.groups[0];
   const n = lib.cmds.filter((c) => c.group === libGroupSel).length;
   lib.cmds.forEach((c) => { if (c.group === libGroupSel) c.group = keep.id; });
@@ -917,7 +917,7 @@ function libGroupDel() {
 function libGroupSite(site) {
   const lib = readLib();
   const g = lib.groups.find((x) => x.id === libGroupSel) || lib.groups[0];
-  if (!g) return { ok: false, why: "还没有分组" };
+  if (!g) return { ok: false, why: "当前没有分组" };
   g.site = libSite(site);
   writeLib(lib);
   paintQuick();
@@ -1045,10 +1045,10 @@ function aliasMigrate(from, to) {
 }
 function aliasAdd(from, to) {
   const sites = aliasTokens(to);
-  if (sites.length !== 1) return { ok: false, why: "站点键只填一个" };
+  if (sites.length !== 1) return { ok: false, why: "站点键只能填写一个" };
   const b = sites[0];
   const tokens = aliasTokens(from);
-  if (!tokens.length) return { ok: false, why: "至少填一种写法" };
+  if (!tokens.length) return { ok: false, why: "至少填写一种写法" };
   // 满了先让人挑（1.2.11-Alpha1）：Alpha10 只告知「会挤掉最早加的那条」，挤谁仍由代码决定
   return aliasPutOrPick(tokens, b);
 }
@@ -1060,7 +1060,7 @@ function aliasPutOrPick(tokens, b) {
   const fresh = tokens.filter((a) => !Object.prototype.hasOwnProperty.call(aliasMap, a) && a !== root).length;
   if (fresh > room) {
     aliasPickOpen(tokens, b);
-    return { ok: false, pending: true, why: `别名表已满 ${ALIAS_MAX} 条，先挑一条让它退场` };
+    return { ok: false, pending: true, why: `别名表已满 ${ALIAS_MAX} 条，请选择一条移除` };
   }
   return aliasPut(tokens, b);
 }
@@ -1124,7 +1124,7 @@ function aliasCountPaint() {
   const sites = Object.keys(aliasGroups()).length;
   const full = n >= ALIAS_MAX;
   box.textContent = full
-    ? `已记 ${sites} 个站点、${n} 条写法：已满 ${ALIAS_MAX} 条，再记新写法会先让你挑挤掉哪一条`
+    ? `已记 ${sites} 个站点、${n} 条写法：已达 ${ALIAS_MAX} 条上限，新增写法前需先选择移除项`
     : `已记 ${sites} 个站点、${n} 条写法 / 上限 ${ALIAS_MAX} 条`;
   box.classList.toggle("full", full);
 }
@@ -1138,7 +1138,7 @@ function aliasPickOpen(tokens, b) {
   aliasPick = { tokens, to: b };
   const why = $("aliaspick-why");
   if (why) {
-    why.textContent = `要记「${tokens.join("、")}」到「${b}」，但已经记满 ${ALIAS_MAX} 条写法。点下面任意一条让它退场，这条随即换上新写法；点「先不记」就原样不动。`;
+    why.textContent = `要记录「${tokens.join("、")}」到「${b}」，但写法已达 ${ALIAS_MAX} 条上限。请选择下方任意一条移除，本次写法随即写入；选择「暂不记录」则保持不变。`;
   }
   const box = $("aliaspick-list");
   if (box) {
@@ -1184,7 +1184,7 @@ function aliasPickChoose(from) {
   aliasTouch();
   // 一次挑不够（比如一次想记两条、空位只有一个）就再开一次面板，接着挑下一条
   const r = aliasPutOrPick(p.tokens, p.to);
-  if (r && r.ok) toast(`「${from}」退场，「${r.added.join("、")}」记上了`);
+  if (r && r.ok) toast(`已移除「${from}」，已记录「${r.added.join("、")}」`);
   else if (!r || !r.pending) toast((r && r.why) || "没记上");
   return !!(r && r.ok);
 }
@@ -1197,7 +1197,7 @@ function aliasPaint() {
   if (!sites.length) {
     const p = document.createElement("p");
     p.className = "small muted alias-empty";
-    p.textContent = "还没加别名：同一台机器的几种写法会各自记一份。";
+    p.textContent = "尚无别名：同一台主机的多种写法将分别记录。";
     box.append(p);
     aliasCountPaint();
     return;
@@ -1431,7 +1431,7 @@ function twinAdopt(s) {
   const r = aliasAdd(from, key);
   if (!r || !r.ok) { toast((r && r.why) || "并不过去"); return false; }
   twinDrop(s);
-  toast(`已把「${from}」并到「${key}」，掩码与上次值都按这台认`);
+  toast(`已将「${from}」合并到「${key}」，掩码与上次使用的值按此站点识别`);
   return true;
 }
 /* 同机提示的忽略项（1.2.10-Alpha7）：指纹一样但确实是两台（同镜像、克隆盘、容器里同一个镜像），
@@ -1491,7 +1491,7 @@ function twinOffPickOpen(s) {
   if (!twinOffKey(me, key)) return false;
   twinPick = { s, me, key };
   const why = $("twinpick-why");
-  if (why) why.textContent = `要记「${me}」与「${key}」，但已经记满 ${TWIN_OFF_MAX} 对。点下面任意一对让它退场，这对随即记上；点「先不记」就原样不动。`;
+  if (why) why.textContent = `要记录「${me}」与「${key}」，但已达 ${TWIN_OFF_MAX} 对上限。请选择下方任意一对移除，本次记录随即写入；选择「暂不记录」则保持不变。`;
   const box = $("twinpick-list");
   if (box) {
     box.textContent = "";
@@ -1531,7 +1531,7 @@ function twinOffPickChoose(a, b) {
   twinOffPickClose();
   twinDrop(s);
   twinRescan().catch(() => {});
-  toast(`「${a}」与「${b}」恢复提示，「${me}」与「${key}」记下了`);
+  toast(`已恢复「${a}」与「${b}」的提示，并记录「${me}」与「${key}」`);
   return true;
 }
 function renderTwinOff() {
@@ -1571,7 +1571,7 @@ function renderTwinOff() {
         e.stopPropagation();
         if (!twinOffRemove(r.a, r.b)) return;
         twinRescan().catch(() => {});
-        toast(`「${r.a}」与「${r.b}」恢复提示了`);
+        toast(`已恢复「${r.a}」与「${r.b}」的提示`);
       });
       chip.append(del);
       box.append(chip);
@@ -1581,7 +1581,7 @@ function renderTwinOff() {
   const cnt = $("twin-off-count");
   if (cnt) {
     cnt.textContent = full
-      ? `已记 ${rows.length} / ${TWIN_OFF_MAX} 对：已满，再记一对会先让你挑挤掉哪一条`
+      ? `已记 ${rows.length} / ${TWIN_OFF_MAX} 对：已达上限，新增一对前需先选择移除项`
       : `已记 ${rows.length} / ${TWIN_OFF_MAX} 对`;
     cnt.classList.toggle("full", full);
   }
@@ -1593,18 +1593,18 @@ function twinIgnore(s) {
   const me = sessionSiteKey(s);
   const key = s.twin.key;
   const k = twinOffKey(me, key);
-  if (!k) { toast("这两个写法已经是同一个站点，不用再忽略"); return false; }
+  if (!k) { toast("这两个写法已属于同一站点，无需再忽略"); return false; }
   // 满了先让人挑谁退场（1.2.10-Alpha10）：不再替用户静默挤掉最早的一条
   const list = twinOffRead();
   if (!list.includes(k) && list.length >= TWIN_OFF_MAX) {
     twinOffPickOpen(s);
     return false;
   }
-  if (!twinOffAdd(me, key)) { toast("这两个写法已经是同一个站点，不用再忽略"); return false; }
+  if (!twinOffAdd(me, key)) { toast("这两个写法已属于同一站点，无需再忽略"); return false; }
   twinDrop(s);
   // 同一对是对称的：别的那台会话身上也挂着这条提示，按新表重算一遍它才会一起退场
   twinRescan().catch(() => {});
-  toast(`「${me}」与「${key}」不再提示同机；要恢复去 设置 · 站点`);
+  toast(`「${me}」与「${key}」不再提示同机；恢复请前往 设置 · 站点`);
   return true;
 }
 /* 重扫（1.2.10-Alpha3）：Alpha2 只在连上的那一刻扫一次，之后别名加了/删了、新主机信任了都不会回头，
@@ -1657,7 +1657,7 @@ function openRun(cmd, label) {
       hint.textContent = pick.scope === "generic" && pick.key ? "上次·通用" : "上次用过";
       cap.append(hint);
       labelEl.title = pick.scope === "generic" && pick.key
-        ? `这台还没填过，预填的是通用那条「${last}」；改一下就单存这台`
+        ? `此站点尚未填写过，当前预填通用值「${last}」；修改后将单独保存到本站点`
         : `上次填的是「${last}」，改掉就覆盖`;
     } else if (p.def) {
       const hint = document.createElement("span");
@@ -1715,7 +1715,7 @@ function renderRunTargets() {
   if (!rows.length) {
     const empty = document.createElement("li");
     empty.className = "p-empty";
-    empty.textContent = "还没有连上的会话，先连一台再来";
+    empty.textContent = "尚无已连接的会话，请先建立连接";
     list.append(empty);
     return;
   }
@@ -1741,7 +1741,7 @@ function renderRunTargets() {
       pin.className = "run-tag twin";
       pin.dataset.key = tw.key;
       pin.textContent = `同机 · ${tw.key}`;
-      pin.title = `这台机器的另一种写法是「${tw.host}」，值也记在那儿。点一下并成一个站点。`;
+      pin.title = `此主机的另一种写法为「${tw.host}」，值已记录在该站点。点击可合并为一个站点。`;
       pin.addEventListener("click", (e) => { e.stopPropagation(); twinAdopt(t.s); });
       li.append(pin);
       // 「不对，这是两台」：同镜像/克隆盘指纹一样但真是两台，记一对之后不再提示（设置·站点 可恢复）
@@ -1766,7 +1766,7 @@ function sendRun() {
     const input = $("cmdrun-params").querySelector(`input[data-param="${p}"]`);
     const v = input ? String(input.value) : "";
     if (!v.trim()) {
-      toast(`占位符「${p}」还没填`);
+      toast(`占位符「${p}」尚未填写`);
       if (input) input.focus();
       return false;
     }
@@ -1775,7 +1775,7 @@ function sendRun() {
   const picked = [...$("cmdrun-targets").querySelectorAll(".run-target")]
     .filter((li) => li.querySelector("input").checked)
     .map((li) => li.dataset.id);
-  if (!picked.length) { toast("至少勾一台会话再发"); return false; }
+  if (!picked.length) { toast("请至少勾选一个会话"); return false; }
   const data = cmdFill(runCmd, values) + "\r";
   let n = 0;
   // 发到哪台就记哪台：勾了几台，值就写进这几台各自的站点桶（1.2.10-Alpha11）
@@ -1784,12 +1784,12 @@ function sendRun() {
     const s = runMap.get(key);
     if (!s) continue;
     if (s.demo) s.term.write(data.replace(/\r/g, "\r\n"));
-    else if (s.id) call("ssh_input", { id: s.id, data }).catch(() => toast("有一台没发出去"));
+    else if (s.id) call("ssh_input", { id: s.id, data }).catch(() => toast("有会话发送失败"));
     else continue;
     n++;
     sites.push(sessionSiteKey(s) || VAL_GENERIC);
   }
-  if (!n) { toast("没有可发的会话"); return false; }
+  if (!n) { toast("没有可发送的会话"); return false; }
   // 只记真正发出去的值：名字 → 最后一次用的值，下次打开这条命令就地预填；
   // 多台下发时每台各记一份，切到哪台打开都预填那一台自己的值
   saveVals(values, sites);
@@ -1872,7 +1872,7 @@ function buildPaneChrome(s) {
     <textarea class="compose-text" spellcheck="false" autocapitalize="off" placeholder="写多行命令：Enter 换行，Ctrl+Enter 发送；发送时统一换成回车并补一个尾回车"></textarea>
     <div class="compose-foot">
       <span class="compose-count"></span>
-      <span class="compose-hint">草稿只存本机</span>
+      <span class="compose-hint">草稿仅保存在本机</span>
       <button class="btn btn-primary btn-sm compose-send" type="button">发送</button>
     </div>`;
   s.view.append(box);
@@ -1906,7 +1906,7 @@ function paintCompose(s) {
   s.recBtn.classList.toggle("on", !!s.rec);
 }
 function toggleCompose(force) {
-  if (!cur) { toast("先连一台机器，撰写窗格才有可发的地方"); return; }
+  if (!cur) { toast("请先连接会话，撰写窗格才有可发送的对象"); return; }
   const on = force === undefined ? !readUi().compose : !!force;
   saveUi({ compose: on });
   for (const s of S.values()) applyPaneUi(s);
@@ -1926,17 +1926,17 @@ function composeSend() {
   const s = cur;
   if (!s) return false;
   const { lines, data } = composePayload(s.composeTa.value);
-  if (!data) { toast("撰写窗格里还没有内容"); s.composeTa.focus(); return false; }
+  if (!data) { toast("撰写窗格当前没有内容"); s.composeTa.focus(); return false; }
   if (s.demo) s.term.write(data.replace(/\r/g, "\r\n"));
-  else if (s.id) call("ssh_input", { id: s.id, data }).catch(() => toast("草稿没发出去，检查连接"));
-  else { toast("当前会话还没连上"); return false; }
+  else if (s.id) call("ssh_input", { id: s.id, data }).catch(() => toast("草稿发送失败，请检查连接"));
+  else { toast("当前会话尚未连接"); return false; }
   lines.filter((x) => x.trim()).forEach((x) => pushHistory(x));
   s.composeTa.value = "";
   draftSet(siteOf(s), "");
   paintCompose(s);
   s.term.focus();
   // 多行会一次性送下去，回一条行数，好对账
-  if (lines.length > 1) toast(`已发送 ${lines.length} 行，换行都换成了回车`);
+  if (lines.length > 1) toast(`已发送 ${lines.length} 行，换行已转换为回车`);
   return true;
 }
 function toggleRecord(force) {
@@ -1944,7 +1944,7 @@ function toggleRecord(force) {
   if (!s || !s.composeEl) return;
   s.rec = force === undefined ? !s.rec : !!force;
   paintCompose(s);
-  if (s.rec) toast("录制已开：终端里敲的字符会按 Enter 断行写进草稿");
+  if (s.rec) toast("录制已开启：终端输入的字符将按 Enter 断行写入草稿");
 }
 // 录制只记输入字符：Enter 断行、Backspace 删一格、转义序列整段丢掉，不录远端输出
 function recordCompose(s, data) {
@@ -1998,10 +1998,10 @@ function ruleAdd(spec) {
   if (!match) return { ok: false, why: "匹配内容不能为空" };
   const kind = spec.kind === "regex" ? "regex" : "text";
   if (kind === "regex") {
-    try { new RegExp(match); } catch (_) { return { ok: false, why: "这段正则编译不过，换一种写法" }; }
+    try { new RegExp(match); } catch (_) { return { ok: false, why: "该正则无法编译，请换一种写法" }; }
   }
   const list = readRules();
-  if (list.length >= RULES_MAX) return { ok: false, why: `最多 ${RULES_MAX} 条规则，先删一条` };
+  if (list.length >= RULES_MAX) return { ok: false, why: `最多 ${RULES_MAX} 条规则，请先删除一条` };
   const action = ["color", "notify", "send"].includes(spec.action) ? spec.action : "color";
   const row = {
     id: `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
@@ -2011,7 +2011,7 @@ function ruleAdd(spec) {
     send: String(spec.send || "").slice(0, 200),
     on: true,
   };
-  if (action === "send" && !row.send) return { ok: false, why: "发送动作要写清楚回发什么" };
+  if (action === "send" && !row.send) return { ok: false, why: "发送动作需填写回发内容" };
   writeRules([...list, row]);
   renderRules();
   return { ok: true, row };
@@ -2141,7 +2141,7 @@ function renderRules() {
   if (!rows.length) {
     const empty = document.createElement("li");
     empty.className = "p-empty";
-    empty.textContent = "还没有规则：下面写一条匹配，选个动作";
+    empty.textContent = "尚无规则：请在下方填写匹配条件并选择动作";
     list.append(empty);
     return;
   }
@@ -2223,7 +2223,7 @@ async function loadRecent() {
     if (text) { try { recs = JSON.parse(text).records || []; } catch (_) {} }
     if (salvaged) {
       const name = String(salvaged).split(/[\\/]/).pop();
-      toast(`会话清单读不懂，已另存为 ${name}，这次从空清单开始`);
+      toast(`会话清单无法解析，已另存为 ${name}，本次从空清单开始`);
     }
   }
   // 只有 ?demo=1 的截图态才铺示例机器；真通道为空就如实说没连过，
@@ -2243,7 +2243,7 @@ async function loadRecent() {
   ul.textContent = "";
   $("recent-count").textContent = recs.length ? `${recs.length} 台` : "";
   if (!recs.length) {
-    ul.innerHTML = `<li class="empty">还没有连过任何机器，点左上角「+」填一台</li>`;
+    ul.innerHTML = `<li class="empty">尚未连接过任何主机。点击左上角「+」新建连接。</li>`;
     return;
   }
   for (const r of recs.slice(0, 20)) {
@@ -2401,7 +2401,7 @@ async function writeClipboardText(text) {
 
 async function copyTermSelection(s) {
   const text = s.term.getSelection();
-  if (!text) { toast("没有选中内容：先用鼠标拖选一段"); return; }
+  if (!text) { toast("未选中内容：请先用鼠标选择一段文本"); return; }
   if (await writeClipboardText(text)) {
     s.term.clearSelection();
     toast(`已复制 ${text.length} 字符`);
@@ -2411,7 +2411,7 @@ async function copyTermSelection(s) {
 }
 
 async function pasteTerm(s) {
-  if (!navigator.clipboard?.readText) { toast("剪贴板读不出来，检查系统的剪贴板权限"); return; }
+  if (!navigator.clipboard?.readText) { toast("剪贴板读取失败，请检查系统剪贴板权限"); return; }
   try {
     const text = await navigator.clipboard.readText();
     if (!text) return;
@@ -2419,9 +2419,9 @@ async function pasteTerm(s) {
     s.term.paste(text);
     s.term.focus();
     const lines = text.replace(/[\r\n]+$/, "").split(/\r?\n/).length;
-    if (lines > 2) toast(`已粘贴 ${lines} 行：多行会一次性送下去，看清楚再回车`);
+    if (lines > 2) toast(`已粘贴 ${lines} 行：多行将一次性发送，请确认后按回车`);
   } catch (_) {
-    toast("剪贴板读不出来，检查系统的剪贴板权限");
+    toast("剪贴板读取失败，请检查系统剪贴板权限");
   }
 }
 
@@ -2851,7 +2851,7 @@ function tabMenuRun(k) {
   if (pe) {
     if (k === "open") return reopenTab(pe.id);
     if (k === "forget") return stripForget(pe.id);
-    const where = `${stripLabel(pe)} 移进去；同一台再连回来时还回这个组`;
+    const where = `${stripLabel(pe)} 移入；同一主机重新连接时恢复到该分组`;
     if (k === "new") {
       return askName({
         title: "新建标签组", label: "组名", value: "", where, okText: "建组",
@@ -2874,7 +2874,7 @@ function tabMenuRun(k) {
       title: "新建标签组",
       label: "组名",
       value: "",
-      where: `${tabLabelOf(s)} 移进去；同一台再连回来时还回这个组`,
+      where: `${tabLabelOf(s)} 移入；同一主机重新连接时恢复到该分组`,
       okText: "建组",
     }, (raw) => {
       const name = String(raw || "").replace(/\s+/g, " ").trim();
@@ -2919,7 +2919,7 @@ function groupChip(g, mem, col, live) {
   const here = !!cur && mem.some((m) => live.get(m.id) === cur);
   el.className = "tabgroup" + (col ? " collapsed" : "") + (here ? " active" : "");
   el.dataset.g = g;
-  el.title = col ? `${g}：${mem.length} 台，点一下展开` : `${g}：${mem.length} 台，点一下收起来`;
+  el.title = col ? `${g}：${mem.length} 台，点击展开` : `${g}：${mem.length} 台，点击收起`;
   const text = col && here ? `${g} · ${tabLabelOf(cur)}` : g;
   // 芯片上带一个开合箭头：收起和展开得看得出区别，否则两颗芯片长得一样
   el.innerHTML = `<span class="gc">${col ? "▸" : "▾"}</span>` +
@@ -2939,7 +2939,7 @@ function pendEl(e) {
   const el = document.createElement("div");
   el.className = "tab pend";
   el.dataset.pend = e.id;
-  el.title = `${e.cfg.user || ""}@${e.cfg.host}:${e.cfg.port}（上次开着，点一下连回）`;
+  el.title = `${e.cfg.user || ""}@${e.cfg.host}:${e.cfg.port}（上次已打开，点击重新连接）`;
   // 点是空心的：这一格不是「断了」，是「还没连」——别用 .off（那是红点，会被当成掉线去数）
   el.innerHTML = `<i class="dot pend"></i><span class="name">${esc(stripLabel(e))}</span>`;
   el.addEventListener("click", () => reopenTab(e.id));
@@ -3251,7 +3251,7 @@ function gripMenuRun(k) {
     // 不写回记忆：挑档的语义是「这两格改用默认档」，写回等于把记忆又种上，
     // 下次再点「忘记」还得再删一遍
     splitSetRatio(splitDefaultRatio(), false);
-    toast(`这两格改用「${k === "even" ? "均分" : k === "left" ? "左宽" : "右宽"}」`);
+    toast(`此两栏已切换为「${k === "even" ? "均分" : k === "left" ? "左宽" : "右宽"}」`);
     return;
   }
   if (k === "forget") {
@@ -3296,7 +3296,7 @@ function fitVisible() {
 function toggleSplit() {
   if (splitLive()) { splitOff(); cur?.term.focus(); return; }
   const list = [...S.values()];
-  if (list.length < 2) { toast("分屏要两台会话：先在标签栏再开一台"); return; }
+  if (list.length < 2) { toast("分屏需要两个会话：请先在标签栏再开一个"); return; }
   const b = cur || list[0];
   const a = list.find((s) => s !== b);
   split.on = true;
@@ -3422,7 +3422,7 @@ async function connect(t, password, keyfile, keep, jump, rememberPass, stripReus
     t = picked
       ? { ...t, log: { ...t.log, path: picked, ask: false } }
       : { ...t, log: null };
-    if (!picked) toast("没挑日志文件，本次不记录会话");
+    if (!picked) toast("未选择日志文件，本次不记录会话");
   }
   const btn = $("a-go");
   btn.disabled = true; btn.textContent = "连接中…";
@@ -3465,7 +3465,7 @@ async function connect(t, password, keyfile, keep, jump, rememberPass, stripReus
         return s.length > 18 ? `${s.slice(0, 8)}…${s.slice(-6)}` : s;
       };
       showAlert(
-        `${t.host}:${t.port} 的主机密钥变了，旧 ${shortFp(oldFp)} · 现 ${shortFp(newFp)}。只有你自己换过系统或重装过，才该信任它。`,
+        `${t.host}:${t.port} 的主机密钥变了，旧 ${shortFp(oldFp)} · 现 ${shortFp(newFp)}。仅在确认已更换系统或重装过该主机时才应信任。`,
         {
           label: "就是这台，信任并重连",
           title: `旧：${oldFp}\n现：${newFp}`,
@@ -3594,9 +3594,9 @@ function arGiveUp(st) {
   ars.delete(st.k);
   if (st.timer) clearTimeout(st.timer);
   st.timer = null;
-  notifEmit(`${arName(st)} 断开了`, `自动重连试了 ${AR_MAX} 次都没连回来`, "recon");
-  showAlert(`${arName(st)} 断了，自动重连试了 ${AR_MAX} 次都没连回来`, {
-    label: "再试一轮",
+  notifEmit(`${arName(st)} 断开了`, `自动重连已尝试 ${AR_MAX} 次，均未成功`, "recon");
+  showAlert(`${arName(st)} 断了，自动重连已尝试 ${AR_MAX} 次，均未成功`, {
+    label: "再次尝试",
     title: `站点 ${st.t.host}:${st.t.port || 22}`,
     run: () => { st.n = 0; st.stop = false; ars.set(st.k, st); arNext(st); },
   });
@@ -3605,7 +3605,7 @@ function arGiveUp(st) {
 function arToggle(on) {
   if (on) return;
   for (const st of [...ars.values()]) arStop(st);
-  toast("已关掉自动重连");
+  toast("已关闭自动重连");
 }
 
 async function remember(t, keyfile) {
@@ -4827,7 +4827,7 @@ function qHasPart(j) {
 
 function qCleanPart(j) {
   const p = qPartOf(j);
-  if (!p) return toast("这条找不到半截文件的位置");
+  if (!p) return toast("未找到该条目的半截文件位置");
   askConfirm({
     title: "清掉半截文件",
     message: p.path,
@@ -5308,7 +5308,7 @@ function mkChip() {
   if (!chip) return;
   // 列表头常显：没有隐藏项时只说「过滤」，它是入口不是状态；N>0 才把数量说进文案
   chip.textContent = n ? `过滤 · 隐藏 ${n}` : "过滤";
-  chip.title = n ? `已按掩码隐藏 ${n} 项，点开改规则` : "掩码：只看想看的名字";
+  chip.title = n ? `已按掩码隐藏 ${n} 项，点击修改规则` : "掩码：只看想看的名字";
 }
 
 function mkSum() {
@@ -5324,7 +5324,7 @@ function mkSum() {
     : own
       ? `按 ${who} 记；这台单独一份，别的机器用通用那条`
       : bits.length
-        ? `按 ${who} 记（这台还没单独设过，现在显示的是通用那条；改一下就单存这台）`
+        ? `按 ${who} 记（此站点尚未单独设置，当前显示通用值；修改后将单独保存到本站点）`
         : `按 ${who} 记；哪台没单独设过就两边都不藏`;
 }
 
@@ -5398,11 +5398,11 @@ function cmpActDir(r) {
 }
 
 function cmpAsk(r, dir) {
-  if (!cur) { toast("先连一台机器"); return; }
-  if (cmp.tx.has(r.name)) { toast("这一行正在传"); return; }
+  if (!cur) { toast("请先连接会话"); return; }
+  if (cmp.tx.has(r.name)) { toast("该条目正在传输"); return; }
   const localRoot = $("cmp-local").value.trim();
   const remoteRoot = $("cmp-remote").value.trim();
-  if (!localRoot || !remoteRoot) { toast("两边路径都要填"); return; }
+  if (!localRoot || !remoteRoot) { toast("两侧路径均需填写"); return; }
   const up = dir === "up";
   const both = r.localSize != null && r.remoteSize != null;
   const src = up ? joinLocal(localRoot, r.name) : joinRemote(remoteRoot, r.name);
@@ -5444,7 +5444,7 @@ function cmpTransfer(r, dir) {
           await call("cmp_align_mtime", { id: j.sid, dir: j.dir, local, remote });
         } catch (e) {
           // 服务端拒改时间（只读挂载 / 配额 / SCP 通道）不算传输失败，但结论会翻，得让用户看见
-          toast(`时间没对齐：${e}。这一行可能仍显示对方较新，改看「只比大小」确认内容。`);
+          toast(`时间对齐失败：${e}。该行可能仍显示对方较新，可切换「只比大小」确认内容。`);
         }
       }
       cmp.tx.delete(r.name);
@@ -5456,7 +5456,7 @@ function cmpTransfer(r, dir) {
 }
 
 async function openCompare() {
-  if (!cur) { toast("先连一台机器"); return; }
+  if (!cur) { toast("请先连接会话"); return; }
   cmp.by = "size-time";
   cmp.onlyDiff = false;
   cmp.busy = false;
@@ -5481,7 +5481,7 @@ async function runCompare() {
   if (!cur || cmp.busy) return;
   const localRoot = $("cmp-local").value.trim();
   const remoteRoot = $("cmp-remote").value.trim();
-  if (!localRoot || !remoteRoot) { $("cmp-sum").textContent = "两边路径都要填"; return; }
+  if (!localRoot || !remoteRoot) { $("cmp-sum").textContent = "两侧路径均需填写"; return; }
   // 「只看差异」以勾选框为准，不吃缓存字段：程序改 checked 不派发 change 时会两边打架
   cmp.onlyDiff = $("cmp-diff").checked;
   cmp.busy = true;
@@ -5513,7 +5513,7 @@ function renderCompare(d) {
   if (!d.rows.length) {
     const li = document.createElement("li");
     li.className = "cmp-empty";
-    li.textContent = d.onlyDiff ? "没有差异" : "两边都是空的？检查一下路径";
+    li.textContent = d.onlyDiff ? "没有差异" : "两侧均为空，请检查路径";
     list.append(li);
     return;
   }
@@ -5603,7 +5603,7 @@ async function fillSyncLocal() {
 }
 
 function closeSync() {
-  if (sy.busy) { toast("同步还在跑，等它结束或先点取消"); return; }
+  if (sy.busy) { toast("同步仍在运行，请等待结束或先取消"); return; }
   $("syncbox").hidden = true;
 }
 
@@ -5667,7 +5667,7 @@ async function syScan() {
   if (!s || sy.busy) return;
   const local = $("sy-local").value.trim();
   const remote = $("sy-remote").value.trim();
-  if (!local || !remote) { toast("本机与远端目录都要填"); return; }
+  if (!local || !remote) { toast("本机与远端目录均需填写"); return; }
   sySetBusy(true);
   $("sy-sum").textContent = "扫描中…";
   $("sy-count").textContent = "";
@@ -5695,7 +5695,7 @@ async function syApply() {
   if (!s || sy.busy) return;
   const local = $("sy-local").value.trim();
   const remote = $("sy-remote").value.trim();
-  if (!local || !remote) { toast("本机与远端目录都要填"); return; }
+  if (!local || !remote) { toast("本机与远端目录均需填写"); return; }
   sySetBusy(true);
   $("sy-cancel").hidden = false;
   $("sy-bar").hidden = false;
@@ -5712,7 +5712,7 @@ async function syApply() {
     if (r.bytes) bits.push(size(r.bytes));
     $("sy-sum").textContent = `完成：${bits.join(" · ")}`;
     if (r.skipped_conflicts) $("sy-count").textContent = `${r.skipped_conflicts} 个冲突没动`;
-    toast(`同步完成：动了 ${r.copied + r.dirs} 项`);
+    toast(`同步完成：变更 ${r.copied + r.dirs} 项`);
     sySetBusy(false);
     // 覆盖是「这一次强制执行」：跑完收回，免得下一轮又列出同一批覆盖项
     $("sy-over").checked = false;
@@ -5723,7 +5723,7 @@ async function syApply() {
     const msg = String(err || "");
     if (msg.includes("已取消")) {
       $("sy-sum").textContent = "已取消，传完的保留";
-      toast("已取消：当前文件传完就停了");
+      toast("已取消：当前文件传输完成后停止");
     } else {
       $("sy-sum").textContent = "同步失败";
       showAlert(msg);
@@ -5738,7 +5738,7 @@ async function syCancelRun() {
   if (!cur) return;
   try {
     await call("sync_cancel", { id: cur.id });
-    toast("已请求取消：当前文件传完就停");
+    toast("已请求取消：当前文件传输完成后停止");
   } catch (err) { showAlert(String(err)); }
 }
 
@@ -5797,12 +5797,12 @@ async function syWatchToggle() {
   }
   const local = $("sy-local").value.trim();
   const remote = $("sy-remote").value.trim();
-  if (!local || !remote) { toast("本机与远端目录都要填"); return; }
+  if (!local || !remote) { toast("本机与远端目录均需填写"); return; }
   $("sy-watch-btn").disabled = true;
   try {
     s.watch = await call("sync_watch_start", { id: s.id, localRoot: local, remoteRoot: remote });
     paintWatch(s);
-    toast("守护上传已开启：只传开之后新改的文件");
+    toast("守护上传已开启：仅传输开启后变更的文件");
   } catch (err) {
     $("sy-watch-btn").disabled = false;
     showAlert(String(err));
@@ -6095,7 +6095,7 @@ function pastePath() {
 function dropStage() {
   const s = cur;
   $("drop-to").textContent = s ? (s.cwd || s.home || "/") : "还没有会话";
-  $("drop-what").textContent = s ? "松手即上传到当前目录" : "先连上一台机器";
+  $("drop-what").textContent = s ? "松手即上传到当前目录" : "请先连接会话";
   $("drop").hidden = false;
 }
 function dropClear() { $("drop").hidden = true; }
@@ -6268,7 +6268,7 @@ function closeConfirm() { $("confirm").hidden = true; confirmRun = null; }
 function doMkdir(inside) {
   if (!cur) return;
   const dir = inside || fsDir();
-  if (!dir) return toast("先打开一个目录，再新建文件夹");
+  if (!dir) return toast("请先打开一个目录，再新建文件夹");
   askName({ title: "新建文件夹", label: "文件夹名", where: dir, okText: "创建" }, async (raw) => {
     const name = String(raw || "").trim();
     const bad = badName(name);
@@ -6418,7 +6418,7 @@ async function applyPerm() {
   const mode = permFromInput();
   if (mode == null) {
     $("perm-mode").classList.add("bad");
-    toast("权限要三位八进制，例如 755");
+    toast("权限需三位八进制数，例如 755");
     return;
   }
   const paths = permItems.map((f) => f.path);
@@ -6744,7 +6744,7 @@ async function schemeImport() {
   let picked = null;
   if (core) {
     try { picked = await call("scheme_pick", {}); }
-    catch (err) { toast(`配色没读成：${err}`); return; }
+    catch (err) { toast(`方案读取失败：${err}`); return; }
     if (!picked) return;
   } else {
     picked = await new Promise((resolve) => {
@@ -6770,7 +6770,7 @@ async function schemeImport() {
     syncSchemeName();
     toast(`已导入配色：${scheme.name}`);
   } catch (err) {
-    toast(`配色没读成：${err && err.message ? err.message : err}`);
+    toast(`方案读取失败：${err && err.message ? err.message : err}`);
   }
 }
 async function schemeExport() {
@@ -6785,13 +6785,13 @@ async function schemeExport() {
     a.download = `${String(name).replace(/[/\\:*?"<>|]/g, "-") || "Portio 配色"}.xcs`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    toast("浏览器里已按下载处理；桌面端会开保存框");
+    toast("浏览器环境按下载处理；桌面端将打开保存对话框");
     return;
   }
   try {
     const path = await call("scheme_save", { defaultName: name, text });
     if (path) toast(`已导出：${path}`);
-  } catch (err) { toast(`配色没导成：${err}`); }
+  } catch (err) { toast(`方案导出失败：${err}`); }
 }
 
 function termPalette() {
@@ -6840,7 +6840,7 @@ function verifyPref() {
 /** 导出核对台账成 CSV。台账在后端，前端只管要一个保存框与一句结果。 */
 async function verifyExport() {
   if (!core) {
-    toast("导出要在桌面版里做");
+    toast("导出需在桌面端执行");
     return;
   }
   try {
@@ -6896,7 +6896,7 @@ async function vfyPaint() {
   ul.innerHTML = recs.map(vfyRowHtml).join("");
   box.hidden = recs.length === 0;
   empty.hidden = recs.length > 0;
-  if (!recs.length) empty.textContent = "还没有核对记录——勾上核对、传完一个文件，这里就会多一条。";
+  if (!recs.length) empty.textContent = "尚无核对记录。启用核对并完成一次传输后，此处将新增记录。";
   return recs.length;
 }
 
@@ -7099,8 +7099,8 @@ async function saveConn(e) {
   const host = $("c-host").value.trim();
   const user = $("c-user").value.trim();
   const port = Number($("c-port").value) || 22;
-  if (!host) { toast("主机不能空"); $("c-host").focus(); return; }
-  if (!user) { toast("用户名不能空"); $("c-user").focus(); return; }
+  if (!host) { toast("主机不能为空"); $("c-host").focus(); return; }
+  if (!user) { toast("用户名不能为空"); $("c-user").focus(); return; }
   const auth = connAuth();
   const keyfile = auth === "key" ? $("c-key").value.trim() : "";
   const password = auth === "password" ? $("c-pass").value : "";
@@ -7112,7 +7112,7 @@ async function saveConn(e) {
     password: $("c-jump-pass").value || null,
     keyfile: null,
   } : null;
-  if (jump && !jump.user) { toast("跳板机用户名不能空"); $("c-jump-user").focus(); return; }
+  if (jump && !jump.user) { toast("跳板机用户名不能为空"); $("c-jump-user").focus(); return; }
 
   const rememberPass = $("c-keep-pass").checked;
   const logOn = $("c-log-on").checked;
@@ -7290,7 +7290,7 @@ async function fwdRefresh() {
   if (!s) {
     const li = document.createElement("li");
     li.className = "p-empty";
-    li.textContent = cur && cur.demo ? "演示态不建真转发：连一台机器后这里可用。" : "先打开一条会话，再回来加转发。";
+    li.textContent = cur && cur.demo ? "演示态不创建实际转发规则：连接会话后可用。" : "请先打开会话，再添加转发规则。";
     ul.append(li);
     $("fwd-add").disabled = true;
     fwdRows = [];
@@ -7306,7 +7306,7 @@ async function fwdRefresh() {
   if (!fwdRows.length) {
     const li = document.createElement("li");
     li.className = "p-empty";
-    li.textContent = "还没有转发。填端口与目标，点「开始」。";
+    li.textContent = "暂无转发规则。填写端口与目标后点击「开始」。";
     ul.append(li);
     return;
   }
@@ -7323,13 +7323,13 @@ async function fwdRefresh() {
 
 async function fwdStart() {
   const s = fwdSession();
-  if (!s) return toast("先打开一条会话，再加转发");
+  if (!s) return toast("请先打开会话，再添加转发规则");
   const port = Number(String($("fwd-port").value || "").trim() || 0);
   const dynamic = fwdKind === "dynamic";
   const tport = Number(String($("fwd-tport").value || "").trim() || 0);
   const host = String($("fwd-host").value || "").trim() || "127.0.0.1";
-  if (!Number.isInteger(port) || port < 0 || port > 65535) return toast("端口要在 0–65535");
-  if (!dynamic && (!Number.isInteger(tport) || tport < 1 || tport > 65535)) return toast("目标端口要在 1–65535");
+  if (!Number.isInteger(port) || port < 0 || port > 65535) return toast("端口需在 0–65535 之间");
+  if (!dynamic && (!Number.isInteger(tport) || tport < 1 || tport > 65535)) return toast("目标端口需在 1–65535 之间");
   const lan = !!$("fwd-lan").checked;
   const spec = {
     kind: fwdKind,
@@ -7442,7 +7442,7 @@ function renderSessions(q) {
   if (!palRows.length) {
     const li = document.createElement("li");
     li.className = "p-empty";
-    li.textContent = needle ? `没有匹配「${q}」的会话` : "还没有保存过任何机器，点左上角「+」新建";
+    li.textContent = needle ? `没有匹配「${q}」的会话` : "尚未保存任何主机。点击左上角「+」新建连接。";
     ul.append(li);
   }
 }
@@ -7479,7 +7479,7 @@ async function openRecord(r) {
   // 跳板机口令没存过就先别连：直连过去会连到目标机的 22，等于白白失败一次
   if (jump && !jump.keyfile && !jump.password) {
     openConn(r);
-    toast("这台走跳板机，跳板机口令没存过：填一次，或勾上「记住口令」");
+    toast("此连接经由跳板机，跳板机口令尚未保存：请填写一次，或勾选「记住口令」");
     return;
   }
   if (r.keyfile) { await connect(t, "", r.keyfile, false, jump); return; }
@@ -7557,7 +7557,7 @@ async function runImport(kind) {
     const rep = await call(cmd, {});
     const added = rep?.added ?? 0;
     const skipped = rep?.skipped ?? 0;
-    toast(added ? `从 ${rep.source || "默认位置"} 导入 ${added} 台，跳过 ${skipped} 台` : `没找到可导入的机器（跳过 ${skipped} 台）：${rep?.source || ""}`);
+    toast(added ? `已从 ${rep.source || "默认位置"} 导入 ${added} 个，跳过 ${skipped} 个` : `未找到可导入的会话（跳过 ${skipped} 个）：${rep?.source || ""}`);
     await loadRecent();
   } catch (err) {
     toast(`导入失败：${err}`);
@@ -7942,7 +7942,7 @@ function updBarText() {
     case "ready":
       return {
         title: `${v} 已下载并校验`,
-        meta: `${size} · 点右边才装，装的时候 Portio 会关一下`,
+        meta: `${size} · 点击右侧按钮安装，安装期间 Portio 将退出`,
         act: "重新启动并安装", alt: "打开文件夹",
       };
     case "installing":
@@ -8020,12 +8020,12 @@ function updBarAlt() {
 function updBarDismiss() {
   upd.barHide = upd.state;
   updBarPaint();
-  if (upd.state === "newer") toast("先不更新：设置 › 更新检查里随时能查");
+  if (upd.state === "newer") toast("暂不更新：可在 设置 › 更新检查 中随时检查");
 }
 
 async function updCheck({ manual = false } = {}) {
   if (!core) {
-    if (manual) toast("浏览器预览没有后端，更新链路不可用");
+    if (manual) toast("浏览器预览无后端，更新功能不可用");
     return upd.state;
   }
   if (upd.state === "checking" || ["downloading", "verifying", "installing"].includes(upd.state)) return upd.state;
@@ -8056,7 +8056,7 @@ async function updCheck({ manual = false } = {}) {
     localStorage.setItem(UPD_K.last, String(Date.now()));
     const order = updCmp(remote, cur);
     upd.state = order > 0 ? "newer" : order === 0 ? "ok" : "older";
-    if (upd.state === "newer" && !updDigest(upd.asset)) upd.error = "这个版本没有当前平台可校验的安装包";
+    if (upd.state === "newer" && !updDigest(upd.asset)) upd.error = "该版本没有适用于当前平台且可校验的安装包";
   } catch (err) {
     upd.state = "error";
     upd.errFrom = "";
@@ -8066,7 +8066,7 @@ async function updCheck({ manual = false } = {}) {
     if (manual) toast(`检查更新失败：${upd.error}`);
   }
   if (manual && upd.state === "ok") toast(`已是最新版本（${upd.latest}）`);
-  if (manual && upd.state === "older") toast(`本机比公开最新还新（${upd.latest}）`);
+  if (manual && upd.state === "older") toast(`本机版本高于公开最新版（${upd.latest}）`);
   aboutLastPaint();
   updPaint();
   return upd.state;
@@ -8087,7 +8087,7 @@ function updShouldAuto() {
 async function updStart(mode = "install") {
   const asset = upd.asset;
   const sha = updDigest(asset);
-  if (!upd.release || !asset || !sha) return toast("这个版本没有当前平台可校验的安装包");
+  if (!upd.release || !asset || !sha) return toast("该版本没有适用于当前平台且可校验的安装包");
   const urls = updMirrorUrls(asset.browser_download_url);
   if (!urls.length) return toast("更新包地址不是 GitHub Release 资产，已拒绝下载");
 
@@ -8157,8 +8157,8 @@ async function updStart(mode = "install") {
     upd.state = "ready";
     updPaint();
     // 更新包落到下载目录、校验也过了——这时候人多半已经去干别的了，得推一条。
-    notifEmit("Portio 更新已就绪", `${asset.name || "更新包"} 下好了，回到界面点「重新启动并安装」`, "update");
-    toast("更新包已下载到系统下载目录，点「重新启动并安装」继续");
+    notifEmit("Portio 更新已就绪", `${asset.name || "更新包"} 已下载，请回到界面点击「重新启动并安装」`, "update");
+    toast("更新包已下载到系统下载目录，点击「重新启动并安装」继续");
     return;
   }
 
@@ -8169,16 +8169,16 @@ async function updStart(mode = "install") {
     await updInstallNow({ auto: true });
     return;
   }
-  toast(`${upd.latest} 已下载并校验，点「重新启动并安装」才会装`);
+  toast(`${upd.latest} 已下载并校验，点击「重新启动并安装」后才会安装`);
   if (document.hidden) {
-    notifEmit("Portio 更新已就绪", `${upd.latest} 下好了，回到界面点「重新启动并安装」`, "update");
+    notifEmit("Portio 更新已就绪", `${upd.latest} 已下载，请回到界面点击「重新启动并安装」`, "update");
   }
 }
 
 // 真正装：先把话说到位（Portio 会关、装好自己开），给 1.2 秒让用户看见，再交给后端退出。
 // 原来那版是下完直接调 update_install，800ms 后进程就没了——用户眼里就是"突然自动退出"。
 async function updInstallNow({ auto = false } = {}) {
-  if (!upd.downloaded) return toast("还没有下载好的更新包");
+  if (!upd.downloaded) return toast("尚无已下载的更新包");
   if (upd.state === "installing") return;
   upd.state = "installing";
   upd.error = "";
@@ -8225,7 +8225,7 @@ function updWire() {
   $("u-freq").value = updFreq();
   $("u-freq").addEventListener("change", (e) => {
     localStorage.setItem(UPD_K.freq, e.target.value);
-    toast(e.target.value === "manual" ? "之后只在点「检查更新」时查询" : `已改为${e.target.selectedOptions[0].textContent}`);
+    toast(e.target.value === "manual" ? "之后仅在点击「检查更新」时查询" : `已改为${e.target.selectedOptions[0].textContent}`);
     if (e.target.value !== "manual" && upd.state === "idle") updCheck({ manual: false });
   });
   $("u-check").addEventListener("click", () => updCheck({ manual: true }));
@@ -8239,7 +8239,7 @@ function updWire() {
       b.addEventListener("click", () => {
         localStorage.setItem(UPD_K.auto, b.dataset.v === "auto" ? "auto" : "manual");
         updPaint();
-        toast(b.dataset.v === "auto" ? "下载完会直接安装并重启" : "下载完停在「已就绪」，等你点安装");
+        toast(b.dataset.v === "auto" ? "下载完成后将直接安装并重启" : "下载完成后停留在「已就绪」，等待手动安装");
       });
     }
   }
@@ -8350,7 +8350,7 @@ function aboutLastPaint() {
   const el = $("ab-last");
   if (!el) return;
   const last = Number(localStorage.getItem(UPD_K.last) || 0);
-  el.textContent = last > 0 ? `${aboutWhen(last)}（本机时间）` : "还没查过";
+  el.textContent = last > 0 ? `${aboutWhen(last)}（本机时间）` : "尚未检查";
   el.title = last > 0 ? "上一次检查更新的时间；每次检查（含自动）都会记" : "";
   return el.textContent;
 }
@@ -8419,7 +8419,7 @@ function prefNote(text, bad) {
 }
 
 async function prefExport() {
-  if (!core) { prefNote("导出要在桌面版里做", true); return; }
+  if (!core) { prefNote("导出需在桌面端执行", true); return; }
   await aboutPaint();
   const snap = prefSnapshot();
   const name = `Portio 设置 ${snap.version}`.trim();
@@ -8635,11 +8635,11 @@ $("ab-data-open").addEventListener("click", () => {
 // 运行日志：后端 diag_reveal 会在资源管理器里直接选中 portio.log（没有就先落一份空文件），
 // 所以这里不用前端拼路径，也不自己拼 explorer 命令行。
 $("ab-log-open").addEventListener("click", () => {
-  if (!core) return toast("浏览器预览没有后端，打不开日志目录");
+  if (!core) return toast("浏览器预览无后端，无法打开日志目录");
   call("diag_reveal").catch((e) => toast(`打开日志目录失败：${e}`));
 });
 $("ab-check").addEventListener("click", async () => {
-  if (!core) return toast("浏览器预览没有后端，更新链路不可用");
+  if (!core) return toast("浏览器预览无后端，更新功能不可用");
   await updCheck({ manual: true });
   aboutLastPaint();
 });
@@ -8655,8 +8655,8 @@ function aliasAddFromForm() {
   const n = (res.added || []).length;
   const skip = (res.skipped || []).length;
   const site = aliasNorm(to);
-  toast(n > 1 ? `${n} 种写法都指到「${site}」了${skip ? `（跳过 ${skip} 条）` : ""}`
-    : res.existed ? `「${aliasNorm(from)}」改指「${site}」了` : "别名加上了");
+  toast(n > 1 ? `已将 ${n} 种写法都指向「${site}」${skip ? `（跳过 ${skip} 条）` : ""}`
+    : res.existed ? `已将「${aliasNorm(from)}」重定向至「${site}」` : "已添加别名");
   return true;
 }
 $("alias-add").addEventListener("click", aliasAddFromForm);
@@ -8998,7 +8998,7 @@ $("lib-group-form").addEventListener("submit", (e) => {
 });
 $("lib-group-del").addEventListener("click", () => {
   const res = libGroupDel();
-  toast(res.ok ? `分组已删，${res.moved} 条挪到「${res.to}」` : res.why);
+  toast(res.ok ? `已删除分组，${res.moved} 条命令移至「${res.to}」` : res.why);
 });
 // 标站点：给当前分组挂一个主机标签，换台机器时这组会灰着显示；留空就是退回「通用」
 $("lib-group-site").addEventListener("click", () => {
@@ -9016,13 +9016,13 @@ $("lib-site-form").addEventListener("submit", (e) => {
   const res = libGroupSite($("lib-site-name").value);
   if (!res.ok) { toast(res.why); return; }
   $("lib-site-form").hidden = true;
-  toast(res.site ? `「${res.group}」标成 ${res.site}` : `「${res.group}」改回通用分组`);
+  toast(res.site ? `已将「${res.group}」标注为 ${res.site}` : `已将「${res.group}」恢复为通用分组`);
 });
 // 只看本站：切一下筛不筛，命中数写在分组头。筛掉了不代表删了，再点一下就回来
 $("lib-here-only").addEventListener("click", () => {
   const on = libSetHereOnly(!libHereOnly);
   const hidden = readLib().groups.filter((g) => g.site && !siteIsHere(g.site)).length;
-  toast(on ? (hidden ? `只看本站：${hidden} 个别站分组收起来了` : "只看本站：没有别站分组要收") : "显示全部分组");
+  toast(on ? (hidden ? `仅显示本站：已收起的其他站点分组 ${hidden} 个` : "仅显示本站：没有需要收起的其他站点分组") : "显示全部分组");
 });
 // 全库搜索：输入即筛（≤120 条，不用防抖），Esc 清空；查询非空时右侧列表换成全库命中，
 // 「只看本站」那层筛子不参与——搜的就是「那条命令到底在哪台」。
@@ -9047,7 +9047,7 @@ $("lib-search-clear").addEventListener("click", () => {
 });
 $("quick-clear").addEventListener("click", () => {
   const n = quickClear();
-  toast(n ? `已摘掉 ${n} 条星标（库里的命令还在）` : "命令栏本来就是空的");
+  toast(n ? `已取消 ${n} 条星标（命令库内容保留）` : "命令栏当前为空");
 });
 // 运行命令：回车即发，Esc 关这一层（外层 Esc 链在下面统一处理）
 $("cmdrun-close").addEventListener("click", closeRun);

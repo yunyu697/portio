@@ -347,7 +347,7 @@ def main(argv=None):
         # 截图用：把上一轮取消留下的计划清掉，让画面只讲守护上传这一件事
         js("""(() => {
           sy.plan = null;
-          document.getElementById('sy-sum').textContent = '还没扫描';
+          document.getElementById('sy-sum').textContent = '尚未扫描';
           document.getElementById('sy-count').textContent = '';
           document.getElementById('sy-list').textContent = '';
           document.getElementById('sy-bar').hidden = true;

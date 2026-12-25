@@ -92,7 +92,7 @@ class FrontendWiringTest(unittest.TestCase):
     def test_empty_state_is_not_filled_with_sample_hosts(self):
         # 首启的空清单只许在 ?demo=1 的截图态铺示例机器
         self.assertIn("if (!recs.length && demo)", self.js)
-        self.assertIn("还没有连过任何机器", self.js)
+        self.assertIn("尚未连接过任何主机", self.js)
 
     def test_writes_go_through_the_same_seam(self):
         self.assertNotIn("localStorage.setItem(\"portio.sessions", self.js,

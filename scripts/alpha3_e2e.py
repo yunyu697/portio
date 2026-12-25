@@ -2202,7 +2202,7 @@ def main():
         u3 = upgeo("ready")
         check("更新条（已就绪）：主钮是「重新启动并安装」、副行写明要点一下才装",
               u3.get("shown") is True and u3.get("act") == "重新启动并安装"
-              and "点右边才装" in (u3.get("meta") or "") and u3.get("alt") == "打开文件夹",
+              and "点击右侧按钮安装" in (u3.get("meta") or "") and u3.get("alt") == "打开文件夹",
               str(u3))
 
         # 按下主钮：1.2 秒后才交给安装；这 0.5 秒里状态是「正在安装」、进程还活着（这行断言本身就是证据）
@@ -3231,7 +3231,7 @@ def main():
             app.js("__portioAlpha10.cmdbar.addCmd('重启服务','systemctl restart {{svc}}'); 'ok'")
             dup = app.js("JSON.stringify(__portioAlpha10.cmdbar.addCmd('再写一遍','systemctl restart {{svc}}'))") or ""
             check("cmds 空命令不进库", '"ok":false' in empty.replace(" ", ""), empty)
-            check("cmds 同一条命令不重复入库", '"ok":false' in dup.replace(" ", "") and "已经" in dup, dup)
+            check("cmds 同一条命令不重复入库", '"ok":false' in dup.replace(" ", "") and "已在库中" in dup, dup)
 
             # 2) 分组：新建后新命令落进该组；删分组时命令整体挪回默认，不跟着一起消失
             g1 = app.js("JSON.stringify(__portioAlpha10.cmdbar.groupAdd('部署'))") or ""
@@ -4553,7 +4553,7 @@ def main():
                                     "n:__portioAlpha10.twin.offList().length,max:__portioAlpha10.twin.offMax()})") or "{}")
             check("twinone 记满 40 对：计数明说已满、会挤掉最早的一条，整行换成提醒色",
                   int(tn3.get("n") or 0) == 40 and int(tn3.get("max") or 0) == 40
-                  and "已满" in ((tn3.get("shown") or {}).get("count") or "")
+                  and "已达上限" in ((tn3.get("shown") or {}).get("count") or "")
                   and (tn3.get("shown") or {}).get("full") is True
                   and int((tn3.get("shown") or {}).get("dels") or 0) == 40, str(tn3)[:220])
 
@@ -4594,8 +4594,8 @@ def main():
                 "first:document.querySelector('#twin-off-list .twin-off-chip .twin-off-k').textContent})") or "{}")
             check("twinfull 满 40 对时列表第一条标「最早」，计数说明会先让人挑（不再静默挤掉）",
                   tf0.get("old") == "最早" and tf0.get("first") == "10.5.0.1 ↔ 10.6.0.1"
-                  and "已满" in ((tf0.get("shown") or {}).get("count") or "")
-                  and "挑" in ((tf0.get("shown") or {}).get("count") or "")
+                  and "已达上限" in ((tf0.get("shown") or {}).get("count") or "")
+                  and "移除项" in ((tf0.get("shown") or {}).get("count") or "")
                   and (tf0.get("shown") or {}).get("full") is True, str(tf0)[:240])
             app.js("$('toast').hidden=true; 'ok'")
             time.sleep(0.4)
@@ -4686,7 +4686,8 @@ def main():
                 "chips:document.querySelectorAll('#alias-list .alias-chip').length})") or "{}")
             check("aliasfull 满 40 条：计数明说已满、会先让人挑，最早那条标「最早」",
                   int(af0.get("n") or 0) == 40 and af0.get("full") is True
-                  and "已满" in (af0.get("count") or "") and "挑" in (af0.get("count") or "")
+                  and "已达 40 条上限" in (af0.get("count") or "")
+                  and "移除项" in (af0.get("count") or "")
                   and af0.get("old") == "w0.test → site0.test" and int(af0.get("chips") or 0) == 40,
                   str(af0)[:240])
             app.js("$('toast').hidden=true; 'ok'")
@@ -5150,7 +5151,7 @@ def main():
                 "const b=__portioAlpha10.about.lastPaint();"
                 "return JSON.stringify({empty:a,now:b})})()") or "{}")
             check("about 上次检查更新：没有记录就说「还没查过」，有记录就显示到分钟",
-                  ab_last0.get("empty") == "还没查过"
+                  ab_last0.get("empty") == "尚未检查"
                   and re.match(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}（本机时间）$", str(ab_last0.get("now") or "")),
                   str(ab_last0)[:200])
 
@@ -5961,7 +5962,7 @@ def main():
         check("设置「键位」页：侧栏 8 项、独立一页 27 条分三段、全局段两列、两个对象内段并排各一列"
               "（Ctrl N / Ctrl Shift D / Ctrl R / H 对得上）",
               k.get("nav") == 8 and k.get("hasKeys") is True and k.get("paneHidden") is False
-              and k.get("items") == 27 and k.get("groups") == "全局|文件抽屉里|面板里"
+              and k.get("items") == 27 and k.get("groups") == "全局|文件抽屉里|面板内"
               and k.get("secs") == 3 and k.get("cols") == [2, 1, 1]
               and k.get("gridBorder") == "0px" and k.get("gridRadius") == "0px"
               and (k.get("first") or {}).get("kbd") == "Ctrl N" and (k.get("first") or {}).get("fs") == "12px"
@@ -6641,7 +6642,7 @@ return {okc,gone,blank,a:ra,b:rb}})()""" % (json.dumps(iso_a), json.dumps(iso_b)
         check("有记录时列表显示、空态收起；空态那句仍写着「怎么才有一条」，两者不会同时出现",
               (view.get("boxHidden") is False) == (len(recs8) > 0)
               and (view["empty"]["hidden"] is True) == (len(recs8) > 0)
-              and "勾上核对" in (view["empty"]["text"] or ""), str(view.get("empty"))[:160])
+              and "启用核对" in (view["empty"]["text"] or ""), str(view.get("empty"))[:160])
         again = json.loads(app.js(
             "(async()=>{const a=await __portioAlpha3.vfyPaint();const b=await __portioAlpha3.vfyPaint();"
             "return JSON.stringify([a,b,__portioAlpha3.vfyRows().length])})()") or "[]")
@@ -6965,12 +6966,12 @@ return {okc,gone,blank,a:ra,b:rb}})()""" % (json.dumps(iso_a), json.dumps(iso_b)
         app.js("__portioAlpha3.reconWaits([80,80,80,80,80])")
         rcl.close()
         wait_for(lambda: (app.js("(()=>{const b=document.getElementById('alert');"
-                                 "return b&&!b.hidden?b.innerText:''})()") or "").find("都没连回来") >= 0, 40, "退避用完放弃")
+                                 "return b&&!b.hidden?b.innerText:''})()") or "").find("均未成功") >= 0, 40, "退避用完放弃")
         give = app.js("(()=>{const a=document.getElementById('alert');"
                       "return {msg:a.innerText,act:document.getElementById('alert-act').textContent,"
                       "st:__portioAlpha3.recon()}})()") or {}
         check("连不回来就明说：试满 5 次停下、给一条「再试一轮」，不无限重试",
-              "5 次都没连回来" in (give.get("msg") or "") and give.get("act") == "再试一轮"
+              "均未成功" in (give.get("msg") or "") and give.get("act") == "再次尝试"
               and give.get("st") == [], str(give)[:240])
         # 收尾：开关、退避间隔、提示条都放回默认，别把本组的设置留给下一轮
         app.js("__portioAlpha3.reconWaits(null);__portioAlpha3.reconOn(true);hideAlert();'ok'")
