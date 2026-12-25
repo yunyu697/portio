@@ -257,6 +257,7 @@ pub fn run() {
             diag::diag_info,
             diag::diag_tail,
             diag::diag_reveal,
+            diag::diag_export,
             diag::app_info,
             diag::pref_pick,
             diag::pref_save,

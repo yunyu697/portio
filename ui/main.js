@@ -8825,6 +8825,51 @@ $("ab-log-open").addEventListener("click", () => {
   if (!core) return toast("浏览器预览无后端，无法打开日志目录");
   call("diag_reveal").catch((e) => toast(`打开日志目录失败：${e}`));
 });
+// 诊断包（F13）：后端组包并让用户选落点；这里只负责把结论说清楚——
+// 导到哪、多大、几个条目、其中几条错误摘要。取消对话框不算失败，什么都不说。
+let aboutPackPath = "";
+function aboutPackSize(bytes) {
+  const n = Number(bytes || 0);
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / 1024 / 1024).toFixed(1)} MB`;
+}
+/** 导出结果落到界面：真实按钮与 e2e 的测试口都走这一段，免得两边说法不一样。 */
+function aboutPackPaint(r) {
+  if (!r || !r.path) return;
+  aboutPackPath = String(r.path);
+  const name = aboutPackPath.split(/[\\/]/).pop() || aboutPackPath;
+  const note = $("ab-pack-note");
+  note.textContent = `已导出 ${aboutPackSize(r.bytes)}：${name}`;
+  note.title = `${aboutPackPath}\n${Number(r.errors || 0)} 条错误摘要`;
+  const open = $("ab-pack-open");
+  open.hidden = false;
+  open.title = aboutPackPath;
+  return note.textContent;
+}
+$("ab-pack").addEventListener("click", async () => {
+  const btn = $("ab-pack");
+  if (!core) return toast("浏览器预览无后端，无法导出诊断包");
+  if (btn.disabled) return;
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "导出中…";
+  try {
+    const r = await call("diag_export", {});
+    if (!r) return; // 用户在选择框里取消了
+    aboutPackPaint(r);
+    toast(`诊断包已导出：${aboutPackPath.split(/[\\/]/).pop()}`);
+  } catch (e) {
+    toast(`导出诊断包失败：${e}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = label;
+  }
+});
+$("ab-pack-open").addEventListener("click", () => {
+  if (!aboutPackPath || !core) return;
+  call("reveal_path", { path: aboutPackPath }).catch((e) => toast(`打不开：${e}`));
+});
 $("ab-check").addEventListener("click", async () => {
   if (!core) return toast("浏览器预览无后端，更新功能不可用");
   await updCheck({ manual: true });
@@ -9465,6 +9510,18 @@ window.__portioAlpha10 = {
     }),
     // 1.3.0-Alpha2：运行日志目录一键打开（走后端 diag_reveal，前端不拼命令行）
     revealLog: () => call("diag_reveal"),
+    // 1.5.1-Alpha1（F13）：诊断包导出。给了 path 就绕过保存对话框（自动化用），
+    // 界面上的文案仍走 aboutPackPaint，所以 e2e 断言的是真实那一段结论。
+    packExport: async (path) => {
+      const r = await call("diag_export", path ? { target: path } : {});
+      aboutPackPaint(r);
+      return r;
+    },
+    pack: () => ({
+      path: aboutPackPath,
+      note: $("ab-pack-note").textContent,
+      open: !$("ab-pack-open").hidden,
+    }),
     lastPaint: () => aboutLastPaint(),
   },
   // 1.4.0-Alpha7 第六刀：更新页「动作那排」有两种态（空态收起 / 有可做的事展开），

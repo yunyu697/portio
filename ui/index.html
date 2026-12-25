@@ -101,7 +101,7 @@
 
       <div class="list-head"><span>最近连接</span><span class="muted" id="recent-count"></span></div>
       <ul class="list" id="recent"></ul>
-      <p class="verline"><span class="ver">1.5.0-Alpha1</span></p>
+      <p class="verline"><span class="ver">1.5.1-Alpha1</span></p>
     </div>
   </section>
 
@@ -788,6 +788,18 @@
             <div class="about-box">
               <div class="about-path" id="ab-log" title="">读取中…</div>
               <button class="btn btn-sm btn-text about-btn" id="ab-log-open" type="button">打开日志目录</button>
+            </div>
+          </div>
+          <!-- 诊断包（1.5.1-Alpha1 · F13）：不在「日志目录」后面再让用户自己找文件，
+               点一下把两份日志 + 现算的说明打成一个 zip，落点自己选。 -->
+          <div class="setting-row about-row">
+            <span class="label">诊断包</span>
+            <div class="about-box">
+              <p class="about-line" id="ab-pack-note">运行日志与版本信息打成一个 zip，只写本机，不上传。</p>
+              <div class="about-btns">
+                <button class="btn btn-sm" id="ab-pack" type="button">导出诊断包…</button>
+                <button class="btn btn-sm btn-text" id="ab-pack-open" type="button" hidden>在文件夹中显示</button>
+              </div>
             </div>
           </div>
           <p class="set-band">更新与迁移</p>

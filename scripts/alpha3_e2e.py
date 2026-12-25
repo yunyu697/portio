@@ -4856,9 +4856,10 @@ def main():
             # 拆出来的是原来那一行里就有的控件（终端多出「方案文件」一行，是导入导出的落脚处）。
             # 传输多出的第 4 行是 1.4.1-Alpha2 的「核对内容」（传完算一遍 sha256），新能力、不是拆出来的。
             # 更新多出的第 4 行是 1.4.9-Alpha2 的「下载完：等我点安装 / 自动安装并重启」，新能力、不是拆出来的。
-            check("setnav 原来的行没拆没丢：外观 8（多了「打开时」与分屏的默认比例 / 记住上次比例）/ 键位 0（网格不是设置行）/ 终端 3 / 传输 6（含掉线重连、传完核对的开关行与导出记录行）/ 站点 0（已是带 + 行）/ 更新 4 / 后台 2 / 关于 6",
+            # 关于多出的第 7 行是 1.5.1-Alpha1 的「诊断包」导出，同样是新能力、不是拆出来的。
+            check("setnav 原来的行没拆没丢：外观 8（多了「打开时」与分屏的默认比例 / 记住上次比例）/ 键位 0（网格不是设置行）/ 终端 3 / 传输 6（含掉线重连、传完核对的开关行与导出记录行）/ 站点 0（已是带 + 行）/ 更新 4 / 后台 2 / 关于 7（含诊断包）",
                   dict(sn_rows) == {"look": 8, "keys": 0, "term": 3, "move": 6, "site": 0, "upd": 4,
-                                   "bg": 2, "about": 6}, str(sn_rows))
+                                   "bg": 2, "about": 7}, str(sn_rows))
 
             # 切组：露出的组有高度、其余组真的不占地方
             sn_vis = {}
@@ -5139,8 +5140,8 @@ def main():
             check("about 安装位与数据目录都是现取的真路径，不是前端拼的占位",
                   str(ab0.get("exe") or "").lower().endswith("portio-app.exe")
                   and "portio" in str(ab0.get("data") or "").lower(), str(ab0)[:220])
-            check("about 六行齐（版本 / 安装位置 / 数据目录 / 运行日志 / 检查更新 / 设置迁移），三条路径行等高、不矮于 22，打开钮不矮于 22",
-                  int(ab0.get("rows") or 0) == 6
+            check("about 七行齐（版本 / 安装位置 / 数据目录 / 运行日志 / 诊断包 / 检查更新 / 设置迁移），三条路径行等高、不矮于 22，三个打开钮不矮于 24",
+                  int(ab0.get("rows") or 0) == 7
                   and len(ab0.get("paths") or []) == 3
                   and len({int(h or 0) for h in (ab0.get("paths") or [])}) == 1
                   and all(int(h or 0) >= SK["hSm"] for h in (ab0.get("paths") or []))
@@ -5763,8 +5764,8 @@ def main():
             "const p=$('setpane-about');"
             "return JSON.stringify({bands:[...p.querySelectorAll('.set-band')].map(b=>b.textContent.trim()),"
             "rows:p.querySelectorAll('.setting-row').length})})()") or "{}")
-        check("关于页按「本机 / 更新与迁移」两组带分区，六行原位",
-              ab.get("bands") == ["本机", "更新与迁移"] and ab.get("rows") == 6, str(ab)[:160])
+        check("关于页按「本机 / 更新与迁移」两组带分区，七行原位（本机五 + 更新与迁移二）",
+              ab.get("bands") == ["本机", "更新与迁移"] and ab.get("rows") == 7, str(ab)[:160])
         # 设置 · 站点（2026-12-19）：页签已经说明这页是什么，行里不再重复一个左标签（那个标签白占 68 宽，
         # 把内容压到 352，说明句折成 4 行，一行里还并存 22 / 24 / 26 三种控件高度）。
         # 现在内容是全宽 396 的「带 + 行」：列表一段、添加（同机页是恢复动作）一段。

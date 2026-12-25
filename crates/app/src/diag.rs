@@ -51,9 +51,9 @@ pub fn backup_path(file: &Path) -> PathBuf {
     file.with_file_name(format!("{name}.1"))
 }
 
-/// 秒级时间戳格式化成 UTC ISO8601，例如 `2026-11-18T15:40:12Z`。
+/// 秒级时间戳拆成 UTC 的（年、月、日、时、分、秒）。
 /// 不引 chrono：只为打日志多带一个日期库不划算，按 Howard Hinnant 的历法换算足够。
-pub fn iso8601_utc(secs: u64) -> String {
+pub fn civil_utc(secs: u64) -> (i64, u32, u32, u32, u32, u32) {
     let days = (secs / 86400) as i64;
     let rem = secs % 86400;
     let (h, mi, s) = (rem / 3600, (rem % 3600) / 60, rem % 60);
@@ -67,6 +67,12 @@ pub fn iso8601_utc(secs: u64) -> String {
     let d = doy - (153 * mp + 2) / 5 + 1;
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
     let year = if m <= 2 { y + 1 } else { y };
+    (year, m as u32, d as u32, h as u32, mi as u32, s as u32)
+}
+
+/// 秒级时间戳格式化成 UTC ISO8601，例如 `2026-11-18T15:40:12Z`。
+pub fn iso8601_utc(secs: u64) -> String {
+    let (year, m, d, h, mi, s) = civil_utc(secs);
     format!("{year:04}-{m:02}-{d:02}T{h:02}:{mi:02}:{s:02}Z")
 }
 
@@ -423,6 +429,282 @@ pub async fn pref_save(default_name: String, text: String) -> Result<Option<Stri
     .map_err(|e| e.to_string())?
 }
 
+// ---------- 诊断包（F13） ---------------------------------------------------
+//
+// 「日志只落本机、不出网」是既定口径，但把材料交出去这一步不该让用户去翻
+// `%LOCALAPPDATA%\…\logs` 再逐张截图。这里打一个 zip：两份日志 + 现算的说明
+// + 一份写清「含什么、不含什么」的 README。
+//
+// 不引 zip 依赖：包里全是文本，压不压无所谓（日志本身 1 MiB 封顶），而「只写
+// store 条目」的实现不到两百行、能逐字段单测；CRC32 必须算对——算错的话资源
+// 管理器双击就报「压缩文件已损坏」，比不给这个包更糟。
+
+/// 诊断包里最多列多少条 `[ERROR]` 摘要。整份日志已经在包内，这里只是「先看这几条」。
+pub const DIAG_ERROR_LINES: usize = 20;
+
+const DIAG_README: &str = "\
+这个压缩包里只有本机运行日志，用来排查「装完起不来」「某次连接报错」这类问题。
+
+包含：
+  portio.log    最近的运行日志（单份上限 1 MiB）
+  portio.log.1  上一份轮转日志（存在才有）
+  diag.txt      版本、平台、路径与最近错误摘要
+  README.txt    本文件
+
+不含：密码、私钥内容、已知主机指纹、命令库、历史记录、终端里显示过的内容。
+整个包只落在你刚才选择的位置，不上传到任何地方。
+";
+
+/// 一个 zip 条目：名字（只用 ASCII，避开各家工具对文件名编码的不同解读）+ 原文。
+pub struct ZipItem {
+    pub name: String,
+    pub data: Vec<u8>,
+}
+
+fn push_u16(out: &mut Vec<u8>, v: u16) {
+    out.extend_from_slice(&v.to_le_bytes());
+}
+
+fn push_u32(out: &mut Vec<u8>, v: u32) {
+    out.extend_from_slice(&v.to_le_bytes());
+}
+
+fn crc_table() -> &'static [u32; 256] {
+    static TABLE: std::sync::OnceLock<[u32; 256]> = std::sync::OnceLock::new();
+    TABLE.get_or_init(|| {
+        let mut t = [0u32; 256];
+        for (i, slot) in t.iter_mut().enumerate() {
+            let mut c = i as u32;
+            for _ in 0..8 {
+                c = if c & 1 != 0 {
+                    0xEDB8_8320 ^ (c >> 1)
+                } else {
+                    c >> 1
+                };
+            }
+            *slot = c;
+        }
+        t
+    })
+}
+
+/// 标准 CRC-32（IEEE 802.3，反射多项式 0xEDB88320）——zip 每个条目都要。
+pub fn crc32(data: &[u8]) -> u32 {
+    let table = crc_table();
+    let mut c = 0xFFFF_FFFFu32;
+    for b in data {
+        c = table[((c ^ u32::from(*b)) & 0xFF) as usize] ^ (c >> 8);
+    }
+    c ^ 0xFFFF_FFFF
+}
+
+/// zip 头里的 MS-DOS 时间/日期（2 秒精度，年份从 1980 起）。
+fn dos_stamp(secs: u64) -> (u16, u16) {
+    let (year, m, d, h, mi, s) = civil_utc(secs);
+    let y = (year.clamp(1980, 2107) - 1980) as u16;
+    // 位段按 MS-DOS 口径拼：时 5 位、分 6 位、秒占 5 位且只存偶数（故除以 2）。
+    // 括号不省——`<<` 与 `|` 的优先级不靠读者记。
+    let time = ((h as u16) << 11) | ((mi as u16) << 5) | ((s as u16) / 2);
+    let date = (y << 9) | ((m as u16) << 5) | (d as u16);
+    (time, date)
+}
+
+/// 把若干条目打成一个 zip（store 模式，不压缩）。
+pub fn zip_store(items: &[ZipItem], stamp: u64) -> Vec<u8> {
+    let (time, date) = dos_stamp(stamp);
+    let mut out: Vec<u8> = Vec::new();
+    // 中央目录延后写：先记（本地头偏移、crc、字节数、名字）
+    let mut central: Vec<(u32, u32, u32, Vec<u8>)> = Vec::with_capacity(items.len());
+    for it in items {
+        let name = it.name.as_bytes();
+        let offset = out.len() as u32;
+        let crc = crc32(&it.data);
+        let size = it.data.len() as u32;
+        push_u32(&mut out, 0x0403_4b50); // 本地文件头
+        push_u16(&mut out, 20); // 解压所需版本 2.0
+        push_u16(&mut out, 0x0800); // 文件名按 UTF-8
+        push_u16(&mut out, 0); // store
+        push_u16(&mut out, time);
+        push_u16(&mut out, date);
+        push_u32(&mut out, crc);
+        push_u32(&mut out, size);
+        push_u32(&mut out, size);
+        push_u16(&mut out, name.len() as u16);
+        push_u16(&mut out, 0); // 没有 extra
+        out.extend_from_slice(name);
+        out.extend_from_slice(&it.data);
+        central.push((offset, crc, size, name.to_vec()));
+    }
+    let cd_off = out.len() as u32;
+    for (offset, crc, size, name) in &central {
+        push_u32(&mut out, 0x0201_4b50); // 中央目录条目
+        push_u16(&mut out, 20); // 生成方版本
+        push_u16(&mut out, 20);
+        push_u16(&mut out, 0x0800);
+        push_u16(&mut out, 0);
+        push_u16(&mut out, time);
+        push_u16(&mut out, date);
+        push_u32(&mut out, *crc);
+        push_u32(&mut out, *size);
+        push_u32(&mut out, *size);
+        push_u16(&mut out, name.len() as u16);
+        push_u16(&mut out, 0); // extra
+        push_u16(&mut out, 0); // 注释
+        push_u16(&mut out, 0); // 起始盘号
+        push_u16(&mut out, 0); // 内部属性
+        push_u32(&mut out, 0); // 外部属性
+        push_u32(&mut out, *offset);
+        out.extend_from_slice(name);
+    }
+    let cd_size = out.len() as u32 - cd_off;
+    push_u32(&mut out, 0x0605_4b50); // 目录结束
+    push_u16(&mut out, 0);
+    push_u16(&mut out, 0);
+    push_u16(&mut out, central.len() as u16);
+    push_u16(&mut out, central.len() as u16);
+    push_u32(&mut out, cd_size);
+    push_u32(&mut out, cd_off);
+    push_u16(&mut out, 0); // 没有注释
+    out
+}
+
+/// 诊断包里的正文说明：全部现取，不抄界面上已经显示过的字符串（那样两边会漂）。
+pub fn diag_report(version: &str, exe: &Path, log: &Path, stamp: u64, log_tail: &str) -> String {
+    let mut s = String::new();
+    s.push_str("Portio 诊断包\n");
+    s.push_str(&format!("导出时刻：{}\n", iso8601_utc(stamp)));
+    s.push_str(&format!("版本：{version}\n"));
+    s.push_str(&format!(
+        "平台：{} {}\n",
+        std::env::consts::OS,
+        std::env::consts::ARCH
+    ));
+    s.push_str(&format!("程序：{}\n", exe.display()));
+    s.push_str(&format!("日志：{}\n", log.display()));
+    let bytes = std::fs::metadata(log).map(|m| m.len()).unwrap_or(0);
+    s.push_str(&format!("日志大小：{bytes} B\n"));
+    let bak = backup_path(log);
+    let bak_bytes = std::fs::metadata(&bak).map(|m| m.len()).unwrap_or(0);
+    s.push_str(&format!(
+        "上一份日志：{}\n",
+        if bak_bytes > 0 {
+            format!("{} B", bak_bytes)
+        } else {
+            "无".to_string()
+        }
+    ));
+    s.push_str("\n最近错误（整份日志见同包的 portio.log）：\n");
+    let errors: Vec<&str> = log_tail
+        .lines()
+        .filter(|l| l.contains(" [ERROR] "))
+        .collect();
+    if errors.is_empty() {
+        s.push_str("（这段时间没有 ERROR 级条目）\n");
+    } else {
+        let start = errors.len().saturating_sub(DIAG_ERROR_LINES);
+        for line in &errors[start..] {
+            s.push_str(line);
+            s.push('\n');
+        }
+    }
+    s
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DiagPack {
+    pub path: String,
+    pub bytes: u64,
+    pub entries: Vec<String>,
+    pub errors: usize,
+}
+
+/// 组包并落盘（用户点按钮才触发）。返回 `None` 表示用户在对话框里取消了。
+///
+/// `target` 只在自动化里给：有它就跳过保存对话框直接写那儿。界面上那个按钮永远不传，
+/// 所以正常使用时的落点一定由人自己选。
+fn export_pack(
+    app: &tauri::AppHandle,
+    target: Option<std::path::PathBuf>,
+) -> Result<Option<DiagPack>, String> {
+    let stamp = now_secs();
+    let log = log_file(app)?;
+    let bak = backup_path(&log);
+    let version = app.package_info().version.to_string();
+    let exe = std::env::current_exe().unwrap_or_default();
+    let tail = read_tail_file(&log, TAIL_LIMIT);
+    let errors = tail.lines().filter(|l| l.contains(" [ERROR] ")).count();
+
+    // 日志读不动也照样出包：diag.txt 与 README 本身就是可用信息，
+    // 「这次导出连日志都没读到」也是排查结论的一部分。
+    let mut items: Vec<ZipItem> = Vec::new();
+    items.push(ZipItem {
+        name: "portio.log".into(),
+        data: std::fs::read(&log).unwrap_or_default(),
+    });
+    if let Ok(old) = std::fs::read(&bak) {
+        if !old.is_empty() {
+            items.push(ZipItem {
+                name: "portio.log.1".into(),
+                data: old,
+            });
+        }
+    }
+    items.push(ZipItem {
+        name: "diag.txt".into(),
+        data: diag_report(&version, &exe, &log, stamp, &tail).into_bytes(),
+    });
+    items.push(ZipItem {
+        name: "README.txt".into(),
+        data: DIAG_README.as_bytes().to_vec(),
+    });
+
+    let entries: Vec<String> = items.iter().map(|i| i.name.clone()).collect();
+    let bytes = zip_store(&items, stamp);
+
+    let (y, mo, d, h, mi, _) = civil_utc(stamp);
+    let default_name = format!("Portio-diag-{version}-{y:04}{mo:02}{d:02}-{h:02}{mi:02}.zip");
+    let path = match target {
+        Some(p) => p,
+        None => {
+            let Some(p) = rfd::FileDialog::new()
+                .add_filter("Zip", &["zip"])
+                .set_file_name(default_name)
+                .save_file()
+            else {
+                return Ok(None);
+            };
+            p
+        }
+    };
+    let path = if path.extension().is_none() {
+        path.with_extension("zip")
+    } else {
+        path
+    };
+    std::fs::write(&path, &bytes).map_err(|e| format!("写诊断包失败：{e}"))?;
+    Ok(Some(DiagPack {
+        path: path.display().to_string(),
+        bytes: bytes.len() as u64,
+        entries,
+        errors,
+    }))
+}
+
+/// 导出诊断包（F13）：把两份日志与一份现算的说明打成一个 zip，落点由用户选。
+#[tauri::command]
+pub async fn diag_export(
+    app: tauri::AppHandle,
+    target: Option<String>,
+) -> Result<Option<DiagPack>, String> {
+    let target = target
+        .filter(|t| !t.trim().is_empty())
+        .map(std::path::PathBuf::from);
+    tauri::async_runtime::spawn_blocking(move || export_pack(&app, target))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -763,6 +1045,164 @@ mod tests {
         let _ = std::fs::remove_file(&bak);
         assert_eq!(read_tail_file(&file, 5), "");
 
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn crc32_matches_reference() {
+        // CRC-32 的标准校验值：CRC32("123456789") = 0xCBF43926
+        assert_eq!(crc32(b"123456789"), 0xCBF4_3926);
+        assert_eq!(crc32(b""), 0);
+    }
+
+    #[test]
+    fn dos_stamp_is_1980_based() {
+        // 2026-12-25T21:00:00Z → 日期 46 年 + 12 月 + 25 日，时间 21:00:00
+        let secs = 1_798_232_400;
+        assert_eq!(iso8601_utc(secs), "2026-12-25T21:00:00Z");
+        let (time, date) = dos_stamp(secs);
+        assert_eq!(date, (46 << 9) | (12 << 5) | 25);
+        assert_eq!(time, 21 << 11);
+    }
+
+    /// 只认自己写的 store 条目：按中央目录读回名字与字节，并逐条核 CRC。
+    fn read_store(bytes: &[u8]) -> Vec<(String, Vec<u8>)> {
+        let eocd = bytes.len() - 22;
+        assert_eq!(&bytes[eocd..eocd + 4], b"PK\x05\x06", "目录结束记录签名");
+        assert_eq!(u16::from_le_bytes([bytes[eocd + 4], bytes[eocd + 5]]), 0);
+        let count = u16::from_le_bytes([bytes[eocd + 10], bytes[eocd + 11]]) as usize;
+        let mut off = u32::from_le_bytes([
+            bytes[eocd + 16],
+            bytes[eocd + 17],
+            bytes[eocd + 18],
+            bytes[eocd + 19],
+        ]) as usize;
+        let mut out = Vec::new();
+        for _ in 0..count {
+            assert_eq!(&bytes[off..off + 4], b"PK\x01\x02", "中央目录条目签名");
+            let crc = u32::from_le_bytes([
+                bytes[off + 16],
+                bytes[off + 17],
+                bytes[off + 18],
+                bytes[off + 19],
+            ]);
+            let size = u32::from_le_bytes([
+                bytes[off + 24],
+                bytes[off + 25],
+                bytes[off + 26],
+                bytes[off + 27],
+            ]) as usize;
+            let nlen = u16::from_le_bytes([bytes[off + 28], bytes[off + 29]]) as usize;
+            let lho = u32::from_le_bytes([
+                bytes[off + 42],
+                bytes[off + 43],
+                bytes[off + 44],
+                bytes[off + 45],
+            ]) as usize;
+            let name = String::from_utf8(bytes[off + 46..off + 46 + nlen].to_vec()).unwrap();
+            assert_eq!(&bytes[lho..lho + 4], b"PK\x03\x04", "本地文件头签名");
+            let n2 = u16::from_le_bytes([bytes[lho + 26], bytes[lho + 27]]) as usize;
+            assert_eq!(n2, nlen, "两份头里的文件名长度必须一致");
+            let data_off = lho + 30 + n2;
+            let data = bytes[data_off..data_off + size].to_vec();
+            assert_eq!(crc32(&data), crc, "CRC 对不上：{name}");
+            out.push((name, data));
+            off += 46 + nlen;
+        }
+        out
+    }
+
+    #[test]
+    fn zip_roundtrip_keeps_names_and_bytes() {
+        let items = vec![
+            ZipItem {
+                name: "portio.log".into(),
+                data: b"2026-12-25T00:00:00Z [INFO] [app] hi\n".to_vec(),
+            },
+            ZipItem {
+                name: "diag.txt".into(),
+                data: "中文也要能原样读回".as_bytes().to_vec(),
+            },
+            ZipItem {
+                name: "empty.txt".into(),
+                data: Vec::new(),
+            },
+        ];
+        let zip = zip_store(&items, 1_798_232_400);
+        let back = read_store(&zip);
+        assert_eq!(back.len(), 3);
+        assert_eq!(back[0].0, "portio.log");
+        assert_eq!(back[0].1, items[0].data);
+        assert_eq!(back[1].1, items[1].data);
+        assert!(back[2].1.is_empty(), "空条目也要在包里（CRC 为 0）");
+    }
+
+    fn report_fixture(tag: &str) -> (PathBuf, PathBuf) {
+        let dir = std::env::temp_dir().join(format!("portio-report-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        (dir.clone(), dir.join("portio.log"))
+    }
+
+    #[test]
+    fn diag_report_states_version_and_only_errors() {
+        let (dir, log) = report_fixture("basic");
+        std::fs::write(&log, vec![b'x'; 1234]).unwrap();
+        let tail = "2026-12-25T00:00:01Z [INFO] [app] 起得来\n\
+2026-12-25T00:00:02Z [ERROR] [ssh] 连接被拒\n\
+2026-12-25T00:00:03Z [WARN] [ui] 慢";
+        let report = diag_report(
+            "1.5.1-Alpha1",
+            Path::new("C:/Portio/portio-app.exe"),
+            &log,
+            1_798_232_400,
+            tail,
+        );
+        assert!(report.contains("版本：1.5.1-Alpha1"));
+        assert!(report.contains("导出时刻：2026-12-25T21:00:00Z"));
+        assert!(report.contains("日志大小：1234 B"), "{report}");
+        assert!(report.contains("上一份日志：无"));
+        assert!(report.contains("[ERROR] [ssh] 连接被拒"));
+        assert!(
+            !report.contains("[WARN] [ui] 慢"),
+            "摘要只列 ERROR 级，别把别的混进来：{report}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn diag_report_says_when_nothing_failed() {
+        let (dir, log) = report_fixture("clean");
+        std::fs::write(&log, "2026-12-25T00:00:01Z [INFO] [app] 一切正常\n").unwrap();
+        let report = diag_report(
+            "v",
+            Path::new("x"),
+            &log,
+            0,
+            "2026-12-25T00:00:01Z [INFO] [app] 一切正常",
+        );
+        assert!(report.contains("没有 ERROR 级条目"), "{report}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn diag_report_caps_error_lines_at_the_tail() {
+        let (dir, log) = report_fixture("cap");
+        std::fs::write(&log, "").unwrap();
+        let tail: String = (0..30)
+            .map(|i| format!("2026-12-25T00:00:{i:02}Z [ERROR] [app] e{i}\n"))
+            .collect();
+        let report = diag_report("v", Path::new("x"), &log, 0, &tail);
+        assert_eq!(
+            report.matches("[ERROR] [app]").count(),
+            DIAG_ERROR_LINES,
+            "只留最后 {DIAG_ERROR_LINES} 条"
+        );
+        assert!(report.contains("[ERROR] [app] e29"), "留的是最近的那批");
+        assert!(
+            !report.contains("[ERROR] [app] e9\n"),
+            "最旧的几条不该进摘要"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

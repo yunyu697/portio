@@ -1,6 +1,6 @@
 {
-  "version": "1.5.0-Alpha1",
-  "generated": "2026-12-25T19:44:02+08:00",
+  "version": "1.5.1-Alpha1",
+  "generated": "2026-12-25T22:40:40+08:00",
   "window": [
     1180,
     690
@@ -14,9 +14,9 @@
       "label": "门厅：地址栏 + 最近连接",
       "width": 2360,
       "height": 1380,
-      "bytes": 89433,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 88984,
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-form.png",
@@ -26,8 +26,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 94157,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-menu.png",
@@ -36,9 +36,9 @@
       "label": "更多菜单：只剩设置、已知主机、关于（导入已移进会话面板）",
       "width": 2360,
       "height": 1380,
-      "bytes": 103458,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 102960,
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-hosts.png",
@@ -47,9 +47,9 @@
       "label": "已知主机：known_hosts 路径与空态",
       "width": 2360,
       "height": 1380,
-      "bytes": 73404,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 73080,
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-settings.png",
@@ -58,9 +58,9 @@
       "label": "设置 · 外观：主题带（主题 / 强调色）、界面带（字号 / 密度）、文件面板带（布局），三组分区带（默认页）",
       "width": 2360,
       "height": 1380,
-      "bytes": 142935,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 142937,
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-palette.png",
@@ -69,9 +69,9 @@
       "label": "会话面板：已打开 / 已保存 + 脚部「导入」",
       "width": 2360,
       "height": 1380,
-      "bytes": 103482,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 103076,
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-main.png",
@@ -81,8 +81,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 47355,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-form.png",
@@ -92,8 +92,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 111324,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-menu.png",
@@ -103,8 +103,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 56197,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-hosts.png",
@@ -114,8 +114,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 90215,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-settings.png",
@@ -125,8 +125,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 155856,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-palette.png",
@@ -136,8 +136,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 106726,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-queue.png",
@@ -147,8 +147,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 140260,
-      "takenAt": "2026-12-25T19:44:38+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:53:43+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-queue.png",
@@ -158,8 +158,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 135168,
-      "takenAt": "2026-12-25T19:44:40+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:53:45+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-forward.png",
@@ -168,9 +168,9 @@
       "label": "端口转发：本地与动态两条规则，高级绑定默认关闭",
       "width": 2360,
       "height": 1380,
-      "bytes": 138864,
-      "takenAt": "2026-12-25T19:46:31+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 139044,
+      "takenAt": "2026-12-25T22:55:43+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-forward.png",
@@ -179,9 +179,9 @@
       "label": "端口转发（深色）",
       "width": 2360,
       "height": 1380,
-      "bytes": 131446,
-      "takenAt": "2026-12-25T19:46:33+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 131598,
+      "takenAt": "2026-12-25T22:55:45+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-forward-lan.png",
@@ -191,8 +191,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 136643,
-      "takenAt": "2026-12-25T19:46:27+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:55:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-forward-lan.png",
@@ -202,8 +202,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 129409,
-      "takenAt": "2026-12-25T19:46:29+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:55:41+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-perm.png",
@@ -212,9 +212,9 @@
       "label": "远端权限：3×3 rwx 勾选 + 三位八进制",
       "width": 2360,
       "height": 1380,
-      "bytes": 176927,
-      "takenAt": "2026-12-25T19:47:58+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 177233,
+      "takenAt": "2026-12-25T22:57:09+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-perm.png",
@@ -223,9 +223,9 @@
       "label": "远端权限（深色）",
       "width": 2360,
       "height": 1380,
-      "bytes": 164180,
-      "takenAt": "2026-12-25T19:48:00+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 164556,
+      "takenAt": "2026-12-25T22:57:11+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-find.png",
@@ -235,8 +235,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 42662,
-      "takenAt": "2026-12-25T19:46:38+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:55:50+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-find.png",
@@ -246,8 +246,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 46404,
-      "takenAt": "2026-12-25T19:46:40+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:55:52+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-split.png",
@@ -257,8 +257,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 47269,
-      "takenAt": "2026-12-25T19:46:44+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:55:55+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-split.png",
@@ -268,8 +268,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 44383,
-      "takenAt": "2026-12-25T19:46:45+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:55:57+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-history.png",
@@ -278,9 +278,9 @@
       "label": "命令历史：过滤命中 docker compose ps，Enter 发送 / 单击只填入",
       "width": 2360,
       "height": 1380,
-      "bytes": 97400,
-      "takenAt": "2026-12-25T19:47:02+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 97103,
+      "takenAt": "2026-12-25T22:56:14+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-history.png",
@@ -290,8 +290,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 95758,
-      "takenAt": "2026-12-25T19:47:04+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:56:16+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-favs.png",
@@ -300,9 +300,9 @@
       "label": "书签与最近目录：按站点分桶，2/6 书签、2/5 最近",
       "width": 2360,
       "height": 1380,
-      "bytes": 91801,
-      "takenAt": "2026-12-25T19:47:10+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 91536,
+      "takenAt": "2026-12-25T22:56:22+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-favs.png",
@@ -312,8 +312,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 90486,
-      "takenAt": "2026-12-25T19:47:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:56:24+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-scheme.png",
@@ -323,8 +323,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 167973,
-      "takenAt": "2026-12-25T19:47:15+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:56:26+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-scheme.png",
@@ -333,9 +333,9 @@
       "label": "终端配色（深色界面，终端配色不跟界面）",
       "width": 2360,
       "height": 1380,
-      "bytes": 157598,
-      "takenAt": "2026-12-25T19:47:17+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 157600,
+      "takenAt": "2026-12-25T22:56:28+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-files.png",
@@ -345,8 +345,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 61098,
-      "takenAt": "2026-12-25T19:52:45+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T23:02:34+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-files-menu.png",
@@ -356,8 +356,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 83519,
-      "takenAt": "2026-12-25T19:52:46+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T23:02:35+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-editor.png",
@@ -367,8 +367,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 85219,
-      "takenAt": "2026-12-25T19:52:47+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T23:02:36+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-local.png",
@@ -378,8 +378,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 58877,
-      "takenAt": "2026-12-25T19:52:50+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T23:02:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-update.png",
@@ -388,9 +388,9 @@
       "label": "预发布态：稳定通道置灰并写明原因",
       "width": 2360,
       "height": 1380,
-      "bytes": 185242,
-      "takenAt": "2026-12-25T19:52:53+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 193876,
+      "takenAt": "2026-12-25T23:02:41+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "alpha4-split-light.png",
@@ -400,8 +400,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 96690,
-      "takenAt": "2026-12-25T19:53:01+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T23:02:50+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "alpha4-split-dark.png",
@@ -411,8 +411,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 93787,
-      "takenAt": "2026-12-25T19:53:03+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T23:02:52+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "alpha4-sync-plan-light.png",
@@ -422,8 +422,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 193448,
-      "takenAt": "2026-12-25T19:53:05+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T23:02:54+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "alpha4-sync-watch-dark.png",
@@ -432,9 +432,9 @@
       "label": "守护上传（深色）：已传 1 · 14B · 刚上传 fresh.txt",
       "width": 2360,
       "height": 1380,
-      "bytes": 193449,
-      "takenAt": "2026-12-25T19:53:14+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 193478,
+      "takenAt": "2026-12-25T23:03:02+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-cmdbar.png",
@@ -444,8 +444,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 117423,
-      "takenAt": "2026-12-25T19:47:24+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:56:36+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-cmdbar.png",
@@ -455,8 +455,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 100702,
-      "takenAt": "2026-12-25T19:47:27+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:56:38+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-compose.png",
@@ -466,8 +466,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 158494,
-      "takenAt": "2026-12-25T19:47:29+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:56:41+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-compose.png",
@@ -477,8 +477,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 141208,
-      "takenAt": "2026-12-25T19:47:30+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:56:42+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-rules.png",
@@ -488,8 +488,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 148015,
-      "takenAt": "2026-12-25T19:47:33+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:56:45+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-rules.png",
@@ -499,8 +499,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 124754,
-      "takenAt": "2026-12-25T19:47:35+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:56:47+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-sessionlog.png",
@@ -510,8 +510,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 139113,
-      "takenAt": "2026-12-25T19:47:40+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:56:51+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-sessionlog.png",
@@ -521,8 +521,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 129579,
-      "takenAt": "2026-12-25T19:47:42+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:56:53+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-resume.png",
@@ -532,8 +532,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 151177,
-      "takenAt": "2026-12-25T19:47:44+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:56:56+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-resume.png",
@@ -543,8 +543,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 138752,
-      "takenAt": "2026-12-25T19:47:46+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:56:58+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-compare.png",
@@ -554,8 +554,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 171488,
-      "takenAt": "2026-12-25T19:47:51+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:57:03+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-compare.png",
@@ -565,8 +565,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 157477,
-      "takenAt": "2026-12-25T19:47:53+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:57:05+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-mask.png",
@@ -576,8 +576,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 162818,
-      "takenAt": "2026-12-25T19:48:05+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:57:16+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-mask.png",
@@ -587,8 +587,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 148226,
-      "takenAt": "2026-12-25T19:48:07+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:57:18+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-cmds.png",
@@ -597,9 +597,9 @@
       "label": "命令库：左栏分组、选中那组是淡主色底 + 主色字，右栏是该组的命令",
       "width": 2360,
       "height": 1380,
-      "bytes": 127305,
-      "takenAt": "2026-12-25T19:48:13+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 127317,
+      "takenAt": "2026-12-25T22:57:24+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-cmds.png",
@@ -609,8 +609,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 106817,
-      "takenAt": "2026-12-25T19:48:15+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:57:26+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-cmdrun.png",
@@ -620,8 +620,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 93580,
-      "takenAt": "2026-12-25T19:48:11+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:57:22+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-cmpact.png",
@@ -631,8 +631,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 191529,
-      "takenAt": "2026-12-25T19:50:15+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:59:25+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-cmpact-confirm.png",
@@ -641,9 +641,9 @@
       "label": "差异行一键的二次确认（深色）：标题带文件名，正文给两边全路径与大小，按钮字写明「下载」",
       "width": 2360,
       "height": 1380,
-      "bytes": 186468,
-      "takenAt": "2026-12-25T19:50:18+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 187061,
+      "takenAt": "2026-12-25T22:59:28+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-cmdscope.png",
@@ -652,9 +652,9 @@
       "label": "命令库面板：分组头带站点徽标（本站的分组实心、别站的分组灰着显示但仍可点开），命令正文里的 {{名字=默认}} 原样显示",
       "width": 2360,
       "height": 1380,
-      "bytes": 139798,
-      "takenAt": "2026-12-25T19:48:19+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 139801,
+      "takenAt": "2026-12-25T22:57:30+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-cmdscope-run.png",
@@ -664,8 +664,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 74004,
-      "takenAt": "2026-12-25T19:48:21+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:57:32+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-libhere.png",
@@ -675,8 +675,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 139749,
-      "takenAt": "2026-12-25T19:48:23+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:57:34+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-masksite.png",
@@ -686,8 +686,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 99455,
-      "takenAt": "2026-12-25T19:48:30+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:57:41+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-libsearch.png",
@@ -697,8 +697,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 147357,
-      "takenAt": "2026-12-25T19:48:37+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:57:48+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-valssite.png",
@@ -707,9 +707,9 @@
       "label": "运行命令面板（深色）：两个占位符各带来源标签——本站填过的 svc 写「上次用过」，只有通用那条的 dest 写「上次·通用」",
       "width": 2360,
       "height": 1380,
-      "bytes": 86679,
-      "takenAt": "2026-12-25T19:48:44+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 86639,
+      "takenAt": "2026-12-25T22:57:55+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-aliaslist.png",
@@ -719,8 +719,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 145416,
-      "takenAt": "2026-12-25T19:48:48+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:57:59+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-aliasgroup.png",
@@ -730,8 +730,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 113937,
-      "takenAt": "2026-12-25T19:48:50+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:58:01+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-valsfan.png",
@@ -740,9 +740,9 @@
       "label": "运行面板（深色）：两台会话都勾上、占位符 svc 填 api，一次下发前的样子——发完两台各自的桶都记这一份",
       "width": 2360,
       "height": 1380,
-      "bytes": 84749,
-      "takenAt": "2026-12-25T19:48:56+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 84735,
+      "takenAt": "2026-12-25T22:58:07+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-valsfan.png",
@@ -752,8 +752,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 104941,
-      "takenAt": "2026-12-25T19:49:00+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:58:11+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-sitetwin.png",
@@ -763,8 +763,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 83095,
-      "takenAt": "2026-12-25T19:49:06+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:58:16+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-sitetwin.png",
@@ -774,8 +774,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 99437,
-      "takenAt": "2026-12-25T19:49:09+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:58:20+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-setnav.png",
@@ -785,8 +785,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 129953,
-      "takenAt": "2026-12-25T19:49:52+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:59:02+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-setnav.png",
@@ -796,8 +796,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 160509,
-      "takenAt": "2026-12-25T19:49:55+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:59:06+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-about.png",
@@ -806,9 +806,9 @@
       "label": "设置·关于（暗色）：版本 / 安装位置 / 数据目录 / 运行日志（可一键打开）/ 上次检查更新 / 设置迁移",
       "width": 2360,
       "height": 1380,
-      "bytes": 163980,
-      "takenAt": "2026-12-25T19:50:09+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 173299,
+      "takenAt": "2026-12-25T22:59:19+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-about.png",
@@ -817,9 +817,9 @@
       "label": "设置·关于（浅色）：版本 / 安装位置 / 数据目录 / 运行日志（可一键打开）/ 上次检查更新 / 设置迁移",
       "width": 2360,
       "height": 1380,
-      "bytes": 176449,
-      "takenAt": "2026-12-25T19:50:11+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 185582,
+      "takenAt": "2026-12-25T22:59:21+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-libsite.png",
@@ -829,8 +829,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 140842,
-      "takenAt": "2026-12-25T19:48:39+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:57:50+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-twinoff.png",
@@ -840,8 +840,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 140119,
-      "takenAt": "2026-12-25T19:49:16+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:58:27+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-libmulti.png",
@@ -851,8 +851,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 150060,
-      "takenAt": "2026-12-25T19:48:34+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:57:45+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-twinone.png",
@@ -862,8 +862,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 133567,
-      "takenAt": "2026-12-25T19:49:21+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:58:31+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-twinfull.png",
@@ -873,8 +873,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 201421,
-      "takenAt": "2026-12-25T19:49:27+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:58:37+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-twinfullcount.png",
@@ -884,8 +884,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 243989,
-      "takenAt": "2026-12-25T19:49:30+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:58:40+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-twinpick.png",
@@ -895,8 +895,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 189053,
-      "takenAt": "2026-12-25T19:49:33+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:58:43+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-aliasfull.png",
@@ -906,8 +906,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 153437,
-      "takenAt": "2026-12-25T19:49:39+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:58:49+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-aliascount.png",
@@ -917,8 +917,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 192837,
-      "takenAt": "2026-12-25T19:49:41+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:58:51+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-aliaspick.png",
@@ -928,8 +928,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 170121,
-      "takenAt": "2026-12-25T19:49:44+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:58:54+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-queue-cap.png",
@@ -938,9 +938,9 @@
       "label": "传输队列：行内单条上限选中「≤1M」，小菜单四项（跟随 / ≤1M / ≤5M / ≤10M），当前档带标记",
       "width": 2360,
       "height": 1380,
-      "bytes": 143713,
-      "takenAt": "2026-12-25T19:45:17+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 143728,
+      "takenAt": "2026-12-25T22:54:21+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-queue-cap.png",
@@ -949,9 +949,9 @@
       "label": "传输队列（深色）：单条上限小菜单与「≤1M」当前档",
       "width": 2360,
       "height": 1380,
-      "bytes": 138225,
-      "takenAt": "2026-12-25T19:45:20+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 138244,
+      "takenAt": "2026-12-25T22:54:23+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-drawer-more.png",
@@ -961,8 +961,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 123017,
-      "takenAt": "2026-12-25T19:50:43+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:59:53+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-dualpane.png",
@@ -971,9 +971,9 @@
       "label": "文件双面板：本机在左、远端在右，两列各带自己的路径行",
       "width": 2360,
       "height": 1380,
-      "bytes": 166518,
-      "takenAt": "2026-12-25T19:50:28+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 166936,
+      "takenAt": "2026-12-25T22:59:37+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-playbar.png",
@@ -982,9 +982,9 @@
       "label": "远端媒体取回时的进度浮条：文件名 + 进度 + 百分比 + 取消",
       "width": 2360,
       "height": 1380,
-      "bytes": 177106,
-      "takenAt": "2026-12-25T19:50:30+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 177571,
+      "takenAt": "2026-12-25T22:59:40+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-shortcuts.png",
@@ -994,8 +994,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 181890,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-shortcuts.png",
@@ -1005,8 +1005,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 209940,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-termmenu.png",
@@ -1015,9 +1015,9 @@
       "label": "终端 ⋯ 菜单（五行键位写全）",
       "width": 2360,
       "height": 1380,
-      "bytes": 79325,
-      "takenAt": "2026-12-25T19:47:07+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 79034,
+      "takenAt": "2026-12-25T22:56:18+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-termmenu.png",
@@ -1027,8 +1027,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 81322,
-      "takenAt": "2026-12-25T19:47:09+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:56:20+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-sync-plan.png",
@@ -1038,8 +1038,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 181869,
-      "takenAt": "2026-12-25T19:50:46+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:59:55+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-namebox.png",
@@ -1049,8 +1049,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 110187,
-      "takenAt": "2026-12-25T19:50:48+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:59:58+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-site.png",
@@ -1060,8 +1060,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 123504,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-site.png",
@@ -1071,8 +1071,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 152575,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-term.png",
@@ -1082,8 +1082,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 89509,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-move.png",
@@ -1093,8 +1093,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 187576,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-upd.png",
@@ -1103,9 +1103,9 @@
       "label": "设置 · 更新：一段「更新检查」带（检查更新挂带右）+ 当前版本 / 渠道 / 检查周期三行，动作与进度排在全宽行下（此刻无可点动作，是空态）",
       "width": 2360,
       "height": 1380,
-      "bytes": 134855,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 136913,
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-term.png",
@@ -1115,8 +1115,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 118333,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-move.png",
@@ -1126,8 +1126,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 211217,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-upd.png",
@@ -1136,9 +1136,9 @@
       "label": "设置 · 更新：一段「更新检查」带（检查更新挂带右）+ 当前版本 / 渠道 / 检查周期三行，动作与进度排在全宽行下（此刻无可点动作，是空态）",
       "width": 2360,
       "height": 1380,
-      "bytes": 162982,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 165122,
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-vfy.png",
@@ -1147,9 +1147,9 @@
       "label": "设置 · 传输（底部）：传完核对带——开关 / 核对记录（导出 CSV）+ 最近 8 条只读列表，行 24 高、四列（时间 / 方向 / 结论 / 文件名）",
       "width": 2360,
       "height": 1380,
-      "bytes": 219862,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 221713,
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-vfy.png",
@@ -1158,9 +1158,9 @@
       "label": "设置 · 传输（底部）：传完核对带——开关 / 核对记录（导出 CSV）+ 最近 8 条只读列表，行 24 高、四列（时间 / 方向 / 结论 / 文件名）",
       "width": 2360,
       "height": 1380,
-      "bytes": 244624,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 246585,
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-qresume.png",
@@ -1169,9 +1169,9 @@
       "label": "传输队列：关掉再开没传完的还在——「待续」行写上次停在这里并给续传；取消后停在中途的行给「清半截」",
       "width": 2360,
       "height": 1380,
-      "bytes": 100961,
-      "takenAt": "2026-12-25T19:51:11+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 100952,
+      "takenAt": "2026-12-25T23:00:21+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-qresume.png",
@@ -1181,8 +1181,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 138129,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-recon.png",
@@ -1191,9 +1191,9 @@
       "label": "掉线自动重连：提示条写明第几次、几秒后在试，动作是「停止重连」（不是先甩一个「重连」让人点）",
       "width": 2360,
       "height": 1380,
-      "bytes": 104669,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 104169,
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-reconset.png",
@@ -1203,8 +1203,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 187576,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-recon.png",
@@ -1214,8 +1214,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 69258,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-reconset.png",
@@ -1225,8 +1225,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 211217,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-bg.png",
@@ -1236,8 +1236,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 130704,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-bg.png",
@@ -1247,8 +1247,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 159878,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-tabgroup.png",
@@ -1258,8 +1258,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 41640,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-tabgroup.png",
@@ -1269,8 +1269,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 53287,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-strip.png",
@@ -1280,8 +1280,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 57993,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-strip.png",
@@ -1290,9 +1290,9 @@
       "label": "标签栏（重开窗口后）：组「生产」的两台还连着，另两台以虚线斜体的「上次开着」摆回原位——点一下才连",
       "width": 2360,
       "height": 1380,
-      "bytes": 52651,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 52655,
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-tabidname.png",
@@ -1301,9 +1301,9 @@
       "label": "同一台开两个标签、各自起名：「生产 DB」与「生产 DB 备用」同在一组里，另一台仍是机器默认名，待连那格也带着自己的名字",
       "width": 2360,
       "height": 1380,
-      "bytes": 55151,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 55162,
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-tabidname.png",
@@ -1313,8 +1313,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 55162,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-cmp.png",
@@ -1324,8 +1324,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 192661,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-drawertabs.png",
@@ -1335,8 +1335,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 124218,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-cmp.png",
@@ -1346,8 +1346,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 192661,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-drawertabs.png",
@@ -1357,8 +1357,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 124218,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-qlimit.png",
@@ -1368,8 +1368,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 220784,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-qlimit.png",
@@ -1378,9 +1378,9 @@
       "label": "设置 · 传输（中段）：一段「队列与限速」带——32 KB 分片边界、并发位分配、两道限速串联三句，只做说明不带控件",
       "width": 2360,
       "height": 1380,
-      "bytes": 244042,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 244041,
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-modalask.png",
@@ -1390,8 +1390,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 92567,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-modalname.png",
@@ -1401,8 +1401,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 73530,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-modalnew.png",
@@ -1412,8 +1412,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 70275,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-modalsync.png",
@@ -1423,8 +1423,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 184202,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-modalperm.png",
@@ -1434,8 +1434,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 102460,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-modaledit.png",
@@ -1444,9 +1444,9 @@
       "label": "编辑器：路径 + 等宽正文 + 脚部键位提示",
       "width": 2360,
       "height": 1380,
-      "bytes": 98458,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 98468,
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-modalask.png",
@@ -1456,8 +1456,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 92567,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-modalname.png",
@@ -1467,8 +1467,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 73530,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-modalnew.png",
@@ -1478,8 +1478,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 70275,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-modalsync.png",
@@ -1489,8 +1489,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 184202,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-modalperm.png",
@@ -1500,8 +1500,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 102460,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-modaledit.png",
@@ -1511,8 +1511,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 98468,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-twinpick.png",
@@ -1522,8 +1522,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 147620,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-aliaspick.png",
@@ -1533,8 +1533,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 157684,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-modalaskfocus.png",
@@ -1544,8 +1544,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 93084,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-modalsyncscan.png",
@@ -1555,8 +1555,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 131473,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-modalaskfocus.png",
@@ -1566,8 +1566,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 93084,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-modalsyncscan.png",
@@ -1577,8 +1577,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 131473,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-confirm.png",
@@ -1588,8 +1588,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 76409,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-confirm.png",
@@ -1598,9 +1598,9 @@
       "label": "删除确认：标题带项名、正文说清「整个目录连内容」、脚下一句「不进回收站」，主钮实底危险色",
       "width": 2360,
       "height": 1380,
-      "bytes": 76401,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 76409,
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-splitpane.png",
@@ -1610,8 +1610,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 54103,
-      "takenAt": "2026-12-25T19:46:58+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:56:10+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-splitpane.png",
@@ -1621,8 +1621,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 56948,
-      "takenAt": "2026-12-25T19:47:00+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:56:12+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-updbar.png",
@@ -1631,9 +1631,9 @@
       "label": "更新条：有新版可用——面板底色 + 主色淡层图标，主/次按钮与全站同高同圆角",
       "width": 2360,
       "height": 1380,
-      "bytes": 106740,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 105884,
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-updbar_dl.png",
@@ -1642,9 +1642,9 @@
       "label": "更新条（下载中）：百分比 / 已下载 / 总量 / 速率 / 剩余时间 + 条内进度",
       "width": 2360,
       "height": 1380,
-      "bytes": 103431,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 102931,
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-updbar_ready.png",
@@ -1653,9 +1653,9 @@
       "label": "更新条（已就绪）：写明「点右边才装，装的时候 Portio 会关一下」，装之前不再自己退出",
       "width": 2360,
       "height": 1380,
-      "bytes": 114308,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 113812,
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-updbar.png",
@@ -1664,9 +1664,9 @@
       "label": "更新条：有新版可用——面板底色 + 主色淡层图标，主/次按钮与全站同高同圆角",
       "width": 2360,
       "height": 1380,
-      "bytes": 70956,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 70674,
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-updbar_dl.png",
@@ -1676,8 +1676,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 68359,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-updbar_ready.png",
@@ -1687,8 +1687,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 78359,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-light-themesys.png",
@@ -1698,8 +1698,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 144480,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "portio-dark-themesys.png",
@@ -1709,8 +1709,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 169125,
-      "takenAt": "2026-12-25T19:39:12+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T22:36:39+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "v150a1-authp-prompt.png",
@@ -1719,9 +1719,9 @@
       "label": "",
       "width": 2360,
       "height": 1380,
-      "bytes": 78266,
-      "takenAt": "2026-12-25T20:03:38+08:00",
-      "ui": "042df2c64b146c8a"
+      "bytes": 77882,
+      "takenAt": "2026-12-25T23:07:47+08:00",
+      "ui": "6d25f5390c0869dc"
     },
     {
       "file": "v150a1-keygen-form.png",
@@ -1731,8 +1731,19 @@
       "width": 2360,
       "height": 1380,
       "bytes": 124020,
-      "takenAt": "2026-12-25T20:03:50+08:00",
-      "ui": "042df2c64b146c8a"
+      "takenAt": "2026-12-25T23:08:00+08:00",
+      "ui": "6d25f5390c0869dc"
+    },
+    {
+      "file": "v151a1-diagpack.png",
+      "scene": "ck",
+      "theme": "light",
+      "label": "",
+      "width": 2360,
+      "height": 1380,
+      "bytes": 169533,
+      "takenAt": "2026-12-25T23:08:17+08:00",
+      "ui": "6d25f5390c0869dc"
     }
   ]
 }
