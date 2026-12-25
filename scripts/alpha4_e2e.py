@@ -206,6 +206,85 @@ def main(argv=None):
         app.shot("alpha4-split-dark.png")
         js("document.documentElement.dataset.theme='light'")
 
+        # ---------- F7 远端移动 ----------
+        print("F7 远端移动：rename / 跨盘退路 / 已存在")
+        write(os.path.join(rdir, "move-src.txt"), "move-me\n", now)
+        os.makedirs(os.path.join(rdir, "move-dst"), exist_ok=True)
+        write(os.path.join(rdir, "movetree", "a.txt"), "a\n", now)
+        write(os.path.join(rdir, "movetree", "deep", "b.txt"), "b\n", now)
+
+        def move_call(frm, to, copy=False):
+            """走界面自己的 invoke 封装，返回 {kind,reason,files} 或 {err}。"""
+            return js(f"""(async () => {{
+              try {{
+                const r = await call('sftp_move', {{id: cur.id, from: {json.dumps(frm)},
+                  to: {json.dumps(to)}, copyFallback: {'true' if copy else 'false'}}});
+                return {{kind: r.kind, reason: r.reason, files: r.files}};
+              }} catch (e) {{ return {{err: String(e)}}; }}
+            }})()""")
+
+        keys = js("ctxItems({name:'move-src.txt', path:'/sync/remote/move-src.txt', is_dir:false}, 'remote').map(i => i.k)")
+        check("右键菜单有「移动到…」", "move" in (keys or []), str(keys))
+        # 列表得先列到这一层：`cur.rows` 还停在上一轮的目录，找不到这一项就点不出弹窗
+        js("(async () => { await ls('/sync/remote'); })()")
+        wait_for(lambda: js("(cur.rows || []).some(r => r.name === 'move-src.txt')"), 15, "列表含移动源")
+        dlg = js("""(() => {
+          const f = cur.rows.find(r => r.name === 'move-src.txt');
+          doMove(f);
+          const out = {title: document.getElementById('name-title').textContent,
+                       label: document.getElementById('name-label').textContent,
+                       val: document.getElementById('name-input').value,
+                       where: document.getElementById('name-where').textContent};
+          closeName();
+          return out;
+        })()""")
+        check("移动弹窗默认填当前目录、只问目标目录",
+              dlg["val"] == "/sync/remote" and dlg["label"] == "目标目录"
+              and "移动" in dlg["title"], str(dlg))
+
+        m1 = move_call("/sync/remote/move-src.txt", "/sync/remote/move-dst/move-src.txt")
+        check("文件移动走服务端 rename", m1.get("kind") == "moved", str(m1))
+        check("移动后源消失、目标字节一致",
+              not os.path.isfile(os.path.join(rdir, "move-src.txt"))
+              and read(os.path.join(rdir, "move-dst", "move-src.txt")) == b"move-me\n")
+
+        m2 = move_call("/sync/remote/movetree", "/sync/remote/move-dst/movetree")
+        check("目录连子目录一起移动",
+              m2.get("kind") == "moved" and not os.path.isdir(os.path.join(rdir, "movetree"))
+              and read(os.path.join(rdir, "move-dst", "movetree", "deep", "b.txt")) == b"b\n",
+              str(m2))
+
+        m3 = move_call("/sync/remote/move-dst/move-src.txt", "/sync/remote/no-such/x.txt")
+        check("目标目录不存在时直说、源不动",
+              "不存在" in (m3.get("err") or "")
+              and os.path.isfile(os.path.join(rdir, "move-dst", "move-src.txt")), str(m3))
+
+        m4 = move_call("/sync/remote/move-dst/move-src.txt", "/sync/remote/move-dst/move-src.txt")
+        check("源与目标同一路径时拒绝", "同一个路径" in (m4.get("err") or ""), str(m4))
+
+        # 跨盘那条退路：同盘 rename 不会失败，用测试口跳过 rename 直取「复制后删」分支
+        write(os.path.join(rdir, "copysrc", "one.txt"), "one\n", now)
+        write(os.path.join(rdir, "copysrc", "sub", "two.txt"), "two\n", now)
+        os.makedirs(os.path.join(rdir, "copydst"), exist_ok=True)
+        js("call('test_move_force_copy', {on: true})")
+        m5 = move_call("/sync/remote/copysrc", "/sync/remote/copydst/copysrc", copy=True)
+        js("call('test_move_force_copy', {on: false})")
+        check("跨盘退路：复制后删，字节一致、源已删、文件数如实",
+              m5.get("kind") == "copied" and m5.get("files") == 2
+              and read(os.path.join(rdir, "copydst", "copysrc", "sub", "two.txt")) == b"two\n"
+              and not os.path.isdir(os.path.join(rdir, "copysrc")), str(m5))
+
+        # 目标已存在时不合并：先报出来，源保持原样
+        write(os.path.join(rdir, "clash-src.txt"), "src\n", now)
+        write(os.path.join(rdir, "move-dst", "clash-src.txt"), "taken\n", now)
+        js("call('test_move_force_copy', {on: true})")
+        m6 = move_call("/sync/remote/clash-src.txt", "/sync/remote/move-dst/clash-src.txt", copy=True)
+        js("call('test_move_force_copy', {on: false})")
+        check("目标已存在时不合并、源保持原样",
+              "已经存在" in (m6.get("err") or "")
+              and read(os.path.join(rdir, "move-dst", "clash-src.txt")) == b"taken\n"
+              and read(os.path.join(rdir, "clash-src.txt")) == b"src\n", str(m6))
+
         # ---------- G6 单向上传 ----------
         print("G6 单向上传：计划 / 冲突 / 覆盖")
         lq = json.dumps(ldir.replace("\\", "/"))

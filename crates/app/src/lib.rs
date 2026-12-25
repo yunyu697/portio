@@ -324,7 +324,9 @@ pub fn run() {
             sessions::sftp_mkdir,
             sessions::sftp_remove,
             sessions::sftp_rename,
+            sessions::sftp_move,
             sessions::local_rename,
+            sessions::local_move,
             sessions::local_mkdir,
             sessions::local_remove,
             dragout::drag_out,
@@ -337,7 +339,8 @@ pub fn run() {
             testhooks::test_chunk_set,
             testhooks::test_chunk_get,
             testhooks::test_prefetch_set,
-            testhooks::test_prefetch_get
+            testhooks::test_prefetch_get,
+            testhooks::test_move_force_copy
         ])
         .setup(|app| {
             // 崩溃采集先装钩子：后面任何地方 panic（含 setup 自己、tokio 任务）都能落一行日志。

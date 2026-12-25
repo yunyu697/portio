@@ -6308,8 +6308,54 @@ function doRename(f) {
   });
 }
 
-function doDelete(items) {
-  if (!cur || !items || !items.length) return;
+/* 移动到…：只改目录、不改文件名。远端交给服务端的 rename（同盘一次系统调用完成）；
+   跨分区时服务端顶回来，这里先什么都不改，再问用户要不要退成「复制后删」——
+   「移动」和「复制一份再删」对用户是两种代价，不能替他选。 */
+function doMove(f) {
+  if (!f || !cur) return;
+  const dir = fsParent(f.path);
+  askName({
+    title: `移动 ${f.name}`,
+    label: "目标目录",
+    value: dir,
+    where: `→ ${f.name}`,
+    okText: "移动",
+  }, async (raw) => {
+    const dest = String(raw || "").trim().replace(/[\\/]+$/, "");
+    if (!dest) return "请填写目标目录";
+    if (dest === dir) return "目标目录与当前目录相同";
+    const to = fsJoin(dest, f.name);
+    if (cur.demo) { note(`（演示）移动 ${f.name} 到 ${dest}`); return ""; }
+    let r;
+    try {
+      if (fmode === "remote") r = await call("sftp_move", { id: cur.id, from: f.path, to, copyFallback: false });
+      else r = await call("local_move", { from: f.path, to, copyFallback: false });
+    } catch (err) { return String(err); }
+    if (r && r.kind === "needs-copy") {
+      // 目标处一个字节都还没有：先关掉输入框，把选择摆在确认框里
+      closeName();
+      askConfirm({
+        title: `无法直接移动 ${f.name}`,
+        message: r.reason || "服务端拒绝了这个路径的移动",
+        note: "可改为「复制到目标位置，成功后再删除源」。目录较大时耗时较长。",
+        okText: "复制后删除",
+      }, async () => {
+        const rr = fmode === "remote"
+          ? await call("sftp_move", { id: cur.id, from: f.path, to, copyFallback: true })
+          : await call("local_move", { from: f.path, to, copyFallback: true });
+        await refreshFiles();
+        if (rr && rr.kind === "copied") note(`已移动 ${f.name}（复制 ${rr.files} 个文件后删除源）`);
+        else note(`已移动 ${f.name}`);
+      });
+      return "";
+    }
+    await refreshFiles();
+    note(`已移动 ${f.name}`);
+    return "";
+  });
+}
+
+function doDelete(items) {  if (!cur || !items || !items.length) return;
   const one = items.length === 1;
   const list = items.map((f) => f.name).slice(0, 4).join("、") + (items.length > 4 ? ` 等 ${items.length} 项` : "");
   askConfirm({
@@ -6464,6 +6510,8 @@ function ctxItems(f, kind) {
   items.push({ sep: true });
   if (f.is_dir) items.push({ k: "mkdir", label: "在此新建文件夹" });
   items.push({ k: "rename", label: "重命名", kbd: "F2" });
+  // 跨目录移动：远端走服务端 rename，跨分区被拒时再问要不要「复制后删」
+  items.push({ k: "move", label: "移动到…" });
   // chmod 只在远端有意义：本机 Windows 没有 POSIX 权限位
   if (remote) items.push({ k: "perm", label: "权限…" });
   items.push({ k: "copy", label: "复制路径" });
@@ -6520,6 +6568,7 @@ function ctxRun(k, f) {
   if (k === "save") return downloadAs(f);
   if (k === "upload") return upload(f);
   if (k === "rename") return doRename(f);
+  if (k === "move") return doMove(f);
   if (k === "perm") return openPerm(picked(kind).length ? picked(kind) : [f]);
   if (k === "delete") return doDelete(picked(kind).length ? picked(kind) : [f]);
   if (k === "copy") return copyPath(f);

@@ -29,3 +29,11 @@ pub fn test_prefetch_set(depth: usize) -> usize {
 pub fn test_prefetch_get() -> usize {
     portio_ssh::sftp::prefetch_depth()
 }
+
+/// 强制「移动」走「复制 + 删源」那条分支（跨盘才会走到它），返回生效后的值。
+///
+/// 同盘的 rename 永远成功：不打开这个口，复制分支在自动化里一次也跑不到。
+#[tauri::command]
+pub fn test_move_force_copy(on: bool) -> bool {
+    portio_ssh::sftp::set_force_copy(on)
+}

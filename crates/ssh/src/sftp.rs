@@ -54,6 +54,18 @@ pub(crate) const CHUNK_SIZE: usize = 256 * 1024;
 /// 只有同一份二进制在两个档位各跑一遍才量得准；重编两次会把构建噪声混进结果。
 static CHUNK_OVERRIDE: AtomicUsize = AtomicUsize::new(0);
 
+/// 只给 e2e 用的开关：跳过 rename、直接走「复制 + 删源」。
+///
+/// 同盘的 rename 不会失败，而跨盘的失败在自动化里造不出第二块盘——没有这个口，
+/// 「复制后删」这条分支就只能靠人工点一次，等于没有回归。走的是正式代码路径本身。
+static MOVE_FORCE_COPY: AtomicBool = AtomicBool::new(false);
+
+/// 设置「强制走复制分支」，返回生效后的值。
+pub fn set_force_copy(on: bool) -> bool {
+    MOVE_FORCE_COPY.store(on, Ordering::Relaxed);
+    on
+}
+
 /// 下一次读/写实际用多少字节：默认 256 KB，测试口改过就按改过的走。
 pub fn chunk_size() -> usize {
     match CHUNK_OVERRIDE.load(Ordering::Relaxed) {
@@ -188,6 +200,18 @@ pub struct RemoteEntry {
     pub modified: i64,
     /// 服务器给的权限位（POSIX mode），`None` 表示这次 readdir 没带
     pub perm: Option<u32>,
+}
+
+/// 远端内移动的结果。`NeedsCopy` 表示 rename 被服务端拒绝、此时**一个字节都还没动**，
+/// 要不要退成「复制后删」由用户点一下决定，不在底层静默改语义。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MoveOutcome {
+    /// 服务端 rename 直接完成（同盘一次系统调用）
+    Renamed,
+    /// rename 被拒后改用「复制 + 删源」完成，带复制的文件数
+    Copied { files: usize },
+    /// rename 被拒、未做任何改动，带服务端原话
+    NeedsCopy(String),
 }
 
 /// 把 POSIX mode 排成 `ls -l` 那串：`drwxr-xr-x`。
@@ -835,6 +859,176 @@ impl Sftp {
             .rename(from.to_string(), to.to_string())
             .await
             .map_err(|e| err("重命名远端文件", e))
+    }
+
+    /// 远端内移动。服务端的 rename 就是 `rename(2)`：同盘一次调用完成，跨盘时内核回 EXDEV、
+    /// 服务端把它压成一个笼统的 Failure，客户端分不出是哪一种。
+    ///
+    /// 所以这里**不猜、也不静默改语义**：`copy_fallback=false` 时只试 rename，被拒就回
+    /// `NeedsCopy`（附服务端原话，此时一个字节都还没动）；要不要退成「复制后删」由用户点一下决定。
+    pub async fn move_to(
+        &self,
+        from: &str,
+        to: &str,
+        copy_fallback: bool,
+    ) -> Result<MoveOutcome, SshError> {
+        if from == to {
+            return Err(SshError::Protocol("目标与源是同一个路径".into()));
+        }
+        // 测试口：同盘的 rename 永远成功，「复制后删」那条分支在真机上只能靠造第二块盘才走得到。
+        // 打开它就跳过 rename、直接按「被拒」往下走，走的是正式代码路径本身。
+        let forced = MOVE_FORCE_COPY.load(Ordering::Relaxed);
+        let refused = if forced {
+            "测试口强制走复制分支".to_string()
+        } else {
+            match self.rename(from, to).await {
+                Ok(()) => return Ok(MoveOutcome::Renamed),
+                Err(e) => e.to_string(),
+            }
+        };
+        self.finish_copy(from, to, copy_fallback, refused).await
+    }
+
+    /// rename 被拒之后的那一半：先判目标目录在不在，再由调用方决定要不要复制。
+    async fn finish_copy(
+        &self,
+        from: &str,
+        to: &str,
+        copy_fallback: bool,
+        reason: String,
+    ) -> Result<MoveOutcome, SshError> {
+        // 目标目录不在就先说清楚：否则「目标目录不存在」会被当成「跨分区」，
+        // 用户点了「复制后删除」才在创建文件那一刻看到真正的错。
+        let parent = parent_of(to);
+        let parent_is_dir = match self.inner.metadata(parent.clone()).await {
+            Ok(m) => m.is_dir(),
+            Err(_) => false,
+        };
+        if !parent_is_dir {
+            return Err(SshError::Protocol(format!("目标目录 {parent} 不存在")));
+        }
+        if !copy_fallback {
+            return Ok(MoveOutcome::NeedsCopy(reason));
+        }
+        // 复制到已有目标等于合并：目录会叠在一起、文件会互相覆盖，都不是「移动」的语义。
+        // 宁可让用户先处理目标，也不在这里替他决定覆盖。
+        if self.inner.metadata(to.to_string()).await.is_ok() {
+            return Err(SshError::Protocol(format!(
+                "目标 {to} 已经存在，移动前请先改名或删除"
+            )));
+        }
+        let meta = self
+            .inner
+            .metadata(from.to_string())
+            .await
+            .map_err(|e| err("读远端条目", e))?;
+        let files = self.copy_tree(from, to).await?;
+        // 复制全成功才删源；中途失败就保留源，半成品留在目标处并写进错误文案
+        self.remove(from, meta.is_dir()).await?;
+        Ok(MoveOutcome::Copied { files })
+    }
+
+    /// 远端 → 远端复制。返回复制的文件数（目录只是容器，不计）。
+    async fn copy_tree(&self, from: &str, to: &str) -> Result<usize, SshError> {
+        let meta = self
+            .inner
+            .metadata(from.to_string())
+            .await
+            .map_err(|e| err("读远端条目", e))?;
+        if !meta.is_dir() {
+            self.copy_file(from, to).await?;
+            return Ok(1);
+        }
+        // async 递归要装箱，这里照样摊成两张表：顺带保证「父目录全部先建、再落文件」。
+        let mut stack = vec![(from.to_string(), to.to_string())];
+        let mut dirs: Vec<(String, String)> = vec![(from.to_string(), to.to_string())];
+        let mut files: Vec<(String, String)> = Vec::new();
+        while let Some((src, dst)) = stack.pop() {
+            for e in self.list(&src).await? {
+                let d = join(&dst, &e.name);
+                if e.is_dir {
+                    stack.push((e.path.clone(), d.clone()));
+                    dirs.push((e.path, d));
+                } else {
+                    files.push((e.path, d));
+                }
+            }
+        }
+        // 按目标路径层级排：父目录必须先建出来。**根那一条也要建**——目标是新的，
+        // 跳过它会让「建子目录」直接报 No such file（第一版就这么错的）。
+        dirs.sort_by_key(|(_, d)| d.matches('/').count());
+        for (_, dst) in &dirs {
+            self.inner
+                .create_dir(dst.clone())
+                .await
+                .map_err(|e| err("建远端目录", e))?;
+        }
+        let mut n = 0;
+        for (src, dst) in files {
+            self.checkpoint().await?;
+            self.copy_file(&src, &dst).await?;
+            n += 1;
+        }
+        // 目录的权限与时间放到最后补：先设只读会把后面要写入的目录锁死
+        for (src, dst) in &dirs {
+            self.copy_attrs(src, dst).await;
+        }
+        Ok(n)
+    }
+
+    /// 单文件远端复制，分片流式，不整读进内存。
+    async fn copy_file(&self, from: &str, to: &str) -> Result<u64, SshError> {
+        let mut src = self
+            .inner
+            .open(from.to_string())
+            .await
+            .map_err(|e| err("打开远端文件", e))?;
+        let mut dst = self
+            .inner
+            .create(to.to_string())
+            .await
+            .map_err(|e| err("创建远端文件", e))?;
+        let chunk = chunk_size();
+        let mut buf = vec![0u8; chunk];
+        let mut done = 0u64;
+        loop {
+            self.checkpoint().await?;
+            let n = src
+                .read(&mut buf)
+                .await
+                .map_err(|e| SshError::Protocol(format!("读远端文件失败：{e}")))?;
+            if n == 0 {
+                break;
+            }
+            dst.write_all(&buf[..n])
+                .await
+                .map_err(|e| SshError::Protocol(format!("写远端文件失败：{e}")))?;
+            done += n as u64;
+        }
+        dst.flush()
+            .await
+            .map_err(|e| SshError::Protocol(format!("落盘远端文件失败：{e}")))?;
+        drop(dst);
+        // 复制出来的是同一份文件：可执行位与 mtime 不该因为换了目录就丢
+        self.copy_attrs(from, to).await;
+        Ok(done)
+    }
+
+    /// 把源条目的权限与修改时间照抄到目标。服务端不认就跳过——attrs 失败不该让一次
+    /// 已经搬完文件的移动整条判失败。
+    async fn copy_attrs(&self, from: &str, to: &str) {
+        let Ok(meta) = self.inner.metadata(from.to_string()).await else {
+            return;
+        };
+        let attrs = FileAttributes {
+            permissions: meta.permissions,
+            mtime: meta.mtime,
+            ..Default::default()
+        };
+        if attrs.permissions.is_none() && attrs.mtime.is_none() {
+            return;
+        }
+        let _ = self.inner.set_metadata(to.to_string(), attrs).await;
     }
 
     /// 只改 rwx 九位，setuid / setgid / sticky 原样保留。

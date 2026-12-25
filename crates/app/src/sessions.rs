@@ -3737,9 +3737,138 @@ pub async fn sftp_rename(
     }
 }
 
+/// `sftp_move` 的回复。界面按 `kind` 决定下一步：`needs-copy` 时**什么都没动**，
+/// 由用户决定要不要退成「复制后删」——跨分区只有这一条路，但不该替用户静默走。
+#[derive(Serialize, Clone)]
+pub struct MoveReply {
+    /// `moved`（rename 完成）| `copied`（复制后删完成）| `needs-copy`（被拒、待确认）
+    pub kind: String,
+    /// `needs-copy` 时带服务端原话，其余为空
+    pub reason: String,
+    /// `copied` 时带复制的文件数
+    pub files: usize,
+}
+
+/// 远端内移动：同盘走服务端 rename 一次完成，跨盘被拒时把决定权交回界面。
+/// 与 `sftp_rename`（同目录改名）分开，是因为跨目录移动要处理「服务端不支持」这条退路。
+#[tauri::command]
+pub async fn sftp_move(
+    reg: State<'_, Registry>,
+    id: u32,
+    from: String,
+    to: String,
+    copy_fallback: bool,
+) -> Result<MoveReply, String> {
+    let handle = files_of(&reg, id)?;
+    let guard = handle.lock().await;
+    match &*guard {
+        Files::Sftp(sftp) => {
+            match sftp
+                .move_to(&from, &to, copy_fallback)
+                .await
+                .map_err(|e| e.to_string())?
+            {
+                portio_ssh::MoveOutcome::Renamed => Ok(MoveReply {
+                    kind: "moved".into(),
+                    reason: String::new(),
+                    files: 0,
+                }),
+                portio_ssh::MoveOutcome::Copied { files } => Ok(MoveReply {
+                    kind: "copied".into(),
+                    reason: String::new(),
+                    files,
+                }),
+                portio_ssh::MoveOutcome::NeedsCopy(reason) => Ok(MoveReply {
+                    kind: "needs-copy".into(),
+                    reason,
+                    files: 0,
+                }),
+            }
+        }
+        // SCP 通道没有 SFTP 的 rename 语义，远端内移动走 `mv`（scp_rename 就是它）
+        Files::Scp { session, .. } => {
+            session
+                .scp_rename(&from, &to)
+                .await
+                .map_err(|e| e.to_string())?;
+            Ok(MoveReply {
+                kind: "moved".into(),
+                reason: String::new(),
+                files: 0,
+            })
+        }
+    }
+}
+
 #[tauri::command]
 pub fn local_rename(from: String, to: String) -> Result<(), String> {
     std::fs::rename(&from, &to).map_err(|e| format!("重命名本地文件失败：{e}"))
+}
+
+/// 本地递归复制。删除一律走不可逆 API（与「不走回收站」的既有规矩一致）。
+fn copy_tree_local(from: &std::path::Path, to: &std::path::Path) -> Result<usize, String> {
+    if from.is_dir() {
+        std::fs::create_dir_all(to).map_err(|e| format!("建本地目录失败：{e}"))?;
+        let mut n = 0;
+        for entry in std::fs::read_dir(from).map_err(|e| format!("读本地目录失败：{e}"))? {
+            let entry = entry.map_err(|e| format!("读本地目录项失败：{e}"))?;
+            n += copy_tree_local(&entry.path(), &to.join(entry.file_name()))?;
+        }
+        Ok(n)
+    } else {
+        std::fs::copy(from, to).map_err(|e| format!("复制本地文件失败：{e}"))?;
+        Ok(1)
+    }
+}
+
+/// 本地移动。同盘一次 `rename`；跨盘（Windows 报 OS error 17）被拒时同样交给界面确认，
+/// 确认后走「复制 + 删源」，删源是不可逆的 `remove_*`，不进回收站。
+#[tauri::command]
+pub fn local_move(from: String, to: String, copy_fallback: bool) -> Result<MoveReply, String> {
+    if from == to {
+        return Err("目标与源是同一个路径".into());
+    }
+    match std::fs::rename(&from, &to) {
+        Ok(()) => Ok(MoveReply {
+            kind: "moved".into(),
+            reason: String::new(),
+            files: 0,
+        }),
+        Err(e) => {
+            // 目标目录不在要说清楚，别让用户以为这是「跨盘」再去点一次复制
+            let parent = std::path::Path::new(&to)
+                .parent()
+                .map(|p| p.to_path_buf())
+                .unwrap_or_default();
+            if !parent.is_dir() {
+                return Err(format!("目标目录 {} 不存在", parent.display()));
+            }
+            if !copy_fallback {
+                return Ok(MoveReply {
+                    kind: "needs-copy".into(),
+                    reason: e.to_string(),
+                    files: 0,
+                });
+            }
+            let src = std::path::Path::new(&from);
+            let dst = std::path::Path::new(&to);
+            if dst.exists() {
+                return Err(format!("目标 {to} 已经存在，移动前请先改名或删除"));
+            }
+            let is_dir = src.is_dir();
+            let files = copy_tree_local(src, dst)?;
+            if is_dir {
+                std::fs::remove_dir_all(src).map_err(|e| format!("删除源目录失败：{e}"))?;
+            } else {
+                std::fs::remove_file(src).map_err(|e| format!("删除源文件失败：{e}"))?;
+            }
+            Ok(MoveReply {
+                kind: "copied".into(),
+                reason: String::new(),
+                files,
+            })
+        }
+    }
 }
 
 /// 本地建目录。本地栏原来只能看，连个"新建文件夹"都没有——远端有、本地没有，
