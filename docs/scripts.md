@@ -17,7 +17,7 @@
 | `scripts/shots.py` | `python scripts/shots.py [--only a,b] [--theme light,dark] [--sync]` | 出发布截图（基础场景 × 明暗），顺手写 `docs/shots/manifest.json` 与每条的 `takenAt`；带 sync 开关时只对齐字节数，**不改 `takenAt`、不重拍** | 界面变了要重出物料时（A31 会核图是不是本版拍的） |
 | `scripts/shots_round.py` | `python scripts/shots_round.py [--check]` | 把 `docs/shots/rounds.json` 的标签台账并进截图清单（e2e 重拍的图按盘上刷字节） | e2e 跑完、换图之后 |
 | `scripts/alpha3_e2e.py` | `python scripts/alpha3_e2e.py` | 真链路 e2e 大盘（起假 SSH/SFTP、开真窗口、走 CDP 断言，含证据图） | 每轮功能改动后；A52 也调它 |
-| `scripts/alpha4_e2e.py` | `python scripts/alpha4_e2e.py [--no-shots] [--json PATH]` | 同步 / 双向合并 / 守护上传 / 分屏的专项 e2e（G6、G7 的取证脚本），28 条；拍完自己记账（字节 + `takenAt`） | 动到同步或分屏时按需；RC 的 A67 每轮跑一次（跑时不拍图） |
+| `scripts/alpha4_e2e.py` | `python scripts/alpha4_e2e.py [--no-shots] [--json PATH]` | 同步 / 双向合并 / 守护上传 / 分屏 / 远端移动的专项 e2e（G6、G7、F7 的取证脚本），37 条；拍完自己记账（字节 + `takenAt`） | 动到同步、分屏或移动时按需；RC 的 A67 每轮跑一次（跑时不拍图） |
 | `scripts/files_e2e.py` | `python scripts/files_e2e.py [--no-shots] [--json PATH]` | 文件操作真链路（G1 / G2 / G3 / G12），11 条：假 SSH/SFTP 服务端 + 界面自己的动作，结论站在服务端磁盘上核；拍完自己记账 | 动到文件操作、编辑、预发布态时按需；RC 的 A66 每轮跑一次（跑时不拍图） |
 | `scripts/release_assets.py` | `python scripts/release_assets.py v<版本>` | 发版收口一条命令：下载四资产 → 核 sha256/字节 → 并 `docs/artifacts.json` → 跑 A48 | 每次发版 |
 | `scripts/release_gate.py` | `python scripts/release_gate.py` | 发版前的闸：版本一致性 + 改动范围检查 | tag 之前（流水里也跑） |
