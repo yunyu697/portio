@@ -768,91 +768,6 @@ def check_shots(manifest: dict | None, ver: str, out_dir: Path) -> tuple[str, st
     return PASS, f"{len(shots)} 张全是 {ver} 的（{mib:.2f} MiB，清单与图逐张对上）"
 
 
-SHOTS_UI_PATHS = ("ui",)
-# 版本串长这样（`set_version.py` 会把它写进 ui/index.html 的标题与关于页）
-VERSION_BUMP_RE = re.compile(r"\d+\.\d+\.\d+-Alpha\d+")
-
-
-def _only_version_bump(sha: str, root: Path = ROOT) -> bool:
-    """这次提交动 `ui/` 是不是只换了版本串。
-
-    必须排掉：版本串每版都改，而图是提交前拍的——把它算成「界面变了」，锚点就落到
-    提交时刻，**图永远赶不上**，A31 每轮都红（2026-12-24 实测：图拍在 14:0x、版本串
-    提交在 14:44，155 张全被判旧）。判法不写死路径：把 diff 的减/加行各自排好序、
-    抹掉版本串再比，一样就是「只有版本串变了」；有别的行不同、或新增/删除了整个文件，
-    都按真改动算（宁可红，不放过）。
-    """
-    code, out = git_out(["show", "--unified=0", "--format=", sha, "--", *SHOTS_UI_PATHS], root)
-    if code != 0 or not out:
-        return False
-    minus: list[str] = []
-    plus: list[str] = []
-    for line in out.splitlines():
-        if line.startswith(("+++", "---", "diff ", "index ", "@@", "new file ", "deleted file ",
-                           "old mode ", "new mode ", "similarity ", "rename ", "Binary files ")):
-            continue
-        if line.startswith("-"):
-            minus.append(line[1:])
-        elif line.startswith("+"):
-            plus.append(line[1:])
-    if not minus or not plus:
-        # 纯新增 / 纯删除（整份文件进出）不是版本串，按真改动
-        return False
-    strip = lambda ls: VERSION_BUMP_RE.sub("V", "\n".join(sorted(ls)))  # noqa: E731
-    return strip(minus) == strip(plus)
-
-
-def ui_change_anchor(root: Path = ROOT) -> tuple[float | None, str]:
-    """`ui/` 最后一次**实质**改动的时刻（epoch 秒），「图是不是本版拍的」拿它当锚。
-
-    干净时取最近一次不是「只换版本串」的提交的提交时刻；工作区里还有没提交的 `ui/` 改动时
-    取这些文件里最新的 mtime——不然「改了界面还没提交」会被旧提交时刻盖过去，上一版的图
-    照样判绿。
-    """
-    code, dirty = git_out(["status", "--porcelain", "--", *SHOTS_UI_PATHS], root)
-    if code != 0:
-        return None, ""
-    touched: list[float] = []
-    for line in dirty.splitlines():
-        # `git_out` 会 strip 首尾空白，porcelain 第 1–2 列的状态位贴到了行首，别按固定列宽切：
-        # 状态位（`M` / `??` / `MM` 这类）后面紧跟空白，剩下的才是路径。
-        rel = re.sub(r"^[ MADRCU?!]{1,2}\s+", "", line).strip().strip('"')
-        if " -> " in rel:
-            rel = rel.split(" -> ")[-1].strip().strip('"')
-        try:
-            touched.append(os.path.getmtime(root / rel))
-        except OSError:
-            continue
-    if touched:
-        return max(touched), f"{len(touched)} 处未提交改动"
-    code, out = git_out(["log", "-n", "40", "--format=%H %ct", "--", *SHOTS_UI_PATHS], root)
-    if code != 0 or not out:
-        return None, ""
-    for line in out.splitlines():
-        sha, _, stamp = line.strip().partition(" ")
-        if not sha or not stamp:
-            continue
-        if _only_version_bump(sha, root):
-            continue
-        try:
-            return float(stamp), "最后一次改界面的提交"
-        except ValueError:
-            return None, ""
-    return None, ""
-
-
-def _parse_stamp(text: str) -> datetime | None:
-    """读清单里的 `takenAt`（拍图那一刻，ISO 本地时刻带偏移）。读不出来返 None。"""
-    raw = str(text or "").strip()
-    if not raw:
-        return None
-    try:
-        got = datetime.fromisoformat(raw)
-    except ValueError:
-        return None
-    return got if got.tzinfo else got.astimezone()
-
-
 def git_out(args: list[str], cwd: Path = ROOT) -> tuple[int, str]:
     """在仓库根跑一条 git，拿 (退出码, stdout)。跑不起来就当 1 / 空，由调用方按「判不了」处理。"""
     try:
@@ -863,54 +778,52 @@ def git_out(args: list[str], cwd: Path = ROOT) -> tuple[int, str]:
 
 
 def shots_follow_ui(manifest: dict | None, out_dir: Path, root: Path = ROOT) -> tuple[str, str]:
-    """每张图要拍在 `ui/` 最后一次改动之后（看清单里的 `takenAt`）。
+    """每张图要拍在**当前这套界面**上——判据是清单里记的界面内容指纹。
 
     只对字节数（`check_shots` 那条）挡不住「清单被盖上新版本号、图一张没重拍」：
     `shots.py --sync` 不给任何一张图盖章，却把 version 与每条的 bytes 全对齐了，
     于是版本串对、字节对，A31 绿——1.4.9-Alpha9 就是这样把修前的设置页当本版证据交出去的，
     靠人翻图才发现（DT-1946）。
 
-    口径取**拍摄时刻**而不是 git 拓扑：重拍后字节没变的图（界面压根没动的那几个场景）
-    在 `git status` 里看不见，按拓扑判会把它们全判成旧的（第一次跑就误红 16 张）；
-    拍摄时刻是拍图脚本自己落的，重拍一次盖一次，与提交无关。
+    这一条的旧口径是「拍摄时刻晚于 ui 最后一次改动」，1.4.10-Alpha3 收到这套图后立刻出事
+    （DT-2215）：`git add` 规范化行尾会把 ui 下每个文件的 mtime 刷成提交那一刻，
+    所以只要「先拍图、后提交」，下一轮整跑就 157 张全判成「拍在改动之前」——界面内容一个字没变，
+    结论却从绿翻红。改认内容指纹后，行尾、mtime、提交顺序都不再影响结论：
+    指纹（`shots_manifest.ui_fingerprint()`，行尾归一）由拍图脚本自己落进清单，
+    与当前这套对不上才算旧图。
     """
-    code, inside = git_out(["rev-parse", "--is-inside-work-tree"], root)
-    if code != 0 or inside.lower() != "true":
-        return SKIP, "不在 git 工作区里，「截图跟着 UI 改动走」这条判不了"
-    anchor, why = ui_change_anchor(root)
-    if anchor is None:
-        return SKIP, "取不到 ui/ 最后一次改动的时刻，这条跳过"
     shots = [row for row in ((manifest or {}).get("shots") or []) if isinstance(row, dict)]
+    if not shots:
+        return SKIP, "清单里一张图也没有，这条判不了"
+    import shots_manifest
+
+    want = shots_manifest.ui_fingerprint(str(root / "ui"))
+    if not want:
+        return SKIP, "读不到 ui/ 的内容，这条判不了"
     stale: list[str] = []
     unstamped: list[str] = []
-    fresh = 0
     for row in shots:
         name = str(row.get("file") or "").strip()
         if not name:
             continue
-        shot_at = _parse_stamp(row.get("takenAt"))
-        if shot_at is None:
-            unstamped.append(name)  # 清单是 --sync 对齐来的：只有版本与字节，没有拍图时刻
-            continue
-        if shot_at.timestamp() + 1.0 < anchor:  # 留 1s 余量：同一次操作里的取整
+        got = str(row.get("ui") or "").strip()
+        if not got:
+            unstamped.append(name)  # 清单是 --sync 对齐来的：只有版本与字节，没有界面指纹
+        elif got != want:
             stale.append(name)
-        else:
-            fresh += 1
     if stale or unstamped:
         parts: list[str] = []
         if stale:
             more = f" 等 {len(stale)} 张" if len(stale) > 3 else ""
-            parts.append("这些图拍在 ui/ 最后一次改动之前（清单的版本串与字节都对，但图还是旧界面）："
+            parts.append("这些图拍的界面与当前 ui/ 的内容对不上（图还是旧界面）："
                          + "、".join(stale[:3]) + more)
         if unstamped:
             more = f" 等 {len(unstamped)} 张" if len(unstamped) > 3 else ""
-            parts.append("这些图清单里没有拍摄时刻（只对齐了字节，没真重拍）："
+            parts.append("这些图清单里没有界面指纹（只对齐了字节，没真重拍）："
                          + "、".join(unstamped[:3]) + more)
         parts.append("重拍：python scripts/shots.py（整轮）+ python scripts/alpha3_e2e.py（它拍 e2e 那批）")
         return FAIL, "；".join(parts)
-    if not fresh:
-        return SKIP, "清单里一张图也没有，这条判不了"
-    return PASS, f"{fresh} 张都拍在 ui/ 最后一次改动（{why}）之后"
+    return PASS, f"{len(shots)} 张都拍在当前这套界面上（指纹 {want}）"
 
 
 def check_shot_rounds(manifest: dict | None, data_path: Path, out_dir: Path) -> tuple[str, str]:
@@ -3654,7 +3567,7 @@ def main(argv: list[str]) -> int:
         ("A12", "现行界面会话面板：入口命中、搜索框占满、空态、长名省略、Esc（ux_smoke.py 的 sessions 组）", True),
         ("A13", "传输队列与端口转发真链路：并发/限速/逐条进度、单任务与队列暂停、取消、LAN/local/dynamic/remote 说明、队列活过重启（待续行/半截文件）、掉线自动重连（退避重试、连回续传、开关与无凭据不偷连）（alpha3_e2e.py 的 queue + forward + qresume + recon 组）", True),
         ("A14", "终端交互、权限与布局真链路：查找命中/换栏跟随/分屏半宽、剪贴板键位映射、命令历史/书签/配色、命令栏/撰写窗格/触发规则、自定义命令库/分组/星标上限/占位符必填/多会话下发/旧命令栏迁移、比较行一键上传/下载（八种状态只给方向、覆盖前二次确认、传完时间对齐并自动重扫）、命令库站点标签（别站灰显）/占位符默认值与上次值/只看本站筛选（默认不藏、收起数写在分组头、选中组被藏会换组）、掩码按站点各存一份（没设过回落通用、老平铺格式搬进通用桶、清空即退回）、命令库全库搜索（不受只看本站影响、命中标分组与站点）、占位符上次值按站点分桶（没填过回落通用）、站点别名（两种写法归一成一个站点，掩码/上次值/只看本站都认，旧桶并到同一键、自指与成环拒掉）、多台下发按各自站点记值（只勾一台还是老口径、勾几台写几台、重复站点键只写一遍）、会话日志落盘/追加/模板/连接前询问、断点续传阈值/档位、目录比较八种状态/三档口径/只看差异、掩码参筛/隐藏计数/两侧各存一份、chmod rwx/八进制互算落盘、队列入口命中区/行高/面包屑（alpha3_e2e.py 的 term + alpha9 + alpha10 + cmds + cmpact + cmdscope + libhere + masksite + alpha1 + alpha2 + alpha3 + mask + perm + layout 组）", True),
-        ("A31", "发布截图是本版本那一套（docs/shots/manifest.json 的版本串与当前一致、清单内每张图逐张对得上字节数）", True),
+        ("A31", "发布截图是本版本那一套（docs/shots/manifest.json 的版本串与当前一致、清单内每张图逐张对得上字节数、每张记的界面指纹＝当前 ui/ 的内容指纹）", True),
         ("A28", "说明页与代码对表（check_site.py：版本串三处以上对得上、目录与章节双向对齐、没有越界承诺、点名的文档路径都在；纯 Python，不开浏览器）", True),
         ("A32", "cargo fmt --check + cargo clippy -D warnings（本地的绿要等于 CI 的绿）", True),
         ("A33", "portio-app.exe 真的起得来（拉起这份 exe 等窗口、核标题带 Portio、再确认没当场退出，用完收干净）", True),
@@ -3822,8 +3735,10 @@ def main(argv: list[str]) -> int:
             # 减重与内衬同色只在装机那份上量得着：自己起假 SSH、真开一台会话、量完就收
             status, detail = a_script("workarea_check.py", "工作区减重与内衬同色")
         elif code == "A48":
-            # 交出去的那份有没有记下来、还对不对得上：记录 + 盘上字节/sha256 + 包体内版本串
-            status, detail = a_script("check_artifact_manifest.py", "交付物溯源", skip_exit=4)
+            # 交出去的那份有没有记下来、还对不对得上：记录 + 盘上字节/sha256 + 包体内版本串。
+            # 这条要走网（Release 上的大小）再逐 tag 核提交，热缓存也要两分多钟，别按脚本默认 180s
+            # 掐——掐了就抛 TimeoutExpired，整份 RC 直接半途崩掉（实测过一次）。
+            status, detail = a_script("check_artifact_manifest.py", "交付物溯源", skip_exit=4, timeout=600)
         elif code == "A54":
             # 开编前先量盘：不够就红，别等编译炸出一个看着像代码坏的 ENOSPC
             status, detail = a_script("check_disk.py", "盘余门禁", skip_exit=4)

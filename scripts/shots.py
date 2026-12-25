@@ -40,6 +40,7 @@ W, H, SCALE = 1180, 690, 2
 KEEP = ("theme.txt", "sessions.json", "known_hosts")
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import shots_manifest  # noqa: E402  （界面指纹只在它一处算）
 import vdesktop  # noqa: E402  （被测应用放进私有桌面：不占前台、不抢焦点）
 
 
@@ -865,6 +866,9 @@ def main(argv):
     # 本轮出图的时刻：每条新拍的图都带上它（`takenAt`）。A31 靠这条 + git 拓扑判
     # 「这张图是不是本版拍的」——`--sync` 不写它，所以给清单盖新版本号是骗不过去的（DT-1946）。
     stamp = datetime.now(timezone(timedelta(hours=8))).isoformat(timespec="seconds")
+    # 界面指纹：A31 判「图是不是这套界面拍的」只认内容，不认 mtime（git 规范化行尾会把
+    # mtime 刷成提交那一刻，刚拍的图会被判成旧的，DT-2215）。同一轮里只算一次。
+    ui_stamp = shots_manifest.ui_fingerprint()
     old = load_manifest()
     saved = snapshot()
 
@@ -916,7 +920,8 @@ def main(argv):
                     f.write(data)
                 w, h = png_size(data)
                 shots.append({"file": file, "scene": name, "theme": theme, "label": label,
-                              "width": w, "height": h, "bytes": len(data), "takenAt": stamp})
+                              "width": w, "height": h, "bytes": len(data), "takenAt": stamp,
+                              "ui": ui_stamp})
                 print(f"  {file}  {w}×{h}  {len(data)} B  {label}", flush=True)
                 pending.pop(0)
         except CdpDead as exc:
