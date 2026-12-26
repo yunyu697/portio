@@ -345,8 +345,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 68453,
-      "takenAt": "2026-12-26T10:15:59+08:00",
-      "ui": "e0a16951a18d3609"
+      "takenAt": "2026-12-26T17:54:59+08:00",
+      "ui": "1cb1aaf7e3d8a9ad"
     },
     {
       "file": "portio-light-files-menu.png",
@@ -356,8 +356,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 90928,
-      "takenAt": "2026-12-26T10:16:00+08:00",
-      "ui": "e0a16951a18d3609"
+      "takenAt": "2026-12-26T17:55:00+08:00",
+      "ui": "1cb1aaf7e3d8a9ad"
     },
     {
       "file": "portio-light-editor.png",
@@ -367,8 +367,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 89483,
-      "takenAt": "2026-12-26T10:16:02+08:00",
-      "ui": "e0a16951a18d3609"
+      "takenAt": "2026-12-26T17:55:01+08:00",
+      "ui": "1cb1aaf7e3d8a9ad"
     },
     {
       "file": "portio-light-local.png",
@@ -378,8 +378,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 65023,
-      "takenAt": "2026-12-26T10:16:05+08:00",
-      "ui": "e0a16951a18d3609"
+      "takenAt": "2026-12-26T17:55:04+08:00",
+      "ui": "1cb1aaf7e3d8a9ad"
     },
     {
       "file": "portio-light-update.png",
@@ -388,9 +388,9 @@
       "label": "预发布态：稳定通道置灰并写明原因",
       "width": 2360,
       "height": 1380,
-      "bytes": 270468,
-      "takenAt": "2026-12-26T10:16:11+08:00",
-      "ui": "e0a16951a18d3609"
+      "bytes": 270251,
+      "takenAt": "2026-12-26T17:55:13+08:00",
+      "ui": "1cb1aaf7e3d8a9ad"
     },
     {
       "file": "alpha4-split-light.png",
@@ -400,8 +400,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 96679,
-      "takenAt": "2026-12-26T10:29:24+08:00",
-      "ui": "e0a16951a18d3609"
+      "takenAt": "2026-12-26T17:55:27+08:00",
+      "ui": "1cb1aaf7e3d8a9ad"
     },
     {
       "file": "alpha4-split-dark.png",
@@ -410,9 +410,9 @@
       "label": "会话分屏（深色）",
       "width": 2360,
       "height": 1380,
-      "bytes": 93787,
-      "takenAt": "2026-12-26T10:29:27+08:00",
-      "ui": "e0a16951a18d3609"
+      "bytes": 93785,
+      "takenAt": "2026-12-26T17:55:29+08:00",
+      "ui": "1cb1aaf7e3d8a9ad"
     },
     {
       "file": "alpha4-sync-plan-light.png",
@@ -422,8 +422,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 193448,
-      "takenAt": "2026-12-26T10:29:29+08:00",
-      "ui": "e0a16951a18d3609"
+      "takenAt": "2026-12-26T17:55:31+08:00",
+      "ui": "1cb1aaf7e3d8a9ad"
     },
     {
       "file": "alpha4-sync-watch-dark.png",
@@ -433,8 +433,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 193478,
-      "takenAt": "2026-12-26T10:29:37+08:00",
-      "ui": "e0a16951a18d3609"
+      "takenAt": "2026-12-26T17:55:39+08:00",
+      "ui": "1cb1aaf7e3d8a9ad"
     },
     {
       "file": "portio-light-cmdbar.png",
@@ -1719,9 +1719,9 @@
       "label": "",
       "width": 2360,
       "height": 1380,
-      "bytes": 78133,
-      "takenAt": "2026-12-26T10:29:43+08:00",
-      "ui": "e0a16951a18d3609"
+      "bytes": 78113,
+      "takenAt": "2026-12-26T17:56:09+08:00",
+      "ui": "1cb1aaf7e3d8a9ad"
     },
     {
       "file": "v150a1-keygen-form.png",
@@ -1731,8 +1731,8 @@
       "width": 2360,
       "height": 1380,
       "bytes": 125500,
-      "takenAt": "2026-12-26T10:29:55+08:00",
-      "ui": "e0a16951a18d3609"
+      "takenAt": "2026-12-26T17:56:21+08:00",
+      "ui": "1cb1aaf7e3d8a9ad"
     },
     {
       "file": "v151a1-diagpack.png",
@@ -1741,9 +1741,9 @@
       "label": "",
       "width": 2360,
       "height": 1380,
-      "bytes": 174564,
-      "takenAt": "2026-12-26T10:30:12+08:00",
-      "ui": "e0a16951a18d3609"
+      "bytes": 173890,
+      "takenAt": "2026-12-26T17:56:44+08:00",
+      "ui": "1cb1aaf7e3d8a9ad"
     },
     {
       "file": "portio-light-files-dirsize.png",
@@ -1753,11 +1753,11 @@
       "width": 2360,
       "height": 1380,
       "bytes": 177033,
-      "takenAt": "2026-12-26T10:16:09+08:00",
-      "ui": "e0a16951a18d3609"
+      "takenAt": "2026-12-26T17:55:11+08:00",
+      "ui": "1cb1aaf7e3d8a9ad"
     },
     {
-      "file": "portio-light-tabs-sync",
+      "file": "portio-light-tabs-sync.png",
       "scene": "tabs-sync",
       "theme": "light",
       "label": "",

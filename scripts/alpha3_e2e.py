@@ -7595,7 +7595,7 @@ return {okc,gone,blank,a:ra,b:rb}})()""" % (json.dumps(iso_a), json.dumps(iso_b)
         s4 = app.js("__sy.bar()") or {}
         check("顶栏那颗计数钮点一下整组退出：按钮跟着收起，不漏一个「同步 0 台」的空壳",
               s4.get("hidden") is True and s4.get("n") == 0, json.dumps(s4, ensure_ascii=False))
-        app.shot("portio-light-tabs-sync")
+        app.shot("portio-light-tabs-sync.png")
 
         app.js("__portioAlpha3.tabs.forget(); 'ok'")
         clean_all()
