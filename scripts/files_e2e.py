@@ -467,6 +467,103 @@ def main(argv=None):
         wait_for(lambda: not os.path.exists(os.path.join(ldir, "ldir2")), 10, "本地 ldir2 已删")
         check("G2 本地删除", not os.path.exists(os.path.join(ldir, "ldir2")))
 
+        # G5 大目录：分页 / 列头排序 / 文件名筛选 / 目录大小（1.5.3 批 3）
+        # 远端造 450 个文件 + 1 个子目录：首屏只该给 200 行、总量要如实报，
+        # 排序与筛选都必须发生在列举里（后端 shape_items），不在 DOM 里搬。
+        big = os.path.join(root, "big")
+        os.makedirs(os.path.join(big, "nested"))
+        with open(os.path.join(big, "nested", "one.bin"), "wb") as f:
+            f.write(b"x" * 2048)
+        for i in range(450):
+            name = f"f{i:03d}.log" if i % 3 == 0 else f"f{i:03d}.txt"
+            with open(os.path.join(big, name), "wb") as f:
+                f.write(b"y" * (100 + i))
+        total_big = 451
+        # 上一步把面板切到了本机栏；单栏时只画 fmode 那一栏，读远端列头前必须先切回来
+        app.js("setMode('remote')")
+        wait_for(lambda: app.js("fmode==='remote'"), 5, "切回远端栏")
+        app.js("(async()=>{ await ls('/big'); return cur.total })()")
+        wait_for(lambda: app.js("cur&&cur.cwd==='/big'&&(cur.rows||[]).length"), 15, "大目录列表")
+        got_rows = app.js("(cur.rows||[]).length")
+        got_total = app.js("cur.total")
+        check("G5 首屏只取一页", got_rows == 200 and got_total == total_big, f"rows={got_rows} total={got_total}")
+        head = app.js("document.getElementById('fcount-r').textContent")
+        check("G5 列头报总量与已显示", "共 451 项" in (head or "") and "已显示 200" in (head or ""), str(head))
+
+        app.js("(()=>{const el=document.getElementById('files');el.scrollTop=el.scrollHeight;return el.scrollTop})()")
+        wait_for(lambda: app.js("(cur.rows||[]).length>200"), 15, "滚动追加第二页")
+        page2 = app.js("(cur.rows||[]).length")
+        check("G5 滚到底追加下一页", page2 == 400, f"rows={page2}")
+
+        # 排序：按大小升序时组内递增、目录恒在最前；再点一次翻成降序
+        app.js("sortBy('size','remote')")
+        wait_for(lambda: app.js("flt.remote.sort==='size'&&(cur.rows||[]).length===200"), 12, "按大小排序")
+        dirs_first = app.js("(()=>{const rs=cur.rows||[];"
+                            "return rs.length>1 && rs[0].is_dir && rs.filter(r=>r.is_dir).length===1})()")
+        sizes = app.js("(cur.rows||[]).filter(r=>!r.is_dir).slice(0,5).map(r=>r.size)")
+        check("G5 目录恒在前、组内按大小升序", dirs_first is True and sizes == sorted(sizes), f"dirs={dirs_first} sizes={sizes}")
+        arrow = app.js("document.querySelector('#fhead-r .fh[data-sort=size]').dataset.dir")
+        check("G5 列头亮当前档并给方向", arrow == "asc", str(arrow))
+
+        app.js("sortBy('size','remote')")
+        # 「点了列头」不等于「列表已经拿回降序那一批」：要等列头箭头真翻过来再读行
+        wait_for(lambda: app.js("(document.querySelector('#fhead-r .fh[data-sort=size]')||{}).dataset?.dir==='desc'"), 12, "翻成降序")
+        sizes_d = app.js("(cur.rows||[]).filter(r=>!r.is_dir).slice(0,5).map(r=>r.size)")
+        arrow2 = app.js("document.querySelector('#fhead-r .fh[data-sort=size]').dataset.dir")
+        check("G5 同档再点翻成降序", sizes_d == sorted(sizes_d, reverse=True) and arrow2 == "desc", f"sizes={sizes_d} dir={arrow2}")
+
+        # 筛名：子串档只留命中，计数写进筛选行
+        app.js("dlgHidden('file-find')?findOpen():'open'")   # 筛选行不开着就没有计数可读
+        wait_for(lambda: app.js("!document.getElementById('file-find').hidden"), 5, "筛选行打开")
+        app.js("(()=>{const q=document.getElementById('ff-q');q.value='f00';"
+               "q.dispatchEvent(new Event('input'));return 'ok'})()")
+        wait_for(lambda: app.js("flt.remote.q==='f00'&&cur.total<451"), 15, "子串筛选生效")
+        hit = app.js("cur.total")
+        all_hit = app.js("(cur.rows||[]).every(r=>r.name.indexOf('f00')>=0)")
+        cnt = app.js("document.getElementById('ff-count').textContent")
+        check("G5 子串筛选命中集正确", all_hit is True and hit == 10, f"total={hit} text={cnt}")
+        check("G5 筛选行写明命中数与范围", "命中 10 项" in (cnt or "") and "仅当前层" in (cnt or ""), str(cnt))
+
+        # 正则写错要说清，不许静默当没命中
+        app.js("(()=>{document.getElementById('ff-mode').click();return flt.remote.mode})()")
+        wait_for(lambda: app.js("flt.remote.mode==='regex'"), 8, "切到正则档")
+        app.js("(()=>{const q=document.getElementById('ff-q');q.value='[unclosed';"
+               "q.dispatchEvent(new Event('input'));return 'ok'})()")
+        wait_for(lambda: app.js("(document.getElementById('ff-count').textContent||'').indexOf('正则')>=0"), 15, "正则报错")
+        bad = app.js("document.getElementById('ff-count').textContent")
+        bad_cls = app.js("document.getElementById('ff-count').classList.contains('bad')")
+        check("G5 正则写错当场报错", "正则写错了" in (bad or "") and bad_cls is True, str(bad))
+
+        # 关筛选：条件清空、列表回到全量
+        app.js("findClose()")
+        wait_for(lambda: app.js("flt.remote.q===''&&cur.total===451"), 15, "关筛选回到全量")
+        check("G5 关筛选复位", app.js("cur.total") == 451 and app.js("flt.remote.q") == "")
+
+        # 目录大小：右键菜单里的入口 + 后端真走子树 + 结论落在行上
+        app.js("(()=>{const r=(cur.rows||[]).find(x=>x.name==='nested');"
+               "ctxOpen(520,300,r);return [...document.querySelectorAll('#ctxmenu button')].map(b=>b.textContent).join('|')})()")
+        menu = app.js("[...document.querySelectorAll('#ctxmenu button')].map(b=>b.textContent.trim()).join('|')")
+        check("G5 右键有统计目录大小", "统计目录大小" in (menu or ""), str(menu)[:120])
+        app.js("ctxRun('dirsize',(cur.rows||[]).find(x=>x.name==='nested'))")
+        wait_for(lambda: app.js("(dz.get('/big/nested')||{}).text||''"), 20, "目录大小返回")
+        dz_text = app.js("dz.get('/big/nested').text")
+        dz_title = app.js("dz.get('/big/nested').title")
+        cell = app.js("(()=>{const i=(cur.rows||[]).findIndex(r=>r.name==='nested');"
+                      "const li=document.querySelector('#files li[data-idx=\"'+i+'\"] .f-size');"
+                      "return li?li.textContent:''})()")
+        check("G5 目录大小算到子树", "1 个文件" in (dz_title or "") and "2.0K" in (dz_title or ""), f"{dz_text} · {dz_title}")
+        check("G5 目录大小落在行上", bool(cell) and cell == dz_text, f"cell={cell} want={dz_text}")
+        app.shot("portio-light-files-dirsize.png")
+
+        # 双栏：两列各带自己的列头与数量，排序与筛选互不串台
+        app.js("applyDual(true,false)")
+        wait_for(lambda: app.js("dual===true&&!document.getElementById('fhead-l').hidden"), 8, "切到双栏")
+        both = app.js("['fhead-l','fhead-r'].every(id=>{const e=document.getElementById(id);"
+                      "return !!e&&!!e.offsetParent&&e.querySelectorAll('.fh').length===3})")
+        check("G5 双栏两列各带列头", both is True, str(both))
+        app.js("applyDual(false,false)")
+        wait_for(lambda: app.js("dual===false"), 8, "切回单栏")
+
         # G12 预发布态：稳定通道置灰 + 说明
         app.js("openSettings()")
         wait_for(lambda: app.js("!document.getElementById('settings').hidden"), 5, "设置面板")

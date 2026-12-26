@@ -835,6 +835,53 @@ body.drawer-push .side-panel.beside-drawer { right: var(--drawer-w, 320px); }
 .f-tag { flex: none; font-size: var(--fs-11); line-height: 16px; padding: 0 4px; border-radius: var(--r-sm);
   color: var(--primary-ink); background: var(--primary-bg); border: 1px solid transparent; }
 
+/* 列头（1.5.3）：三档排序各一颗，按钮只在常态是文字，升降箭头挂在 data-dir 上。
+   目录恒在前的规则由后端定型，列头只负责把「现在按哪一档、朝哪边」说出来。 */
+.fhead {
+  height: 24px; flex: none;
+  display: flex; align-items: center; gap: 4px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--hairline);
+}
+.fh {
+  height: 20px; padding: 0 4px;
+  border: 0; border-radius: var(--r-sm);
+  background: transparent; color: var(--text-3);
+  font: inherit; font-size: var(--fs-12);
+  cursor: pointer;
+}
+.fh:hover { color: var(--text); background: var(--fill); }
+.fh[data-dir] { color: var(--text); }
+.fh[data-dir]::after { content: "↑"; margin-left: 2px; font-family: var(--mono); }
+.fh[data-dir="desc"]::after { content: "↓"; }
+.fh:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--primary-bg); }
+/* 数量只在这一栏的列头里说：共 N 项，超出首屏时补「已显示 M」 */
+.fh-count {
+  margin-left: auto; flex: none;
+  font-size: var(--fs-12); color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 文件名筛选行（1.5.3）：与工具行同高、同一条底边线；只在打开时占位 */
+.file-find {
+  height: 32px; flex: none;
+  display: flex; align-items: center; gap: 4px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--hairline);
+}
+.ff-input {
+  flex: 1; min-width: 0;
+  height: 24px; padding: 0 8px;
+  border: 1px solid var(--hairline); border-radius: var(--r-sm);
+  background: var(--field, transparent); color: var(--text);
+  font: inherit; font-size: var(--fs-13);
+}
+.ff-input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-bg); }
+.ff-input::placeholder { color: var(--text-3); }
+.ff-count { flex: none; font-size: var(--fs-12); color: var(--text-3); white-space: nowrap; }
+.ff-count.bad { color: var(--danger, var(--text)); }
+
 .drawer-foot {
   height: 44px; flex: none;
   display: flex; align-items: center; justify-content: flex-end; gap: 8px;

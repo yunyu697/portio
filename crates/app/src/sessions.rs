@@ -17,6 +17,7 @@ use portio_ssh::{
     Limits, Mask, PauseGate, Prompter, PtySize, RateGate, RemoteEntry, Resume, ResumeMode, Sftp,
     ShellCommand, ShellEvent, SshError, SshSession,
 };
+use regex::Regex;
 use serde::{Deserialize, Serialize};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -1149,7 +1150,7 @@ pub fn forward_list(reg: State<'_, Registry>, id: u32) -> Result<Vec<ForwardView
 // ---------- 文件双栏 ----------
 
 /// 给前端的一行文件数据。远端与本地共用一套字段，界面才能复用同一种行模板。
-#[derive(Serialize, Clone)]
+#[derive(Debug, Serialize, Clone)]
 pub struct FileItem {
     name: String,
     path: String,
@@ -1535,31 +1536,146 @@ pub fn local_stat(path: String) -> Result<LocalStat, String> {
     })
 }
 
-/// 一侧目录的列举结果：看得见的行 + 被掩码挡掉多少。
+/// 一侧目录的列举结果：这一次交给界面的行 + 过滤统计。
 ///
-/// 掩码在后端生效，因为面板、同步、整目录上传都从这一份结果出发；
-/// 前端自己藏行会让"看得见的"和"能操作的"变成两个集合。
-#[derive(serde::Serialize)]
+/// 掩码与搜索都在后端生效，因为面板、同步、整目录上传都从这一份结果出发；
+/// 前端自己藏行会让「看得见的」和「能操作的」变成两个集合。
+#[derive(Debug, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MaskedFiles {
     pub items: Vec<FileItem>,
+    /// 被掩码挡掉的条数
     pub hidden: usize,
+    /// 掩码与搜索都算完之后的条数（分页之前的总数）
+    pub total: usize,
+    /// 这一次是从第几条开始给的
+    pub offset: usize,
 }
 
-#[derive(serde::Serialize)]
+#[derive(Debug, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LocalFiles {
     pub path: String,
     pub items: Vec<FileItem>,
     pub hidden: usize,
+    pub total: usize,
+    pub offset: usize,
+}
+
+/// 列表的一次查询：掩码 / 搜索 / 排序 / 分页。远端与本机共用一套，口径才不会两边不一样。
+#[derive(Default, Clone)]
+struct ListQuery {
+    mask: Option<String>,
+    q: Option<String>,
+    /// `substr`（默认，按字面找）或 `regex`
+    q_mode: String,
+    /// `name`（默认）/ `size` / `time`
+    sort: String,
+    desc: bool,
+    offset: usize,
+    limit: Option<usize>,
+}
+
+impl ListQuery {
+    fn new(
+        mask: Option<String>,
+        q: Option<String>,
+        q_mode: Option<String>,
+        sort: Option<String>,
+        desc: Option<bool>,
+        offset: Option<usize>,
+        limit: Option<usize>,
+    ) -> Self {
+        // 认不出的档一律退回默认档，不报错：界面上那几个档是固定枚举，
+        // 但对不上的值只可能来自旧版前端或手搓调用，没必要让整个列表打不开。
+        let pick = |v: Option<String>, allowed: &[&str], dft: &str| {
+            let v = v.unwrap_or_default().trim().to_lowercase();
+            if allowed.contains(&v.as_str()) {
+                v
+            } else {
+                dft.to_string()
+            }
+        };
+        Self {
+            mask,
+            q: q.filter(|s| !s.trim().is_empty()),
+            q_mode: pick(q_mode, &["substr", "regex"], "substr"),
+            sort: pick(sort, &["name", "size", "time"], "name"),
+            desc: desc.unwrap_or(false),
+            offset: offset.unwrap_or(0),
+            limit: limit.filter(|n| *n > 0),
+        }
+    }
+}
+
+/// 把一次列举结果整理成「这一次要交给界面的那些行」：掩码 → 搜索 → 排序 → 切片。
+///
+/// 目录恒在前：这条口径跟原来一致，排序只改组内顺序——按大小排时把目录混进文件里，
+/// 双击进目录的手感会变得不可预期。
+fn shape_items(items: Vec<FileItem>, q: &ListQuery) -> Result<MaskedFiles, String> {
+    let mask = q.mask.as_deref().map(Mask::parse).unwrap_or_default();
+    let total = items.len();
+    let mut kept: Vec<FileItem> = if mask.is_empty() {
+        items
+    } else {
+        items
+            .into_iter()
+            .filter(|f| mask.matches(&f.name))
+            .collect()
+    };
+    let hidden = total - kept.len();
+
+    if let Some(pat) = q.q.as_deref() {
+        kept = if q.q_mode == "regex" {
+            // 正则写错要当场说清楚：静默回退成子串会让人以为「就是没匹配到」。
+            let re = Regex::new(pat).map_err(|e| format!("正则写错了：{e}"))?;
+            kept.into_iter().filter(|f| re.is_match(&f.name)).collect()
+        } else {
+            let needle = pat.to_lowercase();
+            kept.into_iter()
+                .filter(|f| f.name.to_lowercase().contains(&needle))
+                .collect()
+        };
+    }
+
+    let cmp = |a: &FileItem, b: &FileItem| -> std::cmp::Ordering {
+        let inner = match q.sort.as_str() {
+            "size" => a.size.cmp(&b.size),
+            "time" => a.modified.cmp(&b.modified),
+            _ => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
+        };
+        let inner = if q.desc { inner.reverse() } else { inner };
+        b.is_dir.cmp(&a.is_dir).then(inner)
+    };
+    kept.sort_by(cmp);
+
+    let total_kept = kept.len();
+    let start = q.offset.min(total_kept);
+    let items: Vec<FileItem> = match q.limit {
+        Some(n) => kept.into_iter().skip(start).take(n).collect(),
+        None => kept.into_iter().skip(start).collect(),
+    };
+    Ok(MaskedFiles {
+        items,
+        hidden,
+        total: total_kept,
+        offset: start,
+    })
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub async fn sftp_list(
     reg: State<'_, Registry>,
     id: u32,
     path: String,
     mask: Option<String>,
+    q: Option<String>,
+    q_mode: Option<String>,
+    sort: Option<String>,
+    desc: Option<bool>,
+    offset: Option<usize>,
+    limit: Option<usize>,
 ) -> Result<MaskedFiles, String> {
     let handle = files_of(&reg, id)?;
     let guard = handle.lock().await;
@@ -1570,24 +1686,80 @@ pub async fn sftp_list(
             .await
             .map_err(|e| format!("{}（{}）", e, guard.unavailable()))?,
     };
+    drop(guard);
     let items: Vec<FileItem> = items.into_iter().map(FileItem::from_remote).collect();
-    Ok(apply_mask(items, mask.as_deref()))
+    shape_items(items, &ListQuery::new(mask, q, q_mode, sort, desc, offset, limit))
 }
 
-/// 掩码为空或非法时原样放行；返回 (看得见的行, 挡掉的条数)。
-fn apply_mask(items: Vec<FileItem>, mask: Option<&str>) -> MaskedFiles {
-    let mask = mask.map(Mask::parse).unwrap_or_default();
-    let total = items.len();
-    let items: Vec<FileItem> = if mask.is_empty() {
-        items
-    } else {
-        items
-            .into_iter()
-            .filter(|f| mask.matches(&f.name))
-            .collect()
+/// 目录大小的统计结果。取消时 `cancelled = true`，已经算出来的部分照样返回——
+/// 「统计到一半停了」要看得见已算出的量，而不是回到 0。
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DirSize {
+    pub bytes: u64,
+    pub files: u64,
+    pub dirs: u64,
+    /// 读不动的子目录（多半是权限），不算失败但要说出来
+    pub unreadable: u64,
+    pub cancelled: bool,
+}
+
+/// 一次统计最多走这么多个目录：再大就停下来如实报「没走完」，
+/// 不让一条统计把会话的连接占死。
+const DIR_SIZE_MAX_DIRS: usize = 20_000;
+
+#[tauri::command]
+pub async fn sftp_dir_size(
+    reg: State<'_, Registry>,
+    id: u32,
+    path: String,
+    job: String,
+) -> Result<DirSize, String> {
+    let handle = files_of(&reg, id)?;
+    let stop = stop_of(&reg, &job);
+    let _lease = StopLease::new(&reg, job);
+    let mut out = DirSize {
+        bytes: 0,
+        files: 0,
+        dirs: 0,
+        unreadable: 0,
+        cancelled: false,
     };
-    let hidden = total - items.len();
-    MaskedFiles { items, hidden }
+    let mut stack = vec![path];
+    let mut walked = 0usize;
+    while let Some(dir) = stack.pop() {
+        if stop.load(Ordering::Relaxed) || walked >= DIR_SIZE_MAX_DIRS {
+            out.cancelled = true;
+            break;
+        }
+        walked += 1;
+        let listed = {
+            let guard = handle.lock().await;
+            match &*guard {
+                Files::Sftp(sftp) => sftp.list(&dir).await.map_err(|e| e.to_string()),
+                Files::Scp { session, .. } => session
+                    .scp_list(&dir)
+                    .await
+                    .map_err(|e| format!("{}（{}）", e, guard.unavailable())),
+            }
+        };
+        match listed {
+            Ok(entries) => {
+                for e in entries {
+                    if e.is_dir {
+                        out.dirs += 1;
+                        stack.push(e.path);
+                    } else {
+                        out.files += 1;
+                        out.bytes = out.bytes.saturating_add(e.size);
+                    }
+                }
+            }
+            // 单个子目录读不动（权限、竞态删除）不该让整条统计失败：记一笔继续走。
+            Err(_) => out.unreadable += 1,
+        }
+    }
+    Ok(out)
 }
 
 /// 播放远端媒体时用的本机落点。同名不同版（大小 / 修改时间变了）会换一个键，
@@ -1698,17 +1870,32 @@ fn prune_media_cache(root: &std::path::Path) {
 
 /// 本地目录列举。路径为空时给用户主目录，避免一进来是空白。
 #[tauri::command]
-pub fn local_list(path: Option<String>, mask: Option<String>) -> Result<LocalFiles, String> {
+#[allow(clippy::too_many_arguments)]
+pub fn local_list(
+    path: Option<String>,
+    mask: Option<String>,
+    q: Option<String>,
+    q_mode: Option<String>,
+    sort: Option<String>,
+    desc: Option<bool>,
+    offset: Option<usize>,
+    limit: Option<usize>,
+) -> Result<LocalFiles, String> {
     let dir = match path {
         Some(p) if !p.trim().is_empty() => PathBuf::from(p),
         _ => dirs_home(),
     };
     let items = list_local_dir(&dir)?;
-    let masked = apply_mask(items, mask.as_deref());
+    let shaped = shape_items(
+        items,
+        &ListQuery::new(mask, q, q_mode, sort, desc, offset, limit),
+    )?;
     Ok(LocalFiles {
         path: dir.to_string_lossy().to_string(),
-        items: masked.items,
-        hidden: masked.hidden,
+        items: shaped.items,
+        hidden: shaped.hidden,
+        total: shaped.total,
+        offset: shaped.offset,
     })
 }
 
@@ -4363,19 +4550,133 @@ mod tests {
             mk("node_modules", true),
             mk("readme.md", false),
         ];
+        let run = |m: Option<&str>| {
+            shape_items(
+                items.clone(),
+                &ListQuery::new(m.map(str::to_string), None, None, None, None, None, None),
+            )
+            .unwrap()
+        };
 
-        let out = apply_mask(items.clone(), Some("*.log|debug*"));
-        assert_eq!(out.items.len(), 1, "只该剩 a.log");
-        assert_eq!(out.items[0].name, "a.log");
-        assert_eq!(out.hidden, 3);
+        let only_log = run(Some("*.log|debug*"));
+        assert_eq!(only_log.items.len(), 1, "只该剩 a.log");
+        assert_eq!(only_log.items[0].name, "a.log");
+        assert_eq!(only_log.hidden, 3);
 
-        let only_exclude = apply_mask(items.clone(), Some("|node_modules"));
+        let only_exclude = run(Some("|node_modules"));
         assert_eq!(only_exclude.items.len(), 3);
         assert_eq!(only_exclude.hidden, 1);
 
-        let none = apply_mask(items, None);
+        let none = run(None);
         assert_eq!(none.items.len(), 4);
         assert_eq!(none.hidden, 0);
+        assert_eq!(none.total, 4);
+    }
+
+    /// 排序只动组内顺序：目录恒在前，否则按大小排完连进目录的手感都变了。
+    #[test]
+    fn sort_keeps_dirs_first_and_orders_within_group() {
+        let mk = |name: &str, is_dir: bool, size: u64, modified: i64| FileItem {
+            path: format!("/x/{name}"),
+            name: name.to_string(),
+            size,
+            modified,
+            is_dir,
+            perm: "—".to_string(),
+        };
+        let items = vec![
+            mk("b.log", false, 300, 10),
+            mk("zd", true, 0, 99),
+            mk("a.log", false, 100, 30),
+            mk("c.log", false, 200, 20),
+            mk("ad", true, 0, 5),
+        ];
+        let names = |v: MaskedFiles| v.items.into_iter().map(|f| f.name).collect::<Vec<_>>();
+        let run = |sort: &str, desc: bool| {
+            names(
+                shape_items(
+                    items.clone(),
+                    &ListQuery::new(None, None, None, Some(sort.to_string()), Some(desc), None, None),
+                )
+                .unwrap(),
+            )
+        };
+
+        assert_eq!(run("name", false), ["ad", "zd", "a.log", "b.log", "c.log"]);
+        assert_eq!(run("size", false), ["zd", "ad", "a.log", "c.log", "b.log"]);
+        assert_eq!(run("size", true), ["zd", "ad", "b.log", "c.log", "a.log"]);
+        assert_eq!(run("time", false), ["ad", "zd", "b.log", "c.log", "a.log"]);
+        // 认不出的档退回名称升序，不报错也不乱序
+        assert_eq!(run("bogus", false), ["ad", "zd", "a.log", "b.log", "c.log"]);
+    }
+
+    /// 搜索两档：子串不分大小写；正则写错要说清是正则错，不许静默当没匹配到。
+    #[test]
+    fn search_by_substring_and_regex() {
+        let mk = |name: &str| FileItem {
+            path: format!("/x/{name}"),
+            name: name.to_string(),
+            size: 0,
+            modified: 0,
+            is_dir: false,
+            perm: "—".to_string(),
+        };
+        let items = vec![mk("App.log"), mk("app.conf"), mk("readme.md")];
+        let q = |pat: &str, mode: Option<&str>| {
+            shape_items(
+                items.clone(),
+                &ListQuery::new(None, Some(pat.to_string()), mode.map(str::to_string), None, None, None, None),
+            )
+        };
+
+        let sub = q("APP", None).unwrap();
+        assert_eq!(sub.total, 2, "子串搜索不分大小写");
+
+        let re = q(r"\.conf$", Some("regex")).unwrap();
+        assert_eq!(re.items.len(), 1);
+        assert_eq!(re.items[0].name, "app.conf");
+
+        let bad = q("[unclosed", Some("regex")).unwrap_err();
+        assert!(bad.contains("正则写错了"), "{bad}");
+    }
+
+    /// 分页：total 是过滤后的全量，offset 越界时给空页而不是报错。
+    #[test]
+    fn paging_reports_total_and_clamps_offset() {
+        let items: Vec<FileItem> = (0..25)
+            .map(|i| FileItem {
+                path: format!("/x/f{i:02}.log"),
+                name: format!("f{i:02}.log"),
+                size: i as u64,
+                modified: i,
+                is_dir: false,
+                perm: "—".to_string(),
+            })
+            .collect();
+        let page = |off: usize, lim: Option<usize>| {
+            shape_items(
+                items.clone(),
+                &ListQuery::new(None, None, None, None, None, Some(off), lim),
+            )
+            .unwrap()
+        };
+
+        let first = page(0, Some(10));
+        assert_eq!(first.items.len(), 10);
+        assert_eq!(first.total, 25);
+        assert_eq!(first.offset, 0);
+
+        let third = page(20, Some(10));
+        assert_eq!(third.items.len(), 5, "最后一页只给剩下的 5 条");
+        assert_eq!(third.offset, 20);
+
+        let past = page(999, Some(10));
+        assert!(past.items.is_empty());
+        assert_eq!(past.offset, 25, "越界时停在末尾");
+        assert_eq!(past.total, 25);
+
+        let all = page(0, None);
+        assert_eq!(all.items.len(), 25, "不传 limit 就是全量，老调用口径不变");
     }
 
     /// 拖出临时名：远端同目录两个 `a.txt` 不该变成 `0-a.txt` 和 `1-a.txt`。

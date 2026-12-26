@@ -301,6 +301,7 @@ pub fn run() {
             sessions::local_stat,
             sessions::sftp_list,
             sessions::local_list,
+            sessions::sftp_dir_size,
             sessions::media_cache_path,
             sessions::sftp_download,
             sessions::stage_remote_drag,

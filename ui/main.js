@@ -3810,45 +3810,151 @@ function renderPane(kind) {
   }
 }
 
-async function ls(path) {
+/* ---------- 列头排序 / 分页 / 文件名筛选（1.5.3） ----------
+   三件事都在后端定型（shape_items：掩码→筛选→排序→切片），前端只存「现在按哪档、朝哪边、筛什么」。
+   这样「看得见的行」与「能操作的行」始终是同一批：排序与筛选都发生在列举里，不在 DOM 里搬。 */
+const PAGE = 200;
+const flt = {
+  remote: { sort: "name", desc: false, q: "", mode: "substr" },
+  local: { sort: "name", desc: false, q: "", mode: "substr" },
+};
+
+function fltOf(kind) { return (kind || fmode) === "remote" ? flt.remote : flt.local; }
+function totalOf(kind) {
+  const k = kind || fmode;
+  return k === "remote" ? (cur?.total || 0) : localTotal;
+}
+let localTotal = 0;
+
+/* 排序点击：同档翻转方向，换档从升序开始；换完回到第一页（选择也重来，行号已对不上） */
+function sortBy(key, kind) {
+  const k = kind || fmode;
+  const f = fltOf(k);
+  if (f.sort === key) f.desc = !f.desc;
+  else { f.sort = key; f.desc = false; }
+  if (k === "remote") ls(cur?.cwd || "/");
+  else lsLocal(localCwd);
+}
+
+/* 列头：三档只亮当前那档，箭头说方向；数量只在这一栏里说 */
+function paintHead(kind) {
+  const k = kind || fmode;
+  const f = fltOf(k);
+  const box = $(k === "remote" ? "fhead-r" : "fhead-l");
+  if (!box) return;
+  for (const b of box.querySelectorAll(".fh")) {
+    if (b.dataset.sort === f.sort) b.dataset.dir = f.desc ? "desc" : "asc";
+    else delete b.dataset.dir;
+  }
+  const n = totalOf(k);
+  const shown = (k === "remote" ? (cur?.rows || []) : localRows).length;
+  const el = $(k === "remote" ? "fcount-r" : "fcount-l");
+  if (!el) return;
+  el.textContent = n ? (shown < n ? `共 ${n} 项 · 已显示 ${shown}` : `共 ${n} 项`) : "";
+  el.title = f.q ? `按文件名筛选「${f.q}」后的数量（仅当前层）` : "当前目录的项目数量";
+}
+
+/* 演示态（截图脚本无连接）也要按同一套规则出图：排序 + 目录恒在前 + 截取首页 */
+function shapeDemo(items, f) {
+  const needle = f.q ? f.q.toLowerCase() : "";
+  let out = needle ? items.filter((x) => String(x.name).toLowerCase().includes(needle)) : items.slice();
+  const inner = (a, b) => (f.sort === "size" ? (a.size || 0) - (b.size || 0)
+    : f.sort === "time" ? (a.modified || 0) - (b.modified || 0)
+      : String(a.name).toLowerCase().localeCompare(String(b.name).toLowerCase()));
+  out.sort((a, b) => {
+    const d = (b.is_dir ? 1 : 0) - (a.is_dir ? 1 : 0);
+    if (d) return d;
+    const v = inner(a, b);
+    return f.desc ? -v : v;
+  });
+  return out;
+}
+
+async function ls(path, append) {
   const s = cur;
   if (!s) return;
-  if (s.demo) { s.rows = demoRows(path); s.hidden = 0; }
-  else {
-    try {
-      const r = await call("sftp_list", { id: s.id, path, mask: msk.remote || null });
-      s.rows = r.items;
+  const f = flt.remote;
+  const off = append ? (s.rows || []).length : 0;
+  // 只挡「追加页并发」：两次同时追加会拿到同一个 offset，行会重复。
+  // 换目录这类新请求不挡——挡住的那个请求会被静默丢掉，面板停在旧目录、看不出为什么。
+  if (append && s.loading) return;
+  const seq = (s.seq = (s.seq || 0) + 1);
+  s.loading = true;
+  try {
+    if (s.demo) {
+      const all = shapeDemo(demoRows(path), f);
+      s.total = all.length;
+      s.rows = append ? (s.rows || []).concat(all.slice(off, off + PAGE)) : all.slice(0, PAGE);
+      s.hidden = 0;
+    } else {
+      const r = await call("sftp_list", {
+        id: s.id, path,
+        mask: msk.remote || null,
+        q: f.q || null, qMode: f.mode, sort: f.sort, desc: f.desc,
+        offset: off, limit: PAGE,
+      });
+      s.rows = append ? (s.rows || []).concat(r.items) : r.items;
+      s.total = r.total;
       s.hidden = r.hidden;
     }
-    // 以前这里静默吞掉错误：会话断了就剩一个空列表，用户以为目录本来就是空的。
-    // 现在把原因打出来，并保留上一次的列表，别让面板变成"看起来正常"的空壳。
-    catch (err) {
+  }
+  // 以前这里静默吞掉错误：会话断了就剩一个空列表，用户以为目录本来就是空的。
+  // 现在把原因打出来，并保留上一次的列表，别让面板变成"看起来正常"的空壳。
+  catch (err) {
+    if (seq === s.seq) {
+      s.loading = false;
       showAlert(String(err));
       renderPane("remote");
-      return;
+      if (f.q) findCount(`${f.q}：${err}`, true);
     }
+    return;
   }
-  s.cwd = path; s.sel.clear(); s.anchor = -1;
+  if (seq !== s.seq) return; // 后发的请求赢：先前那次的结果晚到也不能盖回来
+  s.loading = false;
+  s.cwd = path;
+  if (!append) { s.sel.clear(); s.anchor = -1; }
+  const top = listEl("remote").scrollTop;
   renderPane("remote");
+  if (append) listEl("remote").scrollTop = top;
+  if (append) return; // 追加页不动面包屑与最近目录
   addRecentRemote(path);
   paintFav();
 }
 
-async function lsLocal(path) {
-  let dir = path || localCwd, items = [];
+async function lsLocal(path, append) {
+  const f = flt.local;
+  let dir = path || localCwd;
+  let items = [];
+  const off = append ? localRows.length : 0;
   if (cur?.demo) {
     dir = dir || "C:\\Users\\你\\Downloads\\Portio\\10.0.8.12";
-    items = demoLocal(dir);
+    const all = shapeDemo(demoLocal(dir), f);
+    localTotal = all.length;
+    items = append ? localRows.concat(all.slice(off, off + PAGE)) : all.slice(0, PAGE);
   } else {
     try {
-      const r = await call("local_list", { path, mask: msk.local || null });
-      dir = r.path; items = r.items; localHidden = r.hidden;
-    } catch (err) { showAlert(String(err)); }
+      const r = await call("local_list", {
+        path, mask: msk.local || null,
+        q: f.q || null, qMode: f.mode, sort: f.sort, desc: f.desc,
+        offset: off, limit: PAGE,
+      });
+      dir = r.path;
+      localTotal = r.total;
+      localHidden = r.hidden;
+      items = append ? localRows.concat(r.items) : r.items;
+    } catch (err) {
+      showAlert(String(err));
+      if (f.q) findCount(`${f.q}：${err}`, true);
+      return;
+    }
   }
   // 本机那栏的列表必须落进 localRows：renderPane("local") 只认这个变量，
   // 少了这一句本机栏永远只剩一行 ".."（看不出报错，像是目录本来就空）。
-  localCwd = dir; localRows = items; localSel.clear(); localAnchor = -1;
+  const top = listEl("local").scrollTop;
+  localCwd = dir; localRows = items;
+  if (!append) { localSel.clear(); localAnchor = -1; }
   renderPane("local");
+  if (append) listEl("local").scrollTop = top;
 }
 
 /* 两张列表，两处来源：远端走 sftp_list（#files），本机走 local_list（#files-l），
@@ -3938,8 +4044,12 @@ function fill(rows, kind) {
     // 半截文件在列表里要自己说出来：不然它看起来就是个怪名字的垃圾文件
     const half = !f.is_dir && String(f.name).endsWith(".portio-part");
     if (half) li.title = "半截文件：上次没传完的数据，续传会接着写它；确认不要了再删";
+    // 目录默认不报大小（要真去算才知道）；算过的那批把结论留在行上，重画不丢
+    const dzv = f.is_dir ? dz.get(f.path) : null;
+    if (dzv) li.title = dzv.title;
+    const sizeText = f.is_dir ? (dzv ? dzv.text : "") : size(f.size);
     li.innerHTML = `<span class="f-ico ${f.is_dir ? "dir" : ""}">${f.is_dir ? ICO_DIR : ICO_FILE}</span>
-      <span class="f-name">${esc(f.name)}</span>${half ? '<span class="f-tag">半截</span>' : ""}<span class="f-size">${f.is_dir ? "" : size(f.size)}</span>`;
+      <span class="f-name">${esc(f.name)}</span>${half ? '<span class="f-tag">半截</span>' : ""}<span class="f-size">${sizeText}</span>`;
     li.addEventListener("click", (e) => clickRow(idx, e, k));
     li.addEventListener("dblclick", () => {
       if (f.is_dir) { remote ? ls(f.path) : lsLocal(f.path); return; }
@@ -3970,6 +4080,178 @@ function fill(rows, kind) {
   });
   if (remote) mkChip();
   paintSel();
+  paintHead(k);
+  if (!dlgHidden("file-find")) paintFind();
+}
+
+/* 列头 / 分页 / 筛选的接线：三处入口都只改 flt，然后照旧走 ls / lsLocal 重新列举 */
+function dlgHidden(id) { const el = $(id); return !el || el.hidden; }
+
+for (const id of ["fhead-r", "fhead-l"]) {
+  const box = $(id);
+  if (!box) continue;
+  const k = id === "fhead-r" ? "remote" : "local";
+  for (const b of box.querySelectorAll(".fh")) {
+    b.addEventListener("click", () => sortBy(b.dataset.sort, k));
+  }
+}
+
+/* 滚到底再追加一页：首屏只取 PAGE 条，后面按需取，DOM 不会一次塞进上万行 */
+for (const k of ["remote", "local"]) {
+  listEl(k).addEventListener("scroll", () => {
+    if (!dual && fmode !== k) return;
+    if (totalOf(k) <= rowsNow(k).length) return;
+    const el = listEl(k);
+    if (el.scrollTop + el.clientHeight < el.scrollHeight - 24) return;
+    if (k === "remote") { if (!cur?.loading) ls(cur?.cwd || "/", true); }
+    else lsLocal(localCwd, true);
+  });
+}
+
+/* 筛选行作用于「当前在动的这一栏」，两栏各存各的条件；换栏时把条件带到行上 */
+let findKind = "remote";
+const fin = { timer: 0 };
+
+function findCount(text, bad) {
+  const el = $("ff-count");
+  el.textContent = text;
+  el.classList.toggle("bad", !!bad);
+}
+
+function paintFind() {
+  const f = fltOf(findKind);
+  const who = findKind === "remote" ? "远端" : "本机";
+  if (!f.q) { findCount(`${who}：未输入条件`); return; }
+  const n = totalOf(findKind);
+  const mode = f.mode === "regex" ? "正则" : "子串";
+  findCount(`${who} ${mode}命中 ${n} 项 · 仅当前层`);
+}
+
+function findOpen() {
+  findKind = dual ? (focusPane || fmode) : fmode;
+  $("file-find").hidden = false;
+  $("ft-find").setAttribute("aria-pressed", "true");
+  const f = fltOf(findKind);
+  $("ff-q").value = f.q;
+  $("ff-mode").textContent = f.mode === "regex" ? "正则" : "子串";
+  paintFind();
+  $("ff-q").focus();
+  $("ff-q").select();
+}
+
+function findClose() {
+  clearTimeout(fin.timer);
+  $("file-find").hidden = true;
+  $("ft-find").setAttribute("aria-pressed", "false");
+  const f = fltOf(findKind);
+  $("ff-q").value = "";
+  findCount("");
+  if (f.q) { f.q = ""; reloadPane(findKind); }
+}
+
+function reloadPane(kind) {
+  if (kind === "remote") ls(cur?.cwd || "/");
+  else lsLocal(localCwd);
+}
+
+function findApply() {
+  const f = fltOf(findKind);
+  const v = $("ff-q").value.trim();
+  if (f.q === v) { paintFind(); return; }
+  f.q = v;
+  reloadPane(findKind);
+}
+
+/* 上/下一处：结果本身就是命中集，这里只在命中之间搬选择并滚到位 */
+function jumpMatch(dir) {
+  const rows = rowsNow(findKind);
+  if (!rows.length) return;
+  const a = anchorNow(findKind);
+  let i = a < 0 ? (dir > 0 ? 0 : rows.length - 1) : a + dir;
+  if (i < 0) i = rows.length - 1;
+  if (i >= rows.length) i = 0;
+  const set = selSet(findKind);
+  set.clear(); set.add(i); setAnchor(i, findKind);
+  focusPane = findKind;
+  paintSel();
+  const li = listEl(findKind).querySelector(`li[data-idx="${i}"]`);
+  if (li) li.scrollIntoView({ block: "nearest" });
+}
+
+$("ft-find").addEventListener("click", () => (dlgHidden("file-find") ? findOpen() : findClose()));
+$("ff-close").addEventListener("click", findClose);
+$("ff-mode").addEventListener("click", () => {
+  const f = fltOf(findKind);
+  f.mode = f.mode === "regex" ? "substr" : "regex";
+  $("ff-mode").textContent = f.mode === "regex" ? "正则" : "子串";
+  if (f.q) reloadPane(findKind); else paintFind();
+});
+$("ff-q").addEventListener("input", () => {
+  clearTimeout(fin.timer);
+  fin.timer = setTimeout(findApply, 180);
+});
+$("ff-q").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { e.preventDefault(); findApply(); }
+  else if (e.key === "Escape") { e.preventDefault(); findClose(); }
+  e.stopPropagation();
+});
+$("ff-prev").addEventListener("click", () => jumpMatch(-1));
+$("ff-next").addEventListener("click", () => jumpMatch(1));
+
+/* ---------- 目录大小：一趟走完整个子树，可取消，单目录读不动只记一笔 ---------- */
+const dz = new Map(); // path → { text, title }
+const dsz = { job: "", path: "", kind: "remote" };
+let dzTimer = 0;
+
+function dzPaint(path, text) {
+  for (const li of listEl(dsz.kind).children) {
+    const row = rowsNow(dsz.kind)[Number(li.dataset.idx)];
+    if (row && row.path === path) {
+      const cell = li.querySelector(".f-size");
+      if (cell) cell.textContent = text;
+    }
+  }
+}
+
+function dzFoot(text, onClick) {
+  const el = $("foot-note");
+  el.textContent = text;
+  el.title = text;
+  el.hidden = false;
+  el.onclick = onClick || null;
+  clearTimeout(dzTimer);
+  clearTimeout(noteTimer);
+}
+
+async function dirSize(f, kind) {
+  const k = kind || ctxKind || fmode;
+  if (k !== "remote" || !f?.is_dir) return;
+  if (dsz.job && dsz.path === f.path) { dzCancel(); return; }
+  const job = `dirsize-${Date.now().toString(36)}`;
+  dsz.job = job; dsz.path = f.path; dsz.kind = k;
+  dzPaint(f.path, "统计中…");
+  dzFoot(`正在统计 ${f.name}：点此取消`, dzCancel);
+  try {
+    const out = await call("sftp_dir_size", { id: cur.id, path: f.path, job });
+    const note2 = [size(out.bytes), `${out.files} 个文件`, `${out.dirs} 个目录`];
+    if (out.unreadable) note2.push(`${out.unreadable} 个目录读不到`);
+    if (out.cancelled) note2.push("中途停止，只算了已走过的部分");
+    dz.set(f.path, { text: size(out.bytes) + (out.cancelled ? "+" : ""), title: note2.join(" · ") });
+    dzPaint(f.path, dz.get(f.path).text);
+    note(`${f.name}：${note2.join(" · ")}`);
+  } catch (err) {
+    dzPaint(f.path, "");
+    note(`${f.name}：统计失败（${err}）`);
+  } finally {
+    if (dsz.job === job) { dsz.job = ""; dsz.path = ""; }
+  }
+}
+
+async function dzCancel() {
+  if (!dsz.job) return;
+  const job = dsz.job;
+  dzFoot("正在停止统计…", null);
+  try { await call("sftp_cancel_job", { job }); } catch (_) { /* 已经结束就算取消成功 */ }
 }
 
 /* 媒体直放：这一列认定「双击就该放出来」的扩展名。只列真能播的音频视频与图片，
@@ -6722,6 +7004,12 @@ function ctxItems(f, kind) {
   }
   items.push({ sep: true });
   if (f.is_dir) items.push({ k: "mkdir", label: "在此新建文件夹" });
+  // 目录大小只有远端才有意义（要真去走一遍子树），且同一目录正在统计时换成取消
+  if (remote && f.is_dir) {
+    items.push(dsz.job && dsz.path === f.path
+      ? { k: "dirsize", label: "取消统计目录大小" }
+      : { k: "dirsize", label: "统计目录大小" });
+  }
   items.push({ k: "rename", label: "重命名", kbd: "F2" });
   // 跨目录移动：远端走服务端 rename，跨分区被拒时再问要不要「复制后删」
   items.push({ k: "move", label: "移动到…" });
@@ -6785,6 +7073,7 @@ function ctxRun(k, f) {
   if (k === "perm") return openPerm(picked(kind).length ? picked(kind) : [f]);
   if (k === "delete") return doDelete(picked(kind).length ? picked(kind) : [f]);
   if (k === "copy") return copyPath(f);
+  if (k === "dirsize") return dirSize(f, kind);
 }
 
 /* ---------- 远端文本编辑：读进来、改完写回原路径 ---------- */
@@ -9133,6 +9422,8 @@ $("cmp-pick").addEventListener("click", async () => {
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !$("mask").hidden) { e.preventDefault(); closeMask(); return; }
   if (e.key === "Escape" && !$("cmp").hidden) { e.preventDefault(); closeCompare(); }
+  // 文件筛选行只收自己那一层：Esc 先关筛选，不顺手把整个抽屉也关掉
+  if (e.key === "Escape" && !dlgHidden("file-find")) { e.preventDefault(); findClose(); }
 });
 $("ft-mkdir").addEventListener("click", () => doMkdir());
 $("d-queue").addEventListener("click", openQueue);
@@ -9853,6 +10144,11 @@ window.addEventListener("keydown", (e) => {
   if (mod && !e.shiftKey && k === "f" && cur) {
     e.preventDefault();
     openFind();
+  }
+  // Ctrl+Shift+F：文件抽屉里的文件名筛选（与终端 Ctrl+F 分开，两个查找不抢同一个键）
+  if (mod && e.shiftKey && k === "f" && cur && !$("drawer").hidden) {
+    e.preventDefault();
+    if (dlgHidden("file-find")) findOpen(); else $("ff-q").focus();
   }
   // Ctrl+R / Ctrl+H：命令历史。输入框里不抢，避免过滤时按不出来
   if (mod && !e.shiftKey && (k === "r" || k === "h") && cur && !e.target.closest("input, textarea, [contenteditable=true]")) {
