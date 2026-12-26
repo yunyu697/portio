@@ -1,5 +1,7 @@
 # Portio 进度页
 
+> 待办清单（唯一真身）：仓库根 TODO.md；本文只记进度流水。
+
 一页看进度：**做到哪、怎么验的、下一步是什么**。每版收口时更新这一页；细到每一行改动的证据在
 `CHANGELOG.md`、`docs/release-notes.md`、`docs/ui/layers.md`、`docs/ui/parity-alpha10.md`（面板内部）、
 `docs/ui/parity-alpha11.md`（抽屉头与「更多」）、`docs/ui/parity-alpha12.md`（四个入口面板）、`docs/ui/feature-audit-a2.md`（功能 · 入口 · 展示 · 步数自查）、
