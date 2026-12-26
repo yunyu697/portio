@@ -2336,6 +2336,11 @@ function ensureTerm(s) {
   term.onData((d) => {
     recordTermInput(s, d);
     if (s.rec) recordCompose(s, d);
+    // 同步态下这一串按一次、集里几台一起收；不在集里的标签照旧只发自己
+    if (syncIds.has(s.id) && syncLive().length) {
+      syncFan(s, d);
+      return;
+    }
     if (s.id && !s.demo) call("ssh_input", { id: s.id, data: d }).catch(() => {});
   });
   // 终端里的复制/粘贴与查找键位：xterm 默认会把 Ctrl 组合当输入发出去，必须先拦住。
@@ -2669,8 +2674,67 @@ function stripPend() {
 function stripLabel(e) {
   return tabIdNameOf(e.id) || tabNameOf(e.cfg) || `${e.cfg.user || ""}@${e.cfg.host}`;
 }
-function tabGroupToggle(g) {
-  const d = tabGroupAll();
+/* ---------- 同步键入：同一串按键同时下发到几台 ---------- */
+// 只记会话号、不落盘：同步是一次排障动作，重开窗口不该自己回到同步态
+const syncIds = new Set();
+const syncLive = () => [...syncIds].filter((id) => S.has(id) && !S.get(id).demo);
+function syncHas(s) { return !!s && syncIds.has(s.id); }
+function syncToggle(s) {
+  if (!s) return;
+  if (syncIds.has(s.id)) syncIds.delete(s.id); else syncIds.add(s.id);
+  renderBar();
+  syncPaint();
+}
+function syncClear() { syncIds.clear(); renderBar(); syncPaint(); }
+function syncPaint() {
+  const n = syncLive().length;
+  const b = $("btn-sync");
+  if (b) {
+    b.hidden = n === 0;
+    b.textContent = `同步 ${n} 台`;
+    b.setAttribute("aria-pressed", n ? "true" : "false");
+    b.title = n
+      ? `同步键入：${syncLive().map((id) => tabLabelOf(S.get(id))).join("、")}（点击退出；Ctrl+Shift+B 把当前这台加入或退出）`
+      : "同步键入";
+  }
+  for (const s of S.values()) {
+    const el = document.querySelector(`#tabs .tab[data-sid="${s.id}"]`);
+    if (el) el.classList.toggle("sync", syncIds.has(s.id));
+  }
+}
+// 按下时不只发自己那台：集里所有还连着的会话各收一份（自己那台在集里时也只算一次）
+function syncFan(s, d) {
+  const ids = syncLive();
+  if (!ids.includes(s.id)) ids.unshift(s.id);
+  for (const id of ids) call("ssh_input", { id, data: d }).catch(() => {});
+}
+
+/* ---------- 标签拖拽排序：拖到两格之间换位，拖到组芯片上入组 ---------- */
+let dragTabId = "";
+function tabDragClear() {
+  dragTabId = "";
+  for (const el of document.querySelectorAll("#tabs .drop-l, #tabs .drop-r, #tabs .drop-in")) {
+    el.classList.remove("drop-l", "drop-r", "drop-in");
+  }
+}
+// 落点只改盘上的顺序，界面照旧由 renderBar 从盘重建：拖完重开窗口还是这个顺序
+function tabReorder(fromId, toId, after) {
+  if (!fromId || !toId || fromId === toId) return false;
+  const d = stripAll();
+  const list = d.list.slice();
+  const i = list.findIndex((e) => e.id === fromId);
+  if (i < 0) return false;
+  const [it] = list.splice(i, 1);
+  const j = list.findIndex((e) => e.id === toId);
+  if (j < 0) return false;
+  list.splice(after ? j + 1 : j, 0, it);
+  d.list = list;
+  stripWrite(d);
+  renderBar();
+  return true;
+}
+
+function tabGroupToggle(g) {  const d = tabGroupAll();
   if (!d.order.includes(g)) return;
   d.collapsed[g] = !d.collapsed[g];
   tabGroupWrite(d);
@@ -2773,6 +2837,8 @@ function tabMenuOpen(ev, s) {
   tabMenuGroup = "";
   const mine = tabGroupOf(s);
   const items = [{ k: "name", label: "重命名", kbd: "双击" }, { sep: true }];
+  items.push({ k: "sync", label: syncHas(s) ? "退出同步键入" : "加入同步键入", kbd: "Ctrl Shift B" });
+  items.push({ sep: true });
   for (const g of tabGroupNames()) if (g !== mine) items.push({ k: `to:${g}`, label: `移入「${g}」` });
   items.push({ k: "new", label: "移入新组…" });
   if (mine) items.push({ k: "out", label: `移出「${mine}」` });
@@ -2788,6 +2854,7 @@ function tabGroupMenu(ev, g) {
   const box = $("tabmenu");
   menuFill(box, [
     { k: "toggle", label: d.collapsed[g] ? "展开这个组" : "收起这个组" },
+    { k: "syncg", label: "整组加入同步键入" },
     { sep: true },
     { k: "drop", label: `解散「${g}」` },
   ]);
@@ -2854,6 +2921,15 @@ function tabMenuRun(k) {
   if (g) {
     if (k === "toggle") return tabGroupToggle(g);
     if (k === "drop") return tabGroupDrop(g);
+    if (k === "syncg") {
+      // 整组入同步：只收还连着的成员，断开的那几格本来也发不出去
+      for (const x of S.values()) {
+        if (tabGroupOf(x) === g && !x.demo) syncIds.add(x.id);
+      }
+      renderBar();
+      syncPaint();
+      return;
+    }
     return;
   }
   if (pe) {
@@ -2877,6 +2953,7 @@ function tabMenuRun(k) {
   }
   if (!s) return;
   if (k === "name") return tabEdit(s);
+  if (k === "sync") return syncToggle(s);
   if (k === "new") {
     return askName({
       title: "新建标签组",
@@ -2894,6 +2971,58 @@ function tabMenuRun(k) {
   }
   if (k.startsWith("to:")) return tabGroupAssign(s, k.slice(3));
   if (k === "out") return tabGroupAssign(s, "");
+}
+
+// 一格（活标签或「上次开着」）都能拖：拖的是格号，落点交给 tabReorder 改盘上的顺序
+function tabDragBind(el, id) {
+  if (!id) return; // 没有格号的临时会话不参与排序
+  el.draggable = true;
+  el.addEventListener("dragstart", (ev) => {
+    dragTabId = id;
+    el.classList.add("dragging");
+    try {
+      ev.dataTransfer.setData("text/plain", id);
+      ev.dataTransfer.effectAllowed = "move";
+    } catch (_) {}
+  });
+  el.addEventListener("dragend", () => { el.classList.remove("dragging"); tabDragClear(); });
+  el.addEventListener("dragover", (ev) => {
+    if (!dragTabId || dragTabId === id) return;
+    ev.preventDefault();
+    const r = el.getBoundingClientRect();
+    const after = ev.clientX > r.left + r.width / 2;
+    el.classList.toggle("drop-r", after);
+    el.classList.toggle("drop-l", !after);
+  });
+  el.addEventListener("dragleave", () => el.classList.remove("drop-l", "drop-r"));
+  el.addEventListener("drop", (ev) => {
+    if (!dragTabId || dragTabId === id) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    const r = el.getBoundingClientRect();
+    const after = ev.clientX > r.left + r.width / 2;
+    const from = dragTabId;
+    tabDragClear();
+    tabReorder(from, id, after);
+  });
+}
+// 拖到组芯片上就是「移入这个组」：与右键「移入」同一条落盘路径
+function tabDropToGroup(el, g) {
+  el.addEventListener("dragover", (ev) => {
+    if (!dragTabId) return;
+    ev.preventDefault();
+    el.classList.add("drop-in");
+  });
+  el.addEventListener("dragleave", () => el.classList.remove("drop-in"));
+  el.addEventListener("drop", (ev) => {
+    if (!dragTabId) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    const from = dragTabId;
+    tabDragClear();
+    const e2 = stripAll().list.find((x) => x.id === from);
+    if (e2 && tabGroupOfKey(e2.key) !== g) tabGroupAssignKey(e2.key, g);
+  });
 }
 
 function tabEl(s) {
@@ -2916,6 +3045,7 @@ function tabEl(s) {
     ev.preventDefault();
     tabMenuOpen(ev, s);
   });
+  tabDragBind(el, s.stripId || "");
   const x = el.querySelector(".xfer-x");
   if (x) x.addEventListener("click", (ev) => { ev.stopPropagation(); cancelTransfer(s); });
   return el;
@@ -2938,6 +3068,7 @@ function groupChip(g, mem, col, live) {
     ev.stopPropagation();
     tabGroupMenu(ev, g);
   });
+  tabDropToGroup(el, g);
   return el;
 }
 
@@ -2956,6 +3087,7 @@ function pendEl(e) {
     ev.stopPropagation();
     pendMenuOpen(ev, e);
   });
+  tabDragBind(el, e.id);
   return el;
 }
 
@@ -3023,6 +3155,8 @@ function renderBar() {
   $("btn-split").hidden = !canSplit;
   $("btn-split").classList.toggle("on", splitLive());
   $("btn-split").title = splitLive() ? "退出分屏（Ctrl+\\）" : "分屏：两台会话并排（Ctrl+\\）";
+  // 标签重建后「在同步里」的描边与顶栏计数要跟着新 DOM 走一遍
+  syncPaint();
 }
 
 function closeSession(s) {
@@ -3034,6 +3168,8 @@ function closeSession(s) {
   try { s.term?.dispose(); } catch (_) {}
   s.view?.remove();
   S.delete(s.id);
+  // 断开的那台退出同步集，否则计数里留着一个发不出去的号
+  if (syncIds.delete(s.id)) syncPaint();
   // 关掉的那一台也从标签栏上拿掉：关了还在，等于没关
   if (s.stripId) stripDrop(s.stripId);
   // 组里最后一台走了，组跟着撤：空壳组留在标签栏上没有任何可做的事
@@ -9395,6 +9531,7 @@ $("find-close").addEventListener("click", closeFind);
 
 $("btn-files").addEventListener("click", () => ($("drawer").hidden ? openFiles() : closeFiles()));
 $("btn-split").addEventListener("click", toggleSplit);
+$("btn-sync").addEventListener("click", () => syncClear());
 splitBindGrip();
 $("btn-disc").addEventListener("click", () => closeSession(cur));
 $("d-close").addEventListener("click", closeFiles);
@@ -10136,6 +10273,11 @@ window.addEventListener("keydown", (e) => {
   if (mod && !e.shiftKey && e.key === "\\") {
     e.preventDefault();
     toggleSplit();
+  }
+  // Ctrl+Shift+B：当前这台加入 / 退出同步键入（与 Ctrl+B 侧栏、Ctrl+Shift+F 筛名同层）
+  if (mod && e.shiftKey && k === "b" && cur) {
+    e.preventDefault();
+    syncToggle(cur);
   }
   if (mod && k === ",") {
     e.preventDefault();

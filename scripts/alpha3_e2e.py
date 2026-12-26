@@ -7503,9 +7503,105 @@ return {okc,gone,blank,a:ra,b:rb}})()""" % (json.dumps(iso_a), json.dumps(iso_b)
         check("清盘：两层的名字都清掉，重读回 0（不会把上一组的名字带给下一组）",
               rf.get("names") == 0 and rf.get("idNames") == 0, str(rf)[:160])
 
+        # ---------------- 1.5.4-Alpha1：标签拖拽排序 + 同步键入 ----------------
+        # 要证的不是「有 draggable 属性」与「有个集合」，而是两件用户能看见的事：
+        # 拖完的顺序与盘上那份是同一份（重开窗口不该变回去）；按键扇出只落在集里那几台。
+        group = "strip"
+        print("标签栏：拖动换位并落盘；同步键入按集扇出、状态三处可见")
+        clean_all()
+        app.js("__portioAlpha3.tabs.forget(); 'ok'")
+        app.js("connect({host:'127.0.0.1',port:%d,user:'demo'},'',%s,false)" % (PORT, json.dumps(ck)))
+        app.js("connect({host:'127.0.0.1',port:%d,user:'demo'},'',%s,false)" % (PORT, json.dumps(ck)))
+        app.js("connect({host:'127.0.0.1',port:%d,user:'demo'},'',%s,false)" % (SCP_PORT, json.dumps(ck)))
+        wait_for(lambda: app.js("(()=>{const n=[...S.values()].filter("
+                                "s=>s.id&&s.state!=='closed'&&s.t&&"
+                                "(s.t.port===%d||s.t.port===%d)).length;return n})()" % (PORT, SCP_PORT)),
+                 40, "三台连上（拖拽与同步的现场）")
+        time.sleep(0.5)
+        app.js(r"""window.__sy = {
+  ids(){ return [...document.querySelectorAll('#tabs .tab[data-sid]')].map(e=>e.dataset.sid) },
+  drag(a,b,right){
+    const ea=document.querySelector('#tabs .tab[data-sid="'+a+'"]');
+    const eb=document.querySelector('#tabs .tab[data-sid="'+b+'"]');
+    if(!ea||!eb) return {err:'no tab'};
+    const dt=new DataTransfer();
+    ea.dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer:dt}));
+    const r=eb.getBoundingClientRect();
+    const x=right? r.right-3 : r.left+3;
+    eb.dispatchEvent(new DragEvent('dragover',{bubbles:true,cancelable:true,dataTransfer:dt,clientX:x}));
+    const cls=eb.className;
+    eb.dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:dt,clientX:x}));
+    ea.dispatchEvent(new DragEvent('dragend',{bubbles:true,dataTransfer:dt}));
+    return {cls:cls, order:this.ids()};
+  },
+  disk(){ try{ const d=JSON.parse(localStorage.getItem('portio.strip.v1')||'{}');
+    return (d.list||[]).map(e=>e.id) }catch(e){ return ['<bad '+e+'>'] } },
+  act(id){ setActive(S.get(id)); },
+  key(){ document.dispatchEvent(new KeyboardEvent('keydown',{key:'b',ctrlKey:true,shiftKey:true,bubbles:true})); },
+  bar(){ return {hidden:$('btn-sync').hidden, text:$('btn-sync').textContent,
+                 n:[...document.querySelectorAll('#tabs .tab.sync')].length} },
+  buf(id){ const t=S.get(id).term, b=t.buffer.active; let out='';
+    for(let i=0;i<b.length;i++){ const l=b.getLine(i); if(l) out+=l.translateToString(true)+'\n'; }
+    return out; },
+  paste(id,s){ S.get(id).term.paste(s); }
+}; 'ok'""")
+        first_ids = jsd(app.js("JSON.stringify(__sy.ids())")) or []
+        check("三台在标签栏上按落盘顺序排开（拖拽与同步的现场）", len(first_ids) == 3, str(first_ids))
+        a_id, b_id, c_id = first_ids[0], first_ids[1], first_ids[2]
+
+        disk0 = jsd(app.js("JSON.stringify(__sy.disk())")) or []
+        dr = app.js("__sy.drag(%s,%s,true)" % (json.dumps(a_id), json.dumps(b_id))) or {}
+        time.sleep(0.4)
+        check("拖到某格右半区：那格当场挂上右侧落点线（不是拖完才知道落哪）",
+              "drop-r" in (dr.get("cls") or ""), str(dr.get("cls")))
+        order1 = dr.get("order") or []
+        check("松手后 a 挪到 b 之后：顺序按落点算，不是按拖动方向猜",
+              len(order1) == 3 and order1[0] == b_id and order1[1] == a_id,
+              str(order1))
+        disk1 = jsd(app.js("JSON.stringify(__sy.disk())")) or []
+        # 盘上的格号与 DOM 的 data-sid 不是同一套（前者是标签格身份，后者是会话号），
+        # 所以在这里比的是「那两格互换」，不是拿会话号去对格号。
+        check("拖完的顺序与盘上那份一致：重开窗口读到的就是它，不会弹回原样",
+              len(disk0) == 3 and disk1[:2] == [disk0[1], disk0[0]] and disk1[2] == disk0[2],
+              str(disk0)[:120] + " -> " + str(disk1)[:120])
+
+        app.js("__sy.act(%s); __sy.key(); 'ok'" % a_id)
+        time.sleep(0.3)
+        s1 = app.js("__sy.bar()") or {}
+        check("Ctrl+Shift+B 把当前这台加入同步：顶栏写「同步 1 台」，标签带描边",
+              s1.get("hidden") is False and s1.get("text") == "同步 1 台" and s1.get("n") == 1,
+              json.dumps(s1, ensure_ascii=False))
+        app.js("__sy.act(%s); __sy.key(); 'ok'" % b_id)
+        time.sleep(0.3)
+        s2 = app.js("__sy.bar()") or {}
+        check("第二台加入后计数到 2，且只有集里那两台带描边（第三台不被带着进集）",
+              s2.get("text") == "同步 2 台" and s2.get("n") == 2, json.dumps(s2, ensure_ascii=False))
+
+        app.js("__sy.paste(%s,'SYNCBOTH')" % a_id)
+        wait_for(lambda: "SYNCBOTH" in (app.js("__sy.buf(%s)" % b_id) or ""), 12, "同步送到第二台")
+        got_c = "SYNCBOTH" in (app.js("__sy.buf(%s)" % c_id) or "")
+        check("集里那台按键，另一台也收到同一串；不在集里的第三台一个字都没收到",
+              not got_c, "third_has=%s" % got_c)
+
+        app.js("__sy.act(%s); __sy.key(); 'ok'" % a_id)
+        time.sleep(0.3)
+        s3 = app.js("__sy.bar()") or {}
+        check("再按一次是退出：计数从 2 掉到 1，退出同步不把已经敲进去的内容清掉",
+              s3.get("text") == "同步 1 台" and s3.get("n") == 1
+              and "SYNCBOTH" in (app.js("__sy.buf(%s)" % a_id) or ""),
+              json.dumps(s3, ensure_ascii=False))
+        app.js("$('btn-sync').click(); 'ok'")
+        time.sleep(0.3)
+        s4 = app.js("__sy.bar()") or {}
+        check("顶栏那颗计数钮点一下整组退出：按钮跟着收起，不漏一个「同步 0 台」的空壳",
+              s4.get("hidden") is True and s4.get("n") == 0, json.dumps(s4, ensure_ascii=False))
+        app.shot("portio-light-tabs-sync")
+
+        app.js("__portioAlpha3.tabs.forget(); 'ok'")
         clean_all()
 
     except Exception as exc:
+
         traceback.print_exc()
         try:
             if app:
