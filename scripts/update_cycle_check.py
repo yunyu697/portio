@@ -381,8 +381,23 @@ def main():
               f"{time.strftime('%H:%M:%S', time.localtime(after.st_mtime))}；{before.st_size} → {after.st_size}")
         after_ver = read_file_version(EXE)
         check("起来的是清单里那版", after_ver == version, f"exe 版本 {after_ver}（应为 {version}）")
-        titled = [r for r in rows if "portio" in (r[2] or "").lower()]
-        check("拉起来的窗口能出标题（不是起来就死）", bool(titled), str([r[2] for r in rows]))
+        # 标题不能只取一个瞬时样本：看门进程刚把应用拉起来的那一瞬，进程已在表里、主窗口还没挂上标题
+        # （2026-12-26 整份 RC 实测拿到空串，A56 判红而应用其实起来了）。给足 60 秒逐轮看有没有标题，
+        # 一轮都没有才算「起来就死」；这期间新出现的 pid 一并记下，收尾一起收掉。
+        titled = []
+        t2 = time.time()
+        while time.time() - t2 < 60:
+            live = [r for r in process_path()
+                    if r[1] and r[1].lower().endswith(os.path.basename(EXE).lower())]
+            for pid, _path, _title in live:
+                if pid not in relaunched:
+                    relaunched.append(pid)
+            titled = [r[2] for r in live if "portio" in (r[2] or "").lower()]
+            if titled:
+                break
+            time.sleep(1.0)
+        check("拉起来的窗口能出标题（不是起来就死）", bool(titled),
+              str(titled or [r[2] for r in rows]))
     finally:
         for pid in relaunched:
             kill_tree(pid)
