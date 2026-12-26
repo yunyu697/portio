@@ -1981,6 +1981,9 @@ elease_assets.py 回填 505 条。
 - 收口：提交 `5c5aef4` → CI main success、Release **498563191**（tag `v1.5.6-Alpha1`，四资产 exe 5630849 / dmg 16443076 /
   deb 10908968 / AppImage 88570360）→ `docs/artifacts.json` 回填本版 4 条（历史 509 条，共 513 条），A48 核到盘上
   4 份的字节、sha256 与 exe 体内版本串全对。
+- 门禁：整份 RC 跑了 5 次。第 1 次 A56 红（`['']`）；第 2 次改判据后照样红在同一串，查出真因是 `Get-Process` 的
+  `MainWindowTitle` 猜中了无标题的底层窗口，改成按 pid 逐窗枚举（`titled_windows()`，见台账 DT-2476）；第 3、4 次
+  各命中一处 CDP `10054`（A7/A69、A66，单跑都全绿，属环境抖动）；第 5 次 **49/49、退出码 0、1228.9s**。
 
 ## 1.5.5-Alpha1（批 6a：连上瞬间的输出不再丢）
 
