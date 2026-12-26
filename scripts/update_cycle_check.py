@@ -106,6 +106,35 @@ def sha256_file(path):
     return h.hexdigest()
 
 
+def titled_windows(pids):
+    """这些进程名下**可见且有标题**的顶层窗口：(pid, 标题)。
+
+    不信 `Get-Process` 的 `MainWindowTitle`：它取的是「第一个可见、无属主的顶层窗口」，
+    而 Portio 启动时会先建一块无标题的底层窗口，猜中的就是它 —— 自动化模式下标题因此恒为空
+    （2026-12-26 整份 RC 实测 `['']`，同时 Win32 侧明明有一块可见的 `Portio` 窗口）。
+    这里逐窗问，标题是不是真有由窗口自己说。
+    """
+    import ctypes
+    import ctypes.wintypes as wt
+
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    out = []
+
+    @ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
+    def cb(hwnd, _l):
+        pid = wt.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        if pid.value in pids and user32.IsWindowVisible(hwnd):
+            buf = ctypes.create_unicode_buffer(256)
+            user32.GetWindowTextW(hwnd, buf, 256)
+            if buf.value.strip():
+                out.append((pid.value, buf.value))
+        return True
+
+    user32.EnumWindows(cb, 0)
+    return out
+
+
 def process_path(name="portio-app"):
     """列出该名字的进程：(pid, 路径, 窗口标题)。没有就返回空表。"""
     ps = (
@@ -381,10 +410,12 @@ def main():
               f"{time.strftime('%H:%M:%S', time.localtime(after.st_mtime))}；{before.st_size} → {after.st_size}")
         after_ver = read_file_version(EXE)
         check("起来的是清单里那版", after_ver == version, f"exe 版本 {after_ver}（应为 {version}）")
-        # 标题不能只取一个瞬时样本：看门进程刚把应用拉起来的那一瞬，进程已在表里、主窗口还没挂上标题
+        # 标题不能只取一个瞬时样本：看门进程刚把应用拉起来的那一瞬，进程已在表里、窗口还没挂上标题
         # （2026-12-26 整份 RC 实测拿到空串，A56 判红而应用其实起来了）。给足 60 秒逐轮看有没有标题，
         # 一轮都没有才算「起来就死」；这期间新出现的 pid 一并记下，收尾一起收掉。
+        # 标题从窗口自己问（titled_windows），不用 Get-Process 猜的「主窗口」。
         titled = []
+        seen_titles = []
         t2 = time.time()
         while time.time() - t2 < 60:
             live = [r for r in process_path()
@@ -392,12 +423,13 @@ def main():
             for pid, _path, _title in live:
                 if pid not in relaunched:
                     relaunched.append(pid)
-            titled = [r[2] for r in live if "portio" in (r[2] or "").lower()]
+            seen_titles = [t for _pid, t in titled_windows(set(relaunched))]
+            titled = [t for t in seen_titles if "portio" in t.lower()]
             if titled:
                 break
             time.sleep(1.0)
         check("拉起来的窗口能出标题（不是起来就死）", bool(titled),
-              str(titled or [r[2] for r in rows]))
+              str(titled or seen_titles or [r[2] for r in rows]))
     finally:
         for pid in relaunched:
             kill_tree(pid)
