@@ -100,6 +100,9 @@ pub struct Registry {
     /// 单独包一层 `Arc` 是为了能把它 clone 进 prompter 闭包——命令里的 `State`
     /// 活得没闭包久，直连借用过不了编译。
     auths: Arc<AuthWaits>,
+    /// 连上到界面认领之间的那段输出。认领过的条目留着（`attached = true`），
+    /// 之后每段直接 emit；断开时整条删掉。
+    pending: Mutex<HashMap<u32, PendingOut>>,
 }
 
 /// 交互认证的提问等待表：id → 应答通道。
@@ -388,10 +391,52 @@ impl Drop for PauseLease {
 }
 
 #[derive(Serialize, Clone)]
-struct ShellPayload {
+pub struct ShellPayload {
     id: u32,
     kind: String,
     text: String,
+}
+
+/// 连上到界面认领之间那一段的输出。
+///
+/// 后端 shell 一开就可能吐字节（登录横幅、`$ ` 提示符、motd、`e2e-emit-warn` 那种主动行），
+/// 而界面那边要等 `ssh_connect` 返回后才建出终端。中间这段以前直接 emit，前端 `S.get(id)` 还是个
+/// 空值就整段丢——用户看到的是「刚连上时缺了头几行」。这里先攒着，认领时一次性交回去。
+///
+/// 上限 256 KB：正常提示符几 KB 就够，攒到超过说明界面根本没来认领（窗口崩了），
+/// 那就只留最后这段并在前面写明丢了多少，不无限吃内存。
+#[derive(Default)]
+struct PendingOut {
+    buf: Vec<ShellPayload>,
+    bytes: usize,
+    dropped: usize,
+    attached: bool,
+}
+
+const PENDING_CAP: usize = 256 * 1024;
+
+impl PendingOut {
+    fn push(&mut self, p: ShellPayload) {
+        self.bytes += p.text.len();
+        self.buf.push(p);
+        while self.bytes > PENDING_CAP && self.buf.len() > 1 {
+            if let Some(old) = self.buf.first() {
+                self.dropped += old.text.len();
+                self.bytes -= old.text.len();
+            }
+            self.buf.remove(0);
+        }
+        // 丢弃过就得让用户知道少了东西，而不是装作这是完整开头
+        if self.dropped > 0 {
+            if let Some(first) = self.buf.first_mut() {
+                first.text = format!(
+                    "\r\n\x1b[2m[连接初期还有 {} 字节没留住，界面认领太晚]\x1b[0m\r\n{}",
+                    self.dropped, first.text
+                );
+                self.dropped = 0;
+            }
+        }
+    }
 }
 
 fn known_hosts_path(app: &AppHandle) -> Result<std::path::PathBuf, String> {
@@ -945,6 +990,13 @@ pub async fn ssh_connect(
     let (ev_tx, mut ev_rx) = unbounded_channel::<ShellEvent>();
     let (cmd_tx, cmd_rx) = unbounded_channel::<ShellCommand>();
 
+    // 摆好接漏的筐再开 shell：登录横幅、提示符就在 `open_shell` 之后立刻到，
+    // 筐晚放一步就仍然是「刚连上缺头几行」。
+    reg.pending
+        .lock()
+        .map_err(|_| "内部锁出错")?
+        .insert(id, PendingOut::default());
+
     session
         .open_shell(PtySize { cols, rows }, ev_tx, cmd_rx)
         .await
@@ -1004,14 +1056,27 @@ pub async fn ssh_connect(
                 ShellEvent::Closed => ("closed", String::new()),
                 ShellEvent::Error(err) => ("error", err),
             };
-            let _ = app_for_task.emit(
-                "shell",
-                ShellPayload {
-                    id,
-                    kind: kind.to_string(),
-                    text,
+            let payload = ShellPayload {
+                id,
+                kind: kind.to_string(),
+                text,
+            };
+            // 界面认领之前先攒着：`S.get(id)` 还没建出来时 emit 等于扔进水里。
+            // 认领过（attached）就走原路直接 emit。
+            let held = match app_for_task.state::<Registry>().pending.lock() {
+                Ok(mut p) => match p.get_mut(&id) {
+                    Some(slot) if !slot.attached => {
+                        slot.push(payload.clone());
+                        true
+                    }
+                    _ => false,
                 },
-            );
+                Err(_) => false,
+            };
+            if held {
+                continue;
+            }
+            let _ = app_for_task.emit("shell", payload);
         }
     });
 
@@ -1023,6 +1088,21 @@ pub async fn ssh_connect(
 pub fn session_log_path(reg: State<'_, Registry>, id: u32) -> Result<Option<String>, String> {
     let map = reg.entries.lock().map_err(|_| "内部锁出错")?;
     Ok(map.get(&id).and_then(|e| e.log_path.clone()))
+}
+
+/// 认领这条会话「连上到现在」攒下的输出。界面建好终端后立刻叫一次，拿到的按原顺序补写。
+///
+/// 认领之后同一把锁里把 `attached` 置真，之后到达的每段直接 emit——两段不会既进缓冲又发事件，
+/// 也不会出现「补写完了又漏一段」。重复认领返回空表（第一次已经把缓冲取走）。
+#[tauri::command]
+pub fn ssh_attach(reg: State<'_, Registry>, id: u32) -> Result<Vec<ShellPayload>, String> {
+    let mut map = reg.pending.lock().map_err(|_| "内部锁出错")?;
+    let slot = map.entry(id).or_default();
+    if slot.attached {
+        return Ok(Vec::new());
+    }
+    slot.attached = true;
+    Ok(std::mem::take(&mut slot.buf))
 }
 
 #[tauri::command]
@@ -1060,6 +1140,10 @@ pub async fn ssh_disconnect(reg: State<'_, Registry>, id: u32) -> Result<(), Str
     let _ = entry.tx.send(ShellCommand::Close);
     if let Some(session) = entry.session {
         let _ = session.disconnect().await;
+    }
+    // 认领筐跟着会话走：断开的会话号不再复用，留着只会白占内存
+    if let Ok(mut p) = reg.pending.lock() {
+        p.remove(&id);
     }
     Ok(())
 }
@@ -4456,6 +4540,41 @@ pub fn local_remove(path: String, is_dir: bool) -> Result<(), String> {
 mod tests {
     use super::*;
     use portio_ssh::SshError;
+
+    fn out(text: &str) -> ShellPayload {
+        ShellPayload {
+            id: 1,
+            kind: "output".to_string(),
+            text: text.to_string(),
+        }
+    }
+
+    /// 认领前的输出必须原样攒着、按顺序交回；这是「刚连上缺头几行」唯一的一道兜子。
+    #[test]
+    fn pending_keeps_everything_until_claimed() {
+        let mut p = PendingOut::default();
+        p.push(out("banner\r\n"));
+        p.push(out("$ "));
+        assert_eq!(p.buf.len(), 2);
+        assert!(!p.attached);
+        p.attached = true;
+        let list = std::mem::take(&mut p.buf);
+        assert_eq!(list[0].text, "banner\r\n");
+        assert_eq!(list[1].text, "$ ");
+    }
+
+    /// 攒过上限就只留最后这段，并且在开头写明丢了多少——不能让用户以为开头就这么点。
+    #[test]
+    fn pending_caps_and_says_how_much_was_lost() {
+        let mut p = PendingOut::default();
+        let chunk = "x".repeat(64 * 1024);
+        for _ in 0..6 {
+            p.push(out(&chunk));
+        }
+        assert!(p.bytes <= PENDING_CAP);
+        assert!(p.buf.len() < 6);
+        assert!(p.buf[0].text.contains("没留住"), "首段要带丢弃说明");
+    }
 
     /// 任务级取消只能拨自己那条：同会话并发的另一条必须原封不动。
     /// 这是「取消取回不连带别的传输」的全部依据，错在这里就要重做大文件。

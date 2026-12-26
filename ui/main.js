@@ -2441,6 +2441,13 @@ function newSession(id, t, demoMode, stripReuse) {
   if (s.stripId) s.label = tabIdNameOf(s.stripId) || s.label;
   S.set(id, s);
   ensureTerm(s);
+  // 「连上」到「终端建出来」之间吐出来的字（登录横幅、提示符、motd）后端替我们留着，
+  // 这里认领一次、按原顺序补写。不认领的话它就一直攒到断开——用户看到的就是缺了开头。
+  if (id && !demoMode) {
+    call("ssh_attach", { id })
+      .then((list) => { for (const p of (list || [])) shellEvent(p); })
+      .catch(() => {});
+  }
   setActive(s);
   return s;
 }
@@ -6473,28 +6480,32 @@ function hideAlert() {  alertRun = null;
 
 /* ---------- 后端事件：按会话 id 路由 ---------- */
 
+// 一条 shell 事件落地。实时事件和「连上时补写」的旧账都走这里，
+// 否则同一段输出在两条路上解释两遍，早晚会分叉。
+// 放在 if (bus) 外面：`newSession` 认领补写时也要调它。
+function shellEvent(p) {
+  const s = S.get(p.id);
+  if (!s || !s.term) return;
+  if (p.kind === "output") {
+    const text = p.text || "";
+    // 触发规则按这一段输出自己扫行，不等 xterm 的写回调（隐藏窗口里会被节流）
+    s.term.write(text);
+    triggerChunk(s, text);
+  }
+  else if (p.kind === "exit") s.term.write(`\r\n\x1b[2m[退出 ${p.text}]\x1b[0m\r\n`);
+  else if (p.kind === "error") s.term.write(`\r\n\x1b[31m${p.text}\x1b[0m\r\n`);
+  else if (p.kind === "closed") {
+    s.term.write("\r\n\x1b[2m[连接已断开]\x1b[0m\r\n");
+    s.state = "closed";
+    renderBar();
+    // 能自动连回就别先甩一条「重连」让用户点：口令还在内存里、这一轮也连着过，就直接退避重试
+    if (arKick(s)) return;
+    showAlert(`${s.t.name || s.t.host} 已断开`, { label: "重连", run: () => reconnect(s) });
+  }
+}
+
 if (bus) {
-  bus.listen("shell", (e) => {
-    const p = e.payload || {};
-    const s = S.get(p.id);
-    if (!s || !s.term) return;
-    if (p.kind === "output") {
-      const text = p.text || "";
-      // 触发规则按这一段输出自己扫行，不等 xterm 的写回调（隐藏窗口里会被节流）
-      s.term.write(text);
-      triggerChunk(s, text);
-    }
-    else if (p.kind === "exit") s.term.write(`\r\n\x1b[2m[退出 ${p.text}]\x1b[0m\r\n`);
-    else if (p.kind === "error") s.term.write(`\r\n\x1b[31m${p.text}\x1b[0m\r\n`);
-    else if (p.kind === "closed") {
-      s.term.write("\r\n\x1b[2m[连接已断开]\x1b[0m\r\n");
-      s.state = "closed";
-      renderBar();
-      // 能自动连回就别先甩一条「重连」让用户点：口令还在内存里、这一轮也连着过，就直接退避重试
-      if (arKick(s)) return;
-      showAlert(`${s.t.name || s.t.host} 已断开`, { label: "重连", run: () => reconnect(s) });
-    }
-  });
+  bus.listen("shell", (e) => shellEvent(e.payload || {}));
 
   // 后端 transfer 带 id：进度挂回发起传输的那条会话，切走了也不串。
   // 队列里有对应任务时先喂给那一行，标签页上的百分比取同会话所有任务的平均。

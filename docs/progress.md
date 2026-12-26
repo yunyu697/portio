@@ -8,14 +8,14 @@
 `docs/scripts.md`（脚本台账：谁在跑、什么时候跑），
 这里只留结论与口径。
 
-- 当前版本：**1.5.4-Alpha1**（批 4a 落地：F10 标签拖拽排序 + F11 同步键入——拖拽落点竖线、顺序写 `portio.strip.v1`、拖到组芯片入组；同步集合按键扇出、顶栏「同步 N 台」、标签描边、断开即退出）
-- 上一版：**1.5.3-Alpha1**（批 3 落地：F5 大目录分页 / 列头排序 / 目录大小 + F6 文件名即时搜索——首屏 200 行滚到底追加、三档排序目录恒在前、右键统计目录大小可取消、`Ctrl+Shift+F` 子串或正则筛名；`files_e2e.py` 25 条、门禁 A66）
-- 再上一版：**1.5.2-Alpha1**（批 2 落地：F4 多跳链路 + F3 ssh-agent 认证与转发——跳板可加到 3 跳且逐跳报错，钥匙能从 agent 取、能转发；`chain_e2e.py` 21 条、门禁 A71）
+- 当前版本：**1.5.5-Alpha1**（批 6a 落地：T11 连上瞬间的输出不再丢——后端按会话留住「未认领输出」（上限 256 KB、超限写明丢了多少字节），界面建出终端后 `ssh_attach` 认领、按原顺序补写；单测 2 条、`alpha3_e2e.py` 新组 `early` 3 条）
+- 上一版：**1.5.4-Alpha1**（批 4a 落地：F10 标签拖拽排序 + F11 同步键入——拖拽落点竖线、顺序写 `portio.strip.v1`、拖到组芯片入组；同步集合按键扇出、顶栏「同步 N 台」、标签描边、断开即退出）
+- 再上一版：**1.5.3-Alpha1**（批 3 落地：F5 大目录分页 / 列头排序 / 目录大小 + F6 文件名即时搜索——首屏 200 行滚到底追加、三档排序目录恒在前、右键统计目录大小可取消、`Ctrl+Shift+F` 子串或正则筛名；`files_e2e.py` 25 条、门禁 A66）
 - 更早：**1.5.1-Alpha1**（F13 一键导出诊断包 + F15 发布说明收敛；`diag_e2e.py` 18 条、门禁 A70）
 - 再早：**1.4.10-Alpha3**（F7 提前落地：文件面板「移动到…」——同盘走服务端 `rename`，跨分区被拒时先不动数据、由用户选「复制后删」；本机同款；e2e 28 → 37 条）
 - 再早：**1.4.9-Alpha9**（把更新整圈与跟随系统两条手工活收成脚本：门禁 A56 / A57；补二把两族一次性脚本收成入口，补三加 A58 脚本台账、补四把 rc 三段接线交机器判、补五加 A59 文档引用对账、补六加 A60 界面色值来自令牌、补七加 A61 文档令牌名对账、补八加 A62 界面元素覆盖矩阵、补九加 A63 控件尺寸与间距栅格、补十把圆角同源、补十一把并排的行并进 A63、补十二加 A64 文字与底色的对比、补十三把 A64 量出来的 11 笔欠账销清并加使用面反向核、补十四把四块主题令牌同步并让 A57 转绿、补十五把设置页八页的行几何交给 A65）
 - 远端：<https://github.com/yunyu697/portio>　分支 `main`
-- 真链路门禁：`scripts/alpha3_e2e.py` 整份 **544 条**（起 SSH/SFTP 服务端、开真窗口、走 CDP 断言）；自动化回归 **A1–A71**
+- 真链路门禁：`scripts/alpha3_e2e.py` 整份 **557 条**（起 SSH/SFTP 服务端、开真窗口、走 CDP 断言）；自动化回归 **A1–A71**
 
 ## 1.5.1-Alpha1：诊断包与发布说明收敛（2026-12-25）
 
@@ -1957,4 +1957,16 @@ SCP 回退通道连长度都得自己数——而这条路正是 dropbear / Open
 - 实现：`ui/main.js` 加 `tabDragBind` / `tabDropToGroup` / `tabReorder`（写 `stripAll().list` 后 `stripWrite` + `renderBar`）与 `syncIds` 集合（`syncToggle` / `syncFan` / `syncPaint`），`term.onData` 在集里时扇出；`ui/index.html` 顶栏加 `#btn-sync`；`ui/skins/hig.css` 加 `.tab.sync` / `.dragging` / `.drop-l|r` / `.tabgroup.drop-in`。
 - 判据：`docs/design-spec.md` §16 四条；键位 `Ctrl+Shift+B` 记入 `docs/ui/shortcuts.md`。
 - 收口：
-px --no-install tauri build --bundles nsis 出包（exe 22706176 B / setup 5631902 B）→ 静默安装 1.5.4-Alpha1 → alpha3 553/554 单条假红改正后 554/554 → 整份 RC 48/48（退出码 0）→ tag 1.5.4-Alpha1 → Release 498272685 四资产（AppImage 88590840 B / deb 10913174 B / dmg 16367604 B / setup 5602153 B）→ elease_assets.py 回填 505 条。
+- 收口：`npx --no-install tauri build --bundles nsis` 出包（exe 22706176 B / setup 5631902 B）→ 静默安装 1.5.4-Alpha1 → alpha3 553/554 单条假红改正后 554/554 → 整份 RC 48/48（退出码 0）→ tag `v1.5.4-Alpha1` → Release 498272685 四资产（AppImage 88590840 B / deb 10913174 B / dmg 16367604 B / setup 5602153 B）→ `release_assets.py` 回填 505 条。
+elease_assets.py 回填 505 条。
+
+## 1.5.5-Alpha1（批 6a：连上瞬间的输出不再丢）
+
+- 为什么先做这条：T7 多窗口的验收要「同时抓住两个窗口」，现有 e2e 只连一个 CDP target，先得把取证台（T17）做出来；
+  而 T11 是同属会话生命周期的真 bug、不依赖窗口，先收掉它，不去硬开一个验不了的批。
+- 实现：`crates/app/src/sessions.rs` 加 `PendingOut`（按会话攒未认领输出，上限 256 KB，超限只在首段前写明丢了多少字节）与
+  `ssh_attach` 命令（同一把锁里置 `attached` 并取走缓冲）；投递任务在认领前沿用原 `ShellPayload` 入筐、认领后照旧 emit；
+  `ssh_disconnect` 一并删掉该会话的筐。`ui/main.js` 把「事件落地」收成 `shellEvent`，实时事件与认领补写共用一段，
+  `newSession` 建完终端后调 `ssh_attach` 按原顺序补写。
+- 判据：`docs/design-spec.md` §17 四条（留住未认领段 / 认领一次按序补写 / 补在开头 / 认领后走原路）。
+- 收口：

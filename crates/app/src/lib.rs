@@ -284,6 +284,7 @@ pub fn run() {
             sessions::hosts_path,
             sessions::agent_probe,
             sessions::ssh_input,
+            sessions::ssh_attach,
             sessions::ssh_resize,
             sessions::ssh_disconnect,
             sessions::forward_start,

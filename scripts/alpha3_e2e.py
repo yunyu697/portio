@@ -7597,6 +7597,38 @@ return {okc,gone,blank,a:ra,b:rb}})()""" % (json.dumps(iso_a), json.dumps(iso_b)
               s4.get("hidden") is True and s4.get("n") == 0, json.dumps(s4, ensure_ascii=False))
         app.shot("portio-light-tabs-sync.png")
 
+        # ---------------- 1.5.5-Alpha1：连上瞬间的早期输出不再丢 ----------------
+        # 假 shell 一开通道就先吐 `E2E-SHELL-OK`（见 Srv._pump_shell），而界面要等
+        # ssh_connect 返回、终端建出来才认领。这条断言就盯那一段：它必须出现在缓冲里，
+        # 而且认领之后新到的行照旧能到（别为了补旧账把新账也拦在筐里）。
+        group = "early"
+        print("连上瞬间的输出：认领补写补齐开头，之后的行照常到达")
+        clean_all()
+        app.js("__portioAlpha3.tabs.forget(); 'ok'")
+        # connect() 回的是 {ok:true} 不是会话号，所以按「连之前有哪些、连之后多出哪条」认那一台。
+        before = set(jsd(app.js("JSON.stringify([...S.keys()])")) or [])
+        app.js("connect({host:'127.0.0.1',port:%d,user:'demo'},'',%s,false)" % (PORT, json.dumps(ck)))
+        live_now = "JSON.stringify([...S.keys()].filter(k=>{const s=S.get(k);" \
+                   "return !!(s&&s.id&&s.term&&s.state!=='closed')}))"
+        wait_for(lambda: any(k not in before for k in (jsd(app.js(live_now)) or [])),
+                 40, "那一台连上")
+        eid = [k for k in (jsd(app.js(live_now)) or []) if k not in before][0]
+        time.sleep(0.6)
+        early = app.js("__sy.buf(%s)" % json.dumps(eid)) or ""
+        check("登录横幅与提示符在缓冲里：连上到建终端之间那段被后端留住、认领时补写",
+              "E2E-SHELL-OK" in early and "$" in early, early[-160:].replace("\n", "⏎"))
+        check("补写的是开头那几行，不是接在末尾的一截（补在尾部说明它是后来才到的）",
+              early.strip().splitlines()[0].strip() == "E2E-SHELL-OK"
+              if early.strip() else False, early[:120].replace("\n", "⏎"))
+
+        app.js("__sy.paste(%s,'e2e-emit-warn')" % json.dumps(eid))
+        wait_for(lambda: "WARN 磁盘 92%" in (app.js("__sy.buf(%s)" % json.dumps(eid)) or ""),
+                 15, "认领之后新到的行")
+        late = app.js("__sy.buf(%s)" % json.dumps(eid)) or ""
+        check("认领之后新到的行照旧到达：缓冲只挡认领前那一段，不是把整条路改成轮询",
+              "WARN 磁盘 92%" in late, late[-160:].replace("\n", "⏎"))
+        app.shot("portio-light-early-banner.png")
+
         app.js("__portioAlpha3.tabs.forget(); 'ok'")
         clean_all()
 
