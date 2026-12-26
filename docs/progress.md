@@ -1956,3 +1956,5 @@ SCP 回退通道连长度都得自己数——而这条路正是 dropbear / Open
 - 批 4 拆成 4a（F10+F11）与 4b（F9 多窗口单列）：T7 要动窗口生命周期与会话归属，验收面不共用。
 - 实现：`ui/main.js` 加 `tabDragBind` / `tabDropToGroup` / `tabReorder`（写 `stripAll().list` 后 `stripWrite` + `renderBar`）与 `syncIds` 集合（`syncToggle` / `syncFan` / `syncPaint`），`term.onData` 在集里时扇出；`ui/index.html` 顶栏加 `#btn-sync`；`ui/skins/hig.css` 加 `.tab.sync` / `.dragging` / `.drop-l|r` / `.tabgroup.drop-in`。
 - 判据：`docs/design-spec.md` §16 四条；键位 `Ctrl+Shift+B` 记入 `docs/ui/shortcuts.md`。
+- 收口：
+px --no-install tauri build --bundles nsis 出包（exe 22706176 B / setup 5631902 B）→ 静默安装 1.5.4-Alpha1 → alpha3 553/554 单条假红改正后 554/554 → 整份 RC 48/48（退出码 0）→ tag 1.5.4-Alpha1 → Release 498272685 四资产（AppImage 88590840 B / deb 10913174 B / dmg 16367604 B / setup 5602153 B）→ elease_assets.py 回填 505 条。
