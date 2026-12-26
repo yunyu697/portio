@@ -182,7 +182,7 @@ def main():
         cdp.click("#btn-new")
         shown = cdp.eval("!document.getElementById('conn').hidden")
         fields = cdp.eval(
-            "['c-name','c-host','c-port','c-user','c-pass','c-key','c-jump-host','c-keep-pass']"
+            "['c-name','c-host','c-port','c-user','c-pass','c-key','c-jump-add','c-jumps','c-auth-agent','c-keep-pass']"
             ".every(id=>!!document.getElementById(id))"
         )
         check("新建连接表单能打开且字段齐全", shown and fields, f"shown={shown} fields={fields}")

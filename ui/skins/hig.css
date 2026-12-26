@@ -1378,6 +1378,16 @@ body.drawer-push .side-panel.beside-drawer { right: var(--drawer-w, 320px); }
 .more-fields summary::marker { color: var(--text-3); }
 .more-fields .grid2 { margin-top: 4px; }
 
+/* 跳板链（1.5.2-Alpha1）：一跳一段，段间用发丝线分开，不套卡片——
+   弹窗体里已经是一列字段，再叠一层卡会把三跳堆成三块厚板。
+   段序按「从第一跳排到最后一跳」，与连接顺序一致，段号只在同一行左侧标一次。 */
+.jump-hop { padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--hairline); }
+.jump-hop:last-of-type { padding-bottom: 0; margin-bottom: 0; border-bottom: 0; }
+.jump-hop-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.jump-no { font-size: var(--fs-12); color: var(--text-2); }
+.jump-foot { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
+.jump-foot .btn { flex: none; }
+
 /* 删除按钮靠左，其余靠右 */
 .foot-spacer { flex: 1; }
 .btn.danger-text { color: var(--error-ink); border-color: transparent; background: transparent; }

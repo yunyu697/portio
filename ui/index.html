@@ -101,7 +101,7 @@
 
       <div class="list-head"><span>最近连接</span><span class="muted" id="recent-count"></span></div>
       <ul class="list" id="recent"></ul>
-      <p class="verline"><span class="ver">1.5.1-Alpha1</span></p>
+      <p class="verline"><span class="ver">1.5.2-Alpha1</span></p>
     </div>
   </section>
 
@@ -453,6 +453,7 @@
           <div class="seg" id="c-auth">
             <button type="button" data-v="password" class="on">口令</button>
             <button type="button" data-v="key">私钥</button>
+            <button type="button" data-v="agent" id="c-auth-agent" title="用本机 ssh-agent 里已有的钥匙登录，私钥不出 agent">ssh-agent</button>
           </div>
         </div>
         <label class="field" id="c-pass-field"><span class="label">口令</span><input id="c-pass" type="password" autocomplete="off" placeholder="不填则在连接时询问"></label>
@@ -462,15 +463,17 @@
             <button type="button" class="btn" id="c-keygen">生成…</button>
           </div>
         </div>
+        <div class="field" id="c-agent-field" hidden>
+          <span class="label">本机 ssh-agent</span>
+          <p class="small muted" id="c-agent-note">正在检测…</p>
+          <label class="check"><input type="checkbox" id="c-fwd-agent"><span>转发给远端：登录后远端 ssh / git 直接使用这些钥匙</span></label>
+        </div>
         <details class="more-fields" id="c-jump-wrap">
-          <summary>通过跳板机连接（可选）</summary>
-          <div class="grid2">
-            <label class="field"><span class="label">跳板机主机</span><input id="c-jump-host" spellcheck="false"></label>
-            <label class="field field-port"><span class="label">端口</span><input id="c-jump-port" value="22" inputmode="numeric" spellcheck="false"></label>
-          </div>
-          <div class="grid2">
-            <label class="field"><span class="label">用户名</span><input id="c-jump-user" spellcheck="false"></label>
-            <label class="field"><span class="label">口令</span><input id="c-jump-pass" type="password" autocomplete="off"></label>
+          <summary>经跳板机连接（可选）</summary>
+          <div id="c-jumps"></div>
+          <div class="jump-foot">
+            <button type="button" class="btn" id="c-jump-add">添加一跳</button>
+            <span class="small muted" id="c-jump-hint">从第一跳排到最后一跳，最多 3 跳</span>
           </div>
         </details>
         <details class="more-fields" id="c-log-wrap">
@@ -790,7 +793,7 @@
               <button class="btn btn-sm btn-text about-btn" id="ab-log-open" type="button">打开日志目录</button>
             </div>
           </div>
-          <!-- 诊断包（1.5.1-Alpha1 · F13）：不在「日志目录」后面再让用户自己找文件，
+          <!-- 诊断包（1.5.2-Alpha1 · F13）：不在「日志目录」后面再让用户自己找文件，
                点一下把两份日志 + 现算的说明打成一个 zip，落点自己选。 -->
           <div class="setting-row about-row">
             <span class="label">诊断包</span>

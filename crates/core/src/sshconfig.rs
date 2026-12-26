@@ -149,6 +149,9 @@ fn finish(
         last_used: 0,
         remember: false,
         jump: None,
+        jumps: None,
+        use_agent: false,
+        forward_agent: false,
         log: None,
     };
     if !seen.insert(rec.key()) {

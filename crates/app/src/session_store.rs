@@ -490,6 +490,9 @@ mod tests {
             last_used: 1_763_000_000_000,
             remember: false,
             jump: None,
+            jumps: None,
+            use_agent: false,
+            forward_agent: false,
             log: None,
         });
         store.records.push(portio_core::SessionRecord {
@@ -502,6 +505,9 @@ mod tests {
             last_used: 0,
             remember: false,
             jump: None,
+            jumps: None,
+            use_agent: false,
+            forward_agent: false,
             log: None,
         });
 
@@ -533,6 +539,9 @@ mod tests {
             last_used: 5,
             remember: false,
             jump: None,
+            jumps: None,
+            use_agent: false,
+            forward_agent: false,
             log: None,
         });
         write_store_atomic(&path, &one).unwrap();
@@ -722,6 +731,9 @@ Host *
             last_used: 0,
             remember: false,
             jump: None,
+            jumps: None,
+            use_agent: false,
+            forward_agent: false,
             log: None,
         }
     }

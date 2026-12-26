@@ -5,7 +5,49 @@
 
 ## [Unreleased]
 
-下一版在整理中；最近发布的改动见下方 `[1.5.1-Alpha1]`。
+下一版在整理中；最近发布的改动见下方 `[1.5.2-Alpha1]`。
+
+## [1.5.2-Alpha1] - 2026-12-26
+
+堡垒机后面那台机器，以前只能填一跳；钥匙托管在 ssh-agent 里的机器，以前只能把私钥文件摊在盘上。
+这一版把这两条路都接上：连接表单的跳板段变成可加可删的逐跳列表（最多 3 跳），
+认证多出「SSH Agent」一档，并可在最终主机上转发 agent。收口时还修掉一个会静默丢数据的真 bug——
+多跳与 agent 相关字段写盘时被后端整段丢弃，重启后连接打偏。
+
+### Added
+
+- **多跳链路 `F4`**：`connect_via_chain_with` 逐跳开 `direct-tcpip` 通道再叠 SSH，最多 3 跳；
+  每一跳都核主机密钥，指纹不符时报「第 N 跳 host:port 的主机密钥变了」并给出新旧 SHA256，
+  只把跳板口令错报在跳板那一跳、目标机一次登录都不会收到。
+- **ssh-agent 认证与转发 `F3`**：`AuthMethod::Agent { socket }`，`socket` 为空时走平台默认
+  （Unix `SSH_AUTH_SOCK`，Windows `\\.\pipe\openssh-ssh-agent`）；`agent_forward` 在最终主机上开转发，
+  服务器不认时按回绝处理、连接不受影响（与 OpenSSH 一致：跳板本身不开转发）。
+- **`agent_probe` 命令与界面那一档**：探测本机端点与身份列表，不可用时把原因写在选项下方那一行
+  （例如「连不上 `\\.\pipe\openssh-ssh-agent`：系统找不到指定的文件」），而不是留空让人猜。
+- **连接表单跳板段重做**：`#c-jumps` 逐跳列表 + 「添加一跳」，跳与跳之间一条发丝线，
+  加满 3 跳后按钮置灰并写明当前跳数；每跳的字段顺序为主机 / 端口 / 用户名 / 口令。
+
+### Fixed
+
+- **多跳与 agent 字段写盘即丢（真 bug）**：`SessionRecord` 只声明了单跳 `jump`，
+  `sessions_write` 走 `SessionStore::from_json → to_json` 重新序列化，前端存的 `jumps` / `useAgent` /
+  `forwardAgent` 一写盘就消失——界面显示「已保存」，重启后连接打偏。补 `jumps` / `use_agent` /
+  `forward_agent` 字段与 `JumpRecord::use_agent`（带 camelCase alias），`validate()` 认 `"agent"`。
+- **跳板机报错不再笼统**：旧 `JumpHostKeyMismatch` 归一到五段 `HOPHOSTKEY_CHANGED|第几跳|host:port|旧|新`，
+  前端先匹配多跳格式再匹配单跳格式，提示里直接给「复制新指纹」。
+
+### 验证方式
+
+- `cargo test`：`portio-core` 53 通过、`portio-ssh` 81 通过、`portio-app` 71 通过 / 1 忽略；
+  `store.rs` 新增三条（三跳与 agent 字段往返不丢、camelCase 可读、agent 认证过校验）。
+- **新门禁 `A71`**（`scripts/chain_e2e.py`，21 条）：三台 paramiko 假服务器（2250 / 2251 / 2252，
+  CDP 9420），两跳与三跳都真穿过去——终端收到目标机自己的标记、第一跳确实开了 `direct-tcpip`、
+  目标机收到的是目标机自己的口令；跳板口令错只报第 1 跳且目标机零登录、不留半截会话；
+  第 2 跳换密钥报第 2 跳并带新旧指纹；勾 agent 转发而服务器不认时连接成功；表单 3 跳上限、
+  空主机点名第 N 跳、三跳记录存盘齐全且不含口令字段。
+- 门禁：`check_versions`（7 处）、`check_ui_wording`（25 条词表）、`check_ui_scale`（401 处间距 /
+  3 控件族 18 成员 / 88 处圆角）、`check_ui_contrast`（16 对）、`check_doc_refs`、`check_doc_tokens`、
+  `check_changelog`、`check_scripts`、`check_disk`。
 
 ## [1.5.1-Alpha1] - 2026-12-25
 

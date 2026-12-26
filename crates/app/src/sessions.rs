@@ -190,6 +190,9 @@ pub struct JumpInput {
     user: String,
     password: Option<String>,
     keyfile: Option<String>,
+    /// 这一跳是否也用 ssh-agent。不填时跟随本次连接的选择：
+    /// 选了 agent 认证的人，跳板机几乎都不会单独再配一套口令。
+    use_agent: Option<bool>,
 }
 
 /// 前端连下来的一份日志设置。字段全可空：老清单里没有 `log` 时就是「不记」。
@@ -445,6 +448,27 @@ pub fn hosts_trust(
     Ok(())
 }
 
+/// 本机 agent 的现状。界面用它决定「ssh-agent」这个选项能不能点、旁边写什么。
+#[derive(Serialize, Clone)]
+pub struct AgentStatus {
+    available: bool,
+    endpoint: String,
+    keys: usize,
+    error: Option<String>,
+}
+
+/// 探一次本机 ssh-agent。只读、不会改动 agent 里的任何东西。
+#[tauri::command]
+pub async fn agent_probe(socket: Option<String>) -> AgentStatus {
+    let info = portio_ssh::probe_agent(socket.as_deref()).await;
+    AgentStatus {
+        available: info.available(),
+        endpoint: info.endpoint,
+        keys: info.keys,
+        error: info.error,
+    }
+}
+
 /// 记录文件在哪，给想手动看一眼的人一个路径。
 #[tauri::command]
 pub fn hosts_path(app: AppHandle) -> Result<String, String> {
@@ -456,8 +480,12 @@ pub fn hosts_path(app: AppHandle) -> Result<String, String> {
 /// 抽成函数是为了能被单测钉住——这条前缀是 app 与界面之间的约定，
 /// 以前它只在 `verify` 之后那半段代码里拼，而真正的变更早在握手阶段就被拒了，
 /// 于是界面等的那句"指纹对不上"一直没人发。
+///
+/// 三跳以上时优先用跳板的标记：主机那条只说"某台变了"，跳板那条才说得清是第几跳。
 fn connect_error_text(e: portio_ssh::SshError) -> String {
-    e.hostkey_changed_tag().unwrap_or_else(|| e.to_string())
+    e.hostkey_changed_tag()
+        .or_else(|| e.hop_hostkey_changed_tag())
+        .unwrap_or_else(|| e.to_string())
 }
 
 /// 交互认证的对外提问口。
@@ -734,7 +762,16 @@ pub async fn ssh_connect(
     keyfile: Option<String>,
     cols: u32,
     rows: u32,
+    // 老的单跳参数，保留给还没改过来的调用方；给了 `jumps` 就以那边为准。
     jump: Option<JumpInput>,
+    // 跳板链，从第一跳排到最后一跳。空 = 直连。
+    jumps: Option<Vec<JumpInput>>,
+    // 本次连接用本机 ssh-agent 认证（而不是口令或私钥文件）。
+    use_agent: Option<bool>,
+    // 连上后请服务器开 agent 转发，让远端进程也能用本机 agent。
+    forward_agent: Option<bool>,
+    // 指定 agent 端点；留空按平台默认（Windows 是 \\.\pipe\openssh-ssh-agent）。
+    agent_socket: Option<String>,
     log: Option<LogInput>,
     on_handshake: Channel<String>,
     // 服务器要人答话时的出口（keyboard-interactive）。必传：只挂交互认证的机器
@@ -749,28 +786,50 @@ pub async fn ssh_connect(
             _ => None,
         },
     );
-    let auth = match (password, keyfile) {
-        (Some(password), _) if !password.is_empty() => AuthMethod::Password { password },
-        (None, Some(keyfile)) => AuthMethod::PrivateKeyFile { path: keyfile },
-        // 既没口令也没私钥：只挂键盘交互的机器（RHEL 系、堡垒机）就靠现场问。
-        // 以前这里直接报「缺少认证方式」，那类机器永远进不去。
-        _ => AuthMethod::Interactive,
+    let agent_auth = use_agent.unwrap_or(false);
+    let socket = agent_socket.filter(|s| !s.trim().is_empty());
+    let auth = if agent_auth {
+        AuthMethod::Agent {
+            socket: socket.clone(),
+        }
+    } else {
+        match (password, keyfile) {
+            (Some(password), _) if !password.is_empty() => AuthMethod::Password { password },
+            (None, Some(keyfile)) => AuthMethod::PrivateKeyFile { path: keyfile },
+            // 既没口令也没私钥：只挂键盘交互的机器（RHEL 系、堡垒机）就靠现场问。
+            // 以前这里直接报「缺少认证方式」，那类机器永远进不去。
+            _ => AuthMethod::Interactive,
+        }
     };
 
-    let opts = options(host, Some(port), user, auth);
+    let mut opts = options(host, Some(port), user, auth);
+    opts.forward_agent = forward_agent.unwrap_or(false);
 
-    let jump_opts = match jump {
-        None => None,
-        Some(j) => {
-            let jhost = j.host.trim().to_string();
-            if jhost.is_empty() {
-                return Err("跳板机地址是空的".into());
+    // 老的单跳参数并进链里，两条路径最后都走同一套多跳实现。
+    let mut hop_inputs: Vec<JumpInput> = jumps.unwrap_or_default();
+    if hop_inputs.is_empty() {
+        if let Some(j) = jump {
+            hop_inputs.push(j);
+        }
+    }
+
+    let mut hop_opts: Vec<portio_ssh::ConnectOptions> = Vec::with_capacity(hop_inputs.len());
+    for (i, j) in hop_inputs.into_iter().enumerate() {
+        let which = i + 1;
+        let jhost = j.host.trim().to_string();
+        if jhost.is_empty() {
+            return Err(format!("第 {which} 跳的主机地址是空的"));
+        }
+        let juser = j.user.trim().to_string();
+        if juser.is_empty() {
+            return Err(format!("第 {which} 跳的用户名是空的"));
+        }
+        let jauth = if j.use_agent.unwrap_or(agent_auth) {
+            AuthMethod::Agent {
+                socket: socket.clone(),
             }
-            let juser = j.user.trim().to_string();
-            if juser.is_empty() {
-                return Err("跳板机用户名是空的".into());
-            }
-            let jauth = match (
+        } else {
+            match (
                 j.password.filter(|p| !p.is_empty()),
                 j.keyfile.filter(|k| !k.is_empty()),
             ) {
@@ -778,54 +837,38 @@ pub async fn ssh_connect(
                 (None, Some(keyfile)) => AuthMethod::PrivateKeyFile { path: keyfile },
                 // 堡垒机最常见的形态就是「只挂键盘交互」：凭据全靠现场问
                 _ => AuthMethod::Interactive,
-            };
-            Some(options(
-                jhost,
-                Some(if j.port == 0 { 22 } else { j.port }),
-                juser,
-                jauth,
-            ))
-        }
-    };
+            }
+        };
+        let mut hop = options(
+            jhost,
+            Some(if j.port == 0 { 22 } else { j.port }),
+            juser,
+            jauth,
+        );
+        // 转发只挂在最终主机上：链中间那台转发出去没有接收方，
+        // 而 OpenSSH 也是把 auth-agent 请求发在会话所在的那条连接上。
+        hop.forward_agent = false;
+        hop_opts.push(hop);
+    }
 
     let kh_path = known_hosts_path(&app)?;
     let mut kh = KnownHosts::load(kh_path);
     let expected = kh.fingerprint_of(&opts.host.host, opts.host.port);
-    let jump_expected = jump_opts
-        .as_ref()
-        .and_then(|j| kh.fingerprint_of(&j.host.host, j.host.port));
+    let hop_expected: Vec<Option<String>> = hop_opts
+        .iter()
+        .map(|h| kh.fingerprint_of(&h.host.host, h.host.port))
+        .collect();
 
-    let (session, fingerprint, jump_fingerprint): (SshSession, String, Option<String>) =
-        match jump_opts.as_ref() {
-            Some(j) => {
-                let (session, fingerprint, jump_fingerprint) = SshSession::connect_via_jump_with(
-                    &opts,
-                    expected,
-                    j,
-                    jump_expected,
-                    Duration::from_secs(12),
-                    prompter.clone(),
-                )
-                .await
-                .map_err(|e| match e {
-                    SshError::JumpHostKeyMismatch { expected, actual } => {
-                        format!(
-                            "JUMPHOSTKEY_CHANGED|{}|{}|{expected}|{actual}",
-                            j.host.host, j.host.port
-                        )
-                    }
-                    other => connect_error_text(other),
-                })?;
-                (session, fingerprint, Some(jump_fingerprint))
-            }
-            None => {
-                let (session, fingerprint) =
-                    SshSession::connect_with(&opts, expected, Duration::from_secs(12), prompter)
-                        .await
-                        .map_err(connect_error_text)?;
-                (session, fingerprint, None)
-            }
-        };
+    let (session, fingerprint, hop_fingerprints) = SshSession::connect_via_chain_with(
+        &opts,
+        expected,
+        &hop_opts,
+        &hop_expected,
+        Duration::from_secs(12),
+        prompter,
+    )
+    .await
+    .map_err(connect_error_text)?;
 
     match kh
         .verify(&opts.host.host, opts.host.port, &fingerprint)
@@ -843,16 +886,18 @@ pub async fn ssh_connect(
         }
     }
 
-    if let (Some(j), Some(jfp)) = (jump_opts.as_ref(), jump_fingerprint.as_ref()) {
-        // 跳板机指纹也进 known_hosts：下次再走同一台，就不该再问一遍。
+    // 每一跳的指纹都进 known_hosts：下次再走同一台，就不该再问一遍。
+    for (i, (hop, fp)) in hop_opts.iter().zip(hop_fingerprints.iter()).enumerate() {
         if let HostKeyVerdict::Changed { previous } = kh
-            .verify(&j.host.host, j.host.port, jfp)
+            .verify(&hop.host.host, hop.host.port, fp)
             .map_err(|e| e.to_string())?
         {
             let _ = session.disconnect().await;
             return Err(format!(
-                "JUMPHOSTKEY_CHANGED|{}|{}|{previous}|{jfp}",
-                j.host.host, j.host.port
+                "HOPHOSTKEY_CHANGED|{}|{}:{}|{previous}|{fp}",
+                i + 1,
+                hop.host.host,
+                hop.host.port
             ));
         }
     }
@@ -4268,6 +4313,37 @@ mod tests {
 
         let timeout = connect_error_text(SshError::ConnectTimeout("h:22".into()));
         assert!(timeout.starts_with("连接超时"), "{timeout}");
+    }
+
+    /// 跳板机的密钥变更也要带前缀、也要说清是第几跳，否则界面会把整条链当成目标机变了。
+    #[test]
+    fn hop_hostkey_change_names_the_hop() {
+        let text = connect_error_text(SshError::HopHostKeyMismatch {
+            index: 2,
+            hop: "bastion:2222".into(),
+            expected: "SHA256:OLD".into(),
+            actual: "SHA256:NEW".into(),
+        });
+        // 五段式：别被界面那条两段的 HOSTKEY_CHANGED 正则先吃掉
+        assert!(!text.starts_with("HOSTKEY_CHANGED"), "{text}");
+        let parts: Vec<&str> = text.split('|').collect();
+        assert_eq!(parts.len(), 5, "五段式：{text}");
+        assert_eq!(parts[0], "HOPHOSTKEY_CHANGED");
+        assert_eq!(parts[1], "2");
+        assert_eq!(parts[2], "bastion:2222");
+        assert_eq!(parts[3], "SHA256:OLD");
+        assert_eq!(parts[4], "SHA256:NEW");
+
+        // 中间那一跳的普通失败：原文照留，界面才判得出口令错了还是端口不通
+        let failed = connect_error_text(SshError::HopFailed {
+            index: 1,
+            hop: "bastion:2222".into(),
+            detail: "认证失败：密码被拒绝".into(),
+        });
+        assert!(!failed.contains('|'), "不许混进密钥变更口径：{failed}");
+        assert!(failed.contains("第 1 跳"), "{failed}");
+        assert!(failed.contains("bastion:2222"), "{failed}");
+        assert!(failed.contains("密码被拒绝"), "{failed}");
     }
 
     /// 掩码在后端就把行挡掉：面板上看得见的必须等于能操作的那一批。

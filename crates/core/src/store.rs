@@ -27,6 +27,10 @@ pub struct JumpRecord {
     pub user: String,
     #[serde(default)]
     pub keyfile: Option<String>,
+    /// 这一跳走本机 ssh-agent 的钥匙认证。三跳里可以只有某一跳这么走。
+    /// 收两种写法：前端历史上写过 camelCase，落盘口径统一成 snake_case。
+    #[serde(default, alias = "useAgent")]
+    pub use_agent: Option<bool>,
 }
 
 /// 一条"怎么连"的记录。**刻意没有 password 字段**：密码不进清单，也不落盘。
@@ -52,6 +56,18 @@ pub struct SessionRecord {
     /// 走哪台跳板机。以前缺这个字段，存了跳板机的连接一重启就变成直连。
     #[serde(default)]
     pub jump: Option<JumpRecord>,
+    /// 多跳链路，从第一跳排到最后一跳。
+    ///
+    /// 光有 `jump` 那一格时，三跳的连接存下去只剩第一跳——重启后连接直接打偏，
+    /// 而且用户看到的清单还写着"已保存"。这里存整条链，`jump` 只留给老记录读。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub jumps: Option<Vec<JumpRecord>>,
+    /// 用本机 ssh-agent 的钥匙登录目标机（口令/私钥两档之外的那一档）。
+    #[serde(default, alias = "useAgent")]
+    pub use_agent: bool,
+    /// 登录后把 agent 转发给远端（远端 ssh / git 直接用这些钥匙）。
+    #[serde(default, alias = "forwardAgent")]
+    pub forward_agent: bool,
     /// 会话日志怎么记。缺这字段时 serde 写盘会把它丢掉：勾了日志，重启就白勾。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub log: Option<LogRecord>,
@@ -93,6 +109,7 @@ impl SessionRecord {
         }
         match self.auth.as_str() {
             "password" => {}
+            "agent" => {}
             "key" => {
                 let keyfile = self.keyfile.as_deref().unwrap_or("").trim();
                 if keyfile.is_empty() {
@@ -217,6 +234,9 @@ mod tests {
             last_used: 0,
             remember: false,
             jump: None,
+            jumps: None,
+            use_agent: false,
+            forward_agent: false,
             log: None,
         }
     }
@@ -276,6 +296,7 @@ mod tests {
                 port: 2222,
                 user: "ops".into(),
                 keyfile: None,
+                use_agent: None,
             }),
             ..rec("web-01", "deploy", 22)
         };
@@ -293,6 +314,56 @@ mod tests {
         assert_eq!(s.records.len(), 1);
         assert!(!s.records[0].remember);
         assert!(s.records[0].jump.is_none());
+    }
+
+    /// 三跳链路与 agent 两档：结构体里以前根本没有这些字段，
+    /// 前端存下去、后端 from_json→to_json 一整轮就静默丢光——
+    /// 用户看到的是"已保存"，重启后连接直接打偏，还找不到丢在哪。
+    #[test]
+    fn three_hops_and_agent_fields_survive_roundtrip() {
+        let hop = |host: &str, port: u16| JumpRecord {
+            host: host.into(),
+            port,
+            user: "ops".into(),
+            keyfile: None,
+            use_agent: None,
+        };
+        let one = SessionRecord {
+            auth: "agent".into(),
+            use_agent: true,
+            forward_agent: true,
+            jumps: Some(vec![hop("b1", 2201), hop("b2", 2202), hop("t", 22)]),
+            ..rec("web-02", "deploy", 22)
+        };
+        let mut s = SessionStore::new();
+        s.upsert(one.clone()).unwrap();
+        let back = SessionStore::from_json(&serde_json::to_string(&s).unwrap()).unwrap();
+        assert_eq!(back.records[0], one, "写一遍再读回来必须一模一样");
+        assert_eq!(back.records[0].jumps.as_ref().map(|j| j.len()), Some(3));
+    }
+
+    /// 前端写过 camelCase（useAgent / forwardAgent）：读的时候要认，写回去统一 snake_case。
+    #[test]
+    fn camel_case_agent_fields_are_accepted() {
+        let text = r#"{"version":1,"records":[{"host":"h","port":22,"user":"u","auth":"agent","useAgent":true,"forwardAgent":true,"jumps":[{"host":"b","port":2201,"user":"o","useAgent":true}]}]}"#;
+        let s = SessionStore::from_json(text).unwrap();
+        assert!(s.records[0].use_agent, "camelCase 的 useAgent 要能读进来");
+        assert!(s.records[0].forward_agent);
+        assert_eq!(
+            s.records[0].jumps.as_ref().unwrap()[0].use_agent,
+            Some(true)
+        );
+    }
+
+    /// agent 是合法的一档认证：导入时不能把它当坏记录跳过。
+    #[test]
+    fn agent_auth_passes_validate() {
+        let mut s = SessionStore::new();
+        let one = SessionRecord {
+            auth: "agent".into(),
+            ..rec("web-03", "deploy", 22)
+        };
+        assert!(s.upsert(one).is_ok(), "agent 认证必须存得进去");
     }
 
     #[test]
@@ -327,8 +398,9 @@ mod tests {
         key_with_path.keyfile = Some("/home/u/.ssh/id_ed25519".into());
         assert!(s.upsert(key_with_path).is_ok());
 
+        // agent 现在是合法的一档（见 agent_auth_passes_validate），这里换一个真的不认识的写法
         let mut weird = rec("ok", "root", 22);
-        weird.auth = "agent".into();
+        weird.auth = "kerberos".into();
         assert!(s.upsert(weird).is_err());
         assert_eq!(s.records.len(), 1, "只有合法的那条进来了");
     }

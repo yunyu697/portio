@@ -282,6 +282,7 @@ pub fn run() {
             sessions::hosts_forget,
             sessions::hosts_trust,
             sessions::hosts_path,
+            sessions::agent_probe,
             sessions::ssh_input,
             sessions::ssh_resize,
             sessions::ssh_disconnect,

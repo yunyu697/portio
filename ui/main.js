@@ -2819,12 +2819,20 @@ async function reopenTab(id) {
   if (!e) return;
   const t = { user: e.cfg.user || "", host: e.cfg.host, port: e.cfg.port || 22, name: e.cfg.name || "" };
   const known = [...store.values()].find((r) => r.host === t.host && (r.port || 22) === t.port && r.user === t.user);
-  const target = { ...t, jump: known ? await jumpOf(known, t) : null, name: known?.name || t.name, log: known?.log || null };
-  if (known && known.keyfile) { connect(target, "", known.keyfile, false, target.jump, undefined, id); return; }
+  const target = {
+    ...t,
+    jumps: known ? await jumpsOf(known, t) : [],
+    name: known?.name || t.name,
+    log: known?.log || null,
+    useAgent: known?.auth === "agent" || known?.use_agent === true,
+    forwardAgent: known?.forwardAgent === true || known?.forward_agent === true,
+  };
+  if (known?.auth === "agent") { connect(target, "", "", false, null, undefined, id); return; }
+  if (known && known.keyfile) { connect(target, "", known.keyfile, false, null, undefined, id); return; }
   if (known && known.remember) {
     try {
       const p = await call("cred_get", { key: ckey(t) });
-      if (p) { connect(target, p, "", false, target.jump, undefined, id); return; }
+      if (p) { connect(target, p, "", false, null, undefined, id); return; }
     } catch (_) {}
   }
   // 走口令框也要带这一格的号：填完口令连回来，还是占它原来那一位
@@ -3321,20 +3329,58 @@ let pending = null;
 const creds = new Map();
 function ckey(t) { return `${t.user || ""}@${t.host}:${t.port || 22}`; }
 // 凭据库里的跳板机口令，和目标机口令分两个键：换跳板机不会覆盖目标机那条。
+// 第 2 跳起再带序号，否则三跳会互相把口令盖掉。
 function jkey(t) { return `jump|${ckey(t)}`; }
+function jkeyAt(t, i) { return i === 0 ? jkey(t) : `jump${i + 1}|${ckey(t)}`; }
 
-// 清单里只留跳板机「是谁」，口令按需去凭据库取；取不到就返回没有口令的跳板机。
-async function jumpOf(rec, t) {
-  const j = rec?.jump;
-  if (!j || !j.host) return null;
-  const jump = { host: j.host, port: j.port || 22, user: j.user || "", keyfile: j.keyfile || "", password: null };
-  if (!jump.keyfile) {
-    try {
-      const p = await call("cred_get", { key: jkey(t) });
-      if (p) jump.password = p;
-    } catch (_) {}
+// 清单里只留跳板「是谁」，口令按需去凭据库取；取不到就返回没有口令的那一跳。
+// 老记录只有单跳 rec.jump，这里一并读成一条链，不再维护两套读法。
+async function jumpsOf(rec, t) {
+  const raw = Array.isArray(rec?.jumps) && rec.jumps.length
+    ? rec.jumps
+    : (rec?.jump?.host ? [rec.jump] : []);
+  const out = [];
+  for (let i = 0; i < raw.length; i++) {
+    const j = raw[i] || {};
+    // 落盘口径是 use_agent（后端结构体的字段名），老文件里可能还是 useAgent
+    const isAgent = j.use_agent === true || j.useAgent === true;
+    const hop = {
+      host: j.host || "",
+      port: j.port || 22,
+      user: j.user || "",
+      keyfile: j.keyfile || "",
+      password: null,
+      useAgent: isAgent ? true : null,
+    };
+    if (!hop.keyfile && !isAgent) {
+      try {
+        const p = await call("cred_get", { key: jkeyAt(t, i) });
+        if (p) hop.password = p;
+      } catch (_) {}
+    }
+    out.push(hop);
   }
-  return jump;
+  return out;
+}
+
+/* ---------- 本机 ssh-agent ----------
+   探测只读：问一次端点与钥匙数，不改 agent 里的任何东西。
+   结果在本轮缓存：agent 里装了什么钥匙由用户在系统里管，每开一次弹窗都去问一遍既慢也没意义。 */
+let agentCache = null;
+async function probeAgent(force) {
+  if (agentCache && !force) return agentCache;
+  try {
+    agentCache = await call("agent_probe", { socket: null });
+  } catch (err) {
+    agentCache = { available: false, endpoint: "", keys: 0, error: String(err) };
+  }
+  return agentCache;
+}
+function agentNote(st) {
+  if (!st) return "正在检测…";
+  if (st.available && st.keys > 0) return `已就绪：${st.keys} 把钥匙 · ${st.endpoint}`;
+  if (st.available) return `已连上，但里面没有钥匙（可先用 ssh-add 加入） · ${st.endpoint}`;
+  return `不可用：${st.error || "连不上"}`;
 }
 
 function ask(t) {
@@ -3354,13 +3400,22 @@ async function submit() {
   $("tip").classList.remove("bad");
   $("tip").textContent = `去 ${t.user || "?"}@${t.host}:${t.port}`;
   const known = [...store.values()].find((r) => r.host === t.host && (r.port || 22) === t.port && r.user === t.user);
-  const target = { ...t, jump: known ? await jumpOf(known, t) : null, name: known?.name || "", log: known?.log || null };
-  if (known && known.keyfile) { connect(target, "", known.keyfile, false, target.jump); return; }
+  const target = {
+    ...t,
+    jumps: known ? await jumpsOf(known, t) : [],
+    name: known?.name || "",
+    log: known?.log || null,
+    useAgent: known?.auth === "agent" || known?.use_agent === true,
+    forwardAgent: known?.forwardAgent === true || known?.forward_agent === true,
+  };
+  // agent 认证不需要现场口令：本机 agent 里有钥匙就直接走，别用一个问口令的弹窗拦住它
+  if (known?.auth === "agent") { connect(target, "", "", false, null); return; }
+  if (known && known.keyfile) { connect(target, "", known.keyfile, false, null); return; }
   // 记住过口令就直接走，不再弹一次「补全连接信息」
   if (known && known.remember) {
     try {
       const p = await call("cred_get", { key: ckey(t) });
-      if (p) { connect(target, p, "", false, target.jump); return; }
+      if (p) { connect(target, p, "", false, null); return; }
     } catch (_) {}
   }
   ask({ ...target, keyfile: known?.keyfile || "" });
@@ -3416,6 +3471,8 @@ async function pickLogFor(t) {
 
 async function connect(t, password, keyfile, keep, jump, rememberPass, stripReuse) {
   if (!t.user) { showAlert("缺用户名：写成 用户名@主机"); return; }
+  // 跳板链：t.jumps（新）优先，参数 jump（老的单跳调用）其次，最后才看 t.jump。
+  const jumps = Array.isArray(t.jumps) ? t.jumps : (jump ? [jump] : (t.jump ? [t.jump] : []));
   // 记录里勾了「连接前询问」才问；取消对话框＝本次不记日志，连接照走
   if (t.log?.on && t.log.ask) {
     const picked = await pickLogFor(t);
@@ -3434,7 +3491,10 @@ async function connect(t, password, keyfile, keep, jump, rememberPass, stripReus
   try {
     const id = await call("ssh_connect", {
       host: t.host, port: t.port, user: t.user,
-      password: password || null, keyfile: keyfile || null, jump: jump || null,
+      password: password || null, keyfile: keyfile || null,
+      jumps: jumps.length ? jumps : null,
+      useAgent: !!t.useAgent,
+      forwardAgent: !!t.forwardAgent,
       log: logPayload(t),
       cols: 120, rows: 32, onHandshake: new core.Channel(), onAuth,
     });
@@ -3461,15 +3521,44 @@ async function connect(t, password, keyfile, keep, jump, rememberPass, stripReus
     if (!$("authp").hidden) closeAuthPrompt();
     // 主机指纹变了：后端把新旧指纹用 | 分开递上来，这里必须给一条出口，
     // 否则用户会永远卡在这台机器上（旧界面有「已知主机」面板，重写后一度没有）
-    const hk = /HOSTKEY_CHANGED\|([^|]*)\|(.*)$/.exec(msg);
-    if (hk) {
+    // 两段或两段以上时先看跳板那条：它带「第几跳」，只说某台变了等于没说。
+    const hopHk = /^HOPHOSTKEY_CHANGED\|(\d+)\|([^|]*)\|([^|]*)\|(.*)$/.exec(msg);
+    const hk = hopHk ? null : /^HOSTKEY_CHANGED\|([^|]*)\|(.*)$/.exec(msg);
+    // 两个完整 SHA256 摆在一行会把动作钮挤出条外；这里只留前 8 后 6，全量放 title
+    const shortFp = (v) => {
+      const s = String(v).replace(/^SHA256:/i, "").trim();
+      return s.length > 18 ? `${s.slice(0, 8)}…${s.slice(-6)}` : s;
+    };
+    if (hopHk) {
+      const idx = Number(hopHk[1]);
+      const hop = jumps[idx - 1] || null;
+      const where = hopHk[2].trim();
+      const oldFp = hopHk[3].trim() || "（没有记录）";
+      const newFp = hopHk[4].trim();
+      showAlert(
+        `第 ${idx} 跳 ${where} 的主机密钥变了，旧 ${shortFp(oldFp)} · 现 ${shortFp(newFp)}。仅在确认已更换系统或重装过该主机时才应信任。`,
+        {
+          label: "就是这台，信任并重连",
+          title: `旧：${oldFp}\n现：${newFp}`,
+          facts: [
+            { k: "第几跳", v: String(idx) },
+            { k: "地址", v: where },
+            { k: "旧指纹", v: oldFp },
+            { k: "新指纹", v: newFp },
+          ],
+          copy: { label: "复制新指纹", value: newFp },
+          run: async () => {
+            const host = hop?.host || where.replace(/:\d+$/, "");
+            const port = hop?.port || Number((where.match(/:(\d+)$/) || [])[1]) || 22;
+            await call("hosts_trust", { host, port, fingerprint: newFp });
+            twinRescan().catch(() => {});
+            await connect(t, password, keyfile, keep, jump, rememberPass);
+          },
+        }
+      );
+    } else if (hk) {
       const oldFp = hk[1].trim() || "（没有记录）";
       const newFp = hk[2].trim();
-      // 两个完整 SHA256 摆在一行会把动作钮挤出条外；这里只留前 8 后 6，全量放 title
-      const shortFp = (v) => {
-        const s = String(v).replace(/^SHA256:/i, "").trim();
-        return s.length > 18 ? `${s.slice(0, 8)}…${s.slice(-6)}` : s;
-      };
       showAlert(
         `${t.host}:${t.port} 的主机密钥变了，旧 ${shortFp(oldFp)} · 现 ${shortFp(newFp)}。仅在确认已更换系统或重装过该主机时才应信任。`,
         {
@@ -3492,7 +3581,7 @@ async function connect(t, password, keyfile, keep, jump, rememberPass, stripReus
     } else {
       showAlert(msg);
     }
-    return { ok: false, hostkey: !!hk };
+    return { ok: false, hostkey: !!hk || !!hopHk };
   } finally {
     btn.disabled = false; btn.textContent = "连接";
   }
@@ -7183,9 +7272,68 @@ function setConnAuth(v) {
   for (const b of $("c-auth").children) b.classList.toggle("on", b.dataset.v === v);
   $("c-pass-field").hidden = v !== "password";
   $("c-key-field").hidden = v !== "key";
+  $("c-agent-field").hidden = v !== "agent";
 }
 
-function openConn(rec) {
+/* 跳板链：一跳一段，段序＝连接顺序。最多 3 跳——再多就不是 SSH 客户端该管的事，
+   每加一跳多一次握手与一次指纹确认，界面也会长到一屏放不下。 */
+const JUMP_MAX = 3;
+
+function jumpRowHtml(hop, i) {
+  return `<div class="jump-hop" data-i="${i}">
+    <div class="jump-hop-head">
+      <span class="jump-no">第 ${i + 1} 跳</span>
+      <button type="button" class="btn btn-sm jump-del" aria-label="移除第 ${i + 1} 跳">移除</button>
+    </div>
+    <div class="grid2">
+      <label class="field"><span class="label">主机</span><input data-f="host" value="${esc(hop.host || "")}" spellcheck="false"></label>
+      <label class="field field-port"><span class="label">端口</span><input data-f="port" value="${hop.port || 22}" inputmode="numeric" spellcheck="false"></label>
+    </div>
+    <div class="grid2">
+      <label class="field"><span class="label">用户名</span><input data-f="user" value="${esc(hop.user || "")}" spellcheck="false"></label>
+      <label class="field"><span class="label">口令</span><input data-f="pass" type="password" autocomplete="off" placeholder="留空则连接时询问"></label>
+    </div>
+  </div>`;
+}
+
+function jumpRows() {
+  return [...$("c-jumps").children].map((el) => {
+    const v = (f) => el.querySelector(`[data-f="${f}"]`)?.value ?? "";
+    return { host: v("host").trim(), port: Number(v("port")) || 22, user: v("user").trim(), password: v("pass") || null };
+  });
+}
+
+function renderJumps(hops) {
+  const box = $("c-jumps");
+  box.innerHTML = hops.map(jumpRowHtml).join("");
+  const n = box.children.length;
+  $("c-jump-add").disabled = n >= JUMP_MAX;
+  $("c-jump-hint").textContent = n
+    ? `共 ${n} 跳，从第一跳排到最后一跳`
+    : `从第一跳排到最后一跳，最多 ${JUMP_MAX} 跳`;
+  for (const b of box.querySelectorAll(".jump-del")) {
+    b.addEventListener("click", () => {
+      const rows = jumpRows();
+      rows.splice(Number(b.closest(".jump-hop").dataset.i), 1);
+      renderJumps(rows);
+    });
+  }
+}
+
+// agent 能不能用直接决定「ssh-agent」这一档点不点得动；选了却在保存后连不上，比不给这个选项更糟。
+async function paintAgentOption() {
+  const st = await probeAgent(false);
+  const ok = !!st.available && st.keys > 0;
+  $("c-auth-agent").disabled = !ok;
+  $("c-agent-note").textContent = agentNote(st);
+  $("c-fwd-agent").disabled = !ok;
+  if (!ok) {
+    $("c-fwd-agent").checked = false;
+    if (connAuth() === "agent") setConnAuth("password");
+  }
+}
+
+async function openConn(rec) {
   editingRec = rec || null;
   editingKey = rec ? key(rec) : "";
   $("conn-title").textContent = rec ? "编辑连接" : "新建连接";
@@ -7196,13 +7344,13 @@ function openConn(rec) {
   $("c-user").value = rec?.user || "";
   $("c-pass").value = "";
   $("c-key").value = rec?.keyfile || "";
-  setConnAuth(rec?.auth === "key" ? "key" : "password");
-  const j = rec?.jump || null;
-  $("c-jump-host").value = j?.host || "";
-  $("c-jump-port").value = j?.port || 22;
-  $("c-jump-user").value = j?.user || "";
-  $("c-jump-pass").value = "";
-  $("c-jump-wrap").open = !!j;
+  setConnAuth(rec?.auth === "key" ? "key" : rec?.auth === "agent" ? "agent" : "password");
+  $("c-fwd-agent").checked = rec?.forwardAgent === true || rec?.forward_agent === true;
+  const t0 = { user: rec?.user || "", host: rec?.host || "", port: rec?.port || 22 };
+  const hops = rec ? await jumpsOf(rec, t0) : [];
+  renderJumps(hops);
+  $("c-jump-wrap").open = hops.length > 0;
+  paintAgentOption();
   const lg = rec?.log || null;
   $("c-log-on").checked = !!lg?.on;
   $("c-log-ask").checked = !!lg?.ask;
@@ -7277,15 +7425,25 @@ async function saveConn(e) {
   const auth = connAuth();
   const keyfile = auth === "key" ? $("c-key").value.trim() : "";
   const password = auth === "password" ? $("c-pass").value : "";
-  const jumpHost = $("c-jump-host").value.trim();
-  const jump = jumpHost ? {
-    host: jumpHost,
-    port: Number($("c-jump-port").value) || 22,
-    user: $("c-jump-user").value.trim(),
-    password: $("c-jump-pass").value || null,
-    keyfile: null,
-  } : null;
-  if (jump && !jump.user) { toast("跳板机用户名不能为空"); $("c-jump-user").focus(); return; }
+  const forwardAgent = auth === "agent" ? $("c-fwd-agent").checked : false;
+
+  // 跳板链：逐段校验，错在哪一段就报哪一段——三跳里只说「跳板机填错了」等于没说。
+  const typed = jumpRows();
+  const jumps = [];
+  for (let i = 0; i < typed.length; i++) {
+    const h = typed[i];
+    if (!h.host) { toast(`第 ${i + 1} 跳的主机不能为空`); return; }
+    if (!h.user) { toast(`第 ${i + 1} 跳的用户名不能为空`); return; }
+    jumps.push({
+      host: h.host,
+      port: h.port,
+      user: h.user,
+      keyfile: null,
+      // 本次选了 agent 认证，跳板机默认同样走 agent；不记这一项就只能靠猜
+      useAgent: auth === "agent" ? true : null,
+      password: h.password,
+    });
+  }
 
   const rememberPass = $("c-keep-pass").checked;
   const logOn = $("c-log-on").checked;
@@ -7301,31 +7459,39 @@ async function saveConn(e) {
     name: $("c-name").value.trim(),
     host, port, user, auth,
     keyfile: keyfile || null,
-    // 清单里只存跳板机「是谁」，口令一个字都不许落进 sessions.json
-    jump: jump ? { host: jump.host, port: jump.port, user: jump.user, keyfile: null } : null,
+    useAgent: auth === "agent",
+    forwardAgent,
+    // 清单里只存跳板「是谁」，口令一个字都不许落进 sessions.json
+    jumps: jumps.length ? jumps.map((h) => ({ host: h.host, port: h.port, user: h.user, keyfile: null, useAgent: h.useAgent })) : null,
     log: logOn ? log : null,
     remember: rememberPass,
     last_used: Date.now(),
   };
   if (!(await upsertRecord(rec, editingKey))) return;
 
-  const t = { host, port, user, keyfile: keyfile || "", name: rec.name, log: rec.log };
-  if (rememberPass && jump && jump.password) {
-    try { await call("cred_set", { key: jkey(t), password: jump.password }); } catch (_) {}
+  const t = { host, port, user, keyfile: keyfile || "", name: rec.name, log: rec.log, useAgent: auth === "agent", forwardAgent };
+  // 每跳口令按序号分开存：三跳共用一条键会互相覆盖
+  if (rememberPass) {
+    for (let i = 0; i < jumps.length; i++) {
+      const pw = jumps[i].password;
+      if (pw) { try { await call("cred_set", { key: jkeyAt(t, i), password: pw }); } catch (_) {} }
+    }
   }
-  // 取消勾选就把两条口令都从凭据库里撤掉，别留个还在生效的尾巴
-  if (!rememberPass) {
-    for (const k of [ckey(t), jkey(t)]) { try { await call("cred_forget", { key: k }); } catch (_) {} }
-  } else if (!jump) {
-    try { await call("cred_forget", { key: jkey(t) }); } catch (_) {}
+  // 取消勾选就把各跳口令全从凭据库里撤掉，别留个还在生效的尾巴
+  if (!rememberPass) { try { await call("cred_forget", { key: ckey(t) }); } catch (_) {} }
+  for (let i = 0; i < JUMP_MAX; i++) {
+    const k = jkeyAt(t, i);
+    if (!rememberPass) { try { await call("cred_forget", { key: k }); } catch (_) {} }
+    else if (i >= jumps.length) { try { await call("cred_forget", { key: k }); } catch (_) {} }
   }
   closeConn();
-  // 口令留空时不硬连一次再报"缺少认证方式"，直接进补全弹窗
+  // 口令留空时不硬连一次再报"缺少认证方式"，直接进补全弹窗。
+  // 这里带的是内存里那份 jumps（含刚填的跳板口令），不是落盘用的副本。
   if (auth === "password" && !password) {
-    ask({ ...t, jump });
+    ask({ ...t, jumps });
     return;
   }
-  await connect(t, rememberPass ? password : "", keyfile, false, jump, rememberPass);
+  await connect(t, rememberPass ? password : "", keyfile, false, null, rememberPass && (!!password || auth === "agent"));
 }
 
 /* ---------- 已知主机 ---------- */
@@ -7647,22 +7813,32 @@ async function openRecord(r) {
   closeSessions();
   const same = [...S.values()].find((s) => key(s.t) === key(r));
   if (same) { setActive(same); return; }
-  const t = { host: r.host, port: r.port || 22, user: r.user, keyfile: r.keyfile || "", name: r.name || "", log: r.log || null };
-  const jump = await jumpOf(r, t);
-  // 跳板机口令没存过就先别连：直连过去会连到目标机的 22，等于白白失败一次
-  if (jump && !jump.keyfile && !jump.password) {
+  const t = {
+    host: r.host, port: r.port || 22, user: r.user, keyfile: r.keyfile || "",
+    name: r.name || "", log: r.log || null,
+    useAgent: r.auth === "agent" || r.useAgent === true || r.use_agent === true,
+    forwardAgent: r.forwardAgent === true || r.forward_agent === true,
+  };
+  const jumps = await jumpsOf(r, t);
+  // 哪一跳既没私钥也没口令、又不走 agent，就先别连：直连过去会连到别的机器的 22，等于白白失败一次
+  const needPw = jumps.findIndex((j) => !j.keyfile && !j.password && j.useAgent !== true);
+  if (needPw >= 0) {
     openConn(r);
-    toast("此连接经由跳板机，跳板机口令尚未保存：请填写一次，或勾选「记住口令」");
+    toast(jumps.length > 1
+      ? `第 ${needPw + 1} 跳的口令尚未保存：请填写一次，或勾选「记住口令」`
+      : "此连接经由跳板机，跳板机口令尚未保存：请填写一次，或勾选「记住口令」");
     return;
   }
-  if (r.keyfile) { await connect(t, "", r.keyfile, false, jump); return; }
+  const target = { ...t, jumps };
+  if (t.useAgent) { await connect(target, "", "", false, null); return; }
+  if (r.keyfile) { await connect(target, "", r.keyfile, false, null); return; }
   if (r.remember) {
     try {
       const p = await call("cred_get", { key: ckey(t) });
-      if (p) { await connect(t, p, "", false, jump); return; }
+      if (p) { await connect(target, p, "", false, null); return; }
     } catch (_) {}
   }
-  ask({ ...t, jump });
+  ask(target);
 }
 
 /* ---------- 更多菜单 / 导入 ---------- */
@@ -8698,7 +8874,15 @@ $("btn-new").addEventListener("click", () => openConn(null));
 $("conn-form").addEventListener("submit", saveConn);
 $("c-cancel").addEventListener("click", closeConn);
 $("conn").addEventListener("click", (e) => { if (e.target === $("conn")) closeConn(); });
-for (const b of $("c-auth").children) b.addEventListener("click", () => setConnAuth(b.dataset.v));
+for (const b of $("c-auth").children) b.addEventListener("click", () => { if (!b.disabled) setConnAuth(b.dataset.v); });
+$("c-jump-add").addEventListener("click", () => {
+  const rows = jumpRows();
+  if (rows.length >= JUMP_MAX) return;
+  rows.push({ host: "", port: 22, user: "", password: null });
+  renderJumps(rows);
+  // 新加的一跳直接给焦点，省得用户自己去找那一段
+  $("c-jumps").lastElementChild?.querySelector('[data-f="host"]')?.focus();
+});
 $("c-del").addEventListener("click", async () => {
   if (!editingRec) return;
   const r = editingRec;
