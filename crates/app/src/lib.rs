@@ -234,10 +234,149 @@ fn window_ready(window: Window) -> Result<(), String> {
     Ok(())
 }
 
+/// Windows 11 的窗口圆角必须显式要：无装饰窗口（WS_POPUP）DWM 给的是
+/// DWMWCP_DEFAULT，实测读回来就是 0、画出来是直角。2 = DWMWCP_ROUND，
+/// 半径与系统主题一致（11 上是 8px），最大化时由 DWM 自动取消。
+/// 主窗与后来新开的窗口都走这一遍，否则第二扇窗是直角、并排摆着像拼的。
+fn round_corners(win: &tauri::WebviewWindow, app: &tauri::AppHandle) {
+    #[cfg(target_os = "windows")]
+    unsafe {
+        #[link(name = "dwmapi")]
+        extern "system" {
+            fn DwmSetWindowAttribute(
+                hwnd: isize,
+                attr: u32,
+                pv: *const core::ffi::c_void,
+                cb: u32,
+            ) -> i32;
+        }
+        if let Ok(h) = win.hwnd() {
+            let pref: i32 = 2; // DWMWCP_ROUND
+            let hr = DwmSetWindowAttribute(
+                h.0 as isize,
+                33, // DWMWA_WINDOW_CORNER_PREFERENCE
+                &pref as *const i32 as *const core::ffi::c_void,
+                4,
+            );
+            if hr != 0 {
+                diag::write_entry(app, "warn", "setup", &format!("设置窗口圆角失败：hr={hr}"));
+            }
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (win, app);
+    }
+}
+
+/// 多窗口的登记表：窗口序号 + 新窗起来时要连哪一台。
+///
+/// 要连的站点不能塞进 URL：那会把用户名、跳板、日志模板一起摊在地址栏与日志里，
+/// 口令虽不在其中，也没有理由把一半凭据散出去。改为后端记一份意图，新窗起来时取走、取完即删。
+#[derive(Default)]
+struct WinState {
+    seq: std::sync::Mutex<u32>,
+    intents: std::sync::Mutex<std::collections::HashMap<String, serde_json::Value>>,
+}
+
+/// 把某个标签在新窗口里打开：新窗**另开一条**同名会话，不是把已连的终端搬过去。
+///
+/// 搬不了是硬的：xterm 缓冲、后端 session、SFTP 句柄全长在这扇窗的 webview 里，
+/// 跨 webview 迁移等于重连一次；既然要重新握手，不如直接开新窗连。原标签留着，用户在那边关掉即可。
+#[tauri::command]
+async fn window_open(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, WinState>,
+    cfg: serde_json::Value,
+) -> Result<String, String> {
+    let label = {
+        let mut n = state.seq.lock().map_err(|_| "内部锁出错")?;
+        *n += 1;
+        format!("w{n}")
+    };
+    state
+        .intents
+        .lock()
+        .map_err(|_| "内部锁出错")?
+        .insert(label.clone(), cfg);
+    let theme = read_ui_theme(&app);
+    let win = match tauri::WebviewWindowBuilder::new(
+        &app,
+        &label,
+        tauri::WebviewUrl::App(format!("index.html?win={label}").into()),
+    )
+    .title("Portio")
+    .inner_size(1100.0, 700.0)
+    .min_inner_size(760.0, 520.0)
+    .decorations(false)
+    .theme(theme_of_mode(&read_theme_mode(&app)))
+    .transparent(true)
+    .background_color(Color(0, 0, 0, 0))
+    .effects(window_glass(&theme))
+    .visible(false)
+    .center()
+    .build()
+    {
+        Ok(w) => w,
+        Err(e) => {
+            // 建不起来就把意图摘掉：留着会让下一扇窗捡到一条不该它连的站点
+            if let Ok(mut m) = state.intents.lock() {
+                m.remove(&label);
+            }
+            diag::write_entry(
+                &app,
+                "error",
+                "window",
+                &format!("新窗口创建失败：{}", error_chain(&e)),
+            );
+            return Err(format!("新窗口创建失败：{}", error_chain(&e)));
+        }
+    };
+    round_corners(&win, &app);
+    // 关窗只收这扇窗的会话：窗口销毁是后端事件，前端有没有机会说话都不影响。
+    let handle = app.clone();
+    let lab = label.clone();
+    win.on_window_event(move |ev| {
+        if let tauri::WindowEvent::Destroyed = ev {
+            let h = handle.clone();
+            let l = lab.clone();
+            tauri::async_runtime::spawn(async move {
+                let reg = h.state::<sessions::Registry>();
+                let n = sessions::close_window_sessions(reg.inner(), &l).await;
+                // 收掉 0 条也记一行：关窗回收是「按 label 找会话」，一条都没找到有两种可能——
+                // 这扇窗本来就没连过，或者归属没落上。留读数才分得清是哪种。
+                diag::write_entry(
+                    &h,
+                    "info",
+                    "window",
+                    &format!("窗口 {l} 关闭，收掉 {n} 条会话"),
+                );
+            });
+        }
+    });
+    diag::write_entry(&app, "info", "window", &format!("新窗口已建：{label}"));
+    Ok(label)
+}
+
+/// 新窗起来时取一次「我要连哪一台」。取完即删，同一扇窗再来问就是空。
+#[tauri::command]
+fn window_take_intent(
+    window: Window,
+    state: tauri::State<'_, WinState>,
+) -> Result<Option<serde_json::Value>, String> {
+    let label = window.label().to_string();
+    Ok(state
+        .intents
+        .lock()
+        .map_err(|_| "内部锁出错")?
+        .remove(&label))
+}
+
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
         .manage(sessions::Registry::default())
+        .manage(WinState::default())
         .manage(credentials::Credentials::default())
         .manage(updater::UpdateState::default())
         .manage(notify::NotifyState::default())
@@ -246,6 +385,8 @@ pub fn run() {
             window_control,
             window_state,
             window_ready,
+            window_open,
+            window_take_intent,
             ui_theme_set,
             notify::notify_show,
             notify::notify_last,
@@ -422,39 +563,8 @@ pub fn run() {
                     return Err(e.into());
                 }
             };
-            // Windows 11 的窗口圆角必须显式要：无装饰窗口（WS_POPUP）DWM 给的是
-            // DWMWCP_DEFAULT，实测读回来就是 0、画出来是直角。2 = DWMWCP_ROUND，
-            // 半径与系统主题一致（11 上是 8px），最大化时由 DWM 自动取消。
-            // 不引 windows crate，直接链 dwmapi，省一份依赖。
-            #[cfg(target_os = "windows")]
-            unsafe {
-                #[link(name = "dwmapi")]
-                extern "system" {
-                    fn DwmSetWindowAttribute(
-                        hwnd: isize,
-                        attr: u32,
-                        pv: *const core::ffi::c_void,
-                        cb: u32,
-                    ) -> i32;
-                }
-                if let Ok(h) = win.hwnd() {
-                    let pref: i32 = 2; // DWMWCP_ROUND
-                    let hr = DwmSetWindowAttribute(
-                        h.0 as isize,
-                        33, // DWMWA_WINDOW_CORNER_PREFERENCE
-                        &pref as *const i32 as *const core::ffi::c_void,
-                        4,
-                    );
-                    if hr != 0 {
-                        diag::write_entry(
-                            app.handle(),
-                            "warn",
-                            "setup",
-                            &format!("设置窗口圆角失败：hr={hr}"),
-                        );
-                    }
-                }
-            }
+            // 圆角与后续新窗同一遍处理（见 round_corners）
+            round_corners(&win, app.handle());
             // 调试时想开 devtools 就设 PORTIO_DEVTOOLS=1，默认不自动弹，免得挡住窗口截图与演示。
             // 注意 open_devtools 只在 debug 构建里存在，所以用属性宏而不是 cfg! 宏：
             // cfg! 是运行期布尔，Release 编译时这行代码仍然要参与编译，会直接报 E0599。
@@ -491,6 +601,15 @@ pub fn run() {
                     if tray::intercept_close(&handle) {
                         api.prevent_close();
                     }
+                }
+                // 主窗真被销毁（没被托盘拦下）时也按「关窗只收自己那批」处理：
+                // 还有别的窗口开着时进程不退，主窗的会话不该继续挂在后端当孤儿。
+                if let tauri::WindowEvent::Destroyed = event {
+                    let h = handle.clone();
+                    tauri::async_runtime::spawn(async move {
+                        let reg = h.state::<sessions::Registry>();
+                        sessions::close_window_sessions(reg.inner(), "main").await;
+                    });
                 }
             });
             Ok(())

@@ -7,6 +7,14 @@ const bus = window.__TAURI__?.event ?? null;
 const $ = (id) => document.getElementById(id);
 const call = (cmd, args) => (core ? core.invoke(cmd, args) : Promise.reject(new Error("no backend")));
 const demo = new URLSearchParams(location.search).get("demo");
+// 这扇窗是谁：主窗是 main，新开的窗口带 ?win=wN。
+// 界面本身完全一样，差别只在「落盘用哪个命名空间」与「起来时要不要连一台」。
+const WIN_LABEL = (new URLSearchParams(location.search).get("win") || "main").trim() || "main";
+const IS_SUB_WIN = WIN_LABEL !== "main";
+// 每窗一份命名空间：不在主窗的，键后缀 ::wN。标签栏、格名、分组都按窗分开，
+// 一扇窗关掉不会把另一扇窗的栏改掉。
+const winKey = (k) => (IS_SUB_WIN ? `${k}::${WIN_LABEL}` : k);
+window.__portioWin = WIN_LABEL;
 
 const S = new Map();   // id → 会话
 let cur = null;
@@ -2488,11 +2496,11 @@ function setActive(s) {
 /* ---- 标签名与工作区标签组（1.4.4-Alpha1）----
    会话是临时的：关掉标签，用户起过的名字不该跟着没。所以名字和归属都按
    ckey(t)（user@host:port）记在本机，同一台再连回来时自动套上。 */
-const TABNAME_KEY = "portio.tabnames.v1";
+const TABNAME_KEY = winKey("portio.tabnames.v1");
 // 名字的两层：tabnames 记「这台机器默认叫什么」（关掉重连沿用），tabidnames 记「这一格单独叫什么」
 // （同一台开两格才用得上；格号来自 strip 条目 id，删格即删名）
-const TABIDNAME_KEY = "portio.tabidnames.v1";
-const TABGROUP_KEY = "portio.tabgroups.v1";
+const TABIDNAME_KEY = winKey("portio.tabidnames.v1");
+const TABGROUP_KEY = winKey("portio.tabgroups.v1");
 
 let tabNameCache = null;
 function tabNameAll() {
@@ -2607,7 +2615,7 @@ function tabGroupOfKey(key) {
 /* ---- 标签栏落盘：窗口关了，栏上那几台还在（1.4.5-Alpha1）----
    落盘的只是「栏上摆着哪几台」：站点、名字、顺序、当前那台。口令一个字都不存，
    也不自动连——重开窗口时它们以「上次开着」的样子回来，点一下才握手。 */
-const STRIP_KEY = "portio.strip.v1";
+const STRIP_KEY = winKey("portio.strip.v1");
 const STRIP_MAX = 24;
 let stripCache = null;
 function stripAll() {
@@ -2845,6 +2853,8 @@ function tabMenuOpen(ev, s) {
   const mine = tabGroupOf(s);
   const items = [{ k: "name", label: "重命名", kbd: "双击" }, { sep: true }];
   items.push({ k: "sync", label: syncHas(s) ? "退出同步键入" : "加入同步键入", kbd: "Ctrl Shift B" });
+  // 只有真会话才给这一项：示例会话背后没有连接，开新窗也没东西可连
+  if (!s.demo) items.push({ k: "newwin", label: "在新窗口打开" });
   items.push({ sep: true });
   for (const g of tabGroupNames()) if (g !== mine) items.push({ k: `to:${g}`, label: `移入「${g}」` });
   items.push({ k: "new", label: "移入新组…" });
@@ -2920,6 +2930,16 @@ function stripForget(id) {
   tabGroupSweep();
 }
 
+// 在新窗口打开：新窗另开一条同一台的会话，原标签留着不动。
+// 终端缓冲与 SFTP 句柄都长在这扇窗的 webview 里，跨窗搬等于重连一次，所以口径就是「重连到新窗」。
+function openInNewWindow(s) {
+  if (!s || s.demo) return;
+  const cfg = { ...s.t };
+  call("window_open", { cfg })
+    .then((label) => { if (label) toast(`已在新窗口打开：${tabLabelOf(s)}`); })
+    .catch((e) => toast(String(e && e.message ? e.message : e)));
+}
+
 function tabMenuRun(k) {
   const g = tabMenuGroup;
   const s = [...S.values()].find((x) => x.id === tabMenuSid);
@@ -2961,6 +2981,7 @@ function tabMenuRun(k) {
   if (!s) return;
   if (k === "name") return tabEdit(s);
   if (k === "sync") return syncToggle(s);
+  if (k === "newwin") return openInNewWindow(s);
   if (k === "new") {
     return askName({
       title: "新建标签组",
@@ -3640,6 +3661,8 @@ async function connect(t, password, keyfile, keep, jump, rememberPass, stripReus
       forwardAgent: !!t.forwardAgent,
       log: logPayload(t),
       cols: 120, rows: 32, onHandshake: new core.Channel(), onAuth,
+      // 归属交给后端记：关这扇窗时由窗口回调按 label 回收它开的会话
+      win: WIN_LABEL,
     });
     unask();
     hideAlert();
@@ -10531,6 +10554,23 @@ loadRecent();
 $("go").focus();
 renderBar();
 updWire();
+// 新开的窗口：先问后端「我要连哪一台」。有就连上去；没有（比如用户直接起的新窗）
+// 就停在门厅，什么都不做。指令取完即删，重复问只会拿到空。
+//
+// 口令不能指望本窗内存里的 `creds`——那是上一扇窗的 Map，新窗是空的一份。
+// 顺序：后端存着口令就直接连；没存（私钥 / agent / 从没勾过记住）就把门厅表单按这一台填好，
+// 由用户补齐再连。少了这一步，新窗会拿「交互认证」去撞只认口令的机器，直接报认证失败。
+if (IS_SUB_WIN) {
+  call("window_take_intent")
+    .then(async (cfg) => {
+      if (!cfg || !cfg.host) return;
+      let pw = "";
+      try { pw = (await call("cred_get", { key: ckey(cfg) })) || ""; } catch (_) {}
+      if (pw) { connect(cfg, pw); return; }
+      ask({ ...cfg, keyfile: "" });
+    })
+    .catch(() => {});
+}
 call("window_ready").catch(() => {});
 // 启动后按「检查周期」静默查一次：有新版就一条提醒，不拦启动；查不到就只在设置里留原因。
 setTimeout(() => { if (core && updShouldAuto()) updCheck({ manual: false }); }, 1500);

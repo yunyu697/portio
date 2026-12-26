@@ -45,6 +45,21 @@ struct Entry {
     /// `user@host:port`。终端之外的东西（比如核对台账）要交代"是哪台"，而连接参数
     /// 只在这一刻拿得到，所以顺手存一份。
     who: String,
+    /// 这条会话是哪一扇窗口开的（Tauri 窗口 label，主窗是 `main`）。
+    /// 多窗口之后「关掉一扇窗」只该收掉它自己的会话，所以归属必须落在后端，
+    /// 不能靠前端在关窗时逐个 `ssh_disconnect`——窗口被强关时前端没有机会说话。
+    owner: String,
+}
+
+/// 会话归属的窗口 label：没给、给空、给一串空白，一律算主窗。
+/// 多窗口之前的调用方不带这个参数，那些会话也不能因为少一个字段就变成「无主」——
+/// 无主的会话在关窗时不会被回收，会一直挂着连接。
+fn owner_label(win: Option<String>) -> String {
+    win.as_deref()
+        .map(str::trim)
+        .filter(|w| !w.is_empty())
+        .unwrap_or("main")
+        .to_string()
 }
 
 /// 文件面板的两种后端。
@@ -823,6 +838,8 @@ pub async fn ssh_connect(
     // 服务器要人答话时的出口（keyboard-interactive）。必传：只挂交互认证的机器
     // （RHEL 系、堡垒机）不给通道就连不上，与其留个静默失败的口子，不如让前端每次都给。
     on_auth: Channel<String>,
+    // 开这条会话的窗口 label。留空按主窗算，老的调用方不用改。
+    win: Option<String>,
 ) -> Result<u32, String> {
     let prompter = auth_prompter(
         reg.auths.clone(),
@@ -1031,6 +1048,7 @@ pub async fn ssh_connect(
             sftp,
             log_path,
             who: format!("{}@{}:{}", stamp.user, stamp.host, stamp.port),
+            owner: owner_label(win),
         },
     );
 
@@ -1127,10 +1145,16 @@ pub fn ssh_resize(reg: State<'_, Registry>, id: u32, cols: u32, rows: u32) -> Re
 
 #[tauri::command]
 pub async fn ssh_disconnect(reg: State<'_, Registry>, id: u32) -> Result<(), String> {
+    teardown(reg.inner(), id).await
+}
+
+/// 收掉一条会话：撤转发、撤守护、摘条目、关连接、扔认领筐。
+/// 单会话断开与整窗回收走同一条路，免得两处各写一半、关窗后漏撤转发。
+async fn teardown(reg: &Registry, id: u32) -> Result<(), String> {
     // 断会话前先撤掉它名下的转发：远端监听是挂在 SSH 连接上的，
     // 连接断了之后再发 cancel 只会报错，条目还会永远留成「运行中」。
-    stop_forwards(&reg, id).await;
-    stop_watch(&reg, id);
+    stop_forwards(reg, id).await;
+    stop_watch(reg, id);
     let entry = reg
         .entries
         .lock()
@@ -1146,6 +1170,25 @@ pub async fn ssh_disconnect(reg: State<'_, Registry>, id: u32) -> Result<(), Str
         p.remove(&id);
     }
     Ok(())
+}
+
+/// 窗口关掉时回收它开的会话，返回收掉几条。
+///
+/// 归属记在 `Entry.owner` 上而不是由前端在 `beforeunload` 里逐个断：窗口被任务管理器
+/// 关掉、或前端还卡在某个 await 上时，那条路根本跑不到，连接会一直挂到进程退出。
+pub async fn close_window_sessions(reg: &Registry, win: &str) -> usize {
+    let ids: Vec<u32> = match reg.entries.lock() {
+        Ok(map) => map
+            .iter()
+            .filter(|(_, e)| e.owner == win)
+            .map(|(id, _)| *id)
+            .collect(),
+        Err(_) => return 0,
+    };
+    for id in &ids {
+        let _ = teardown(reg, *id).await;
+    }
+    ids.len()
 }
 
 // ---------- 端口转发 ----------
@@ -4547,6 +4590,17 @@ mod tests {
             kind: "output".to_string(),
             text: text.to_string(),
         }
+    }
+
+    /// 归属缺失/空白一律算主窗：多窗口之后旧调用方不传 win，这些会话不能变成无主。
+    /// 有主的会话才归得上窗口；无主的在关窗时回收不到，连接会挂到进程退出。
+    #[test]
+    fn owner_defaults_to_main() {
+        assert_eq!(owner_label(None), "main");
+        assert_eq!(owner_label(Some(String::new())), "main");
+        assert_eq!(owner_label(Some("   ".to_string())), "main");
+        assert_eq!(owner_label(Some(" w2 ".to_string())), "w2");
+        assert_eq!(owner_label(Some("main".to_string())), "main");
     }
 
     /// 认领前的输出必须原样攒着、按顺序交回；这是「刚连上缺头几行」唯一的一道兜子。
