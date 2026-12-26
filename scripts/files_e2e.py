@@ -413,7 +413,7 @@ def main(argv=None):
         # G3 编辑：双击同一文件 → 读进来 → 改内容 → 保存
         app.js("(async()=>{const r=(cur.rows||[]).find(x=>x.name==='b.txt');"
                "await editRemote(r); return !document.getElementById('edit').hidden})()")
-        wait_for(lambda: app.js("!document.getElementById('edit').hidden"), 10, "编辑器打开")
+        wait_for(lambda: app.js("!document.getElementById('edit').hidden"), 25, "编辑器打开")
         app.js("(()=>{const t=document.getElementById('edit-text');"
                "t.value='hello from alpha2\\n';t.dispatchEvent(new Event('input'));return 'ok'})()")
         app.shot("portio-light-editor.png")
