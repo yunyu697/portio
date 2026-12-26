@@ -1969,4 +1969,4 @@ elease_assets.py 回填 505 条。
   `ssh_disconnect` 一并删掉该会话的筐。`ui/main.js` 把「事件落地」收成 `shellEvent`，实时事件与认领补写共用一段，
   `newSession` 建完终端后调 `ssh_attach` 按原顺序补写。
 - 判据：`docs/design-spec.md` §17 四条（留住未认领段 / 认领一次按序补写 / 补在开头 / 认领后走原路）。
-- 收口：
+- 收口：`npx --no-install tauri build --bundles nsis` 出包（exe 22607360 B / setup 5626106 B）→ 静默安装 1.5.5-Alpha1（注册表与 exe 字节都对）→ alpha3 **557/557**（新组 `early` 3 条）→ 证据图整轮换新（161 张，新增 `portio-light-early-banner.png`）→ 首次整份 RC 47 项 44 通过（A65/A69 各断一次 CDP，单跑全绿，属环境抖动）→ 提交 `13af32e` → CI main 51945867204 success、Release 51945874184 success → 四资产回填（本版 4 条、历史 505 条，共 509 条记录）→ 最终整份 RC **48/48、退出码 0、1238.1s**。
