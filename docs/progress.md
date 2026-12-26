@@ -1975,6 +1975,12 @@ elease_assets.py 回填 505 条。
 - 取证台：`scripts/multwin.py` 按 `window.__portioWin` 认窗（连错即断），可分别 eval / 读 localStorage 键表 / 截图 / 关窗；
   `scripts/multwin_e2e.py` 17 条走界面右键菜单入口（A/B/C/D 四组）。
 - 判据：`docs/design-spec.md` §18 七条；门禁新增 **A72**（自动化回归 A1–A72）。
+- 出包：`npx --no-install tauri build --bundles nsis`（fmt 后 exe 22832128 B / setup 5659864 B）→ 静默安装本机
+  （`%LOCALAPPDATA%\Portio\portio-app.exe` 字节一致、注册表 `DisplayVersion=1.5.6-Alpha1`）。本批重出 3 次包，
+  原因是 `cargo fmt` 与两处前端修复在出包之后才被门禁抓出——下一批把 `cargo fmt --check` 前置到出包前。
+- 收口：提交 `5c5aef4` → CI main success、Release **498563191**（tag `v1.5.6-Alpha1`，四资产 exe 5630849 / dmg 16443076 /
+  deb 10908968 / AppImage 88570360）→ `docs/artifacts.json` 回填本版 4 条（历史 509 条，共 513 条），A48 核到盘上
+  4 份的字节、sha256 与 exe 体内版本串全对。
 
 ## 1.5.5-Alpha1（批 6a：连上瞬间的输出不再丢）
 
