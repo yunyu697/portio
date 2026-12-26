@@ -1688,7 +1688,10 @@ pub async fn sftp_list(
     };
     drop(guard);
     let items: Vec<FileItem> = items.into_iter().map(FileItem::from_remote).collect();
-    shape_items(items, &ListQuery::new(mask, q, q_mode, sort, desc, offset, limit))
+    shape_items(
+        items,
+        &ListQuery::new(mask, q, q_mode, sort, desc, offset, limit),
+    )
 }
 
 /// 目录大小的统计结果。取消时 `cancelled = true`，已经算出来的部分照样返回——
@@ -4596,7 +4599,15 @@ mod tests {
             names(
                 shape_items(
                     items.clone(),
-                    &ListQuery::new(None, None, None, Some(sort.to_string()), Some(desc), None, None),
+                    &ListQuery::new(
+                        None,
+                        None,
+                        None,
+                        Some(sort.to_string()),
+                        Some(desc),
+                        None,
+                        None,
+                    ),
                 )
                 .unwrap(),
             )
@@ -4625,7 +4636,15 @@ mod tests {
         let q = |pat: &str, mode: Option<&str>| {
             shape_items(
                 items.clone(),
-                &ListQuery::new(None, Some(pat.to_string()), mode.map(str::to_string), None, None, None, None),
+                &ListQuery::new(
+                    None,
+                    Some(pat.to_string()),
+                    mode.map(str::to_string),
+                    None,
+                    None,
+                    None,
+                    None,
+                ),
             )
         };
 

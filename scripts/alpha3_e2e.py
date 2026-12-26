@@ -5531,6 +5531,9 @@ def main():
                       "const out={btns:bs.length,ids:bs.map(b=>b.id),open:!menu.hidden,rows:rows.length,rowH:rh,"
                       "right:+mr.right.toFixed(1),win:innerWidth,crumbW:crumbW,"
                       "toolsH:+tools.getBoundingClientRect().height.toFixed(1),tools:tb,"
+                      "toolsFit:(()=>{const tr=tools.getBoundingClientRect();"
+                      "return [...tools.querySelectorAll('button')].every(b=>{const br=b.getBoundingClientRect();"
+                      "return br.width>0&&br.left>=tr.left-1&&br.right<=tr.right+1})})(),"
                       "chip:$('ft-mask').textContent,"
                       "note:(()=>{const n=menu.querySelector('.menu-note');if(!n)return {has:false};"
                       "const nr=n.getBoundingClientRect();"
@@ -5544,9 +5547,11 @@ def main():
                       "menu.click();out.closed=$('dmenu').hidden;return out})()") or {}
         check("Alpha3 抽屉面包屑这一排仍是三个钮（队列 / 更多 / 关闭）",
               st11.get("btns") == 3 and st11.get("ids") == ["d-queue", "d-more", "d-close"], str(st11.get("ids")))
-        check("Alpha3 列表头工具行高 32、四项按比较 / 同步 / 新建 / 过滤排",
+        check("Alpha3 列表头工具行高 32、五项按比较 / 同步 / 新建 / 查找 / 掩码排",
               st11.get("toolsH") == SK["row"]
-              and st11.get("tools") == ["ft-compare", "ft-sync", "ft-mkdir", "ft-mask"], str(st11.get("tools")))
+              and st11.get("tools") == ["ft-compare", "ft-sync", "ft-mkdir", "ft-find", "ft-mask"], str(st11.get("tools")))
+        check("Alpha3 工具行五项都在行内、没有挤出容器（狭档 320 也不越界）",
+              st11.get("toolsFit") is True, str(st11.get("toolsFit")))
         check("Alpha3 「更多」只留两行（并排双栏 / 书签与最近目录）、行高按菜单项 24、右缘不越出窗口",
               st11.get("open") is True and st11.get("rows") == 2
               and st11.get("rowH") == SK["menuItem"] and (st11.get("right") or 0) <= (st11.get("win") or 0) - 8,
