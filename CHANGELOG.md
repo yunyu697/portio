@@ -48,6 +48,8 @@
 ### Notes
 
 - 批 6 只出一次包：出包前 `python scripts/preflight.py` 全绿才继续，fmt 漂移不再留到装完之后。
+- 整份回归 51 项全过（A48 对着 Release 资产核过）；任一 e2e 红了会把整份输出落到 `.tmp/rc-e2e-<脚本>.log`，
+  不再只剩被切短的尾部。
 - `docs/shots/` 里四张 1.4.8 遗留图（`hig-splitpane-*`、`portio-*-import`）没人引用，已删除。
 
 ## [1.5.6-Alpha1] - 2026-12-26

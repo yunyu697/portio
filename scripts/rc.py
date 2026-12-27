@@ -375,7 +375,16 @@ def a_e2e_script(script: str, label: str, timeout: int = 420) -> tuple[str, str]
         return FAIL, f"{script} 超过 {timeout}s 没跑完"
     out = (proc.stdout or "").strip()
     if proc.returncode != 0:
-        return FAIL, tail((proc.stdout or "") + (proc.stderr or ""))
+        # 只回 tail() 会把「到底哪一条断言红」切掉（2026-12-27 A73 就这样：回执里只剩 R7/R8 两行绿），
+        # 于是整份输出落到 .tmp，detail 里点名日志——下一轮不必重跑才知道红在哪。
+        dump = ROOT / ".tmp" / f"rc-e2e-{Path(script).stem}.log"
+        try:
+            dump.parent.mkdir(parents=True, exist_ok=True)
+            dump.write_text((proc.stdout or "") + (proc.stderr or ""), encoding="utf-8", errors="replace")
+            where = f"（整份输出：.tmp/{dump.name}）"
+        except OSError:
+            where = ""
+        return FAIL, tail((proc.stdout or "") + (proc.stderr or "")) + where
     return PASS, (out.splitlines()[-1] if out else label)
 
 
