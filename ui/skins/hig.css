@@ -89,6 +89,7 @@
   --r-lg: 10px;
   /* Text Field/Rounded 22；Button 28；Toolbar Button 36 */
   --h-sm: 22px;
+  --track-h: 3px;
   --h: 28px;
   --h-lg: 36px;
 
@@ -597,10 +598,11 @@ h1, h2 { margin: 0; font-weight: 600; }
 }
 .updbar.err .updbar-title { color: var(--error-ink); }
 .updbar.err .updbar-meta { color: var(--error-ink); opacity: .8; }
-/* 进度条贴在条子的下沿、通栏 3px：压在字底下会被读成下划线，所以不放在文字行里 */
+/* 进度条贴在条子的下沿、通栏 `--track-h`：压在字底下会被读成下划线，所以不放在文字行里。
+   更新条 / 播放条 / 队列行三处画的是同一件事，只认这一个令牌（§19）。 */
 .updbar-track {
   position: absolute; left: 0; right: 0; bottom: 0;
-  height: 3px; border-radius: 0; background: var(--fill); overflow: hidden;
+  height: var(--track-h); border-radius: 0; background: var(--fill); overflow: hidden;
 }
 .updbar-track i {
   display: block; width: 0; height: 100%;
@@ -996,7 +998,7 @@ body.drawer-push .side-panel.beside-drawer { right: var(--drawer-w, 320px); }
 .playbar{position:fixed;left:12px;bottom:12px;z-index:40;display:flex;align-items:center;gap:8px;height:36px;padding:0 6px 0 12px;max-width:min(520px,calc(100vw - 24px));background:var(--bg-container);border: 1px solid var(--edge);border-radius:var(--r-sm);box-shadow:0 6px 16px rgba(0,0,0,.12)}
 .playbar[hidden]{display:none}
 .pb-name{font-size: var(--fs-12);color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px}
-.pb-track{flex:none;width:120px;height:2px;border-radius:1px;background:var(--fill);overflow:hidden}
+.pb-track{flex:none;width:120px;height:var(--track-h);border-radius:0;background:var(--fill);overflow:hidden}
 .pb-fill{display:block;height:100%;width:0;background:var(--primary);transition:width .12s linear}
 .pb-pct{flex:none;min-width:34px;text-align:right;font-size: var(--fs-12);color:var(--text-3);font-variant-numeric:tabular-nums}
 
@@ -1921,7 +1923,7 @@ body.drawer-push .side-panel.beside-drawer { right: var(--drawer-w, 320px); }
 .q-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; position: relative; padding-bottom: 6px; }
 .q-name { font-size: var(--fs-14); line-height: 1.25; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .q-sub { font-size: var(--fs-12); line-height: 1.25; color: var(--text-3); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.q-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; border-radius: 1px; background: var(--fill); overflow: hidden; }
+.q-bar { position: absolute; left: 0; right: 0; bottom: 0; height: var(--track-h); border-radius: 0; background: var(--fill); overflow: hidden; }
 .q-bar i { display: block; height: 100%; width: 0; background: var(--primary); transition: width .16s linear; }
 .q-state { flex: none; width: 44px; text-align: right; font-size: var(--fs-12); color: var(--text-3); }
 /* 速率右栏：两行（速率 11 / 剩余时间 10），右对齐、等宽数字。
@@ -2077,6 +2079,31 @@ button.q-act:focus-visible { outline: 2px solid var(--primary); outline-offset: 
 
 /* 权限弹窗：3×3 勾选矩阵 + 三位八进制 */
 .modal-perm { width: 460px; max-width: calc(100vw - 32px); }
+
+/* 批量重命名：规则行 + 预览表。预览行只给「旧名 → 新名 + 一句为什么不能改」，
+   与文件列表同一套 12 号字与 26 行高，不再引入第三种行密度。 */
+.modal-bren { width: 620px; max-width: calc(100vw - 32px); }
+.bren-fields { display: flex; gap: 8px; margin: 10px 0 0; }
+.bren-fields .field { flex: 1 1 0; min-width: 0; }
+.bren-fields .field input { width: 100%; }
+.bren-list {
+  margin: 12px 0 0; max-height: 260px; overflow: auto;
+  border: 1px solid var(--edge); border-radius: var(--r-sm); background: var(--bg-container);
+}
+.bren-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1fr) auto;
+  align-items: center; gap: 8px; height: 26px; padding: 0 10px;
+  font-family: var(--mono); font-size: var(--fs-12); color: var(--text-2);
+}
+.bren-row + .bren-row { border-top: 1px solid var(--hairline); }
+.bren-row .bren-old, .bren-row .bren-new { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bren-row .bren-arrow { color: var(--text-3); text-align: center; }
+.bren-row .bren-new { color: var(--text); }
+.bren-why { font-size: var(--fs-11); color: var(--text-3); }
+.bren-row.bad .bren-new, .bren-row.bad .bren-why { color: var(--error-ink); }
+.bren-row.same .bren-new { color: var(--text-3); }
+.bren-list .p-empty { padding: 12px; font-size: var(--fs-12); color: var(--text-2); }
+
 .perm-grid {
   display: grid; grid-template-columns: 64px repeat(3, 1fr);
   gap: 6px 8px; align-items: center;

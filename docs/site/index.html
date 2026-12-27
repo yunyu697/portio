@@ -205,7 +205,7 @@ html{scroll-behavior:smooth}
       <rect x="11.2" y="16.1" width="4.2" height="1.5" rx=".75" fill="var(--mark-accent)"/>
     </svg>
     <span class="name">Portio</span>
-    <span class="ver">1.5.6-Alpha1</span>
+    <span class="ver">1.5.7-Alpha1</span>
   </div>
   <nav id="toc">
     <a href="#install">安装</a>
@@ -232,7 +232,7 @@ html{scroll-behavior:smooth}
   <h1>一个窗口，两件事</h1>
   <p class="lead">连机器、搬文件本来是一件事：提示符里敲命令，要拿文件时把抽屉拉出来。
   不用在 <code>ssh</code> 和另一个客户端之间来回切。</p>
-  <p class="sub">Windows 版，当前 <span class="verchip">1.5.6-Alpha1</span>。装完双击图标就能用。</p>
+  <p class="sub">Windows 版，当前 <span class="verchip">1.5.7-Alpha1</span>。装完双击图标就能用。</p>
 
   <div class="mock" aria-hidden="true">
     <div class="bar">
@@ -255,7 +255,7 @@ html{scroll-behavior:smooth}
 <!-- ===== 安装 ===== -->
 <section id="install">
   <h2><span class="n">01</span>安装</h2>
-  <p>拿到的文件形如 <code>Portio_1.5.6-Alpha1_x64-setup.exe</code>，双击、下一步、装完。</p>
+  <p>拿到的文件形如 <code>Portio_1.5.7-Alpha1_x64-setup.exe</code>，双击、下一步、装完。</p>
   <ol class="steps">
     <li>双击安装包。装的是<strong>当前用户</strong>，不弹管理员授权，位置在 <code>%LOCALAPPDATA%\Portio</code>。</li>
     <li>桌面和开始菜单都会出现 Portio 快捷方式。</li>
@@ -326,6 +326,8 @@ html{scroll-behavior:smooth}
     <li><strong>上传</strong>：切到「本机」，选好文件点「上传」，直接进当前远端目录，不再弹目录选择框。</li>
     <li><strong>多选</strong>：<kbd>Ctrl</kbd> 点选、<kbd>Shift</kbd> 连选、<kbd>Ctrl</kbd>+<kbd>A</kbd> 全选；
     底部按钮会写清「下载 3 项」，批量传输排队走，一项失败不影响其余项。</li>
+    <li><strong>批量改名</strong>：多选之后右键「批量重命名（N 项）」，三档规则——加序号、正则替换、
+    加前后缀；新名先全部算出来给你看，名字非法、两项重名、目录里已有同名都会当场标红并关掉应用。</li>
     <li><strong>拖进来</strong>：从资源管理器把文件或整个文件夹拖进窗口，整窗变虚线，卡片上写着落到哪个目录，松手即传。</li>
     <li><strong>拖出去</strong>：远端文件可以直接拖到桌面或资源管理器窗口，落下就是本机的一份。</li>
     <li><strong>取消</strong>：传输中点标签上的 <strong>×</strong>，或抽屉脚注旁的取消入口；单个大文件也会在下一个 32 KB 分块停下，不用等它跑完。</li>

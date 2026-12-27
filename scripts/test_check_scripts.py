@@ -157,5 +157,38 @@ class Wiring(unittest.TestCase):
         self.assertEqual(cs.wiring_issues(text), [])
 
 
+class ShotStamp(Base):
+    """自己往 docs/shots/ 写图的脚本必须把界面指纹烙进清单（multwin_e2e 的真身事故）。"""
+
+    def test_self_shooter_without_stamp_is_red(self) -> None:
+        self.put("custom_e2e.py",
+                 'SHOTS = "docs/shots"\nwith open(os.path.join(SHOTS, "a.png"), "wb") as f:\n    f.write(b"")\n')
+        self.assertEqual(len(cs.shot_stamp_issues(self.root)), 1)
+
+    def test_self_shooter_with_stamp_is_green(self) -> None:
+        self.put("custom_e2e.py",
+                 'SHOTS = "docs/shots"\nfrom shots_manifest import sync_manifest_bytes\n'
+                 'with open(os.path.join(SHOTS, "a.png"), "wb") as f:\n    f.write(b"")\n')
+        self.assertEqual(cs.shot_stamp_issues(self.root), [])
+
+    def test_manifest_owners_are_exempt(self) -> None:
+        """shots.py / shots_round.py / shots_manifest.py 本身是清单的出入口，不在判据里。"""
+        for name in ("shots.py", "shots_round.py", "shots_manifest.py"):
+            self.put(name, 'SHOTS = "docs/shots"\nopen("x.png", "wb")\n')
+        self.assertEqual(cs.shot_stamp_issues(self.root), [])
+
+    def test_scripts_that_delegate_are_green(self) -> None:
+        """走 App.shot() 的脚本不自己开文件，不该被这条判据误伤。"""
+        self.put("alpha4_e2e.py", 'app.shot("alpha4-split-light.png")\n')
+        self.assertEqual(cs.shot_stamp_issues(self.root), [])
+
+    def test_take_shots_word_is_not_a_path(self) -> None:
+        """`TAKE_SHOTS` / `--no-shots` 里的 SHOTS 不是出图路径，别拿它报假红。"""
+        self.put("auth_e2e.py",
+                 'TAKE_SHOTS = True\nif "--no-shots" in args:\n    pass\n'
+                 'with open(ck, "wb") as f:\n    f.write(key)\napp.shot("x.png")\n')
+        self.assertEqual(cs.shot_stamp_issues(self.root), [])
+
+
 if __name__ == "__main__":
     unittest.main()

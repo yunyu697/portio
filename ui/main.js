@@ -6950,6 +6950,189 @@ function doMkdir(inside) {
   });
 }
 
+/* ---------- 批量重命名：三档规则（序号 / 正则替换 / 前后缀）共用一张预览表 ----------
+   判据（design-spec §19）：预览阶段就把「非法名 / 批内重名 / 目录里已有 / 正则写错」标红，
+   红一条就把「应用」关掉——不落盘、不留半套。名字没变的行标灰、不禁用，避免"全选后只想改一部分"被卡死。 */
+let brenItems = [];
+let brenKind = "remote";
+let brenMode = "seq";
+
+function brenJoin(dir, name) { return brenKind === "remote" ? joinRemote(dir, name) : joinLocal(dir, name); }
+function brenDir(p) { return brenKind === "remote" ? parent(p) : parentDir(p); }
+function brenSplit(name) {
+  const i = name.lastIndexOf(".");
+  return i > 0 ? { stem: name.slice(0, i), ext: name.slice(i) } : { stem: name, ext: "" };
+}
+
+function brenSetMode(m) {
+  brenMode = m;
+  for (const b of $("bren-mode").children) b.classList.toggle("on", b.dataset.v === m);
+  $("bren-f-seq").hidden = m !== "seq";
+  $("bren-f-regex").hidden = m !== "regex";
+  $("bren-f-affix").hidden = m !== "affix";
+  brenPaint();
+}
+
+/* 规则 → 新名。扩展名在「序号」与「前后缀」两档里都跟着源走（还能改），
+   因为批量改名的场景十有八九是"同一批同类文件"，把扩展名一起抹掉谁都不要。 */
+function brenNewName(f, i) {
+  const { stem, ext } = brenSplit(f.name);
+  if (brenMode === "seq") {
+    const pre = $("bren-pre").value;
+    const suf = $("bren-suf").value;
+    const start = parseInt($("bren-start").value, 10);
+    const pad = Math.max(1, Math.min(9, parseInt($("bren-pad").value, 10) || 1));
+    const n = (Number.isFinite(start) ? start : 1) + i;
+    return `${pre}${String(n).padStart(pad, "0")}${suf}${ext}`;
+  }
+  if (brenMode === "regex") {
+    const pat = $("bren-pat").value;
+    if (!pat) return f.name;
+    try {
+      return f.name.replace(new RegExp(pat, "g"), $("bren-rep").value);
+    } catch (_) {
+      return null; // 正则写错：整批标红，不静默当成"没匹配上"
+    }
+  }
+  const pre = $("bren-pre2").value;
+  const suf = $("bren-suf2").value;
+  const raw = $("bren-ext").value.trim();
+  const nextExt = raw ? (raw.startsWith(".") ? raw : `.${raw}`) : ext;
+  return `${pre}${stem}${suf}${nextExt}`;
+}
+
+/* 预览：每行给出 kind（ok / same / bad）与一句 why。冲突判据三处都查——单个名字合不合法、
+   批内有没有撞名、目录里有没有同名的（正在改的这一批不算，它们会挪走）。
+   批内撞名要**两边都红**：三条都改成 same.log 时，只有后两条飘红会让人以为第一条能落，
+   点下去照样整批失败——先把重名的每组数清楚，再逐行判。 */
+function brenPlan() {
+  const picked = new Set(brenItems.map((f) => f.name));
+  const others = new Set(rowsNow(brenKind).map((r) => r.name).filter((n) => !picked.has(n)));
+  const names = brenItems.map((f, i) => brenNewName(f, i));
+  const tally = new Map();
+  names.forEach((n) => {
+    if (n === null || badName(n)) return;
+    tally.set(n, (tally.get(n) || 0) + 1);
+  });
+  let regexBad = false;
+  const rows = brenItems.map((f, i) => {
+    const name = names[i];
+    if (name === null) {
+      regexBad = true;
+      return { f, name: "—", kind: "bad", why: "正则有误" };
+    }
+    const bad = badName(name);
+    if (bad) return { f, name, kind: "bad", why: bad };
+    if (name === f.name) return { f, name, kind: "same", why: "未改动" };
+    if ((tally.get(name) || 0) > 1) {
+      return { f, name, kind: "bad", why: `与另外 ${tally.get(name) - 1} 项重名` };
+    }
+    if (others.has(name)) return { f, name, kind: "bad", why: "目录里已有同名" };
+    return { f, name, kind: "ok", why: "" };
+  });
+  const bad = rows.filter((r) => r.kind === "bad").length;
+  const same = rows.filter((r) => r.kind === "same").length;
+  return { rows, bad, same, regexBad, ok: rows.filter((r) => r.kind === "ok").length };
+}
+
+function brenPaint() {
+  if (!cur) return;
+  const plan = brenPlan();
+  const box = $("bren-list");
+  box.textContent = "";
+  if (!plan.rows.length) {
+    const p = document.createElement("p");
+    p.className = "p-empty";
+    p.textContent = "没有选中的项";
+    box.append(p);
+  }
+  for (const r of plan.rows) {
+    const row = document.createElement("div");
+    row.className = `bren-row ${r.kind}`;
+    const old = document.createElement("span");
+    old.className = "bren-old";
+    old.textContent = r.f.name;
+    const arrow = document.createElement("span");
+    arrow.className = "bren-arrow";
+    arrow.textContent = "→";
+    const next = document.createElement("span");
+    next.className = "bren-new";
+    next.textContent = r.name;
+    const why = document.createElement("span");
+    why.className = "bren-why";
+    why.textContent = r.why;
+    row.append(old, arrow, next, why);
+    box.append(row);
+  }
+  const parts = [`${plan.ok} 项将改名`];
+  if (plan.same) parts.push(`${plan.same} 项未改动`);
+  if (plan.bad) parts.push(`${plan.bad} 项冲突，先把规则改对`);
+  $("bren-sum").textContent = parts.join(" · ");
+  $("bren-ok").disabled = plan.bad > 0 || plan.ok === 0;
+  $("bren-ok").textContent = plan.ok ? `应用（${plan.ok} 项）` : "应用";
+}
+
+function openBRename(kind) {
+  if (!cur) return;
+  brenKind = kind || fmode;
+  const items = picked(brenKind);
+  if (items.length < 2) {
+    toast("批量重命名要选中至少两项");
+    return;
+  }
+  brenItems = items.slice();
+  $("bren-title").textContent = `批量重命名 · ${brenItems.length} 项`;
+  $("bren-who").textContent = brenDir(brenItems[0].path);
+  $("bren-pre").value = "";
+  $("bren-suf").value = "";
+  $("bren-start").value = "1";
+  $("bren-pad").value = "3";
+  $("bren-pat").value = "";
+  $("bren-rep").value = "";
+  $("bren-pre2").value = "";
+  $("bren-suf2").value = "";
+  $("bren-ext").value = "";
+  $("bren").hidden = false;
+  brenSetMode("seq");
+}
+function closeBRename() { $("bren").hidden = true; brenItems = []; }
+
+async function applyBRename() {
+  if (!cur || !brenItems.length) return;
+  const plan = brenPlan();
+  if (plan.bad) { toast("预览里有冲突，先把规则改对"); return; }
+  const list = plan.rows.filter((r) => r.kind === "ok");
+  if (!list.length) { toast("没有需要改名的项"); return; }
+  const pairs = list.map((r) => ({ from: r.f.path, to: brenJoin(brenDir(r.f.path), r.name) }));
+  $("bren-ok").disabled = true;
+  try {
+    if (cur.demo) {
+      note(`（演示）已重命名 ${pairs.length} 项`);
+    } else {
+      const r = brenKind === "remote"
+        ? await call("sftp_rename_many", { id: cur.id, pairs })
+        : await call("local_rename_many", { pairs });
+      const done = r?.done ?? 0;
+      const failed = r?.failed || [];
+      closeBRename();
+      await refreshFiles();
+      if (failed.length) {
+        note(`已重命名 ${done} 项，${failed.length} 项没成`);
+        showAlert(`有 ${failed.length} 项没改成：${failed.map((x) => `${baseName(x.from)} → ${baseName(x.to)}（${x.error}）`).join("；")}`);
+      } else {
+        note(`已重命名 ${done} 项`);
+      }
+      return;
+    }
+    closeBRename();
+    await refreshFiles();
+  } catch (err) {
+    $("bren-sum").textContent = `没改成：${err}`;
+  } finally {
+    $("bren-ok").disabled = false;
+  }
+}
+
 function doRename(f) {
   if (!f || !cur) return;
   const dir = fsParent(f.path);
@@ -7181,6 +7364,9 @@ function ctxItems(f, kind) {
       : { k: "dirsize", label: "统计目录大小" });
   }
   items.push({ k: "rename", label: "重命名", kbd: "F2" });
+  // 批量改名只在多选时出项：单选已经有 F2 / 「重命名」，再多一条同义入口只添乱
+  const nSel = selSet(kind || fmode).size;
+  if (nSel >= 2) items.push({ k: "bren", label: `批量重命名（${nSel} 项）` });
   // 跨目录移动：远端走服务端 rename，跨分区被拒时再问要不要「复制后删」
   items.push({ k: "move", label: "移动到…" });
   // chmod 只在远端有意义：本机 Windows 没有 POSIX 权限位
@@ -7239,6 +7425,7 @@ function ctxRun(k, f) {
   if (k === "save") return downloadAs(f);
   if (k === "upload") return upload(f);
   if (k === "rename") return doRename(f);
+  if (k === "bren") return openBRename(kind);
   if (k === "move") return doMove(f);
   if (k === "perm") return openPerm(picked(kind).length ? picked(kind) : [f]);
   if (k === "delete") return doDelete(picked(kind).length ? picked(kind) : [f]);
@@ -9698,6 +9885,20 @@ for (const b of document.querySelectorAll("#perm .perm-line [data-p]")) {
 $("perm-ok").addEventListener("click", applyPerm);
 $("perm-cancel").addEventListener("click", closePerm);
 $("perm").addEventListener("click", (e) => { if (e.target === $("perm")) closePerm(); });
+
+// 批量重命名：换规则即时重画预览（输入就在预览上方，改一个字就看结果）
+for (const b of $("bren-mode").children) b.addEventListener("click", () => brenSetMode(b.dataset.v));
+for (const id of ["bren-pre", "bren-suf", "bren-start", "bren-pad", "bren-pat", "bren-rep", "bren-pre2", "bren-suf2", "bren-ext"]) {
+  $(id).addEventListener("input", brenPaint);
+}
+$("bren-ok").addEventListener("click", applyBRename);
+$("bren-cancel").addEventListener("click", closeBRename);
+$("bren").addEventListener("click", (e) => { if (e.target === $("bren")) closeBRename(); });
+$("bren").addEventListener("keydown", (e) => {
+  e.stopPropagation();
+  if (e.key === "Enter") { e.preventDefault(); applyBRename(); }
+  else if (e.key === "Escape") { e.preventDefault(); closeBRename(); }
+});
 $("perm-mode").addEventListener("keydown", (e) => {
   e.stopPropagation();
   if (e.key === "Enter") { e.preventDefault(); applyPerm(); }

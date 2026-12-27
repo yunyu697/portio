@@ -504,6 +504,90 @@
       "theme": "light",
       "label": "远端媒体取回时的进度浮条：文件名 + 进度 + 百分比 + 取消",
       "round": "alpha4_pane"
+    },
+    {
+      "file": "portio-light-bren-preview.png",
+      "scene": "bren-preview",
+      "theme": "light",
+      "label": "批量重命名：序号档预览，三行各给「旧名 → 新名」，前缀/后缀/起始号/位数都在头里",
+      "round": "batch6"
+    },
+    {
+      "file": "portio-dark-bren-preview.png",
+      "scene": "bren-preview",
+      "theme": "dark",
+      "label": "批量重命名：序号档预览，三行各给「旧名 → 新名」，前缀/后缀/起始号/位数都在头里",
+      "round": "batch6"
+    },
+    {
+      "file": "portio-light-bren-bad.png",
+      "scene": "bren-bad",
+      "theme": "light",
+      "label": "批量重命名：三项算出同一个新名 → 行标红、应用关掉、盘上一个字节没动",
+      "round": "batch6"
+    },
+    {
+      "file": "portio-dark-bren-bad.png",
+      "scene": "bren-bad",
+      "theme": "dark",
+      "label": "批量重命名：三项算出同一个新名 → 行标红、应用关掉、盘上一个字节没动",
+      "round": "batch6"
+    },
+    {
+      "file": "portio-light-alert-more.png",
+      "scene": "alert-more",
+      "theme": "light",
+      "label": "提示条展开态：多出详情区与「收起」，收起来仍是一行",
+      "round": "batch6"
+    },
+    {
+      "file": "portio-dark-alert-more.png",
+      "scene": "alert-more",
+      "theme": "dark",
+      "label": "提示条展开态：多出详情区与「收起」，收起来仍是一行",
+      "round": "batch6"
+    },
+    {
+      "file": "portio-light-menu-short.png",
+      "scene": "menu-short",
+      "theme": "light",
+      "label": "矮窗 760×520 下右键菜单整块留在视口内（四边各留 ≥8px）",
+      "round": "batch6"
+    },
+    {
+      "file": "portio-dark-menu-short.png",
+      "scene": "menu-short",
+      "theme": "dark",
+      "label": "矮窗 760×520 下右键菜单整块留在视口内（四边各留 ≥8px）",
+      "round": "batch6"
+    },
+    {
+      "file": "portio-light-drop.png",
+      "scene": "drop",
+      "theme": "light",
+      "label": "系统拖入的落区：写清落点与「松手即上传到当前目录」",
+      "round": "batch6"
+    },
+    {
+      "file": "portio-dark-drop.png",
+      "scene": "drop",
+      "theme": "dark",
+      "label": "系统拖入的落区：写清落点与「松手即上传到当前目录」",
+      "round": "batch6"
+    },
+    {
+      "file": "portio-light-multwin-main.png",
+      "scene": "multwin-main",
+      "theme": "light",
+      "label": "主窗：标签栏多格，另开的新窗拿到「已在新窗口打开」提示，终端跑的是主窗自己的那条会话",
+      "round": "batch4b"
+    },
+    {
+      "file": "portio-light-multwin-second.png",
+      "scene": "multwin-second",
+      "theme": "light",
+      "label": "另开的新窗：自带一格「mw」标签、独立终端，不继承主窗其它标签",
+      "round": "batch4b"
     }
   ]
 }

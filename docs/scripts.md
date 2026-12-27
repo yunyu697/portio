@@ -3,6 +3,9 @@
 判据在 `scripts/check_scripts.py`（门禁 **A58**）：`scripts/` 下每个 `*.py` / `*.ps1` 必须是下面五类之一，
 否则红——删掉，或者登记进这一页。反过来也查：这一页点名的文件若已不在盘上，同样红。
 它还顺带核 `rc.py` 自己的接线（计划表 / 分发处 / 首部编号三段对得上），见「`rc.py` 的三段接线」一节。
+第三条：**自己开文件往 `docs/shots/` 写图的脚本必须调 `sync_manifest_bytes()`**，否则红——
+图换了却不烙当前 `ui/` 指纹，A31 只看得出「字节对得上」，分不清「没真重拍」还是「拍了没登记」。
+（走 `App.shot()` 的脚本不碰路径，不受这条约束。）
 
 五类：**测试**（`test_*.py`，A35 的 discover 跑到）／**库**（被别的脚本 import）／**门禁**（`rc.py` 里点名调）／
 **流水**（`.github/workflows/*.yml` 里跑）／**入口**（这一页登记，人直接跑）。
@@ -21,7 +24,10 @@
 | `scripts/files_e2e.py` | `python scripts/files_e2e.py [--no-shots] [--json PATH]` | 文件操作真链路（G1 / G2 / G3 / G12），11 条：假 SSH/SFTP 服务端 + 界面自己的动作，结论站在服务端磁盘上核；拍完自己记账 | 动到文件操作、编辑、预发布态时按需；RC 的 A66 每轮跑一次（跑时不拍图） |
 | `scripts/auth_e2e.py` | `python scripts/auth_e2e.py [--no-shots] [--json PATH]` | 认证与密钥真链路（F2 / F1），16 条：一台只挂 keyboard-interactive 的假服务器 + 一台把 exec 交给本机 Git Bash 真跑的假服务器，判据落在服务器侧事件与 `authorized_keys` 字节上 | 动到认证、密钥生成或部署公钥时按需；RC 的 A69 每轮跑一次（跑时不拍图） |
 | `scripts/release_assets.py` | `python scripts/release_assets.py v<版本>` | 发版收口一条命令：下载四资产 → 核 sha256/字节 → 并 `docs/artifacts.json` → 跑 A48 | 每次发版 |
+| `scripts/rename_e2e.py` | `python scripts/rename_e2e.py [--no-shots] [--json PATH]` | 批量重命名真链路（T10 / F8），14 条：菜单入口、序号/正则/前后缀三档预览、冲突与非法名挡住、真落盘、取消不落盘、部分成功（目标已存在被后端挡下）、互换名两段预挪 | 动到批量改名或文件栏多选时；RC 的 A73 每轮跑一次（跑时不拍图） |
+| `scripts/coverage_e2e.py` | `python scripts/coverage_e2e.py [--no-shots] [--json PATH]` | 覆盖补条真机取证（T12 / T13），16 条：提示条折叠态、两格上限与比例夹取、菜单夹视口、播放条只报取回、拖放三态、进度轨三处同高、三档密度行高、字号档只放大文字 | 动到提示条/视图区/菜单/播放条/拖放/进度轨/密度/字号时；RC 的 A74 每轮跑一次 |
 | `scripts/release_gate.py` | `python scripts/release_gate.py` | 发版前的闸：版本一致性 + 改动范围检查 | tag 之前（流水里也跑） |
+| `scripts/preflight.py` | `python scripts/preflight.py` / 加参数 `--fix` | 出包前置闸：`cargo fmt --all --check` 不干净就红（带 `--fix` 时先就地 `cargo fmt --all` 再复查），8 秒跑完 | **`tauri build` 之前**（A32 也查 fmt，但排在整份回归第 32 位，包早出来了） <!-- token-ok: preflight 的命令行开关名不是 CSS 令牌 --> |
 | `scripts/set_version.py` | `python scripts/set_version.py <版本>` | 一处改版本号，五个落点一起写 | 升版 |
 | `scripts/render_design.py` | `python scripts/render_design.py --all-entries` | 按 `design/render/frames.json` 重渲稿侧帧（A55 就是跑它） | 改设计稿之后 |
 | `scripts/app_icon.py` | `python scripts/app_icon.py` | 由一张主图生成各尺寸 ico / png | 换图标 |

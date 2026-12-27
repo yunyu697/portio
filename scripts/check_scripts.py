@@ -153,6 +153,29 @@ def wiring_issues(text: str) -> list[str]:
     return issues
 
 
+def shot_stamp_issues(root: Path, extra: dict | None = None) -> list[str]:
+    """自己往 docs/shots/ 写图、却不烙界面指纹的脚本。
+
+    2026-12-27 现场：`multwin_e2e.py` 自己开文件写两张图，没走 `App.shot()` 那道闸，
+    也没调 `sync_manifest_bytes()`，A31 只看到「字节对得上、没有指纹」，
+    单人分辨不出是「没真重拍」还是「拍了没登记」。判据在这里拦死。
+    """
+    keep = {"shots.py", "shots_round.py", "shots_manifest.py"}   # 这三个本身就是清单的出入口
+    scripts = Path(root) / "scripts"
+    writes = re.compile(r"os\.path\.join\(\s*(?:a3\.)?SHOTS")
+    issues = []
+    for p in sorted(scripts.glob("*.py")):
+        if p.name in keep or p.name.startswith("test_"):
+            continue
+        text = p.read_text(encoding="utf-8")
+        # 只算「自己开文件写进 docs/shots」：走 App.shot() 的脚本不碰路径，
+        # `TAKE_SHOTS` / `--no-shots` 这种字样也不算。
+        if writes.search(text) and '"wb"' in text and ".png" in text and "sync_manifest_bytes" not in text:
+            issues.append(f"scripts/{p.name} 自己往 docs/shots/ 写图，却没调 sync_manifest_bytes"
+                          "（图换了清单里就没指纹，A31 判红）")
+    return issues
+
+
 def survey(root: Path) -> dict:
     """把 scripts/ 逐个归类。返回 {files, how, orphans, dangling, doc, error}。"""
     root = Path(root)
@@ -212,6 +235,12 @@ def main(argv=None, root=ROOT) -> int:
     if got["wiring"]:
         print("rc.py 三段接线对不上（计划表 / 分发处 / 首部编号）：")
         for line in got["wiring"]:
+            print(f"  - {line}")
+        return 1
+    stamps = shot_stamp_issues(root)
+    if stamps:
+        print("出图脚本没把界面指纹写进清单：")
+        for line in stamps:
             print(f"  - {line}")
         return 1
     kinds = {}

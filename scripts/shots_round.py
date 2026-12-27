@@ -121,10 +121,16 @@ def merge(manifest, rows, out_dir, ver, stamp, update_labels=False, allow_missin
                 relabeled.append(row["file"])
         new = {"file": row["file"], "scene": row["scene"], "theme": row["theme"],
                "label": row["label"], "width": w, "height": h, "bytes": n}
-        if old is not None and old.get("takenAt"):
+        if old is not None:
             # 台账只说「这张图该叫什么、多大」，说不出它是哪一刻拍的：
             # 保留原时刻，否则每次并台账都会把刚拍的图抹成「没有拍摄时刻」（A31 转红）。
-            new["takenAt"] = old["takenAt"]
+            if old.get("takenAt"):
+                new["takenAt"] = old["takenAt"]
+            # 界面指纹 `ui` 也是拍图脚本自己写的：**图没换**（字节一样）就原样带过；
+            # 图换了（本轮重拍）就绝不带旧指纹——那会把刚拍的图标成上一套界面，A31 假绿。
+            # 2026-12-27 实测不带 `ui`：53 张老证据被抹成「没有界面指纹」，A31 直接红。
+            if old.get("ui") and old.get("bytes") == n:
+                new["ui"] = old["ui"]
         if old is None:
             index[row["file"]] = len(shots)
             shots.append(new)

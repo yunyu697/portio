@@ -101,6 +101,27 @@ class Merge(Base):
         self.assertEqual(len(second["shots"]), len(first["shots"]))
         self.assertEqual(second["shots"], first["shots"])
 
+    def test_keeps_ui_when_file_unchanged_drops_it_when_reshot(self) -> None:
+        """界面指纹归拍图脚本：图没换要原样带过；图换了绝不能带旧的（那会让 A31 假绿）。
+
+        2026-12-27 现场：并台账时把 `ui` 整个丢了，53 张老证据变成「没有界面指纹」，A31 判红。
+        """
+        blob = png_bytes(tail=b"a" * 10)
+        self.put_png("portio-light-queue.png", blob)
+        self.put_data([_row("portio-light-queue.png")])
+        self.put_manifest([{
+            "file": "portio-light-queue.png", "scene": "queue", "theme": "light",
+            "label": "一条说明", "width": 2360, "height": 1380, "bytes": len(blob),
+            "ui": "d5b776fa7935aae8", "takenAt": "2026-12-27T10:00:00+08:00",
+        }])
+        self.assertEqual(self.run_main(), 0)
+        row = self.manifest()["shots"][0]
+        self.assertEqual(row["ui"], "d5b776fa7935aae8")
+        self.assertEqual(row["takenAt"], "2026-12-27T10:00:00+08:00")
+        self.put_png("portio-light-queue.png", png_bytes(tail=b"b" * 99))  # 真重拍了
+        self.assertEqual(self.run_main(), 0)
+        self.assertNotIn("ui", self.manifest()["shots"][0])
+
     def test_bytes_refresh_on_replaced_file(self) -> None:
         self.put_png("portio-light-queue.png", png_bytes(tail=b"a" * 10))
         self.put_data([_row("portio-light-queue.png")])

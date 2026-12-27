@@ -26,6 +26,7 @@ import paramiko  # noqa: E402
 
 import multwin  # noqa: E402
 import ssh_e2e as S  # noqa: E402
+from shots_manifest import sync_manifest_bytes  # noqa: E402
 from ux_smoke import EXE  # noqa: E402
 
 PORT = 2233
@@ -118,6 +119,8 @@ def main():
             data = win.shot()
             with open(os.path.join(SHOTS, name), "wb") as f:
                 f.write(data)
+            # 图换过就当场把当前 ui/ 指纹烙进清单——不然 A31 只能判「没真重拍」
+            sync_manifest_bytes(name, len(data))
         except Exception as e:
             print(f"  （截图 {name} 失败：{type(e).__name__}: {e}）")
 

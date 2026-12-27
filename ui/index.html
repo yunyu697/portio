@@ -102,7 +102,7 @@
 
       <div class="list-head"><span>最近连接</span><span class="muted" id="recent-count"></span></div>
       <ul class="list" id="recent"></ul>
-      <p class="verline"><span class="ver">1.5.6-Alpha1</span></p>
+      <p class="verline"><span class="ver">1.5.7-Alpha1</span></p>
     </div>
   </section>
 
@@ -1223,6 +1223,52 @@
     <div class="modal-foot">
       <button class="btn" id="perm-cancel" type="button">取消</button>
       <button class="btn btn-primary" id="perm-ok" type="button">应用</button>
+    </div>
+  </div>
+</div>
+
+<!-- 批量重命名：三档规则（序号 / 正则替换 / 前后缀）共用一张预览表。
+     判据在 design-spec §19：冲突、非法名、批内重名在预览阶段标红并把「应用」关掉——不落盘。 -->
+<div class="modal-wrap" id="bren" hidden>
+  <div class="modal modal-bren" role="dialog" aria-modal="true" aria-labelledby="bren-title">
+    <div class="modal-head"><h2 id="bren-title">批量重命名</h2></div>
+    <div class="modal-body">
+      <p class="small muted mono" id="bren-who"></p>
+      <div class="seg" id="bren-mode">
+        <button type="button" data-v="seq" class="on">序号</button>
+        <button type="button" data-v="regex">正则替换</button>
+        <button type="button" data-v="affix">前后缀</button>
+      </div>
+      <div class="bren-fields" id="bren-f-seq">
+        <label class="field"><span class="label">前缀</span>
+          <input id="bren-pre" class="mono" spellcheck="false" placeholder="可留空"></label>
+        <label class="field"><span class="label">后缀</span>
+          <input id="bren-suf" class="mono" spellcheck="false" placeholder="扩展名之前"></label>
+        <label class="field"><span class="label">起始号</span>
+          <input id="bren-start" class="mono" inputmode="numeric" maxlength="6" value="1" spellcheck="false"></label>
+        <label class="field"><span class="label">位数</span>
+          <input id="bren-pad" class="mono" inputmode="numeric" maxlength="2" value="3" spellcheck="false"></label>
+      </div>
+      <div class="bren-fields" id="bren-f-regex" hidden>
+        <label class="field"><span class="label">匹配</span>
+          <input id="bren-pat" class="mono" spellcheck="false" placeholder="正则，例如 ^(\\d+)"></label>
+        <label class="field"><span class="label">替换为</span>
+          <input id="bren-rep" class="mono" spellcheck="false" placeholder="可用 $1 引用分组"></label>
+      </div>
+      <div class="bren-fields" id="bren-f-affix" hidden>
+        <label class="field"><span class="label">前缀</span>
+          <input id="bren-pre2" class="mono" spellcheck="false" placeholder="可留空"></label>
+        <label class="field"><span class="label">后缀</span>
+          <input id="bren-suf2" class="mono" spellcheck="false" placeholder="扩展名之前"></label>
+        <label class="field"><span class="label">扩展名</span>
+          <input id="bren-ext" class="mono" spellcheck="false" placeholder="改成 .txt，留空不动"></label>
+      </div>
+      <div class="bren-list" id="bren-list" role="table" aria-label="重命名预览"></div>
+      <p class="small muted" id="bren-sum"></p>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" id="bren-cancel" type="button">取消</button>
+      <button class="btn btn-primary" id="bren-ok" type="button">应用</button>
     </div>
   </div>
 </div>

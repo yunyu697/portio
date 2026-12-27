@@ -4426,6 +4426,184 @@ pub async fn sftp_rename(
     }
 }
 
+/// 批量改名的单条：`from` / `to` 都是完整路径，约定同一个目录内。
+/// 界面在预览阶段就把冲突与非法名标红挡住，这里只负责"照单执行、如实回报"。
+#[derive(Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct RenamePair {
+    pub from: String,
+    pub to: String,
+}
+
+/// 批量改名里没成的那一条。`error` 是服务端 / 系统原话，不改成"失败"两个字——
+/// 到底是被拒还是重名，用户要靠这句话判断下一步。
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct RenameFail {
+    pub from: String,
+    pub to: String,
+    pub error: String,
+}
+
+/// 批量改名的回执：成了几条、哪几条没成、为什么。**部分成功是正常结果**，
+/// 不是错误——一项被占住不该把前面已经改好的十几项回滚回去（回滚本身还会再失败一次）。
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct RenameReply {
+    pub done: u32,
+    pub failed: Vec<RenameFail>,
+}
+
+/// 批量改名的执行计划：目标撞上**同一批里的源**时必须两段走（a→b、b→a 这种互换，
+/// 直着改第二项会撞上第一项刚腾出来的位置）。
+/// 返回 `(第一段, 第二段)`：一段空 = 不需要预挪；第二段的 `usize` 是它在 `pairs` 里的下标。
+type RenameStage = Vec<(usize, String, String)>;
+fn rename_layout(pairs: &[RenamePair]) -> (RenameStage, RenameStage) {
+    let srcs: HashSet<&str> = pairs.iter().map(|p| p.from.as_str()).collect();
+    let swap = pairs
+        .iter()
+        .any(|p| p.from != p.to && srcs.contains(p.to.as_str()));
+    if !swap {
+        let one = pairs
+            .iter()
+            .enumerate()
+            .map(|(i, p)| (i, p.from.clone(), p.to.clone()))
+            .collect();
+        return (Vec::new(), one);
+    }
+    // 临时名跟着源走、加一段后缀：同目录内一定同盘，改名只是目录项搬家。
+    // 后缀足够短，不担心顶到 NAME_MAX；真顶到了会作为该条的失败原因如实回传。
+    let hop = |i: usize, p: &RenamePair| format!("{}.portio-tmp{}", p.from, i);
+    let first = pairs
+        .iter()
+        .enumerate()
+        .map(|(i, p)| (i, p.from.clone(), hop(i, p)))
+        .collect();
+    let second = pairs
+        .iter()
+        .enumerate()
+        .map(|(i, p)| (i, hop(i, p), p.to.clone()))
+        .collect();
+    (first, second)
+}
+
+/// 落盘前再拦一道「目标已经存在」：批量改名不替用户覆盖文件。
+/// 预览里已经挡过一次（`brenPlan` 的「目录里已有同名」），这里挡的是预览之后目录变了，
+/// 以及绕过界面的直接调用——`fs::rename` 在 Windows 上会**静默替换**同名目标，
+/// 少这一道就等于「点了应用，别人的文件被自己的文件顶掉」。
+/// 同批的源不算冲突（互换名要经过第一段预挪），原地不动也不算。
+fn dest_conflict(pairs: &[RenamePair], exists: impl Fn(&str) -> bool) -> Vec<Option<String>> {
+    let srcs: HashSet<&str> = pairs.iter().map(|p| p.from.as_str()).collect();
+    pairs
+        .iter()
+        .map(|p| {
+            if p.from == p.to || srcs.contains(p.to.as_str()) || !exists(&p.to) {
+                None
+            } else {
+                Some("目标已存在，未改动".to_string())
+            }
+        })
+        .collect()
+}
+
+/// 把两段计划跑成回执：第一段没成的条目不再进第二段，错误各自记在条目上。
+fn collect_reply(pairs: &[RenamePair], errors: Vec<Option<String>>) -> RenameReply {
+    let mut failed = Vec::new();
+    for (i, p) in pairs.iter().enumerate() {
+        if let Some(Some(err)) = errors.get(i) {
+            failed.push(RenameFail {
+                from: p.from.clone(),
+                to: p.to.clone(),
+                error: err.clone(),
+            });
+        }
+    }
+    RenameReply {
+        done: (pairs.len() - failed.len()) as u32,
+        failed,
+    }
+}
+
+/// 远端批量改名。SFTP 与 SCP 各跑一遍同一份计划——两种通道的 rename 签名不同，
+/// 但"先预挪再落地"的顺序是同一件事，不各写一套逻辑。
+#[tauri::command]
+pub async fn sftp_rename_many(
+    reg: State<'_, Registry>,
+    id: u32,
+    pairs: Vec<RenamePair>,
+) -> Result<RenameReply, String> {
+    if pairs.is_empty() {
+        return Ok(RenameReply {
+            done: 0,
+            failed: Vec::new(),
+        });
+    }
+    let handle = files_of(&reg, id)?;
+    let guard = handle.lock().await;
+    let (first, second) = rename_layout(&pairs);
+    let mut errors: Vec<Option<String>> = match &*guard {
+        Files::Sftp(sftp) => {
+            let mut out = Vec::with_capacity(pairs.len());
+            for p in &pairs {
+                let hit = p.from != p.to && sftp.exists(&p.to).await;
+                if hit {
+                    let same_batch = pairs.iter().any(|q| q.from == p.to);
+                    out.push(if same_batch {
+                        None
+                    } else {
+                        Some("目标已存在，未改动".to_string())
+                    });
+                } else {
+                    out.push(None);
+                }
+            }
+            out
+        }
+        // SCP 通道没有 stat，远端同一目录下「已存在」由服务端 mv 自己报错（它不覆盖）。
+        Files::Scp { .. } => dest_conflict(&pairs, |_| false),
+    };
+    match &*guard {
+        Files::Sftp(sftp) => {
+            for (i, from, to) in first.iter().chain(second.iter()) {
+                if errors[*i].is_some() {
+                    continue;
+                }
+                if let Err(e) = sftp.rename(from, to).await {
+                    errors[*i] = Some(e.to_string());
+                }
+            }
+        }
+        Files::Scp { session, .. } => {
+            for (i, from, to) in first.iter().chain(second.iter()) {
+                if errors[*i].is_some() {
+                    continue;
+                }
+                if let Err(e) = session.scp_rename(from, to).await {
+                    errors[*i] = Some(e.to_string());
+                }
+            }
+        }
+    }
+    Ok(collect_reply(&pairs, errors))
+}
+
+/// 本机批量改名：与远端同一份计划（互换名同样两段走），只是落在 `std::fs::rename` 上。
+#[tauri::command]
+pub fn local_rename_many(pairs: Vec<RenamePair>) -> RenameReply {
+    let (first, second) = rename_layout(&pairs);
+    let mut errors: Vec<Option<String>> =
+        dest_conflict(&pairs, |p| std::path::Path::new(p).exists());
+    for (i, from, to) in first.iter().chain(second.iter()) {
+        if errors[*i].is_some() {
+            continue;
+        }
+        if let Err(e) = std::fs::rename(from, to) {
+            errors[*i] = Some(e.to_string());
+        }
+    }
+    collect_reply(&pairs, errors)
+}
+
 /// `sftp_move` 的回复。界面按 `kind` 决定下一步：`needs-copy` 时**什么都没动**，
 /// 由用户决定要不要退成「复制后删」——跨分区只有这一条路，但不该替用户静默走。
 #[derive(Serialize, Clone)]
@@ -4601,6 +4779,95 @@ mod tests {
         assert_eq!(owner_label(Some("   ".to_string())), "main");
         assert_eq!(owner_label(Some(" w2 ".to_string())), "w2");
         assert_eq!(owner_label(Some("main".to_string())), "main");
+    }
+
+    /// 批量改名：目标不撞源就直着改一次，撞了（互换名）必须先预挪再落地。
+    /// 这两条是"批量"与"逐个调 rename"的唯一差别，错在这里就表现为文件互相覆盖或消失。
+    #[test]
+    fn rename_layout_stages_only_when_names_swap() {
+        let straight = vec![
+            RenamePair {
+                from: "/d/a.txt".into(),
+                to: "/d/a1.txt".into(),
+            },
+            RenamePair {
+                from: "/d/b.txt".into(),
+                to: "/d/b1.txt".into(),
+            },
+        ];
+        let (first, second) = rename_layout(&straight);
+        assert!(first.is_empty(), "没有互换就不该多跑一趟");
+        assert_eq!(second.len(), 2);
+        assert_eq!(second[0].2, "/d/a1.txt");
+
+        let swap = vec![
+            RenamePair {
+                from: "/d/a".into(),
+                to: "/d/b".into(),
+            },
+            RenamePair {
+                from: "/d/b".into(),
+                to: "/d/a".into(),
+            },
+        ];
+        let (first, second) = rename_layout(&swap);
+        assert_eq!(first.len(), 2, "互换要先挪到临时名");
+        assert_eq!(first[0].2, "/d/a.portio-tmp0");
+        assert_eq!(second[0].1, "/d/a.portio-tmp0");
+        assert_eq!(second[0].2, "/d/b");
+        assert_eq!(second[1].2, "/d/a");
+    }
+
+    /// 回执只把失败的那几条列出来，其余算成了；`done + failed == 总数` 不许漏项。
+    #[test]
+    fn collect_reply_counts_partial_success() {
+        let pairs = vec![
+            RenamePair {
+                from: "/d/a".into(),
+                to: "/d/x".into(),
+            },
+            RenamePair {
+                from: "/d/b".into(),
+                to: "/d/y".into(),
+            },
+        ];
+        let reply = collect_reply(&pairs, vec![None, Some("已存在".to_string())]);
+        assert_eq!(reply.done, 1);
+        assert_eq!(reply.failed.len(), 1);
+        assert_eq!(reply.failed[0].from, "/d/b");
+        assert_eq!(reply.failed[0].error, "已存在");
+        assert_eq!(reply.done as usize + reply.failed.len(), pairs.len());
+    }
+
+    /// 目标已经存在（又不是同批的源）时那条要被挡下：`fs::rename` 在 Windows 上是替换语义，
+    /// 少了这一道就是静默覆盖别人的文件。互换名要放行，原地不动也不算冲突。
+    #[test]
+    fn dest_conflict_blocks_overwrite_but_allows_swap() {
+        let pairs = vec![
+            RenamePair {
+                from: "/d/a".into(),
+                to: "/d/taken".into(),
+            },
+            RenamePair {
+                from: "/d/b".into(),
+                to: "/d/free".into(),
+            },
+            RenamePair {
+                from: "/d/c".into(),
+                to: "/d/d".into(),
+            },
+            RenamePair {
+                from: "/d/d".into(),
+                to: "/d/c".into(),
+            },
+        ];
+        let present = ["/d/taken", "/d/c", "/d/d"];
+        let errs = dest_conflict(&pairs, |p| present.contains(&p));
+        assert!(errs[0].is_some(), "撞上已存的 taken 必须被挡");
+        assert_eq!(errs[0].as_deref(), Some("目标已存在，未改动"));
+        assert_eq!(errs[1], None, "目标 free 盘上没有，放行");
+        assert_eq!(errs[2], None, "互换的第一段放行");
+        assert_eq!(errs[3], None, "互换的第二段放行");
     }
 
     /// 认领前的输出必须原样攒着、按顺序交回；这是「刚连上缺头几行」唯一的一道兜子。

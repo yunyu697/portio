@@ -16,6 +16,17 @@
   "winIcon": 10,
   "tab": 28,
   "row": 32,
+  "density": {
+    "compact": 28,
+    "normal": 32,
+    "loose": 38
+  },
+  "uiSize": [
+    13,
+    14,
+    16
+  ],
+  "trackH": 3,
   "listBand": 24,
   "tableHead": 32,
   "tableRow": 32,
@@ -34,6 +45,7 @@
   "modalName": 420,
   "modalSync": 620,
   "modalPerm": 460,
+  "modalBren": 620,
   "modalEditor": 720,
   "modalCmp": 720,
   "modalMask": 560,

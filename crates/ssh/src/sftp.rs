@@ -1052,6 +1052,12 @@ impl Sftp {
             .map_err(|e| err("改远端权限", e))
     }
 
+    /// 远端某个路径在不在。批量改名落盘前用它拦「目标已经存在」——
+    /// 目录里已经有的名字不能被别人的文件顶掉，读不到就当不存在（由随后的 rename 自己报错）。
+    pub async fn exists(&self, path: &str) -> bool {
+        self.inner.metadata(path.to_string()).await.is_ok()
+    }
+
     /// 读远端文件的修改时间（epoch 秒）。服务端没回时间就当错误——比较行拿它对齐时间，
     /// 读不到还硬写 0 会把文件时间改成 1970。
     pub async fn mtime_of(&self, path: &str) -> Result<u32, SshError> {
