@@ -5688,6 +5688,50 @@
       "bytes": 88603128,
       "sha256": "223f903dc492afaa9e8085d9cbb1d8bdfd50c7dd51495f85d3db511edd21a6e9",
       "delivered": "2026-12-27"
+    },
+    {
+      "version": "1.5.8-Alpha1",
+      "platform": "windows-x64",
+      "source": "ci",
+      "tag": "v1.5.8-Alpha1",
+      "asset": "Portio_1.5.8-Alpha1_x64-setup.exe",
+      "file": "assets-1.5.8-Alpha1/Portio_1.5.8-Alpha1_x64-setup.exe",
+      "bytes": 5645508,
+      "sha256": "2b04554721c5e24b34c52adb7ade1c457ff830a087ae53a055b234f1a4202df5",
+      "delivered": "2026-12-28"
+    },
+    {
+      "version": "1.5.8-Alpha1",
+      "platform": "macos-universal",
+      "source": "ci",
+      "tag": "v1.5.8-Alpha1",
+      "asset": "Portio_1.5.8-Alpha1_universal.dmg",
+      "file": "assets-1.5.8-Alpha1/Portio_1.5.8-Alpha1_universal.dmg",
+      "bytes": 16443791,
+      "sha256": "1fe82f4499d4f9e121eb7710a5d29c18ffcff6ae007dd4e0aa4f2716486ff68f",
+      "delivered": "2026-12-28"
+    },
+    {
+      "version": "1.5.8-Alpha1",
+      "platform": "linux-deb",
+      "source": "ci",
+      "tag": "v1.5.8-Alpha1",
+      "asset": "Portio_1.5.8-Alpha1_amd64.deb",
+      "file": "assets-1.5.8-Alpha1/Portio_1.5.8-Alpha1_amd64.deb",
+      "bytes": 10955418,
+      "sha256": "1753e587441eccf862a2595c14ae1c3b1e29e4abf1b36c6c8b80ebde1cae3dab",
+      "delivered": "2026-12-28"
+    },
+    {
+      "version": "1.5.8-Alpha1",
+      "platform": "linux-appimage",
+      "source": "ci",
+      "tag": "v1.5.8-Alpha1",
+      "asset": "Portio_1.5.8-Alpha1_amd64.AppImage",
+      "file": "assets-1.5.8-Alpha1/Portio_1.5.8-Alpha1_amd64.AppImage",
+      "bytes": 88603128,
+      "sha256": "32123b19c0ecb488be46d51dc9ee8bcaaa963b749a79f70358e1114d3c1be586",
+      "delivered": "2026-12-28"
     }
   ]
 }
