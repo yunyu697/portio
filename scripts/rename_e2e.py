@@ -235,8 +235,11 @@ def main(argv=None):
                "set('bren-start','1');set('bren-pad','3');return 'ok'})()")
         wait_for(lambda: app.js("document.getElementById('bren-ok').disabled") is False, 5, "应用可用")
         app.js("document.getElementById('bren-ok').click()")
-        wait_for(lambda: "snap-001-v2.log" in names(d), 12, "盘上出现新名")
-        check("R5 三项真改名落地", names(d) == ["snap-001-v2.log", "snap-002-v2.log", "snap-003-v2.log"], str(names(d)))
+        # 三项是一条命令里顺序落的：等「全集到齐」再断言，别拿「看见第一个新名」当落盘完成——
+        # 断言与后端改名的循环并发时，读到的是只改了第一项的半路快照（--no-shots 下实测 3/5 假红）。
+        R5_WANT = ["snap-001-v2.log", "snap-002-v2.log", "snap-003-v2.log"]
+        wait_for(lambda: names(d) == R5_WANT, 12, "三项都落到新名")
+        check("R5 三项真改名落地", names(d) == R5_WANT, str(names(d)))
         # 盘上有新名和脚注写出来是两拍：先等脚注，再读，别拿读到的空串当失败
         wait_for(lambda: "已重命名 3 项" in (app.js("document.getElementById('foot-note').textContent") or ""),
                  8, "结果脚注")

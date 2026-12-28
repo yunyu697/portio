@@ -99,8 +99,11 @@ def strip_comments(css):
 
 
 def block(css, sel):
-    """取选择器块的声明体；只认行首那种精确写法（`.seg {`、`.seg button {`）。"""
-    m = re.search(r"(?m)^" + re.escape(sel) + r"\s*\{([^}]*)\}", css)
+    """取选择器块的声明体；只认行首那种精确写法（`.seg {`、`.seg button {`）。
+
+    允许行首缩进：`@media (min-width: …)` 里的规则本来就缩两格，断点内的门厅规则只有这种写法。
+    """
+    m = re.search(r"(?m)^[ \t]*" + re.escape(sel) + r"\s*\{([^}]*)\}", css)
     return m.group(1) if m else None
 
 
@@ -179,9 +182,12 @@ def main():
     rows.append((".list li::before 内缩", "listBand", spec["listBand"], got, ok))
     bad += 0 if ok else 1
 
-    # 窗口三钮（Windows 支）：命中区与图形尺寸只许写注册值
-    wm = re.search(r'(?m)^:root\[data-os="windows"\]\s*\{([^}]*)\}', css)
-    wb = wm.group(1) if wm else ""
+    # 窗口三钮（Windows 支）：命中区与图形尺寸只许写注册值。
+    # 注意 `:root[data-os="windows"]` 在皮肤里有**两块**（一块是字体栈、一块是三钮令牌），
+    # 只取第一块会让三钮永远读不到值——2026-12-28 实测这一条就是这样长期红着，
+    # 所以这里把所有同名块拼起来再取值。
+    wm = re.finditer(r'(?m)^[ \t]*:root\[data-os="windows"\]\s*\{([^}]*)\}', css)
+    wb = "".join(m.group(1) for m in wm)
     for tok, key in WIN.items():
         t = re.search(re.escape(tok) + r"\s*:\s*([^;]+);", wb)
         got = px(t.group(1)) if t else None
@@ -238,6 +244,23 @@ def main():
         ok = got == float(spec[key])
         rows.append(("边界 " + sel, key, spec[key], (raw or "缺失"), ok))
         bad += 0 if ok else 1
+
+    # 门厅宽窗（T15）：断点、内容宽与两栏缝都只许取注册值，否则「宽屏并两栏」会悄悄缩回单列
+    gate = spec.get("gate") or {}
+    body = block(css, ".gate.has-recent .gate-inner")
+    got = last_decl(body, "width")
+    ok = px(got) == float(gate.get("wide", -1))
+    rows.append(("门厅宽窗 .gate-inner", "gate.wide", gate.get("wide"), got or "缺失", ok))
+    bad += 0 if ok else 1
+    got = last_decl(body, "column-gap")
+    ok = px(got) == float(gate.get("gutter", -1))
+    rows.append(("门厅两栏缝 column-gap", "gate.gutter", gate.get("gutter"), got or "缺失", ok))
+    bad += 0 if ok else 1
+    m = re.search(r"@media \(min-width:\s*(\d+(?:\.\d+)?)px\)\s*\{\s*\.gate\.has-recent", css)
+    got = (m.group(1) + "px") if m else "缺失"
+    ok = m is not None and px(got) == float(gate.get("break", -1))
+    rows.append(("门厅断点 @media", "gate.break", gate.get("break"), got, ok))
+    bad += 0 if ok else 1
 
     for sel, key, want, got, ok in rows:
         print("%-18s %-10s 注册 %-5s CSS %-10s %s" % (sel, key, want, got, "OK" if ok else "MISMATCH"))

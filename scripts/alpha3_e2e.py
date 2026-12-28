@@ -5911,9 +5911,9 @@ def main():
               and dm10.get("chkInBand") is True and dm10.get("chkH") == 22
               and dm10.get("bandH") == SK["row"] and abs((dm10.get("bandL") or 0) - (dm10.get("labelL") or 0)) < 1.5,
               str(dm10)[:240])
-        check("更新页四行 32 高、下拉与输入同档、状态句 12px 取 --text-2（原来 12px --text-3 只有 3.0:1）",
+        check("更新页四行 32 高、下拉与输入同档、状态句 13px 取 --text-2（颜色与「当前值」同行同档；字号随 §7.3 正文档）",
               dm10.get("hs") == [SK["row"]] * 4 and dm10.get("freqH") == SK["field"]
-              and dm10.get("lineFs") == "12px"
+              and dm10.get("lineFs") == "13px"
               and dm10.get("lineColor") in TEXT2_COLORS,
               str(dm10)[:240])
         check("更新页动作与进度排在全宽行里（左内距 12 与带名同一竖线），没有可点动作时整排收起",

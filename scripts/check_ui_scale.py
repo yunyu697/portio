@@ -21,6 +21,12 @@
 3. **圆角同源**：`border-radius` 的裸像素值如果**等于某个 `--r-*` 令牌的值**，必须写成 `var()`——
    同值不同源，改令牌那天它不掉队；剩下的只认光学小档 1 / 2 / 4 / 8、胶囊 100、圈 50%、0，
    以及「对令牌做有限位移」的 `calc(var(--r) + 2px)`。
+4. **字号分档**：常态只用两档——正文 13、说明 12（另有 11 微档、14 强调、16/20/23 标题）。
+   12 只许挂在说明/元信息族身上（计数、时间、快捷键、表头、chip、注句），这一族的成员登记在
+   `ui/skins/hig.spec.json` 的 `captionSelectors`；正文族的核心成员（`.list li`、`.field input`、
+   `.btn`、`.fh`、`.f-size`、`#edit-text` …，登记在 `bodyCoreSelectors`）必须真在 13 档。
+   两个方向都核：CSS 里写了 12 却不在清单里 → 红；清单里登记了却不在 CSS，或值不是 12 → 红。
+   档位覆盖块 `[data-ui-size=…]` 不参与分档——那是整档缩放，不是把正文降级成注。
 
 不核「多少像素好看」——那只有真机能定；这条只管「同类东西是不是同一个尺、同一个来源」。
 
@@ -28,12 +34,14 @@
     python scripts/check_ui_scale.py      # 0 = 合判据；1 = 破格；2 = 规范或界面文件不在
 """
 
+import json
 import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SPEC = Path("docs") / "design-spec.md"
+SPEC_JSON = Path("ui") / "skins" / "hig.spec.json"
 SKINS = Path("ui") / "skins"
 INDEX = Path("ui") / "index.html"
 JS = Path("ui") / "main.js"
@@ -410,6 +418,51 @@ def survey(root: Path = ROOT) -> dict:
                     f"；并排显示必须同尺（同一密度下逐档比，别只看默认档）"
                 )
 
+    # ---------- 五、字号分档 ----------
+    font_sites = 0
+    meta_path = root / SPEC_JSON
+    caps, core = [], []
+    if meta_path.is_file():
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        caps = meta.get("captionSelectors") or []
+        core = meta.get("bodyCoreSelectors") or []
+    else:
+        bad.append("ui/skins/hig.spec.json 不在——字号分档的成员清单没有出处")
+    if not caps:
+        bad.append("hig.spec.json 里 captionSelectors 是空的——12 档就没人管了")
+    if not core:
+        bad.append("hig.spec.json 里 bodyCoreSelectors 是空的——正文档没人守")
+    eff_fs = {}
+    for sel, eff in ordered:
+        if "font-size" in eff:
+            eff_fs[sel] = " ".join(eff["font-size"].split())
+
+    def font_px(val):
+        """字号解析成真值：`var(--fs-12)` 回 :root 取 12px；裸 `12px` 直接用。"""
+        got = PX.search(resolve_tokens(val or "", px_tok))
+        return float(got.group(1)) if got else None
+
+    cap_set = set(caps)
+    for sel, val in eff_fs.items():
+        if sel.startswith(":root["):
+            continue  # 档位覆盖块：整档缩放，不分档
+        font_sites += 1
+        if font_px(val) == 12.0 and sel not in cap_set:
+            bad.append(
+                f"`{sel}` 的字号是 12 档，但它不在说明族清单里——"
+                f"正文与控件一律 13 档；要留在 12 就登记进 hig.spec.json 的 captionSelectors"
+            )
+    for sel in caps:
+        val = eff_fs.get(sel)
+        if val is None:
+            bad.append(f"说明族登记了 `{sel}`，但皮肤 CSS 里它没有 font-size 规则（清单过期）")
+        elif font_px(val) != 12.0:
+            bad.append(f"说明族登记了 `{sel}`，CSS 里却是 {val}（清单与实现不一致）")
+    for sel in core:
+        val = eff_fs.get(sel)
+        if font_px(val) != 13.0:
+            bad.append(f"正文档核心成员 `{sel}` 不是 13 档（读到的是 {val or '缺失'}）——这一族掉回 12 界面就糊")
+
     return {
         "error": None,
         "bad": bad,
@@ -419,6 +472,10 @@ def survey(root: Path = ROOT) -> dict:
             "members": members,
             "radius": radius_sites,
             "pair": pair_sites,
+            "font": font_sites,
+            "caption": len(caps),
+            "body": len([1 for sel in core if font_px(eff_fs.get(sel)) == 13.0]),
+            "bodyTotal": len(core),
         },
     }
 
@@ -501,7 +558,9 @@ def main(argv=None, root=ROOT) -> int:
         f"OK 间距 {s['space']} 处全在偶数格上（1 只作发丝），"
         f"{s['families']} 个控件族 {s['members']} 个成员的尺都对得上，"
         f"{s['radius']} 处圆角都在令牌或光学档上，"
-        f"{s['pair']} 处并排行在三档密度下同尺"
+        f"{s['pair']} 处并排行在三档密度下同尺，"
+        f"字号 {s['font']} 处只分两档（说明族 {s['caption']} 条留 12，"
+        f"正文档核心 {s['body']}/{s['bodyTotal']} 条在 13）"
     )
     return 0
 

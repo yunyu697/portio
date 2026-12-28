@@ -89,20 +89,24 @@
 <main class="stage">
   <section class="gate" id="gate">
     <div class="gate-inner">
-      <p class="brandline">PORTIO</p>
-      <h1>连接到服务器</h1>
-      <p class="muted">输入 ssh 命令，或选择最近连接的服务器。</p>
+      <div class="gate-conn">
+        <p class="brandline">PORTIO</p>
+        <h1>连接到服务器</h1>
+        <p class="muted">输入 ssh 命令，或选择最近连接的服务器。</p>
 
-      <div class="input-group">
-        <span class="addon mono">ssh</span>
-        <input id="go" placeholder="root@10.0.8.12 -p 2222" autocomplete="off" autocapitalize="off" spellcheck="false">
-        <button class="btn btn-primary btn-lg" id="btn-connect">连接</button>
+        <div class="input-group">
+          <span class="addon mono">ssh</span>
+          <input id="go" placeholder="root@10.0.8.12 -p 2222" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <button class="btn btn-primary btn-lg" id="btn-connect">连接</button>
+        </div>
+        <p class="hint" id="tip">按 Enter 继续 · 口令与私钥在下一步填写</p>
       </div>
-      <p class="hint" id="tip">按 Enter 继续 · 口令与私钥在下一步填写</p>
 
-      <div class="list-head"><span>最近连接</span><span class="muted" id="recent-count"></span></div>
-      <ul class="list" id="recent"></ul>
-      <p class="verline"><span class="ver">1.5.7-Alpha1</span></p>
+      <div class="gate-side">
+        <div class="list-head"><span>最近连接</span><span class="muted" id="recent-count"></span></div>
+        <ul class="list" id="recent"></ul>
+      </div>
+      <p class="verline"><span class="ver">1.5.8-Alpha1</span></p>
     </div>
   </section>
 

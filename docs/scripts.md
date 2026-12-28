@@ -35,7 +35,8 @@
 | `scripts/install_quiet.py` | `python scripts/install_quiet.py <setup.exe>` | 静默装一次安装包（A56 复用它） | 手动复现更新流程 |
 | `scripts/queue_shots.py` | `python scripts/queue_shots.py` | 单拍传输队列那几张图 | 只动队列界面、不想整片重拍 |
 | `scripts/latency_proxy.py` | `python scripts/latency_proxy.py` | 给 SSH 端口加固定延迟的垫片（分片实测用，`alpha3_e2e.py` 也会起） | 量分片策略 |
-| `scripts/skin_spec_check.py` | `python scripts/skin_spec_check.py` | 核皮肤规格（`hig.spec.json` 的档位与 CSS 实际值） | 动样式令牌 |
+| `scripts/skin_spec_check.py` | `python scripts/skin_spec_check.py` | 注册值与皮肤 CSS 逐项对（61 项：令牌、控件高、弹窗宽、高亮带内缩、Windows 三钮、块级间距刻度、分段控件对齐、终端内衬与边界、门厅宽窗 1004 与缝 44 与断点 1100）；`:root[data-os=windows]` 在皮肤里有两块，合并取值 | 动样式令牌；RC 的 A77 每轮跑一次 |
+| `scripts/gate_layout_check.py` | `python scripts/gate_layout_check.py [--no-shots] [--json PATH]` | 门厅宽窗布局（T15，见 design-spec §21），6 条：1180/1920/2560 并两栏且缝≥40、内容宽到 1004 上限且左右对称、760×520 仍单列不溢出、空态不并栏、满 20 条不竖向滚动；读数来自装好的那份 exe + CDP | 动门厅结构或宽窗布局；RC 的 A76 每轮跑一次 |
 | `scripts/workarea_check.py` | `python scripts/workarea_check.py` | 核窄窗口 / 贴边 / 溢出这类几何判据 | 动布局 |
 | `scripts/settings_layout_check.py` | `python scripts/settings_layout_check.py` | 设置页八页的行几何（11 条，见 design-spec §9；A65 就是跑它） | 动了设置页任何一行 |
 | `scripts/refresh-icon-cache.ps1` | `pwsh -File scripts/refresh-icon-cache.ps1` | 救急用：停 Explorer → 删 `iconcache_*.db` → 重启 → `ie4uinit -show`（安装不再自动刷缓存，只在图标没更新时手动跑一次） | 装完新图标迟迟不生效 |
@@ -48,11 +49,12 @@
 `check_mac_icon.py`（icns）、`check_disk.py`（盘余，A54）、`check_stale_artifacts.py`（假新鲜产物）、
 `check_scripts.py`（本页的门禁，A58）、`check_doc_refs.py`（文档引用对账，A59）、
 `check_ui_colors.py`（界面色值来自令牌，A60）、`check_doc_tokens.py`（文档令牌名对账，A61）、`check_ui_coverage.py`（元素覆盖矩阵，A62）、
-`check_ui_scale.py`（控件尺寸、间距、圆角与并排行，A63）、
+`check_ui_scale.py`（控件尺寸、间距、圆角、并排行与字号分档，A63）、
 `check_ui_contrast.py`（文字与底色的对比，A64；含四条使用面反向核：`--text-4` 不许当 `color`、`--text-off` 只许在禁用态、整句说明不许用提示档、四个主题块里十三支文字与底色令牌一处不缺且同名同值）、
 `check_ui_wording.py`（界面文案正式化，A68；词表 25 条收「点一下 / 先删一条 / 语气词 / 第二人称」四类，宽词不误伤，内部串用 `wording-ok:` 交代），
 `settings_layout_check.py`（设置页八页的行几何，A65；11 条量的是几何不是色值——八页不溢出、行内开关控件右缘同一条线、不许有元素被压成窄条（宽<24 且高>60）、说明句与行名左缘齐、关于页值列同一左缘且行名与值首行上下齐、键位页三段共用同一对键位轨道、站点页说明与输入行间距≥6、八页同一个右缘，再切字号大+紧凑重量一遍）、
-`update_cycle_check.py`（更新整圈，A56）、`theme_live_check.py`（跟随系统，A57）。
+`update_cycle_check.py`（更新整圈，A56）、`theme_live_check.py`（跟随系统，A57）、
+`skin_spec_check.py`（注册值与 CSS 对账，A77）、`gate_layout_check.py`（门厅宽窗，A76）。
 
 ## `rc.py` 的三段接线（同一批改完）
 

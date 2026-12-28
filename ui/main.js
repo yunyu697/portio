@@ -2250,6 +2250,10 @@ async function loadRecent() {
   const ul = $("recent");
   ul.textContent = "";
   $("recent-count").textContent = recs.length ? `${recs.length} 台` : "";
+  // 宽窗并两栏只在真有记录时启用（空态右栏只剩一行说明，撑两栏就是一块空洞）。
+  // 类挂在 #gate 上，判据在 hig.css 的 min-width:1100 那块。
+  const gateEl = $("gate");
+  if (gateEl) gateEl.classList.toggle("has-recent", recs.length > 0);
   if (!recs.length) {
     ul.innerHTML = `<li class="empty">尚未连接过任何主机。点击左上角「+」新建连接。</li>`;
     return;

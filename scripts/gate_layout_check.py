@@ -1,0 +1,196 @@
+"""门厅布局判据（A76）：宽窗不许把「连接 + 最近连接」挤成一条 520 的单列。
+
+为什么要有这一条：2026-12-28 的界面诊断第④条是「平台层混搭 + 门厅式单列首屏」——
+`gate-inner` 一直写死 520，真机量到 1920 宽只占 27%（左右各空 700）、2560 宽只占 20%，
+首屏像一张没铺开的纸。改法是把门厅本来就有的两块东西（连哪台 / 连过的机器）在放得下时并成两栏，
+但「并成两栏」不能靠嘴说，得有读数：于是单开这一条。
+
+判据（每条都对着一种会犯的错）：
+  R1 宽窗（1180 / 1920 / 2560）应并两栏：右栏左缘在左栏右缘之外，缝 ≥ 40
+  R2 宽窗内容宽度占视口 ≥ 48% 且 ≤ 1040（不拉成一条长带）
+  R3 1920 与 2560 上左右留白对称（±2）——居中还是靠左，只看这一次
+  R4 窄窗（760×520）仍单列：右栏整块落在左栏下方，门厅无横向溢出、无重叠
+  R5 空态（没有最近连接）宽窗仍单列窄栏（≤560）：右栏只剩一行说明，撑两栏就是空洞
+  R6 双栏时门厅竖向不出框（记录多也只滚右栏那块列表）
+
+用法: python scripts\\gate_layout_check.py        （退出码 0 = 6 条全过）
+读数来源：仓库 target 里那份 exe + CDP，四档视口轮着量；临时 user data 目录
+（不吃用户存档，读完就删；删除是不可逆删除，不进回收站）。
+最近连接的行是就地注入的同一套 DOM（`.list li` 的结构与 main.js `loadRecent` 一致），
+不读用户真实清单——判据要能在一个干净机器上复现。
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+
+from shots import Cdp, exe_path, wait_target  # noqa: E402
+
+PORT = int(os.environ.get("PORTIO_GATE_CDP_PORT", "9425"))
+WIDE = [(1180, 690), (1920, 1080), (2560, 1440)]
+
+SEED = r"""(()=>{
+  const rows = %d;
+  const ul = document.getElementById('recent');
+  if (!rows) {
+    ul.innerHTML = '<li class="empty">尚未连接过任何主机。点击左上角「+」新建连接。</li>';
+    document.getElementById('gate').classList.remove('has-recent');
+    document.getElementById('recent-count').textContent = '';
+    return 'empty';
+  }
+  const mk = i => `<li><span class="avatar">S${i}</span>
+    <span class="r-main"><span class="r-name">示例主机 ${i}</span>
+    <span class="r-addr">root@10.0.8.${i}:2222</span></span>
+    <span class="r-when">${i} 小时前</span>
+    <span class="r-ops">
+      <button class="icon-btn" data-op="edit" title="编辑这台"></button>
+      <button class="icon-btn" data-op="del" title="删除这台"></button>
+    </span></li>`;
+  ul.innerHTML = Array.from({length: rows}, (_, k) => mk(k + 1)).join('');
+  document.getElementById('recent-count').textContent = rows + ' 台';
+  document.getElementById('gate').classList.add('has-recent');
+  return 'rows';
+})()"""
+
+MEA = r"""(()=>{
+  const box = s => { const e = document.querySelector(s); if (!e) return null;
+    const b = e.getBoundingClientRect();
+    return {l:+b.left.toFixed(1), r:+b.right.toFixed(1), t:+b.top.toFixed(1), b:+b.bottom.toFixed(1),
+            w:+b.width.toFixed(1), h:+b.height.toFixed(1)}; };
+  const gate = document.getElementById('gate');
+  const list = document.getElementById('recent');
+  return JSON.stringify({
+    vw: innerWidth, vh: innerHeight,
+    inner: box('.gate-inner'), conn: box('.gate-conn'), side: box('.gate-side'),
+    ver: box('.verline'),
+    sw: gate.scrollWidth, cw: gate.clientWidth, sh: gate.scrollHeight, ch: gate.clientHeight,
+    listH: list ? +list.scrollHeight.toFixed(1) : 0,
+    wide: document.getElementById('gate').classList.contains('has-recent')
+  });
+})()"""
+
+
+def run():
+    res = []
+
+    def chk(code, name, ok, detail=""):
+        res.append((code, name, bool(ok)))
+        print(("PASS " if ok else "FAIL ") + code + " " + name + ((" · " + detail) if detail else ""), flush=True)
+
+    def gap(a, b):
+        return b["l"] - a["r"]
+
+    exe = exe_path()
+    if not os.path.isfile(exe):
+        print("FAIL R0 没有待测 exe · %s" % exe)
+        return res
+
+    tmp = tempfile.mkdtemp(prefix="gatelay-")
+    env = dict(os.environ)
+    env["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--remote-debugging-port=%d" % PORT
+    env["WEBVIEW2_USER_DATA_FOLDER"] = os.path.join(tmp, "webview")
+    proc = subprocess.Popen([exe], env=env)
+    try:
+        cdp = Cdp(wait_target(PORT, "Portio", timeout=40))
+        cdp.call("Page.enable")
+        cdp.call("Runtime.enable")
+
+        def measure(vw, vh, rows):
+            cdp.call("Emulation.setDeviceMetricsOverride",
+                     {"width": vw, "height": vh, "deviceScaleFactor": 2, "mobile": False})
+            time.sleep(0.4)
+            cdp.eval("location.reload()")
+            time.sleep(2.4)
+            cdp.eval(SEED % rows)
+            time.sleep(0.5)
+            return json.loads(cdp.eval(MEA))
+
+        wide = {wh: measure(wh[0], wh[1], 8) for wh in WIDE}
+
+        # ---- R1 宽窗并两栏
+        off = []
+        for wh, m in wide.items():
+            if not (m["conn"] and m["side"]):
+                off.append("%dx%d 没量到两栏" % wh)
+                continue
+            g = gap(m["conn"], m["side"])
+            if g < 40:
+                off.append("%dx%d 缝 %.1f" % (wh[0], wh[1], g))
+        chk("R1", "宽窗并两栏且缝 ≥ 40", not off, "；".join(off))
+
+        # ---- R2 内容宽度占比：要么盖住视口一半，要么已经到 1004 上限（2K 以上就只保上限）
+        bad = []
+        for wh, m in wide.items():
+            w = m["inner"]["w"] if m["inner"] else 0
+            share = w / m["vw"]
+            if w > 1040 or (share < 0.48 and w < 1000):
+                bad.append("%dx%d 宽 %.0f 占 %.0f%%" % (wh[0], wh[1], w, share * 100))
+        chk("R2", "宽窗内容宽盖住半屏或到 1004 上限、且不超 1040", not bad, "；".join(bad))
+
+        # ---- R3 左右留白对称
+        asym = []
+        for wh, m in wide.items():
+            if not m["inner"]:
+                asym.append("%dx%d 没量到" % wh)
+                continue
+            left, right = m["inner"]["l"], m["vw"] - m["inner"]["r"]
+            if abs(left - right) > 2:
+                asym.append("%dx%d 左 %.1f 右 %.1f" % (wh[0], wh[1], left, right))
+        chk("R3", "宽窗左右留白对称（±2）", not asym, "；".join(asym))
+
+        # ---- R4 窄窗仍单列
+        narrow = measure(760, 520, 3)
+        ok4 = bool(narrow["conn"] and narrow["side"]) and (
+            narrow["side"]["t"] >= narrow["conn"]["b"] - 1
+            and narrow["sw"] <= narrow["cw"] + 1)
+        chk("R4", "760×520 单列、无横向溢出",
+            ok4, "右栏顶 %.1f / 左栏底 %.1f · 宽 %s/%s" % (
+                narrow["side"]["t"] if narrow["side"] else -1,
+                narrow["conn"]["b"] if narrow["conn"] else -1,
+                narrow["sw"], narrow["cw"]))
+
+        # ---- R5 空态仍单列窄栏
+        empty = measure(1920, 1080, 0)
+        ok5 = bool(empty["inner"]) and empty["inner"]["w"] <= 560 and not empty["wide"]
+        chk("R5", "空态宽窗仍单列窄栏（≤560）",
+            ok5, "宽 %.1f · 类 %s" % (empty["inner"]["w"] if empty["inner"] else -1, empty["wide"]))
+
+        # ---- R6 双栏竖向不出框（满屏 20 条记录）
+        many = measure(1180, 690, 20)
+        ok6 = many["sh"] <= many["ch"] + 1
+        chk("R6", "1180×690 满 20 条记录不出竖向滚动",
+            ok6, "scrollH %s / clientH %s · 列表 %s" % (many["sh"], many["ch"], many["listH"]))
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=8)
+        except Exception:
+            proc.kill()
+        # 临时 user data 目录：不可逆删除，不进回收站
+        shutil.rmtree(tmp, ignore_errors=True)
+    return res
+
+
+def main() -> int:
+    res = run()
+    fails = [c for c, _, ok in res if not ok]
+    if not res:
+        print("门厅布局没量成（没起得来）")
+        return 1
+    if fails:
+        print("门厅布局 %d/%d 条红：%s" % (len(fails), len(res), "、".join(fails)))
+        return 1
+    print("门厅布局 %d 条全过（1180/1920/2560 三档宽窗 + 760 窄窗 + 空态 + 满记录）" % len(res))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

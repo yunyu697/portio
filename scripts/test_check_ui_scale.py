@@ -15,6 +15,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 import tempfile
 import unittest
@@ -73,6 +74,11 @@ class Base(unittest.TestCase):
         (self.root / "ui" / "main.js").write_text("var a = 1;\n", encoding="utf-8")
         self.spec(rows=BUTTON_ROW + INPUT_ROW)
         self.css(CSS_OK)
+        # 字号分档的成员清单：`.btn-sm` 在 CSS 里是 12（说明族成员），`.btn` 是正文档核心
+        self.spec_json({"captionSelectors": [".btn-sm"], "bodyCoreSelectors": [".btn"]})
+
+    def spec_json(self, payload: dict) -> None:
+        (self.root / "ui" / "skins" / "hig.spec.json").write_text(json.dumps(payload), encoding="utf-8")
 
     def tearDown(self) -> None:
         self._tmp.cleanup()
@@ -310,6 +316,58 @@ class Pairs(Base):
         self.assertNotIn("应为 5 个", self.bad())
 
 
+class TypeScale(Base):
+    """字号分档：12 只许说明族，正文族核心成员必须在 13。"""
+
+    def test_declared_caption_is_ok(self) -> None:
+        self.assertEqual(self.run_main(), 0)
+
+    def test_undeclared_12_is_red(self) -> None:
+        self.css(":root { --fs-12: 12px; --fs-13: 13px; }\n" + CSS_OK
+                 + ".chip { height: 26px; font-size: var(--fs-12); }\n")
+        self.assertEqual(self.run_main(), 1)
+        self.assertIn("不在说明族清单里", self.bad())
+
+    def test_stale_caption_is_red(self) -> None:
+        self.spec_json({"captionSelectors": [".btn-sm", ".ghost"], "bodyCoreSelectors": [".btn"]})
+        self.assertEqual(self.run_main(), 1)
+        self.assertIn("清单过期", self.bad())
+
+    def test_caption_with_wrong_value_is_red(self) -> None:
+        # 清单说它是注（12），CSS 却给了 13：表与实现不一致
+        self.css(CSS_OK.replace(".btn-sm { height: 22px; font-size: 12px; }",
+                                ".btn-sm { height: 22px; font-size: 13px; }"))
+        self.spec_json({"captionSelectors": [".btn-sm"], "bodyCoreSelectors": [".field input"]})
+        self.assertEqual(self.run_main(), 1)
+        self.assertIn("清单与实现不一致", self.bad())
+
+    def test_core_body_must_be_13(self) -> None:
+        self.spec_json({"captionSelectors": [".btn-sm"], "bodyCoreSelectors": [".btn-sm"]})
+        self.assertEqual(self.run_main(), 1)
+        self.assertIn("不是 13 档", self.bad())
+
+    def test_core_body_missing_rule_is_red(self) -> None:
+        self.spec_json({"captionSelectors": [".btn-sm"], "bodyCoreSelectors": [".nope"]})
+        self.assertEqual(self.run_main(), 1)
+        self.assertIn("不是 13 档", self.bad())
+
+    def test_ui_size_block_is_exempt(self) -> None:
+        # 档位覆盖块是整档缩放，不按分档判
+        self.css(CSS_OK + ':root[data-ui-size="13"] .tab { font-size: var(--fs-12); }\n')
+        self.assertEqual(self.run_main(), 0)
+
+    def test_missing_spec_json_is_red(self) -> None:
+        (self.root / "ui" / "skins" / "hig.spec.json").unlink()
+        self.assertEqual(self.run_main(), 1)
+        self.assertIn("hig.spec.json 不在", self.bad())
+
+    def test_empty_lists_are_red(self) -> None:
+        self.spec_json({"captionSelectors": [], "bodyCoreSelectors": []})
+        self.assertEqual(self.run_main(), 1)
+        self.assertIn("captionSelectors 是空的", self.bad())
+        self.assertIn("bodyCoreSelectors 是空的", self.bad())
+
+
 class ExitCodes(Base):
     def test_no_spec_is_two(self) -> None:
         (self.root / "docs" / "design-spec.md").unlink()
@@ -317,6 +375,7 @@ class ExitCodes(Base):
 
     def test_no_skins_is_two(self) -> None:
         (self.root / "ui" / "skins" / "hig.css").unlink()
+        (self.root / "ui" / "skins" / "hig.spec.json").unlink()
         (self.root / "ui" / "skins").rmdir()
         self.assertEqual(self.run_main(), 2)
 
