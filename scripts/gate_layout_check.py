@@ -14,12 +14,16 @@
   R6 双栏时门厅竖向不出框（记录多也只滚右栏那块列表）
 
 用法: python scripts\\gate_layout_check.py        （退出码 0 = 6 条全过）
+      python scripts\\gate_layout_check.py --shots <目录>
+      —— 顺手把两档视口的机侧原图存下来（1180×690 满 8 条记录、760×520 满 3 条），
+      给「稿侧渲染 + 机侧截图」两张原图的对稿用（DPP §7.7）；图只落你给的目录，不写仓库。
 读数来源：仓库 target 里那份 exe + CDP，四档视口轮着量；临时 user data 目录
 （不吃用户存档，读完就删；删除是不可逆删除，不进回收站）。
 最近连接的行是就地注入的同一套 DOM（`.list li` 的结构与 main.js `loadRecent` 一致），
 不读用户真实清单——判据要能在一个干净机器上复现。
 """
 
+import argparse
 import json
 import os
 import shutil
@@ -73,12 +77,14 @@ MEA = r"""(()=>{
     ver: box('.verline'),
     sw: gate.scrollWidth, cw: gate.clientWidth, sh: gate.scrollHeight, ch: gate.clientHeight,
     listH: list ? +list.scrollHeight.toFixed(1) : 0,
+    lstSW: list ? list.scrollWidth : 0, lstCW: list ? list.clientWidth : 0,
+    lstOX: list ? getComputedStyle(list).overflowX : '',
     wide: document.getElementById('gate').classList.contains('has-recent')
   });
 })()"""
 
 
-def run():
+def run(shots_dir=None):
     res = []
 
     def chk(code, name, ok, detail=""):
@@ -103,7 +109,7 @@ def run():
         cdp.call("Page.enable")
         cdp.call("Runtime.enable")
 
-        def measure(vw, vh, rows):
+        def measure(vw, vh, rows, shot=None):
             cdp.call("Emulation.setDeviceMetricsOverride",
                      {"width": vw, "height": vh, "deviceScaleFactor": 2, "mobile": False})
             time.sleep(0.4)
@@ -111,9 +117,24 @@ def run():
             time.sleep(2.4)
             cdp.eval(SEED % rows)
             time.sleep(0.5)
-            return json.loads(cdp.eval(MEA))
+            m = json.loads(cdp.eval(MEA))
+            if shot and shots_dir:
+                # 机侧原图：走 Cdp.shot（先 blur 焦点、把鼠标挪到角落），不把鼠标痕迹拍进去
+                with open(os.path.join(shots_dir, shot), "wb") as f:
+                    f.write(cdp.shot())
+                print("机侧原图 %s（%dx%d 视口 @2x）" % (shot, vw, vh), flush=True)
+                # 对稿读数：§21 的差值表要的就是这几个数，按同一口径打一遍
+                print("对稿读数 %s %s" % (shot, json.dumps({
+                    "inner": m["inner"]["w"], "conn": m["conn"]["w"],
+                    "side": (m["side"] or {}).get("w"), "ver": (m["ver"] or {}).get("w"),
+                    "gap": (m["side"]["l"] - m["conn"]["r"]) if m["side"] else None,
+                    "listH": m["listH"], "scrollW": m["sw"], "clientW": m["cw"]},
+                    ensure_ascii=False)), flush=True)
+            return m
 
-        wide = {wh: measure(wh[0], wh[1], 8) for wh in WIDE}
+        wide = {wh: measure(wh[0], wh[1], 8,
+                            shot="gate-wide-machine.png" if wh == (1180, 690) else None)
+                for wh in WIDE}
 
         # ---- R1 宽窗并两栏
         off = []
@@ -147,7 +168,7 @@ def run():
         chk("R3", "宽窗左右留白对称（±2）", not asym, "；".join(asym))
 
         # ---- R4 窄窗仍单列
-        narrow = measure(760, 520, 3)
+        narrow = measure(760, 520, 3, shot="gate-narrow-machine.png")
         ok4 = bool(narrow["conn"] and narrow["side"]) and (
             narrow["side"]["t"] >= narrow["conn"]["b"] - 1
             and narrow["sw"] <= narrow["cw"] + 1)
@@ -168,6 +189,29 @@ def run():
         ok6 = many["sh"] <= many["ch"] + 1
         chk("R6", "1180×690 满 20 条记录不出竖向滚动",
             ok6, "scrollH %s / clientH %s · 列表 %s" % (many["sh"], many["ch"], many["listH"]))
+        # ---- R7 侧栏列表不出横向滚动条
+        # 只看 scrollWidth 会误判：`overflow-x: hidden` 把 16px 负外边距裁掉了，scrollWidth 照样报 448，
+        # 但屏幕上没有条。所以判据是「要么没溢出，要么 overflow-x 是 hidden/clip」。
+        bad7 = ["%dx%d 列表 %s/%s ox=%s" % (wh[0], wh[1], m["lstSW"], m["lstCW"], m["lstOX"])
+                for wh, m in wide.items()
+                if m["lstSW"] > m["lstCW"] + 1 and m["lstOX"] not in ("hidden", "clip")]
+        chk("R7", "宽窗侧栏列表不出横向滚动条（满 8 条）", not bad7, "；".join(bad7) or
+            "列表 %s/%s · overflow-x %s" % (wide[(1180, 690)]["lstSW"], wide[(1180, 690)]["lstCW"],
+                                            wide[(1180, 690)]["lstOX"]))
+
+        # ---- R8 版行横跨两栏
+        bad8 = []
+        for wh, m in wide.items():
+            if not (m["inner"] and m["ver"]):
+                bad8.append("%dx%d 没量到版行" % wh)
+                continue
+            dw = abs(m["ver"]["w"] - m["inner"]["w"])
+            dr = abs(m["ver"]["r"] - m["inner"]["r"])
+            if dw > 1 or dr > 1:
+                bad8.append("%dx%d 版行宽 %.0f / 内容宽 %.0f、右缘差 %.1f" % (
+                    wh[0], wh[1], m["ver"]["w"], m["inner"]["w"], m["ver"]["r"] - m["inner"]["r"]))
+        chk("R8", "宽窗版行横跨两栏（宽与内容同宽、右缘对齐）", not bad8, "；".join(bad8) or
+            "版行 %.0f / 内容 %.0f" % (wide[(1180, 690)]["ver"]["w"], wide[(1180, 690)]["inner"]["w"]))
     finally:
         proc.terminate()
         try:
@@ -180,7 +224,15 @@ def run():
 
 
 def main() -> int:
-    res = run()
+    ap = argparse.ArgumentParser(description="门厅宽窗布局判据（A76）")
+    ap.add_argument("--shots", default=None,
+                    help="把两档视口的机侧原图存到这个目录（1180×690 / 760×520）")
+    args = ap.parse_args()
+    shots_dir = None
+    if args.shots:
+        shots_dir = os.path.abspath(args.shots)
+        os.makedirs(shots_dir, exist_ok=True)
+    res = run(shots_dir)
     fails = [c for c, _, ok in res if not ok]
     if not res:
         print("门厅布局没量成（没起得来）")
@@ -188,7 +240,7 @@ def main() -> int:
     if fails:
         print("门厅布局 %d/%d 条红：%s" % (len(fails), len(res), "、".join(fails)))
         return 1
-    print("门厅布局 %d 条全过（1180/1920/2560 三档宽窗 + 760 窄窗 + 空态 + 满记录）" % len(res))
+    print("门厅布局 %d 条全过（1180/1920/2560 三档宽窗 + 760 窄窗 + 空态 + 满记录 + 侧栏无横滚）" % len(res))
     return 0
 
 

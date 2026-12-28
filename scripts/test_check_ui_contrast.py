@@ -251,6 +251,21 @@ class Pairs(Base):
         self.assertEqual(self.run_main(), 1)
         self.assertIn("不在 §8.2 登记表里", self.errors())
 
+    def test_table_in_later_section_is_not_debt(self) -> None:
+        # 8.3 之后还有别的三级章节时，那些章节的表格不许被当成这本账的行
+        # （以前一路吃到文末，§21.1 对稿表七列全被当账本行，门禁凭空红 19 处）。
+        later = (
+            "\n### 21.1 对稿（稿侧渲染 ↔ 机侧截图）\n\n"
+            "| 对象 | 稿侧选择器 | 机侧选择器 | 稿侧读数 | 机侧读数 | 差 | 处置 |\n"
+            "| --- | --- | --- | --- | --- | --- | --- |\n"
+            "| 门厅内容宽 | 稿:142 | 皮:647 | 1004 | 1004 | 0 | 一致 |\n"
+        )
+        self.spec(ALL_ROWS, later)
+        self.assertEqual(self.run_main(), 0)
+        self.assertEqual(ct.section_rows(
+            (self.root / "docs" / "design-spec.md").read_text(encoding="utf-8"),
+            ct.DEBT_HEAD, []), [])
+
     def test_debt_without_plan_is_red(self) -> None:
         self.css(CSS_OK.replace("--text-3: #767676;", "--text-3: #b0b0b0;"))
         self.spec(ALL_ROWS, debt_row("--text-3", "--bg-container", "提示", "待定"))

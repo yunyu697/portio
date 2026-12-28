@@ -8,7 +8,7 @@
 
 这个脚本把三件事固下来：
 
-1. **渲染**：整页 @`--scale`（默认 2）倍，宽度 `--width`（默认 1200），高度 `--height`（默认 7000）。
+1. **渲染**：整页 @`--scale`（默认 2）倍，宽度 `--width`（默认 1200），高度 `--height`（默认 7900）。
 2. **找帧**：逐行看，整行都是页面底色的算分隔带；连续非分隔行就是「一帧」，依次编号 A、B、C…
    `--list` 只报帧，不裁图。
 3. **裁图**：`--frame E --crop x1,y1,x2,y2`（2x 图上的绝对坐标）→ 出图；`--expect 1238x610`
@@ -193,7 +193,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="稿侧渲染 + 按帧裁图")
     ap.add_argument("--page", default=None, help="稿子路径（默认 design/portio-shell.html）")
     ap.add_argument("--width", type=int, default=1200, help="渲染宽度（CSS 像素，默认 1200）")
-    ap.add_argument("--height", type=int, default=7000, help="渲染高度（CSS 像素，默认 7000）")
+    ap.add_argument("--height", type=int, default=7900, help="渲染高度（CSS 像素，默认 7900）")
     ap.add_argument("--scale", type=float, default=2.0, help="缩放（默认 2，对稿按 2x）")
     ap.add_argument("--list", action="store_true", help="只列帧")
     ap.add_argument("--frame", default=None, help="要裁的帧（A、B、C…）")

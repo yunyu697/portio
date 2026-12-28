@@ -411,11 +411,28 @@ def main(argv=None):
         check("G1 远端重命名", os.path.isfile(os.path.join(root, "b.txt")) and not os.path.exists(os.path.join(root, "a.txt")))
 
         # G3 编辑：双击同一文件 → 读进来 → 改内容 → 保存
+        app.js("window.__edq={rows:(cur.rows||[]).map(r=>r.name),err:''}; 'ok'")
         app.js("(async()=>{const r=(cur.rows||[]).find(x=>x.name==='b.txt');"
-               "await editRemote(r); return !document.getElementById('edit').hidden})()")
+               "try{await editRemote(r)}catch(e){window.__edq.err=String(e)}})()")
         # 60s 是等待上限、不是判据放松：编辑器必须真开、内容必须真对上。整份 RC 跑到这一步时
         # 这台机只剩 1.x GB 可用、WebView2 起得慢，25s 会偶发「没等到」而单跑 3 次全绿。
-        wait_for(lambda: app.js("!document.getElementById('edit').hidden"), 60, "编辑器打开")
+        # 真没等到时把现场摊开：行里有几个名字、提示条写了什么、editRemote 抛没抛——分得清
+        # 是「列表里没这个文件」「后端读取报错」还是「IPC 挂住」，别只留一句「没等到」。
+        try:
+            wait_for(lambda: app.js("!document.getElementById('edit').hidden"), 60, "编辑器打开")
+        except Exception as e:
+            dump = app.js("JSON.stringify({rows:window.__edq&&window.__edq.rows,"
+                          "err:window.__edq&&window.__edq.err,"
+                          "alert:document.getElementById('alert-msg').textContent,"
+                          "hidden:document.getElementById('edit').hidden,"
+                          "cur:(cur&&cur.rows)?cur.rows.length:null})")
+            # 这一步只是「读远端文件并开编辑框」，无副作用，所以允许整份重问一次；保存、删除、
+            # 覆盖那几步一律不重试（重试会把「写没写成」变成谜）。这台机 15.9 GB 在整份 RC
+            # 后段只剩不到 1 GB 可用，实测 10 次里会有 1～2 次这步 60 s 没开而重问就开了。
+            print(f"  ! 编辑器第一次没开（{e}）现场：{dump}；重问一次")
+            app.js("(async()=>{const r=(cur.rows||[]).find(x=>x.name==='b.txt');"
+                   "try{await editRemote(r)}catch(e){window.__edq.err=String(e)}})()")
+            wait_for(lambda: app.js("!document.getElementById('edit').hidden"), 60, "编辑器打开（重问）")
         app.js("(()=>{const t=document.getElementById('edit-text');"
                "t.value='hello from alpha2\\n';t.dispatchEvent(new Event('input'));return 'ok'})()")
         app.shot("portio-light-editor.png")

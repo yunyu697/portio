@@ -654,8 +654,13 @@ h1, h2 { margin: 0; font-weight: 600; }
   .gate.has-recent .gate-conn { grid-area: conn; }
   .gate.has-recent .gate-side { grid-area: side; min-height: 0; display: flex; flex-direction: column; }
   /* 一屏放得下就不滚；放不下也只滚这块列表，别把整页顶出可视区 */
-  .gate.has-recent .gate-side .list { overflow: auto; max-height: calc(100vh - 260px); }
+  .gate.has-recent .gate-side .list { overflow: auto; overflow-x: hidden; max-height: calc(100vh - 260px); }
+/* `overflow-x: hidden` 与 .hosts 同一个理由：`.list li` 的 `margin: 0 -8px` 让每行比容器宽 16，
+   侧栏只有 440 时横向溢出 8px，Win 上就常驻一条横向滚动条（1180×690 实测 scrollWidth 448 / clientWidth 440）。 */
   .gate.has-recent .list-head { margin-top: 30px; }
+  /* 版行横跨两栏：`grid-area: ver` 一行不写，它就会被自动排进第二行第一列，宽度掉回 520，
+     版本串被挤到左栏底下（1180×690 对稿实测 inner 1004 / verline 520）。§21 条 1 明写不许这样。 */
+  .gate.has-recent .verline { grid-area: ver; }
 }
 @media (min-width: 1600px) {
   /* 再宽就多留白，不再把内容拉长：1004 是这套门厅的舒适上限 */

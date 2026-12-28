@@ -171,6 +171,11 @@ def section_rows(text, head, next_heads):
     for h in next_heads:
         if h in body:
             stop = min(stop, body.index(h))
+    # 没有点名下一个三级标题时（8.3 就是这样）也得在下一个 `### ` 收住：
+    # 以前一路吃到文末，后面章节（如 §21.1 对稿表）的表格全被当成这本账的行，门禁凭空红一片。
+    nxt = re.search(r"(?m)^### ", body)
+    if nxt:
+        stop = min(stop, nxt.start())
     body = body[:stop]
     rows = []
     for line in body.splitlines():

@@ -563,6 +563,29 @@ OpenSSH 格式与同名顺延。
    每一栏都会窄到读不了地址。
 5. **左右留白对称**：居中就是居中，误差 ±2px；内容宽至少盖住半屏（1180 宽下），不许留成一条窄柱。
 
-验收：`scripts/gate_layout_check.py`（A76）6 条，在装机那份上开 1180 / 1920 / 2560 与 760×520 四档视口各量一遍，
+验收：`scripts/gate_layout_check.py`（A76）8 条，在装机那份上开 1180 / 1920 / 2560 与 760×520 四档视口各量一遍，
 空态另量一遍；`docs/ui-coverage.md` 里 `.gate-conn` / `.gate-side` 两行跟着登记。
+
+### 21.1 对稿（稿侧渲染 ↔ 机侧截图）
+
+稿侧帧：`design/render/gate-wide.png`（frame A，1180×690 亮色）、`design/render/gate-narrow.png`（frame L，760×520 亮色），
+由 `render_design.py --all-entries` 按 `frames.json` 裁出。机侧由 `gate_layout_check.py --shots <目录>` 在同一视口拍两张。
+两边读数一律从选择器与脚本读，不自估。
+
+| 对象 | 稿侧选择器 → 出处 | 机侧选择器 → 出处 | 稿侧读数 | 机侧读数（1180×690） | 差 | 处置 |
+|---|---|---|---|---|---|---|
+| 门厅内容宽 | `.gate.wide .gate-inner` → `design/portio-shell.html:142` | `.gate.has-recent .gate-inner` → `ui/skins/hig.css:647` | 1004 | 1004 | 0 | 一致 |
+| 左栏（连接）宽 | `grid-template-columns: 520px …` → `:145` | 同属性 → `:650` | 520 | 520 | 0 | 一致 |
+| 右栏宽 | 1004 − 520 − 44 推得 → `:145`+`:147` | 同左 | 440 | 440 | 0 | 一致 |
+| 两栏缝 | `column-gap: 44px` → `:147` | `column-gap: 44px` → `:652` | 44 | 44 | 0 | 一致 |
+| 版行 | `.gate.wide .verline{grid-area:ver}` → `:152`；`.verline{text-align:right}` → `:153` | `.gate.has-recent .verline{grid-area:ver}` → `:663`；`.verline` → `:718` | 跨两栏、右对齐到 1004 右缘 | 1004、右缘对齐 | 0 | 机侧原先缺 `grid-area: ver`，被自动排进第二行第一列掉回 520（版本串挤进左栏，违条 1），本轮补规则 |
+| 列表行高 | `.list li{height}` → `:131` | `.list li{height}` → `:726` | 32 | 32 | 0 | 稿侧原写 40，本轮改回 32（T13 两档行高 32/28/38 是产品判据） |
+| 列表头距 | `.list-head{margin}` → `:129` + `.gate.wide .list-head{margin-top:30}` → `:151` | `.list-head{margin}` → `:720` + `.gate.has-recent .list-head{margin-top:30}` → `:660` | 24 / 0 / 2，宽窗顶 30 | 同左 | 0 | 稿侧原写 28 / 0 / 4，本轮对齐实现 |
+| 侧栏列表横滚 | `.gate.wide .gate-side`（稿不滚，两行不出框） | `.gate.has-recent .gate-side .list{overflow:auto;overflow-x:hidden}` → `:657` | 无横条 | 宽窗 1180 下 scrollWidth 448 / clientWidth 440 · `overflow-x: hidden` → 无横条（R7） | 0 | 机侧原先只有 `overflow: auto`，`.list li` 的 −8 负边距露出 8px 横滚条，本轮补 `overflow-x: hidden` |
+| 窄窗形态 | `.frame.narrow{width:760;height:520}` → `:154`；单列 `.gate-inner{width:520}` → `:120` | 760 视口实测（R4） | 760×520 单列、右栏起于左栏之下 | inner 520、scrollW 760 = clientW 760、右栏顶 282.5 > 左栏底 258.5 | 0 | 一致 |
+| 版行字号 | `.verline{font-size}` → `:153` | `.verline{font-size}` → `:718` | 12 | 12.0（`--fs-12`） | 0 | 一致 |
+
+不参与对稿的已知差异：稿是静态帧，标题栏画的是稿期 chrome（右侧「文件」钮），机侧是当版真 chrome；
+列表条数与主机名是种子数据（稿 2–3 条、机侧门禁注入 8 条满行），只对形态与尺寸，不对内容。
+
 
