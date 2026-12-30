@@ -144,6 +144,22 @@ class SweepTest(TempCase):
         self.mk("portio-rc-fresh", 0)
         self.assertEqual(len(rc.profile_dirs(self.root, stale_hours=None)), 1)
 
+    def test_e2e_temps_swept_by_age_across_whole_family(self):
+        # 被杀掉的局（atexit 不会跑）留下的就是这一族：e2e / perf / shots 的临时目录
+        old_perf = self.mk("portio-perf-old", 4096, age_h=5)
+        old_wv2 = self.mk("portio-wv2-old", 2048, age_h=5)
+        young = self.mk("portio-perf-young", 4096, age_h=0)
+        foreign = self.mk("chrome-profile-old", 4096, age_h=30)
+        count, freed = rc.sweep_stale_e2e_temps(
+            root=self.root, stale_hours=3,
+            release=lambda p, **_k: rc.release_profile(p, sleep=lambda _s: None))
+        self.assertEqual(count, 2, "够旧的 e2e 临时目录整族都要清")
+        self.assertFalse(old_perf.exists())
+        self.assertFalse(old_wv2.exists())
+        self.assertTrue(young.exists(), "3 小时内可能是另一局正在跑")
+        self.assertTrue(foreign.exists(), "别人前缀的临时目录不许碰")
+        self.assertGreaterEqual(freed, 6144)
+
     def test_sweep_survives_missing_root(self):
         self.assertEqual(rc.sweep_stale_profiles(root=self.root / "nope"), (0, 0))
 
@@ -214,6 +230,7 @@ class WiringTest(unittest.TestCase):
     def test_main_sweeps_then_makes_and_reports(self):
         body = self.src.split("def main(", 1)[1]
         self.assertIn("swept, freed = sweep_stale_profiles()", body)
+        self.assertIn("sweep_stale_e2e_temps()", body, "被杀掉的局留下的临时目录也要在开跑前清")
         self.assertLess(body.find("sweep_stale_profiles()"),
                         body.find('make_profile("portio-rc-")'),
                         "先清上一轮、再建这一轮的")

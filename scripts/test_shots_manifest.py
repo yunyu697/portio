@@ -8,6 +8,7 @@ Alpha9 重出基础图时把 9 条历史证据一起写没了——图还在盘�
 """
 
 import sys
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -27,6 +28,8 @@ def row(name, size, theme="light"):
 class MergeTest(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp(prefix="portio-shots-")
+        # 单测也要自己收：这条跑一次留一份，跑 RC 几十次就在盘上堆几十份（DT-2805）
+        self.addCleanup(shutil.rmtree, self.dir, True)
 
     def touch(self, *names):
         """在临时出图目录里放上同名空文件。

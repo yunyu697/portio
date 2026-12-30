@@ -13,6 +13,7 @@
 """
 
 import os
+import shutil
 import statistics
 import sys
 import tempfile
@@ -120,6 +121,18 @@ class LazySFTPServer(paramiko.SFTPServer):
                 return super()._read_folder(request_number, sub)
 
 
+def ambient_cpu():
+    """这一轮量的时候本机 CPU 有多忙；量不到给 None，不假装知道。"""
+    try:
+        import psutil
+    except ImportError:
+        return None
+    try:
+        return psutil.cpu_percent(interval=0.5)
+    except Exception:
+        return None
+
+
 def build_dir(root):
     huge = os.path.join(root, HUGEDIR)
     os.makedirs(huge, exist_ok=True)
@@ -207,6 +220,7 @@ def main(argv=None):
             # 每轮各起一个应用 + 一台服务端：12k 目录连着量会把渲染进程顶到不回声
             # （同一现场在 shots.py 里记成 DT-1489），轮间重来比中途修重连更省事。
             server = app = None
+            busy = None
             try:
                 server = SshServer(k1, events, cli_key, root)
                 app = App()
@@ -219,6 +233,9 @@ def main(argv=None):
                 wait_for(lambda: app.js("cur&&cur.cwd==='/huge'&&(cur.rows||[]).length"), 30, "预热大目录")
 
                 ipc = app.js(JS_IPC)
+                # 这一轮量的时候本机忙不忙：忙的时候连测台自己都慢三倍（DT-2805），
+                # 数飘起来先看这一栏，别先怀疑产品。
+                busy = ambient_cpu()
                 e2e = app.js(JS_E2E)
                 # 读完：总量要涨到真数、标「不再长」为止；这一步只验口径，不计入首屏
                 t_done = time.time()
@@ -242,10 +259,11 @@ def main(argv=None):
                     server.close()
                     server = None
             runs.append({"ipc": ipc["ms"], "e2e": e2e["ms"], "page2": page2,
-                         "full": full_ms, "total_done": total_done})
+                         "full": full_ms, "total_done": total_done, "busy": busy})
             print(f"  第 {i + 1} 轮：sftp_list {ipc['ms']:.1f} ms · 首屏 {e2e['ms']:.1f} ms"
                   f"（ls {e2e['lsMs']:.1f} + 画 {e2e['rafMs']:.1f}；{e2e['dom']} 行 · 已载入 {e2e['total']} 项）"
-                  f"· 第二页 {page2:.1f} ms · 读满 12,020 项 {full_ms:.0f} ms / 总量 {total_done}")
+                  f"· 第二页 {page2:.1f} ms · 读满 12,020 项 {full_ms:.0f} ms / 总量 {total_done}"
+                  + (f" · 当时 CPU {busy:.0f}%" if busy is not None else ""))
             i += 1
 
         if not runs:
@@ -274,6 +292,9 @@ def main(argv=None):
         if server is not None:
             server.close()
         fe.restore_bytes(keep)
+        # 12k 个文件的测台目录必须自己收掉：留下的每一份都会进 Defender / 索引的扫描队列，
+        # 攒到几十份本机就忙到 100%，下一次量出来的数全是别人的耗时（DT-2805）。
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 if __name__ == "__main__":

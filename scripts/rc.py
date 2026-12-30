@@ -497,6 +497,10 @@ PROFILE_RELEASE_TRIES = 10
 PROFILE_RELEASE_SLEEP = 0.5
 # 够旧才清：另一个 rc.py 可能正拿着它手上的 profile 在跑，按前缀无差别清把人家的删了更糟
 PROFILE_STALE_HOURS = 6
+# e2e / perf / shots 那些临时目录整族按岁数清：被杀掉的局不会自己收（DT-2805）。
+# 3 小时够把「另一局正在跑的」放过——一局最长的也不过一小时。
+E2E_TEMP_PREFIX = "portio-"
+E2E_TEMP_STALE_HOURS = 3
 CREATED_PROFILES: list[Path] = []
 LEAKED_PROFILES: list[Path] = []
 
@@ -615,6 +619,26 @@ def sweep_stale_profiles(root: Path | None = None, now: float | None = None,
     root = Path(root) if root is not None else temp_root()
     count = freed = 0
     for p in profile_dirs(root, prefixes, now, stale_hours):
+        size = profile_bytes(p)
+        if release(p, sleep=lambda _s: None):
+            count += 1
+            freed += size
+    return count, freed
+
+
+def sweep_stale_e2e_temps(root: Path | None = None, now: float | None = None,
+                          stale_hours: float = E2E_TEMP_STALE_HOURS,
+                          release=release_profile) -> tuple[int, int]:
+    """整族 `portio-*` 临时目录按岁数扫一遍，返回（清掉几个 / 放回多少字节）。
+
+    profile 那几类有各自的收尾（release_profile），可 e2e / perf / shots 的临时目录只靠
+    `atexit` / `finally`——被 taskkill 掉的局（超时、断 CDP、脚本半路炸）这两条都不跑，
+    于是每被杀一次就留一份 12k 文件的目录。攒到 2026-12-30 有 441 份、CPU 常驻 90%+，
+    量出来的性能数全是别人的耗时（DT-2805）。所以开跑前连着一族一起按岁数清。
+    """
+    root = Path(root) if root is not None else temp_root()
+    count = freed = 0
+    for p in profile_dirs(root, (E2E_TEMP_PREFIX,), now, stale_hours):
         size = profile_bytes(p)
         if release(p, sleep=lambda _s: None):
             count += 1
@@ -3654,6 +3678,7 @@ def main(argv: list[str]) -> int:
     # 跑前先把上一轮自己留下的 profile 清掉（只认自己的前缀、只认够旧的），
     # 再核一眼盘：不够就别开跑。以前这里直接 mkdtemp，盘满了才在别的步骤炸。
     swept, freed = sweep_stale_profiles()
+    e2e_swept, e2e_freed = sweep_stale_e2e_temps()
     try:
         profile = make_profile("portio-rc-")
     except TempSpaceShort as e:
@@ -3670,6 +3695,9 @@ def main(argv: list[str]) -> int:
     print(f"Portio 自动化回归  v{ver}  ({ROOT})")
     if swept:
         print(f"临时目录：清掉上一轮留下的 {swept} 份 profile，放回 {freed / (1024 * 1024):.1f} MB")
+    if e2e_swept:
+        print(f"临时目录：清掉被杀掉的局留下的 {e2e_swept} 份 e2e/perf 临时目录，"
+              f"放回 {e2e_freed / (1024 * 1024):.1f} MB")
     if wanted:
         print(f"只跑 {len(plan)} 项：{'、'.join(code for code, _, _ in plan)}")
     print("-" * 72)

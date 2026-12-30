@@ -19,6 +19,7 @@
 import base64
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -296,6 +297,8 @@ def main(argv=None):
             except Exception:
                 pass
         restore_bytes(keep)
+        # 造的文件树自己收掉：一次留一份，跑几十次就在 %TEMP% 堆几十份（DT-2805）
+        shutil.rmtree(tmp, ignore_errors=True)
 
     total = len(checks)
     passed = sum(1 for _, ok, _ in checks if ok)

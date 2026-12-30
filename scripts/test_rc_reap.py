@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import sys
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -99,6 +100,7 @@ class ClassifyTest(unittest.TestCase):
 class LogTailTest(unittest.TestCase):
     def setUp(self):
         self.base = Path(tempfile.mkdtemp(prefix="portio-reap-"))
+        self.addCleanup(shutil.rmtree, self.base, True)
         log_dir = self.base / "io.portio.desktop" / "logs"
         log_dir.mkdir(parents=True)
         (log_dir / "portio.log").write_text(
