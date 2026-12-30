@@ -4021,9 +4021,15 @@ function paintHead(kind) {
   const el = $(k === "remote" ? "fcount-r" : "fcount-l");
   if (!el) return;
   // 目录还没读完时不能说「共 N 项」——那个 N 只是当前读到的条数，说了就是谎报
-  el.textContent = k === "remote" && cur?.partial
-    ? `已载入 ${n} 项 · 载入中`
-    : n ? (shown < n ? `共 ${n} 项 · 已显示 ${shown}` : `共 ${n} 项`) : "";
+  // 换了视角、还在等整棵目录读完：这时列表是空的，得说清"在等"，否则看着像空目录
+  // 「在等」也认 loading：视角请求被后发的请求接手时 viewPending 会先复位，
+  // 那一瞬列表还是空的，只看 viewPending 就会把空列表说成「共 0 项」。
+  const waiting = k === "remote" && cur && (cur.viewPending || (cur.loading && !(cur.rows || []).length));
+  el.textContent = waiting
+    ? "载入中…"
+    : k === "remote" && cur?.partial
+      ? `已载入 ${n} 项 · 载入中`
+      : n ? (shown < n ? `共 ${n} 项 · 已显示 ${shown}` : `共 ${n} 项`) : "";
   el.title = f.q ? `按文件名筛选「${f.q}」后的数量（仅当前层）` : "当前目录的项目数量";
 }
 
@@ -4058,6 +4064,16 @@ async function ls(path, append, full) {
   }
   const seq = (s.seq = (s.seq || 0) + 1);
   s.loading = true;
+  // 点掩码 / 筛选 / 排序是「换一个视角重看」，这一趟要等整棵目录读完才有意义。
+  // 等待期间列表还挂着上一视角的行——用户点下去看不到任何变化，以为没生效（T24）。
+  // 所以先把旧行收起来、列头写「载入中」，等结果回来再上屏；报错则把旧行原样放回去。
+  const viewChange = !append && (!!full || !!f.q || !!msk.remote);
+  const prevRows = s.rows;
+  if (viewChange) {
+    s.viewPending = true;
+    s.rows = [];
+    renderPane("remote");
+  }
   try {
     if (s.demo) {
       const all = shapeDemo(demoRows(path), f);
@@ -4076,6 +4092,10 @@ async function ls(path, append, full) {
         offset: off, limit: PAGE, reuse: !!append,
         full: !append && (!!full || !!f.q || !!msk.remote),
       });
+      // 晚到的旧请求一个字节都不许写进状态：seq 检查必须在落状态之前（2026-12-31 实测：
+      // 一条旧列举在换视角之后才回来，把刚上屏的筛选结果刷成「0 项 · 载入中」，而它随后
+      // 又被 4117 的 seq 检查静默退掉——列头就此永远停在「载入中」）。
+      if (seq !== s.seq) return;
       s.rows = append ? (s.rows || []).concat(r.items) : r.items;
       s.total = r.total;
       s.hidden = r.hidden;
@@ -4085,6 +4105,10 @@ async function ls(path, append, full) {
   // 以前这里静默吞掉错误：会话断了就剩一个空列表，用户以为目录本来就是空的。
   // 现在把原因打出来，并保留上一次的列表，别让面板变成"看起来正常"的空壳。
   catch (err) {
+    // 这次视角变化无论成败都结束了：失败要把旧行放回去，被后发请求接手也要把这个态交出去，
+    // 否则「载入中」会挂在一个已经没人管的请求上，列头再也不回计数（T24 自查补）。
+    s.viewPending = false;
+    if (viewChange) s.rows = prevRows;   // 没换成视角：旧行放回去
     if (seq === s.seq) {
       s.loading = false;
       showAlert(String(err));
@@ -4093,17 +4117,22 @@ async function ls(path, append, full) {
     }
     return;
   }
-  if (seq !== s.seq) return; // 后发的请求赢：先前那次的结果晚到也不能盖回来
+  // 后发的请求赢：先前那次的结果晚到也不能盖回来；这一趟的「载入中」由后发那次接着管
+  if (seq !== s.seq) { if (viewChange) s.viewPending = false; return; }
   s.loading = false;
+  s.viewPending = false;   // 视角换成了（后发的那次会自己再置上），列头回正常计数
   s.cwd = path;
   if (!append) { s.sel.clear(); s.anchor = -1; }
+  // 观察先起：这一步之后还有画面板、记最近目录、画收藏，任何一处出岔子都不能让
+  // 「载入中」永远挂着（2026-12-30 实测：partial 落了但观察没起，列头就再不回计数）。
+  // 放在下一个任务里起：这几步都是同步的，任一步抛异常都会把后面的（含列头刷新）一起带走。
+  if (s.partial) setTimeout(() => { try { watchFill(path); } catch (e) { console.error("watchFill", e); } }, 0);
   const top = listEl("remote").scrollTop;
-  renderPane("remote");
+  try { renderPane("remote"); } catch (e) { console.error("renderPane", e); }
   if (append) listEl("remote").scrollTop = top;
   if (append) return; // 追加页不动面包屑与最近目录
-  addRecentRemote(path);
-  paintFav();
-  watchFill(path);
+  try { addRecentRemote(path); paintFav(); } catch (e) { console.error("recent/fav", e); }
+  paintHead("remote");
   // 刚才那次滚动被「正在画」挡住了：画完接着给。重画会把滚动位置带回顶部，
   // 而用户的手指确实滚到了底——先把位置放回底再追加，别让他滚一次白滚。
   // 但排序 / 筛选这一下是「换一个视角重看」：视角变了就不追加（比 mark），
@@ -4134,6 +4163,9 @@ function watchFill(path) {
   if (!s || !s.partial) return;
   fillTick += 1;
   const my = fillTick;
+  let lastTotal = -1;
+  let stalled = 0;
+  let fails = 0;
   const step = async () => {
     if (my !== fillTick) return;          // 被下一轮取代：自己退场，别去动别人的定时器
     const c = cur;
@@ -4148,15 +4180,31 @@ function watchFill(path) {
         offset: 0, limit: PAGE, reuse: true,
       });
     } catch (_) {
-      // 问不到就收手：计数停在「已载入 X · 载入中」也比转个不停的强，下一次进目录会重算
+      // 单次问不到不是终点：连着几次都问不到才收手（计数停在「已载入 X · 载入中」也比转个不停强，
+      // 下一次进目录会重算）。一问失败就退场，partial 会永远挂着，界面上再没人把它落下来。
+      fails += 1;
+      if (fails <= 6) { setTimeout(step, 800); return; }
       return;
     }
     if (my !== fillTick || cur !== c || c.cwd !== path) return;
+    fails = 0;
     c.total = r.total;
     c.hidden = r.hidden;
     c.partial = !!r.partial;
     paintHead("remote");
-    if (c.partial) { setTimeout(step, 350); return; }
+    if (c.partial) {
+      // 连着几次问回来的条目数都一样，说明这份快照根本没在长（走读器不再给新条目了）。
+      // 与其让列头永远写「载入中」，不如就地收尾：按已知条数报数，等下一次进目录或重列时重开一份。
+      stalled = r.total === lastTotal ? stalled + 1 : 0;
+      lastTotal = r.total;
+      if (stalled >= 12) {
+        c.partial = false;
+        paintHead("remote");
+        return;
+      }
+      setTimeout(step, 350);
+      return;
+    }
     // 读完了：首屏那 200 条是「读到哪排到哪」给出来的，这里就地把已显示的这些行按当前规则
     // 重排一次（目录恒在前、按列头排序）——不重发请求，免得和用户手上的滚动/点按抢状态。
     // 没选中项、还在顶部才动；用户已经滚开或选了行就不打扰。

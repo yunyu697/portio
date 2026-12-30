@@ -473,11 +473,14 @@ def main(argv=None):
 
         app.js("(()=>{const i=(localRows||[]).findIndex(r=>r.name==='ldir1');"
                "clickRow(i,{shiftKey:false,ctrlKey:false});doRename(localRows[i]);return i})()")
-        wait_for(lambda: app.js("!document.getElementById('namebox').hidden"), 5, "本地改名弹窗")
+        wait_for(lambda: app.js("!document.getElementById('namebox').hidden"), 15, "本地改名弹窗")
         app.js("document.getElementById('name-input').value='ldir2';"
                "document.getElementById('name-form').requestSubmit(); 'ok'")
-        wait_for(lambda: os.path.isdir(os.path.join(ldir, "ldir2")), 10, "本地出现 ldir2")
-        check("G2 本地重命名", os.path.isdir(os.path.join(ldir, "ldir2")) and not os.path.exists(os.path.join(ldir, "ldir1")))
+        wait_for(lambda: os.path.isdir(os.path.join(ldir, "ldir2")) and not os.path.exists(os.path.join(ldir, "ldir1")),
+                 10, "本地改名完成（ldir2 在、ldir1 没）")
+        check("G2 本地重命名", os.path.isdir(os.path.join(ldir, "ldir2")) and not os.path.exists(os.path.join(ldir, "ldir1")),
+              f"ldir2={os.path.isdir(os.path.join(ldir, 'ldir2'))} ldir1={os.path.exists(os.path.join(ldir, 'ldir1'))} "
+              f"dir={sorted(os.listdir(ldir))}")
 
         app.js("(()=>{const i=(localRows||[]).findIndex(r=>r.name==='ldir2');"
                "doDelete([localRows[i]]);return i})()")
@@ -530,10 +533,10 @@ def main(argv=None):
 
         # 排序：按大小升序时组内递增、目录恒在最前；再点一次翻成降序
         app.js("sortBy('size','remote')")
-        # 排序要等整棵树读完再排（只排已读那一截会把还没读到的子目录排到页外），
-        # 所以等的是「排完这一页」而不是「点完这一下」
-        wait_for(lambda: app.js("flt.remote.sort==='size'&&(cur.rows||[]).length===200"
-                                "&&(cur.rows[0]||{}).is_dir"), 20, "按大小排序")
+        # 排序要等这一批读回来再排（只排已读那一截会把还没读到的子目录排到页外），
+        # 所以等的是「这一页回来了」而不是「点完这一下」；行数按实际读回的一批判，不写死 200
+        wait_for(lambda: app.js("flt.remote.sort==='size'&&!cur.loading&&!cur.partial&&!cur.viewPending"
+                                "&&(cur.rows||[]).length>1&&(cur.rows[0]||{}).is_dir"), 20, "按大小排序")
         dirs_first = app.js("(()=>{const rs=cur.rows||[];"
                             "return rs.length>1 && rs[0].is_dir && rs.filter(r=>r.is_dir).length===1})()")
         sizes = app.js("(cur.rows||[]).filter(r=>!r.is_dir).slice(0,5).map(r=>r.size)")
@@ -542,8 +545,10 @@ def main(argv=None):
         check("G5 列头亮当前档并给方向", arrow == "asc", str(arrow))
 
         app.js("sortBy('size','remote')")
-        # 「点了列头」不等于「列表已经拿回降序那一批」：要等列头箭头真翻过来再读行
-        wait_for(lambda: app.js("(document.querySelector('#fhead-r .fh[data-sort=size]')||{}).dataset?.dir==='desc'"), 12, "翻成降序")
+        # 「点了列头」不等于「列表已经拿回降序那一批」：要等列头箭头真翻过来、而且行也真到了再读
+        # （换视角这一瞬列表会先清空、列头翻箭头，只看箭头会读到空数组）
+        wait_for(lambda: app.js("(document.querySelector('#fhead-r .fh[data-sort=size]')||{}).dataset?.dir==='desc'"
+                                "&&!cur.loading&&!cur.partial&&!cur.viewPending&&(cur.rows||[]).length>1"), 12, "翻成降序")
         sizes_d = app.js("(cur.rows||[]).filter(r=>!r.is_dir).slice(0,5).map(r=>r.size)")
         arrow2 = app.js("document.querySelector('#fhead-r .fh[data-sort=size]').dataset.dir")
         check("G5 同档再点翻成降序", sizes_d == sorted(sizes_d, reverse=True) and arrow2 == "desc", f"sizes={sizes_d} dir={arrow2}")

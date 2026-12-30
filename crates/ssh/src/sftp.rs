@@ -310,6 +310,13 @@ impl DirWalker {
                         name: f.filename,
                     });
                 }
+                // 空批就是「没有更多条目了」：有的服务端在 EOF 之前先回一个空批，
+                // 照旧当成「还没完」的话，走读器会原地空转——条目不再涨、done 永不置真，
+                // 界面上就是永远「载入中」（2026-12-30 实测：15 条已齐、partial 卡 25 秒不落）。
+                if out.is_empty() {
+                    Self::finish_kind(&mut self.kind).await;
+                    return Ok((Vec::new(), true));
+                }
                 Ok((out, false))
             }
             Err(SftpError::Status(status))

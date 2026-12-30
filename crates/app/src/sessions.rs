@@ -136,6 +136,8 @@ struct DirFill {
     gone: AtomicBool,
     /// 有新一批入库 / 读完了，叫醒等第一屏的人
     notify: tokio::sync::Notify,
+    /// 「条目数 + 上次变化时刻」：走读器卡住时据此按已知条目结账（见 `sftp_list`）
+    stall: std::sync::Mutex<Option<(usize, Instant)>>,
 }
 
 /// 交互认证的提问等待表：id → 应答通道。
@@ -1863,6 +1865,7 @@ fn start_fill(
         started: Instant::now(),
         gone: AtomicBool::new(false),
         notify: tokio::sync::Notify::new(),
+        stall: std::sync::Mutex::new(None),
     });
     dirs.insert(key, fill.clone());
     drop(dirs);
@@ -1891,7 +1894,21 @@ fn start_fill(
                 walker.cancel().await;
                 return;
             }
-            match walker.next().await {
+            // 单批最多等 10 秒：服务端不再回报文时 next() 会一直挂在这儿，
+            // 挂住的任务同时占着会话句柄，后面每次重列都只能拿到一份空壳（2026-12-30 实测）。
+            // 到点就把已读到的当成全部收尾，让句柄回到池子、列头落数。
+            let next =
+                tokio::time::timeout(std::time::Duration::from_secs(10), walker.next()).await;
+            let step = match next.ok() {
+                Some(v) => v,
+                None => {
+                    task_fill.done.store(true, Ordering::Relaxed);
+                    task_fill.notify.notify_waiters();
+                    walker.cancel().await;
+                    return;
+                }
+            };
+            match step {
                 Ok((batch, done)) => {
                     if !batch.is_empty() {
                         if let Ok(mut v) = task_fill.items.lock() {
@@ -1914,10 +1931,9 @@ fn start_fill(
     });
     Ok(fill)
 }
-
 fn fail_fill(fill: &DirFill, why: String) {
     if let Ok(mut slot) = fill.failed.lock() {
-        *slot = Some(why);
+        *slot = Some(why.clone());
     }
     fill.done.store(true, Ordering::Relaxed);
     fill.notify.notify_waiters();
@@ -2027,12 +2043,36 @@ pub async fn sftp_list(
         }
     }
 
-    let (items, done) = {
+    let (items, mut done) = {
         let items = fill.items.lock().map(|v| v.clone()).unwrap_or_default();
         (items, fill.done.load(Ordering::Relaxed))
     };
+    // 走读器卡住自救：条目数连着 4 秒没变、又始终没报 done，就当这份快照停在这里了，
+    // 按已知条目结账（partial=false）——否则列头会永远写「载入中」。
+    let stalled = {
+        let now = Instant::now();
+        match fill.stall.lock() {
+            Ok(mut g) => {
+                if (*g).map(|(n, _)| n) != Some(items.len()) {
+                    *g = Some((items.len(), now));
+                }
+                matches!(*g, Some((n, t)) if n == items.len()
+                    && now.duration_since(t) >= std::time::Duration::from_millis(4000))
+            }
+            Err(_) => false,
+        }
+    };
+    if stalled && !done {
+        // 走读器 4 秒没再给新条目：当场按已知条目结账——置 done 并叫走读器收手（它自己会 cancel 还句柄）。
+        // 只置 gone 不置 done 的话，下一次轮询又会回到「还在读」，界面就永远停在「载入中」。
+        fill.gone.store(true, Ordering::Relaxed);
+        fill.done.store(true, Ordering::Relaxed);
+        fill.notify.notify_waiters();
+        done = true;
+    }
+
     if items.is_empty() && !done {
-        // 还没读到就返回空表并如实标「没读完」：轮询会接着把它填上，不把等待说成失败
+        // 等过首屏还是一条都没读到：先如实说「没读完」，观察会接着问，别把等待说成空目录。
         return Ok(MaskedFiles {
             items: Vec::new(),
             hidden: 0,
@@ -2048,7 +2088,7 @@ pub async fn sftp_list(
     }
     let items: Vec<FileItem> = items.into_iter().map(FileItem::from_remote).collect();
     let mut out = shape_items(items, &q)?;
-    out.partial = !done;
+    out.partial = !done && !stalled;
     Ok(out)
 }
 

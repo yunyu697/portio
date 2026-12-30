@@ -226,17 +226,50 @@ def find_7z() -> str | None:
 
 # ---------- 通用执行 -------------------------------------------------------
 
+def _kill_tree(pid: int) -> None:
+    """按进程树整棵杀。e2e 会拉起 portio-app 这类孙进程，只杀直接子进程会把它留成孤儿。"""
+    try:
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)],
+                       capture_output=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+
 def run(cmd: list[str], timeout: int, cwd: Path = ROOT, env: dict | None = None) -> subprocess.CompletedProcess:
-    return subprocess.run(
-        cmd,
-        cwd=str(cwd),
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=timeout,
-        env=env,
-    )
+    """跑一条外部命令，输出落临时文件而不是管道。
+
+    这些脚本会拉起真正的 portio-app，app 继承了 stdout 之后一直不退出；
+    用 capture_output 时 communicate() 要等管道 EOF，等于等 app 自己关窗口——
+    超时机制也只会杀掉直接子进程，于是整轮 RC 静默挂死（2026-12-30 实测挂 16 分钟）。
+    所以这里改成落文件、超时按进程树杀。
+    """
+    out = tempfile.NamedTemporaryFile(prefix="portio-rc-out-", suffix=".log", delete=False)
+    err = tempfile.NamedTemporaryFile(prefix="portio-rc-err-", suffix=".log", delete=False)
+    out_name, err_name = out.name, err.name
+    out.close()
+    err.close()
+    try:
+        with open(out_name, "wb") as fo, open(err_name, "wb") as fe:
+            proc = subprocess.Popen(cmd, cwd=str(cwd), stdin=subprocess.DEVNULL,
+                                    stdout=fo, stderr=fe, env=env)
+            try:
+                proc.wait(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                _kill_tree(proc.pid)
+                try:
+                    proc.wait(timeout=15)
+                except subprocess.TimeoutExpired:
+                    pass
+                raise
+        stdout = Path(out_name).read_bytes().decode("utf-8", "replace")
+        stderr = Path(err_name).read_bytes().decode("utf-8", "replace")
+        return subprocess.CompletedProcess(cmd, proc.returncode, stdout, stderr)
+    finally:
+        for p in (out_name, err_name):
+            try:
+                os.unlink(p)
+            except OSError:
+                pass
 
 
 def tail(text: str, n: int = 4) -> str:
@@ -1300,7 +1333,9 @@ def _run_ui_script(script: str) -> tuple[dict | None, str, bool]:
         try:
             cmd = [sys.executable, str(ROOT / "scripts" / script), "--json", out]
             # 加了 Alpha5 命令库那组后单轮变长，300s 兜底不够用；只放宽这一份脚本。
-            timeout = 420 if script == "alpha3_e2e.py" else 300
+            # 420s 曾经是「刚够」——2026-12-30 实测同一份跑了 425s 被判超时，
+            # 判据自己把产品判红，余量必须留足，改 900s。
+            timeout = 900 if script == "alpha3_e2e.py" else 300
             if script == "alpha3_e2e.py":
                 # RC 只核功能，不重拍证据图：A31 要拿清单记的字节对盘上那份，
                 # e2e 每跑一次都会重拍，图一换 A31 必红。证据图由出包前单独跑一次并 upsert。

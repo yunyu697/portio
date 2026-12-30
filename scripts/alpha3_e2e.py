@@ -3144,11 +3144,23 @@ def main():
         check("alpha4 列表头「过滤」点开就是掩码面板、初始两侧为空",
               ui_mk.get("btn") is True and ui_mk.get("open") is True
               and not ui_mk.get("l") and not ui_mk.get("r"), str(ui_mk))
-        app.js("$('mask-remote').value='*.txt'; $('mask-apply').click(); 'ok'")
+        before_n = app.js("document.querySelectorAll('#files li[data-idx]').length") or 0
+        # T24：点下去这一瞬（还没等整棵读完）就得看出"在换视角"——旧行先收起、列头写「载入中」。
+        # click() 同步派发给 async 监听器：applyMask 跑到 ls 里第一次 await 前的那段已经执行完，
+        # 所以紧跟着读 DOM 读到的是"等待态"，与远端快慢无关。
+        pend = app.js("(()=>{$('mask-remote').value='*.txt'; $('mask-apply').click();"
+                      " return {rows:document.querySelectorAll('#files li[data-idx]').length,"
+                      " head:$('fcount-r').textContent, pend:!!(cur&&cur.viewPending)}})()") or {}
+        check("T24 点下掩码那一瞬旧行先收起、列头立刻写「载入中」",
+              before_n > 0 and pend.get("rows") == 0 and pend.get("pend") is True
+              and "载入中" in (pend.get("head") or ""),
+              f"before={before_n} {pend}")
         wait_for(lambda: app.js("$('mask').hidden && $('ft-mask').textContent.indexOf('隐藏')>=0"), 8, "应用后关面板并报隐藏数")
         # 掩码 / 筛选走的是「等整棵读完再算」那条路（只筛已读一截，命中数与顺序都是假的），
         # 所以这里得等这一轮列完再看行，不能拿上一轮没筛过的行来断言。
-        wait_for(lambda: app.js("(cur&&!cur.loading&&!cur.partial)?1:0"), 25, "掩码列完")
+        # partial 必须真落下来：走读器把空批当成「还没完」时空转，条目不再涨而 done 永不置真，
+        # 界面就永远停在「载入中」——这一条就是在守那个洞。
+        wait_for(lambda: app.js("(cur&&!cur.loading&&!cur.partial&&!cur.viewPending)?1:0"), 25, "掩码列完")
         m1 = app.js("(()=>({names:(cur.rows||[]).map(r=>r.name),hidden:cur.hidden||0,"
                     "chip:$('ft-mask').textContent,"
                     "saved:(()=>{try{const b=JSON.parse(localStorage.getItem('portio.mask.v1'));"
@@ -3161,7 +3173,9 @@ def main():
               and m1.get("saved") == "*.txt", str(m1)[:200])
         app.js("__dact('d-mask'); $('mask-remote').value='*|*.txt'; $('mask-apply').click(); 'ok'")
         # 别看芯片（上一轮掩码还在，芯片本来就亮着），要看列表真的换了
-        wait_for(lambda: not app.js("(cur.rows||[]).some(r=>String(r.name).endsWith('.txt'))"),
+        # 换了视角会先把旧行收起来（T24），所以「没有 .txt 了」在等待期也是真——必须等列完再看
+        wait_for(lambda: app.js("(!cur)||(cur.loading||cur.viewPending||cur.partial)?1:0") == 0
+                 and not app.js("(cur.rows||[]).some(r=>String(r.name).endsWith('.txt'))"),
                  10, "排除式应用真的重列")
         m2 = app.js("(()=>({names:(cur.rows||[]).map(r=>r.name),hidden:cur.hidden||0}))()") or {}
         n2 = m2.get("names") or []
@@ -3170,7 +3184,8 @@ def main():
               and len(n2) == base_n - (m2.get("hidden") or 0), str(m2)[:160])
         # 非法写法：不弹错、不炸，只按字面收（唯一含 [ 的名字才可能命中）
         app.js("__dact('d-mask'); $('mask-remote').value='weird[1*'; $('mask-apply').click(); 'ok'")
-        time.sleep(0.8)
+        wait_for(lambda: app.js("(!cur)||(cur.loading||cur.viewPending||cur.partial)?1:0") == 0,
+                 10, "非法写法也列完了")
         m3 = app.js("(()=>({rows:(cur.rows||[]).length,alert:!$('alert').hidden,"
                     "chip:$('ft-mask').textContent}))()") or {}
         check("alpha4 非法写法当字面量，不弹错也不炸",
@@ -3637,7 +3652,7 @@ def main():
             # 本站设远端 *.txt：落进本站自己的桶
             app.js("__dact('d-mask'); $('mask-remote').value='*.txt'; $('mask-apply').click(); 'ok'")
             wait_for(lambda: app.js("$('ft-mask').textContent.indexOf('隐藏')>=0 || (cur.hidden||0) > 0"), 8, "本站掩码生效")
-            time.sleep(0.6)
+            wait_for(lambda: app.js("(cur&&!cur.loading&&!cur.partial&&!cur.viewPending)?1:0"), 25, "本站掩码列完")
             b1 = json.loads(app.js("JSON.stringify(__portioAlpha10.mask.buckets())") or "{}")
             r1 = app.js("(cur.rows||[]).map(r=>r.name).filter(n=>!String(n).endsWith('.txt')).length") or 0
             check("masksite 本站设的掩码只落进本站那一桶",
@@ -3667,7 +3682,7 @@ def main():
 
             # 在这台设 *.md：两桶各存各的
             app.js("__dact('d-mask'); $('mask-remote').value='*.md'; $('mask-apply').click(); 'ok'")
-            time.sleep(0.6)
+            wait_for(lambda: app.js("(cur&&!cur.loading&&!cur.partial&&!cur.viewPending)?1:0"), 25, "*.md 列完")
             b3 = json.loads(app.js("JSON.stringify(__portioAlpha10.mask.buckets())") or "{}")
             check("masksite 两台各存一份、互不覆盖",
                   (b3.get(home_key.lower()) or {}).get("remote") == "*.txt"
@@ -3678,12 +3693,13 @@ def main():
                    "setActive(s); ls(s.cwd||s.home||'/'); return 'ok'})()" % json.dumps("127.0.0.1"))
             wait_for(lambda: app.js("__portioAlpha10.mask.key().toLowerCase()==%s" % json.dumps(home_key.lower())), 8,
                      "切回原站点")
-            time.sleep(0.6)
+            wait_for(lambda: app.js("(cur&&!cur.loading&&!cur.partial&&!cur.viewPending)?1:0"), 25, "切回原站点列完")
             back = json.loads(app.js("JSON.stringify({eff:__portioAlpha10.mask.eff(),"
                                      "all:(cur.rows||[]).every(r=>String(r.name).endsWith('.txt')),"
                                      "n:(cur.rows||[]).length})") or "{}")
             check("masksite 切回原站点按自己那份重新筛",
-                  back.get("eff", {}).get("remote") == "*.txt" and back.get("all") is True, str(back)[:160])
+                  back.get("eff", {}).get("remote") == "*.txt" and back.get("all") is True
+                  and (back.get("n") or 0) > 0, str(back)[:160])
 
             # 老的平铺格式：整份搬进通用桶，当前站点没有自己那份 → 直接用通用的
             legacy = json.dumps(json.dumps({"local": "*.log", "remote": "*.md"}))
