@@ -57,7 +57,7 @@ SKIP_SEGMENTS = {".git", "node_modules", "target", "__pycache__"}
 
 GATE_REF = re.compile(r"\bA(\d{1,2})\b")
 # 计划表一行：("A1", "标签", 开关)，开关可能是 `True` / `False`，也可能是 `not args.fast`
-PLAN_ROW = re.compile(r'^\s*\("(A\d+)",\s*"(.*)",\s*([^,)]+)\),?\s*$', re.M)
+PLAN_ROW = re.compile(r'\("(A\d+)",\s*"(.*?)",\s*([^,)]+)\)')
 # 分发处第一支是 `if code ==`，后面才是 `elif code ==`——只认 elif 会把 A1 判成没有分支
 DISPATCH = re.compile(r'(?:if|elif)\s+code\s*==\s*"(A\d+)"')
 SCRIPT_IN_LABEL = re.compile(r"([A-Za-z0-9_]+\.py)")

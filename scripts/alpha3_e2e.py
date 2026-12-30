@@ -3146,6 +3146,9 @@ def main():
               and not ui_mk.get("l") and not ui_mk.get("r"), str(ui_mk))
         app.js("$('mask-remote').value='*.txt'; $('mask-apply').click(); 'ok'")
         wait_for(lambda: app.js("$('mask').hidden && $('ft-mask').textContent.indexOf('隐藏')>=0"), 8, "应用后关面板并报隐藏数")
+        # 掩码 / 筛选走的是「等整棵读完再算」那条路（只筛已读一截，命中数与顺序都是假的），
+        # 所以这里得等这一轮列完再看行，不能拿上一轮没筛过的行来断言。
+        wait_for(lambda: app.js("(cur&&!cur.loading&&!cur.partial)?1:0"), 25, "掩码列完")
         m1 = app.js("(()=>({names:(cur.rows||[]).map(r=>r.name),hidden:cur.hidden||0,"
                     "chip:$('ft-mask').textContent,"
                     "saved:(()=>{try{const b=JSON.parse(localStorage.getItem('portio.mask.v1'));"

@@ -144,6 +144,13 @@ class NewScriptTest(unittest.TestCase):
 
 
 class DispatchTest(unittest.TestCase):
+    def test_two_rows_on_one_line_both_count(self):
+        # 计划表里两项写在同一行时也得各自算一项：老的逐行锚定正则会把后者整条看不见，
+        # 于是「本来就有」的门禁被当成这一版新加的（1.5.10-Alpha1 的 A35 就是这么假红）。
+        src = '        ("A77", "皮肤对账", True),    ("A35", "脚本自己那批单测", True),\n'
+        codes, _ = ccf.parse_plan(src)
+        self.assertEqual(codes, {"A77", "A35"})
+
     def test_plan_without_dispatch_is_red(self):
         problems = ccf.check_text("- 什么都不说。", facts(dispatch={"A1"}))
         self.assertTrue(any("A45" in p and "分发处却没有" in p for p in problems), problems)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """一条命令跑完 Portio 的自动化回归项，逐项打印 PASS / FAIL / 未验。
 
-对应 docs/rc-checklist.md §1 的 A1–A77。以前这些步骤散在日志里，每轮都要手打一遍命令，
+对应 docs/rc-checklist.md §1 的 A1–A78。以前这些步骤散在日志里，每轮都要手打一遍命令，
 容易漏项也难对照；这里固定成一个入口，输出可以原样贴进清单的「回归记录」表。
 
 用法：
@@ -322,7 +322,10 @@ def a_script(script: str, label: str, skip_exit: int | None = None, timeout: int
     path = ROOT / "scripts" / script
     if not path.exists():
         return SKIP, f"脚本不存在：scripts/{script}"
-    proc = run([sys.executable, str(path)], timeout=timeout)
+    # 会起应用的只读脚本也按自动化口径跑：不许抢前台（不然后台被顶掉那一串动作会把读数拖到秒级）
+    env = dict(os.environ)
+    env.setdefault("PORTIO_AUTOMATION", "1")
+    proc = run([sys.executable, str(path)], timeout=timeout, env=env)
     out = (proc.stdout or "").strip()
     if proc.returncode != 0:
         if skip_exit is not None and proc.returncode == skip_exit:
@@ -366,6 +369,9 @@ def a_e2e_script(script: str, label: str, timeout: int = 420) -> tuple[str, str]
         return SKIP, "还没构建 portio-app.exe（先 tauri build）"
     env = dict(os.environ)
     env["PORTIO_EXE"] = str(exe)
+    # 自动化口径：窗口照常画，但不许把前台顶掉。少了这一条，被跑的那台会被「窗口刚显示/抢焦点」
+    # 那一串动作拖慢——A78 实测首屏能从 200 ms 掉到 6 s，量到的是前台切换、不是列目录。
+    env["PORTIO_AUTOMATION"] = "1"
     _reap_leftover_app()
     _free_e2e_ports()
     try:
@@ -3608,7 +3614,9 @@ def main(argv: list[str]) -> int:
         ("A74", "覆盖补条真机取证（coverage_e2e.py 共 16 条：提示条折叠态三句——默认一行且按钮写「核对指纹」、展开后长高且按钮变「收起」、收起回原高；视图区只有两格——静态没有第三格选择器、分屏比例上下夹在 25%/75%；菜单只认视口——贴右下角开也在视口内留 8px、760×520 矮窗下仍整块可见；播放条只报取回——里面没有 audio/video 且唯一按钮是取消、开合与百分比跟 pbShow/pbSet/pbHide 走；拖放三态——系统拖入显示落区并写清落点目录与动作、离开收起、标签栏内部拖拽不触发；进度轨三处同高——--track-h 与更新条/播放条/队列行全为 3px；三档密度行高真机读 28/32/38；字号档放大正文到 16px 而行高仍 32）", True),
         ("A71", "多跳与 ssh-agent 真链路（chain_e2e.py 共 21 条：三台假服务器，第一跳只放行下一跳端口——两跳时终端真收到目标机标记行、第一跳确实开了 direct-tcpip 到目标 22；三跳时第一跳转第二跳、第二跳转目标，两段转发各记一条；跳板口令错只报「第 1 跳」且目标机一次登录都没收到、不留半截会话；第 2 跳换密钥报「第 2 跳」并带新旧指纹（facts 面板两个 SHA256）；勾了 agent 转发而服务器不认时连接照样成功；agent 探测结果与界面那一档是否可选一致、不可用时把原因写在那一行；表单最多 3 跳且加满置灰、第 2 跳空主机明确报「第 2 跳」、三跳记录存盘三跳齐全且无口令字段）", True),
         ("A76", "门厅宽窗布局（gate_layout_check.py 共 8 条：1180 / 1920 / 2560 三档宽窗下「连接」与「最近连接」并两栏且缝 ≥ 40、内容宽盖住半屏或到 1004 上限且不超 1040、左右留白对称（±2）；760×520 窄窗仍单列且不横向溢出；没有最近连接的空态宽窗仍单列窄栏（≤560）；满 20 条记录时门厅不出竖向滚动（多也只滚那块列表）；侧栏列表不出横向滚动条（`.list li` 的 −8 负边距不许露出来）；版行横跨两栏、宽与内容同宽且右缘对齐）", True),
-        ("A77", "皮肤注册值对账（skin_spec_check.py：hig.spec.json 与 skins/hig.css 逐项比——令牌（bar/h/h-sm/h-lg）、选择器高度、弹窗宽度、高亮带内缩、Windows 三钮、块级间距刻度、分段控件对齐、终端内衬与边界、门厅宽窗与断点；`:root[data-os=windows]` 在皮肤里有两块，按所有同名块合并取值，别只看第一块）", True),    ("A35", "回归脚本自己那批单测（scripts/test_*.py 全跑，口径跟 CI 的 discover 一致；一条都没跑到也算红）", True),
+        ("A77", "皮肤注册值对账（skin_spec_check.py：hig.spec.json 与 skins/hig.css 逐项比——令牌（bar/h/h-sm/h-lg）、选择器高度、弹窗宽度、高亮带内缩、Windows 三钮、块级间距刻度、分段控件对齐、终端内衬与边界、门厅宽窗与断点；`:root[data-os=windows]` 在皮肤里有两块，按所有同名块合并取值，别只看第一块）", True),
+        ("A78", "万级目录首屏实测（perf_list.py：本机真 SSH/SFTP 服务端造 12,000 文件 + 20 目录，三轮各起一台应用，量首屏与滚动第二页；判的是「首屏 − 测台同口径成本（listdir 全目录 + 208 stat，三取中位）」与第二页中位都 ≤200 ms，读完总量必须是 12,020；测台按真 OpenSSH 口径「OPENDIR 只取名字、每次 READDIR 现算 16 条」）", True),
+        ("A35", "回归脚本自己那批单测（scripts/test_*.py 全跑，口径跟 CI 的 discover 一致；一条都没跑到也算红）", True),
         ("A36", "窗口起来了，门厅也真画出来了（走 WebView2 调试口进真 webview：加载完没、版本串是不是这一版、样式表加载了没、门厅与提示符在不在、DOM 有没有肉）", True),
         ("A43", "坏档急救在真 exe 上真跑一遍（把真 app-data 的 sessions.json 种成半截写入、拉起 release exe，核真后端有没有另存出 .broken-<毫秒>、副本逐字节对得上、原文件没被改写、提示条写清另存成了什么；再拿「还没有这份清单」跑一趟对照，好档一个副本都不许冒；跑完按原字节收回、独立复量）", True),
         ("A44", "一次性 profile 自己建自己删（盘不够先拦、并说清差多少；删不掉要判 False 并点名登记，不许再一声不响；跑前只清自己前缀且够旧的残留：刚建的那份、别人前缀的目录、同前缀的文件都不许动）", True),
@@ -3787,6 +3795,9 @@ def main(argv: list[str]) -> int:
         elif code == "A76":
             # 门厅布局：宽窗并两栏、窄窗仍单列、空态不撑两栏（真机四档视口）
             status, detail = a_script("gate_layout_check.py", "门厅宽窗布局", timeout=420)
+        elif code == "A78":
+            # 万级目录首屏：12,020 项目录上量首屏与滚动追加，跑的是真 exe 与真 SFTP
+            status, detail = a_script("perf_list.py", "万级目录首屏实测", timeout=900)
         elif code == "A77":
             # 皮肤注册值：hig.spec.json 与皮肤 CSS 逐项对（含门厅宽窗与断点）
             status, detail = a_script("skin_spec_check.py", "皮肤注册值对账")

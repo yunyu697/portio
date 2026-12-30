@@ -4002,7 +4002,7 @@ function sortBy(key, kind) {
   const f = fltOf(k);
   if (f.sort === key) f.desc = !f.desc;
   else { f.sort = key; f.desc = false; }
-  if (k === "remote") ls(cur?.cwd || "/");
+  if (k === "remote") ls(cur?.cwd || "/", false, true);   // 排序要等读完：只排已读一截会把目录排到页外
   else lsLocal(localCwd);
 }
 
@@ -4020,7 +4020,10 @@ function paintHead(kind) {
   const shown = (k === "remote" ? (cur?.rows || []) : localRows).length;
   const el = $(k === "remote" ? "fcount-r" : "fcount-l");
   if (!el) return;
-  el.textContent = n ? (shown < n ? `共 ${n} 项 · 已显示 ${shown}` : `共 ${n} 项`) : "";
+  // 目录还没读完时不能说「共 N 项」——那个 N 只是当前读到的条数，说了就是谎报
+  el.textContent = k === "remote" && cur?.partial
+    ? `已载入 ${n} 项 · 载入中`
+    : n ? (shown < n ? `共 ${n} 项 · 已显示 ${shown}` : `共 ${n} 项`) : "";
   el.title = f.q ? `按文件名筛选「${f.q}」后的数量（仅当前层）` : "当前目录的项目数量";
 }
 
@@ -4040,14 +4043,19 @@ function shapeDemo(items, f) {
   return out;
 }
 
-async function ls(path, append) {
+async function ls(path, append, full) {
   const s = cur;
   if (!s) return;
   const f = flt.remote;
   const off = append ? (s.rows || []).length : 0;
   // 只挡「追加页并发」：两次同时追加会拿到同一个 offset，行会重复。
+  // 被挡下的那一次记下来，等手上这次画完再看一眼是不是还贴着底——用户滚到底了就接着给，
+  // 不能因为「正好在画上一页」就把这次滚动丢掉（丢一次之后界面就再也不长了）。
   // 换目录这类新请求不挡——挡住的那个请求会被静默丢掉，面板停在旧目录、看不出为什么。
-  if (append && s.loading) return;
+  if (append && s.loading) {
+    s.more = `${f.sort}|${f.desc}|${f.q || ""}`;   // 记住「滚的时候看的是什么」，画完再比
+    return;
+  }
   const seq = (s.seq = (s.seq || 0) + 1);
   s.loading = true;
   try {
@@ -4056,16 +4064,22 @@ async function ls(path, append) {
       s.total = all.length;
       s.rows = append ? (s.rows || []).concat(all.slice(off, off + PAGE)) : all.slice(0, PAGE);
       s.hidden = 0;
+      s.partial = false;
     } else {
+      // 追加页接着读上一次那份快照：重列一遍整棵目录只会白等一次目录规模。
+      // 但「排序」和「筛选/掩码」都要整棵树：只按已读那一截排或筛，命中数与顺序都是假的
+      // （子目录可能还没读进来、命中可能在页外），所以这两类请求等读完再算。
       const r = await call("sftp_list", {
         id: s.id, path,
         mask: msk.remote || null,
         q: f.q || null, qMode: f.mode, sort: f.sort, desc: f.desc,
-        offset: off, limit: PAGE,
+        offset: off, limit: PAGE, reuse: !!append,
+        full: !append && (!!full || !!f.q || !!msk.remote),
       });
       s.rows = append ? (s.rows || []).concat(r.items) : r.items;
       s.total = r.total;
       s.hidden = r.hidden;
+      s.partial = !!r.partial;
     }
   }
   // 以前这里静默吞掉错误：会话断了就剩一个空列表，用户以为目录本来就是空的。
@@ -4089,6 +4103,75 @@ async function ls(path, append) {
   if (append) return; // 追加页不动面包屑与最近目录
   addRecentRemote(path);
   paintFav();
+  watchFill(path);
+  // 刚才那次滚动被「正在画」挡住了：画完接着给。重画会把滚动位置带回顶部，
+  // 而用户的手指确实滚到了底——先把位置放回底再追加，别让他滚一次白滚。
+  // 但排序 / 筛选这一下是「换一个视角重看」：视角变了就不追加（比 mark），
+  // 否则等于把刚排好的一页换成旧快照里的乱序下一页。
+  if (s.more) {
+    const mark = s.more;
+    s.more = false;
+    if (mark === `${f.sort}|${f.desc}|${f.q || ""}` && !msk.remote) {
+      const el = listEl("remote");
+      if (el && (s.rows || []).length < s.total) {
+        el.scrollTop = el.scrollHeight;
+        ls(path, true);
+      }
+    }
+  }
+}
+
+/* 目录还在读的时候（首屏先出了一页，剩下的后台接着读）跟着涨数：每隔一小段问一次
+   「又多读到几条」，只改列头那行计数。行不动——用户没滚过去的行不该自己冒出来，
+   滚到底追加时再按同一个快照往下取（offset 走的是同一份，不重读整棵目录）。
+   用 setTimeout 串行接力而不是 setInterval：后者几次重叠时共用一个变量，
+   新的一轮 clear 掉的是新定时器、旧的那条还在跑（这个坑上一版真踩过，列头会自己绕圈）。 */
+let fillTick = 0;
+function watchFill(path) {
+  const s = cur;
+  // 只在「真起一轮观察」时换号：这一版不读完就不叫 watchFill 的早退，
+  // 若也换号，会把还在跑的那轮误判成「被取代」而永久退场，计数与补排一起停住。
+  if (!s || !s.partial) return;
+  fillTick += 1;
+  const my = fillTick;
+  const step = async () => {
+    if (my !== fillTick) return;          // 被下一轮取代：自己退场，别去动别人的定时器
+    const c = cur;
+    if (!c || c.cwd !== path || !c.partial || c.id !== s.id) return;
+    const f = flt.remote;
+    let r;
+    try {
+      r = await call("sftp_list", {
+        id: c.id, path,
+        mask: msk.remote || null,
+        q: f.q || null, qMode: f.mode, sort: f.sort, desc: f.desc,
+        offset: 0, limit: PAGE, reuse: true,
+      });
+    } catch (_) {
+      // 问不到就收手：计数停在「已载入 X · 载入中」也比转个不停的强，下一次进目录会重算
+      return;
+    }
+    if (my !== fillTick || cur !== c || c.cwd !== path) return;
+    c.total = r.total;
+    c.hidden = r.hidden;
+    c.partial = !!r.partial;
+    paintHead("remote");
+    if (c.partial) { setTimeout(step, 350); return; }
+    // 读完了：首屏那 200 条是「读到哪排到哪」给出来的，这里就地把已显示的这些行按当前规则
+    // 重排一次（目录恒在前、按列头排序）——不重发请求，免得和用户手上的滚动/点按抢状态。
+    // 没选中项、还在顶部才动；用户已经滚开或选了行就不打扰。
+    const el = listEl("remote");
+    if (!f.q && !c.loading && el && el.scrollTop === 0 && (c.sel ? c.sel.size : 0) === 0) {
+      const before = (c.rows || [])[0];
+      const sorted = shapeDemo(c.rows || [], f);
+      const after = sorted[0];
+      if (before && after && before.path !== after.path) {
+        c.rows = sorted;
+        renderPane("remote");
+      }
+    }
+  };
+  setTimeout(step, 350);
 }
 
 async function lsLocal(path, append) {
@@ -4273,7 +4356,7 @@ for (const k of ["remote", "local"]) {
     if (totalOf(k) <= rowsNow(k).length) return;
     const el = listEl(k);
     if (el.scrollTop + el.clientHeight < el.scrollHeight - 24) return;
-    if (k === "remote") { if (!cur?.loading) ls(cur?.cwd || "/", true); }
+    if (k === "remote") ls(cur?.cwd || "/", true);   // 正在画上一页时 ls 会把它记成待办，画完接着给
     else lsLocal(localCwd, true);
   });
 }
@@ -4316,11 +4399,13 @@ function findClose() {
   const f = fltOf(findKind);
   $("ff-q").value = "";
   findCount("");
-  if (f.q) { f.q = ""; reloadPane(findKind); }
+  if (f.q) { f.q = ""; reloadPane(findKind, true); }
 }
 
-function reloadPane(kind) {
-  if (kind === "remote") ls(cur?.cwd || "/");
+function reloadPane(kind, full) {
+  // 关掉筛选后回到全量：这时用户看的是「全量的前 200 条」，必须是按当前列头排好的整棵树切出来的，
+  // 不然读到哪排到哪的前缀里选出来的那页是假顺序（目录恒在前也保不住）。
+  if (kind === "remote") ls(cur?.cwd || "/", false, !!full);
   else lsLocal(localCwd);
 }
 

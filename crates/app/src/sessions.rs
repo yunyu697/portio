@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use portio_ssh::{
     generate_key, options, perm_string, start_forward, AuthChallenge, AuthMethod, AuthReply,
@@ -118,6 +118,24 @@ pub struct Registry {
     /// 连上到界面认领之间的那段输出。认领过的条目留着（`attached = true`），
     /// 之后每段直接 emit；断开时整条删掉。
     pending: Mutex<HashMap<u32, PendingOut>>,
+    /// 正在读的目录快照，按 (会话, 路径) 索引。每次进目录/刷新新建一份，
+    /// 滚页与「载入中」轮询接着读同一份——不再每翻一页就重列一遍整棵目录。
+    dirs: Mutex<HashMap<(u32, String), Arc<DirFill>>>,
+}
+
+/// 一次目录列举的进行中快照：后台按批往里填，界面随时来取当前这批。
+struct DirFill {
+    /// 已经读到的条目（按服务端给出的顺序，排序交给 `shape_items` 按请求做）
+    items: std::sync::Mutex<Vec<RemoteEntry>>,
+    /// 读完了（含失败）：`total` 从此就是真数
+    done: AtomicBool,
+    /// 失败原因。读目录读到一半断了要如实说，不能装成「目录就这么点东西」
+    failed: std::sync::Mutex<Option<String>>,
+    started: Instant,
+    /// 被更新的一次列举取代了：后台任务看到就收手，句柄还回去
+    gone: AtomicBool,
+    /// 有新一批入库 / 读完了，叫醒等第一屏的人
+    notify: tokio::sync::Notify,
 }
 
 /// 交互认证的提问等待表：id → 应答通道。
@@ -1169,6 +1187,8 @@ async fn teardown(reg: &Registry, id: u32) -> Result<(), String> {
     if let Ok(mut p) = reg.pending.lock() {
         p.remove(&id);
     }
+    // 目录快照同理：连接没了，快照里的条目也没有再读的价值
+    drop_session_dirs(reg, id);
     Ok(())
 }
 
@@ -1677,6 +1697,12 @@ pub struct MaskedFiles {
     pub total: usize,
     /// 这一次是从第几条开始给的
     pub offset: usize,
+    /// 目录还没读完、`total` 只是「已经读到的条数」。
+    ///
+    /// 上万文件的目录不再等整棵读完才给第一行：后端边读边存，界面拿到的 `total`
+    /// 会一轮轮涨上去，`partial` 就是「这个数还在长」的标记。判据只有一条——
+    /// 说「共 N 项」的时候 N 必须是真数；没读完就如实说「已载入 X」。
+    pub partial: bool,
 }
 
 #[derive(Debug, serde::Serialize)]
@@ -1787,7 +1813,129 @@ fn shape_items(items: Vec<FileItem>, q: &ListQuery) -> Result<MaskedFiles, Strin
         hidden,
         total: total_kept,
         offset: start,
+        partial: false,
     })
+}
+
+/// 开一份目录快照并把后台填充任务支起来。
+///
+/// 语义：`reuse = false`（进目录、刷新、换筛选/排序）一定新读一遍，行为与旧版一致；
+/// `reuse = true`（滚页追加、载入中轮询）接着读同一份，不再重列整棵目录。
+fn start_fill(
+    reg: &Registry,
+    id: u32,
+    path: &str,
+    handle: Arc<AsyncMutex<Files>>,
+    reuse: bool,
+) -> Result<Arc<DirFill>, String> {
+    let key = (id, path.to_string());
+    let mut dirs = reg.dirs.lock().map_err(|_| "内部锁出错")?;
+    if reuse {
+        if let Some(f) = dirs.get(&key) {
+            // 读完的那份也留着：滚页与轮询用的是同一批条目，重列一遍只会白等一次目录规模
+            return Ok(f.clone());
+        }
+    }
+    if let Some(old) = dirs.get(&key) {
+        old.gone.store(true, Ordering::Relaxed);
+    }
+    // 快照按开封时间淘汰：两分钟前开的、已读完的就不再留着（回退翻目录的收益已经过了），
+    // 还在读的一律不碰——作废它只会把正在出的那一页切断。
+    if dirs.len() >= 8 {
+        let stale: Vec<(u32, String)> = dirs
+            .iter()
+            .filter(|(_, f)| {
+                f.done.load(Ordering::Relaxed)
+                    && f.started.elapsed() > std::time::Duration::from_secs(120)
+            })
+            .map(|(k, _)| k.clone())
+            .collect();
+        for k in stale {
+            if let Some(f) = dirs.remove(&k) {
+                f.gone.store(true, Ordering::Relaxed);
+            }
+        }
+    }
+    let fill = Arc::new(DirFill {
+        items: std::sync::Mutex::new(Vec::new()),
+        done: AtomicBool::new(false),
+        failed: std::sync::Mutex::new(None),
+        started: Instant::now(),
+        gone: AtomicBool::new(false),
+        notify: tokio::sync::Notify::new(),
+    });
+    dirs.insert(key, fill.clone());
+    drop(dirs);
+
+    let task_fill = fill.clone();
+    let task_path = path.to_string();
+    tauri::async_runtime::spawn(async move {
+        // 建走读器只在这一次短暂拿一下会话锁：拿到手就放，目录列举期间不占着锁，
+        // 传输、终端、别的命令都能照跑。
+        let opened = {
+            let mut guard = handle.lock().await;
+            match &mut *guard {
+                Files::Sftp(sftp) => sftp.walk_dirs(&task_path).await.map_err(|e| e.to_string()),
+                Files::Scp { .. } => Err("SCP 后端不支持按批列举".to_string()),
+            }
+        };
+        let mut walker = match opened {
+            Ok(w) => w,
+            Err(e) => {
+                fail_fill(&task_fill, e);
+                return;
+            }
+        };
+        loop {
+            if task_fill.gone.load(Ordering::Relaxed) {
+                walker.cancel().await;
+                return;
+            }
+            match walker.next().await {
+                Ok((batch, done)) => {
+                    if !batch.is_empty() {
+                        if let Ok(mut v) = task_fill.items.lock() {
+                            v.extend(batch);
+                        }
+                        task_fill.notify.notify_waiters();
+                    }
+                    if done {
+                        task_fill.done.store(true, Ordering::Relaxed);
+                        task_fill.notify.notify_waiters();
+                        return;
+                    }
+                }
+                Err(e) => {
+                    fail_fill(&task_fill, e.to_string());
+                    return;
+                }
+            }
+        }
+    });
+    Ok(fill)
+}
+
+fn fail_fill(fill: &DirFill, why: String) {
+    if let Ok(mut slot) = fill.failed.lock() {
+        *slot = Some(why);
+    }
+    fill.done.store(true, Ordering::Relaxed);
+    fill.notify.notify_waiters();
+}
+
+/// 会话断开时把它的目录快照一并丢掉，别让旧列表挂着一个已经断掉的连接。
+pub(crate) fn drop_session_dirs(reg: &Registry, id: u32) -> usize {
+    let mut n = 0;
+    if let Ok(mut dirs) = reg.dirs.lock() {
+        let hit: Vec<(u32, String)> = dirs.keys().filter(|(s, _)| *s == id).cloned().collect();
+        for k in hit {
+            if let Some(f) = dirs.remove(&k) {
+                f.gone.store(true, Ordering::Relaxed);
+                n += 1;
+            }
+        }
+    }
+    n
 }
 
 #[tauri::command]
@@ -1803,22 +1951,105 @@ pub async fn sftp_list(
     desc: Option<bool>,
     offset: Option<usize>,
     limit: Option<usize>,
+    // 接着读上一次那份目录快照（滚页追加 / 「载入中」轮询）。缺省 = 新读一遍。
+    reuse: Option<bool>,
+    // 要「整棵树读完再排」：点列头排序时目录还在读，只排已读那一截会把子目录排丢
+    // （升序第一页里一个目录都没有，目录恒在前这条就成假的）。排序点一下等两秒无妨。
+    full: Option<bool>,
 ) -> Result<MaskedFiles, String> {
+    let q = ListQuery::new(mask, q, q_mode, sort, desc, offset, limit);
     let handle = files_of(&reg, id)?;
-    let guard = handle.lock().await;
-    let items = match &*guard {
-        Files::Sftp(sftp) => sftp.list(&path).await.map_err(|e| e.to_string())?,
-        Files::Scp { session, .. } => session
-            .scp_list(&path)
-            .await
-            .map_err(|e| format!("{}（{}）", e, guard.unavailable()))?,
+
+    // SCP 后端没有 opendir 概念，保持原来「一次读完」的老路：那里本来就是逐条 exec，
+    // 没有可省的往返，改成快照反而多一层。
+    let is_scp = { matches!(&*handle.lock().await, Files::Scp { .. }) };
+    if is_scp {
+        let guard = handle.lock().await;
+        let items = match &*guard {
+            Files::Scp { session, .. } => session
+                .scp_list(&path)
+                .await
+                .map_err(|e| format!("{}（{}）", e, guard.unavailable()))?,
+            Files::Sftp(_) => unreachable!(),
+        };
+        drop(guard);
+        let items: Vec<FileItem> = items.into_iter().map(FileItem::from_remote).collect();
+        return shape_items(items, &q);
+    }
+
+    // 追加页一定接老快照：重开一份会把已经滚过去的行全清掉
+    let reuse = reuse.unwrap_or(false) || q.offset > 0;
+    let fill = start_fill(&reg, id, &path, handle, reuse)?;
+
+    // 等第一屏：够这一页就立刻返回，剩下的让它自己在后台读。
+    // 上限 1.2s 是「别让服务端半天不说一句话就把界面卡死」的兜底，正常几百毫秒内就够；
+    // 一条都还没来时把上限放到 5s——有的服务端在 opendir 时就把整目录算完，几万条目录
+    // 上这一步就要一两秒，这时候报「没给出任何目录项」是把服务端的慢说成失败。
+    let want = q.limit.unwrap_or(200);
+    let hard = Instant::now() + Duration::from_secs(5);
+    let mut deadline = Instant::now() + Duration::from_millis(1200);
+    loop {
+        let (n, done, failed) = {
+            let n = fill.items.lock().map(|v| v.len()).unwrap_or(0);
+            let failed = fill.failed.lock().ok().and_then(|f| f.clone());
+            (n, fill.done.load(Ordering::Relaxed), failed)
+        };
+        if let Some(why) = failed {
+            return Err(why);
+        }
+        if n > 0 {
+            deadline = deadline.min(hard);
+        } else {
+            deadline = hard;
+        }
+        if done || n >= want || Instant::now() >= deadline {
+            break;
+        }
+        let _ = tokio::time::timeout(Duration::from_millis(20), fill.notify.notified()).await;
+    }
+
+    // 要排序就先等整棵树读完：只排「已读到的那一截」会把还没读到的目录排到页外，
+    // 「目录恒在前」就成了假话。等 15s 还读不完（几万条目录的极端情况）就如实返回
+    // partial，界面按「载入中」继续等下一轮。
+    if full.unwrap_or(false) && !fill.done.load(Ordering::Relaxed) {
+        let full_done = Instant::now() + Duration::from_secs(15);
+        loop {
+            if fill.done.load(Ordering::Relaxed) {
+                break;
+            }
+            if let Some(why) = fill.failed.lock().ok().and_then(|f| f.clone()) {
+                return Err(why);
+            }
+            if Instant::now() >= full_done {
+                break;
+            }
+            let _ = tokio::time::timeout(Duration::from_millis(20), fill.notify.notified()).await;
+        }
+    }
+
+    let (items, done) = {
+        let items = fill.items.lock().map(|v| v.clone()).unwrap_or_default();
+        (items, fill.done.load(Ordering::Relaxed))
     };
-    drop(guard);
+    if items.is_empty() && !done {
+        // 还没读到就返回空表并如实标「没读完」：轮询会接着把它填上，不把等待说成失败
+        return Ok(MaskedFiles {
+            items: Vec::new(),
+            hidden: 0,
+            total: 0,
+            offset: 0,
+            partial: true,
+        });
+    }
+    if let Some(why) = fill.failed.lock().ok().and_then(|f| f.clone()) {
+        if items.is_empty() {
+            return Err(why);
+        }
+    }
     let items: Vec<FileItem> = items.into_iter().map(FileItem::from_remote).collect();
-    shape_items(
-        items,
-        &ListQuery::new(mask, q, q_mode, sort, desc, offset, limit),
-    )
+    let mut out = shape_items(items, &q)?;
+    out.partial = !done;
+    Ok(out)
 }
 
 /// 目录大小的统计结果。取消时 `cancelled = true`，已经算出来的部分照样返回——

@@ -134,6 +134,14 @@ pub fn set_prefetch_depth(n: usize) -> usize {
 /// SFTP 通道的建立入口挂在会话上——同一个 SSH 连接上可以同时跑终端和文件传输。
 impl SshSession {
     pub async fn open_sftp(&self) -> Result<Sftp, SshError> {
+        self.open_sftp_ex(true).await
+    }
+
+    /// `with_lister`：是否顺手开第二条只做列举的子系统通道。
+    ///
+    /// 文件面板要（上万文件的目录得按批读，首屏才不用等整棵目录读完）；
+    /// 单条传输不要（传输自己那条通道就够，多开一条等于让远端多起一个 sftp-server）。
+    async fn open_sftp_ex(&self, with_lister: bool) -> Result<Sftp, SshError> {
         let channel = self
             .handle
             .channel_open_session()
@@ -154,12 +162,35 @@ impl SshSession {
         .await
         .map_err(|_| SshError::Protocol(NO_SFTP_SERVER.into()))?
         .map_err(|e| SshError::Protocol(format!("打开 SFTP 失败：{e}")))?;
+        let lister = if with_lister {
+            self.open_listing_session().await
+        } else {
+            None
+        };
         Ok(Sftp {
             inner: session,
+            lister,
             cancel: None,
             job_cancel: None,
             pause: None,
         })
+    }
+
+    /// 第二条子系统通道，只用来 opendir/readdir。
+    ///
+    /// 打不开就当没有（返回 `None`）：有的服务端限子系统路数，也有的 NAS 只给一条。
+    /// 那时列举退回「一次读完」的老路——慢一点，但不会连列表都打不开。
+    async fn open_listing_session(&self) -> Option<Arc<russh_sftp::client::RawSftpSession>> {
+        let channel = self.handle.channel_open_session().await.ok()?;
+        channel.request_subsystem(true, "sftp").await.ok()?;
+        let raw = Arc::new(russh_sftp::client::RawSftpSession::new(
+            channel.into_stream(),
+        ));
+        tokio::time::timeout(Duration::from_secs(8), raw.init())
+            .await
+            .ok()?
+            .ok()?;
+        Some(raw)
     }
 
     /// 单条传输开通道用这个：并发开子系统时，个别服务端会漏答一次版本协商
@@ -200,6 +231,114 @@ pub struct RemoteEntry {
     pub modified: i64,
     /// 服务器给的权限位（POSIX mode），`None` 表示这次 readdir 没带
     pub perm: Option<u32>,
+}
+
+/// 读目录的走读器：能按批就走批，不能就一次性给完。
+///
+/// 存在的理由就是「首屏别等整棵目录」：`SftpSession::read_dir` 要把 EOF 读到底才返回，
+/// 上万文件的目录首行就被目录规模绑死；这里每次只把服务端这一批（OpenSSH 常是 100 条）
+/// 转成 `RemoteEntry` 交出去，界面先拿到就能先画。
+///
+/// 服务端不给第二条子系统时退 `Eager`：一次读完再一次交出，慢，但列表照样能开。
+pub struct DirWalker {
+    kind: WalkKind,
+}
+
+enum WalkKind {
+    Batches {
+        raw: Arc<russh_sftp::client::RawSftpSession>,
+        path: String,
+        handle: Option<String>,
+        done: bool,
+    },
+    Eager {
+        items: Option<Vec<RemoteEntry>>,
+    },
+}
+
+impl DirWalker {
+    async fn open(
+        raw: Arc<russh_sftp::client::RawSftpSession>,
+        path: &str,
+    ) -> Result<Self, SshError> {
+        let handle = raw
+            .opendir(path.to_string())
+            .await
+            .map_err(|e| err("列远端目录", e))?;
+        Ok(Self {
+            kind: WalkKind::Batches {
+                raw,
+                path: path.to_string(),
+                handle: Some(handle.handle),
+                done: false,
+            },
+        })
+    }
+
+    /// 读下一批。`done = true` 表示这一批之后目录已经读完（句柄已关）。
+    pub async fn next(&mut self) -> Result<(Vec<RemoteEntry>, bool), SshError> {
+        let (raw, path, handle, done) = match &mut self.kind {
+            WalkKind::Eager { items } => {
+                return Ok((items.take().unwrap_or_default(), true));
+            }
+            WalkKind::Batches {
+                raw,
+                path,
+                handle,
+                done,
+            } => (raw.clone(), path.clone(), handle.clone(), *done),
+        };
+        if done || handle.is_none() {
+            Self::finish_kind(&mut self.kind).await;
+            return Ok((Vec::new(), true));
+        }
+        match raw.readdir(handle.unwrap()).await {
+            Ok(name) => {
+                let mut out = Vec::with_capacity(name.files.len());
+                for f in name.files {
+                    if f.filename == "." || f.filename == ".." {
+                        continue;
+                    }
+                    let attrs = f.attrs;
+                    let full = join(&path, &f.filename);
+                    out.push(RemoteEntry {
+                        is_dir: attrs.is_dir(),
+                        size: attrs.size.unwrap_or(0),
+                        modified: attrs.mtime.unwrap_or(0) as i64,
+                        perm: attrs.permissions,
+                        path: full,
+                        name: f.filename,
+                    });
+                }
+                Ok((out, false))
+            }
+            Err(SftpError::Status(status))
+                if status.status_code == russh_sftp::protocol::StatusCode::Eof =>
+            {
+                Self::finish_kind(&mut self.kind).await;
+                Ok((Vec::new(), true))
+            }
+            Err(e) => {
+                Self::finish_kind(&mut self.kind).await;
+                Err(err("列远端目录", e))
+            }
+        }
+    }
+
+    /// 读完或中途放弃都要把句柄还回去：SFTP 服务端的句柄配额很小（OpenSSH 默认 64），
+    /// 漏关几次就会让后续的连接被「句柄不够」挡住。
+    async fn finish_kind(kind: &mut WalkKind) {
+        if let WalkKind::Batches { raw, handle, .. } = kind {
+            if let Some(h) = handle.take() {
+                let _ = raw.close(h).await;
+            }
+        }
+    }
+
+    /// 提前放弃（换目录、会话断开）。
+    pub async fn cancel(&mut self) {
+        Self::finish_kind(&mut self.kind).await;
+    }
 }
 
 /// 远端内移动的结果。`NeedsCopy` 表示 rename 被服务端拒绝、此时**一个字节都还没动**，
@@ -246,6 +385,14 @@ fn chmod_permissions(existing: u32, mode: u32) -> u32 {
 
 pub struct Sftp {
     inner: SftpSession,
+    /// 专供目录列举的第二条子系统通道。
+    ///
+    /// 为什么另开一条：`SftpSession::read_dir` 是一次性读完（先 opendir、再一路 readdir
+    /// 到 EOF 才返回），上万文件的目录必须把整棵树读穿才能给出第一行，首屏时延被目录规模
+    /// 绑死。要「先给一页、后面接着读」就只能自己拿 `opendir`/`readdir` 按批走，
+    /// 而这层接口只在 `RawSftpSession` 上公开；一条通道里的原始会话不能从 `SftpSession`
+    /// 里抠出来，所以列举单独开一条。元数据与传输仍走 `inner`，行为不变。
+    lister: Option<Arc<russh_sftp::client::RawSftpSession>>,
     /// 界面按下"取消"后置 true：单文件搬运也要能在半路停下，
     /// 不能只在每个文件之间看一眼标记（大文件一传半小时就取消不掉）。
     cancel: Option<Arc<AtomicBool>>,
@@ -498,6 +645,19 @@ impl Sftp {
                 .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
         });
         Ok(out)
+    }
+
+    /// 开一支读目录的走读器：有第二条列举通道就按批读，没有就退回「一次读完」。
+    pub async fn walk_dirs(&mut self, path: &str) -> Result<DirWalker, SshError> {
+        match self.lister.clone() {
+            Some(raw) => DirWalker::open(raw, path).await,
+            None => {
+                let items = self.list(path).await?;
+                Ok(DirWalker {
+                    kind: WalkKind::Eager { items: Some(items) },
+                })
+            }
+        }
     }
 
     /// 远端 → 本地。先写半截文件，传完再改名，避免中断留下半截文件冒充成品。

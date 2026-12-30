@@ -503,11 +503,25 @@ def main(argv=None):
         wait_for(lambda: app.js("fmode==='remote'"), 5, "切回远端栏")
         app.js("(async()=>{ await ls('/big'); return cur.total })()")
         wait_for(lambda: app.js("cur&&cur.cwd==='/big'&&(cur.rows||[]).length"), 15, "大目录列表")
+        # 首屏可以先给一页、剩下的后台接着读；「共 N 项」只在读完时才算数
+        wait_for(lambda: app.js("cur&&!cur.partial"), 20, "大目录读完")
         got_rows = app.js("(cur.rows||[]).length")
         got_total = app.js("cur.total")
         check("G5 首屏只取一页", got_rows == 200 and got_total == total_big, f"rows={got_rows} total={got_total}")
         head = app.js("document.getElementById('fcount-r').textContent")
         check("G5 列头报总量与已显示", "共 451 项" in (head or "") and "已显示 200" in (head or ""), str(head))
+        # 还没读完时不能报「共 N 项」——那个 N 只是已读到的条数
+        # 直接改 cur.partial 再画，命中过「改的那一毫秒里 cur 被计时器换掉」的抖动；
+        # 这里把 cur 整个换成一个 partial=true 的同形对象，画完再换回来——
+        # 判的还是 paintHead 的同一句契约（partial 时必须说「已载入 … 载入中」），但不跟实时状态抢。
+        head_mid = app.js("(()=>{const save=cur;"
+                          "cur={cwd:save.cwd,total:451,rows:save.rows,hidden:0,partial:true,id:save.id};"
+                          "paintHead('remote');"
+                          "const t=document.getElementById('fcount-r').textContent;"
+                          "cur=save;paintHead('remote');return t})()")
+        check("T23 读完前报「已载入 … 载入中」",
+              "已载入" in (head_mid or "") and "载入中" in (head_mid or "") and "共" not in (head_mid or ""),
+              str(head_mid))
 
         app.js("(()=>{const el=document.getElementById('files');el.scrollTop=el.scrollHeight;return el.scrollTop})()")
         wait_for(lambda: app.js("(cur.rows||[]).length>200"), 15, "滚动追加第二页")
@@ -516,7 +530,10 @@ def main(argv=None):
 
         # 排序：按大小升序时组内递增、目录恒在最前；再点一次翻成降序
         app.js("sortBy('size','remote')")
-        wait_for(lambda: app.js("flt.remote.sort==='size'&&(cur.rows||[]).length===200"), 12, "按大小排序")
+        # 排序要等整棵树读完再排（只排已读那一截会把还没读到的子目录排到页外），
+        # 所以等的是「排完这一页」而不是「点完这一下」
+        wait_for(lambda: app.js("flt.remote.sort==='size'&&(cur.rows||[]).length===200"
+                                "&&(cur.rows[0]||{}).is_dir"), 20, "按大小排序")
         dirs_first = app.js("(()=>{const rs=cur.rows||[];"
                             "return rs.length>1 && rs[0].is_dir && rs.filter(r=>r.is_dir).length===1})()")
         sizes = app.js("(cur.rows||[]).filter(r=>!r.is_dir).slice(0,5).map(r=>r.size)")
@@ -536,7 +553,9 @@ def main(argv=None):
         wait_for(lambda: app.js("!document.getElementById('file-find').hidden"), 5, "筛选行打开")
         app.js("(()=>{const q=document.getElementById('ff-q');q.value='f00';"
                "q.dispatchEvent(new Event('input'));return 'ok'})()")
-        wait_for(lambda: app.js("flt.remote.q==='f00'&&cur.total<451"), 15, "子串筛选生效")
+        # 等的是「命中集已经算完」：f00 在 /big 里是 10 条。原来只等 total<451，
+        # 会把读到一半那一刻的前缀也算数（那时 total=2），读出来的命中数就是假的。
+        wait_for(lambda: app.js("flt.remote.q==='f00'&&cur.total===10&&!cur.partial"), 15, "子串筛选生效")
         hit = app.js("cur.total")
         all_hit = app.js("(cur.rows||[]).every(r=>r.name.indexOf('f00')>=0)")
         cnt = app.js("document.getElementById('ff-count').textContent")
@@ -548,14 +567,16 @@ def main(argv=None):
         wait_for(lambda: app.js("flt.remote.mode==='regex'"), 8, "切到正则档")
         app.js("(()=>{const q=document.getElementById('ff-q');q.value='[unclosed';"
                "q.dispatchEvent(new Event('input'));return 'ok'})()")
-        wait_for(lambda: app.js("(document.getElementById('ff-count').textContent||'').indexOf('正则')>=0"), 15, "正则报错")
+        wait_for(lambda: app.js("(document.getElementById('ff-count').textContent||'').indexOf('正则写错了')>=0"), 15, "正则报错")
         bad = app.js("document.getElementById('ff-count').textContent")
         bad_cls = app.js("document.getElementById('ff-count').classList.contains('bad')")
         check("G5 正则写错当场报错", "正则写错了" in (bad or "") and bad_cls is True, str(bad))
 
-        # 关筛选：条件清空、列表回到全量
+        # 关筛选：条件清空、列表回到全量。等它读完再排一次——首屏那一页是按「读到哪排到哪」给的，
+        # 读完前子目录可能还没读进来，拿那一刻的行去点右键会点空。
         app.js("findClose()")
-        wait_for(lambda: app.js("flt.remote.q===''&&cur.total===451"), 15, "关筛选回到全量")
+        wait_for(lambda: app.js("flt.remote.q===''&&cur.total===451&&!cur.partial"
+                                "&&(cur.rows||[]).some(x=>x.name==='nested')"), 20, "关筛选回到全量")
         check("G5 关筛选复位", app.js("cur.total") == 451 and app.js("flt.remote.q") == "")
 
         # 目录大小：右键菜单里的入口 + 后端真走子树 + 结论落在行上

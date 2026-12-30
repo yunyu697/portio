@@ -37,6 +37,7 @@
 | `scripts/latency_proxy.py` | `python scripts/latency_proxy.py` | 给 SSH 端口加固定延迟的垫片（分片实测用，`alpha3_e2e.py` 也会起） | 量分片策略 |
 | `scripts/skin_spec_check.py` | `python scripts/skin_spec_check.py` | 注册值与皮肤 CSS 逐项对（61 项：令牌、控件高、弹窗宽、高亮带内缩、Windows 三钮、块级间距刻度、分段控件对齐、终端内衬与边界、门厅宽窗 1004 与缝 44 与断点 1100）；`:root[data-os=windows]` 在皮肤里有两块，合并取值 | 动样式令牌；RC 的 A77 每轮跑一次 |
 | `scripts/gate_layout_check.py` | `python scripts/gate_layout_check.py [--shots DIR]` | 门厅宽窗布局（T15，见 design-spec §21），6 条：1180/1920/2560 并两栏且缝≥40、内容宽到 1004 上限且左右对称、760×520 仍单列不溢出、空态不并栏、满 20 条不竖向滚动；读数来自装好的那份 exe + CDP。`--shots` 顺手把 1180×690（满 8 条）与 760×520（满 3 条）两档机侧原图存到给定目录，给「稿侧渲染 + 机侧截图」对稿用（图不写仓库） | 动门厅结构或宽窗布局；要对稿取机侧原图；RC 的 A76 每轮跑一次 | <!-- token-ok: --shots 是脚本参数，不是 CSS 令牌 -->
+| `scripts/perf_list.py` | `python scripts/perf_list.py` | 万级目录首屏实测（T23）：造 12,000 文件 + 20 目录（共 12,020 项），三轮各起一台应用 + 一台服务端，页面内计时 `sftp_list` / `ls('/huge')` / 滚到底第二页；测台按真 OpenSSH 口径（`LazySFTPServer` 在 OPENDIR 只取名字、每次 READDIR 现算 16 条），断言首屏与第二页中位都 ≤200 ms、每轮读完总量 12,020 | 动目录列举链路；RC 的 A78 每轮跑一次 |
 | `scripts/workarea_check.py` | `python scripts/workarea_check.py` | 核窄窗口 / 贴边 / 溢出这类几何判据 | 动布局 |
 | `scripts/settings_layout_check.py` | `python scripts/settings_layout_check.py` | 设置页八页的行几何（11 条，见 design-spec §9；A65 就是跑它） | 动了设置页任何一行 |
 | `scripts/refresh-icon-cache.ps1` | `pwsh -File scripts/refresh-icon-cache.ps1` | 救急用：停 Explorer → 删 `iconcache_*.db` → 重启 → `ie4uinit -show`（安装不再自动刷缓存，只在图标没更新时手动跑一次） | 装完新图标迟迟不生效 |
@@ -54,7 +55,8 @@
 `check_ui_wording.py`（界面文案正式化，A68；词表 25 条收「点一下 / 先删一条 / 语气词 / 第二人称」四类，宽词不误伤，内部串用 `wording-ok:` 交代），
 `settings_layout_check.py`（设置页八页的行几何，A65；11 条量的是几何不是色值——八页不溢出、行内开关控件右缘同一条线、不许有元素被压成窄条（宽<24 且高>60）、说明句与行名左缘齐、关于页值列同一左缘且行名与值首行上下齐、键位页三段共用同一对键位轨道、站点页说明与输入行间距≥6、八页同一个右缘，再切字号大+紧凑重量一遍）、
 `update_cycle_check.py`（更新整圈，A56）、`theme_live_check.py`（跟随系统，A57）、
-`skin_spec_check.py`（注册值与 CSS 对账，A77）、`gate_layout_check.py`（门厅宽窗，A76）。
+`skin_spec_check.py`（注册值与 CSS 对账，A77）、`gate_layout_check.py`（门厅宽窗，A76）、
+`perf_list.py`（万级目录首屏，A78）。
 
 ## `rc.py` 的三段接线（同一批改完）
 
