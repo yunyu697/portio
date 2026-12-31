@@ -43,6 +43,39 @@ import sys
 import tempfile
 import time
 
+
+def _kill_profile_procs(path: str) -> None:
+    """收掉还占着这份 profile 的 WebView2 子进程（按命令行里的 user-data-dir 认）。"""
+    if sys.platform != "win32":
+        return
+    q = path.replace("'", "''")
+    script = ("Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and "
+              "$_.CommandLine.Contains('%s') } | ForEach-Object { "
+              "Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }" % q)
+    try:
+        subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def _remove_tmp(path: str) -> bool:
+    """删临时 user data 目录：WebView2 子进程松手要时间，重试几次，删不掉就报出来。"""
+    for attempt in range(10):
+        if not os.path.exists(path):
+            return True
+        try:
+            shutil.rmtree(path, ignore_errors=False)
+        except OSError:
+            pass
+        if not os.path.exists(path):
+            return True
+        if attempt == 0:
+            _kill_profile_procs(path)
+        time.sleep(0.5)
+    print("  ! 临时目录删不掉，仍在盘上：%s" % path, flush=True)
+    return False
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
@@ -245,8 +278,12 @@ def run():
             proc.wait(timeout=8)
         except Exception:
             proc.kill()
+            try:
+                proc.wait(timeout=5)
+            except Exception:
+                pass
         # 临时 user data 目录：不可逆删除，不进回收站
-        shutil.rmtree(tmp, ignore_errors=True)
+        _remove_tmp(tmp)
 
     return res
 

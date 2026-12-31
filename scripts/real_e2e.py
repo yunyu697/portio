@@ -56,6 +56,7 @@ PROMPT_RE = re.compile(r"\S+@[^\s:]+:[^\s]*[$#]")
 REMOTE_CLEAN = []
 LOCAL_FILES = []
 LOCAL_DIRS = []
+LOCAL_EMPTY_DIRS = []
 
 
 def has_prompt(lines):
@@ -218,8 +219,20 @@ def clean_local():
             shutil.rmtree(d, ignore_errors=True)
         except Exception:
             pass
+    for d in LOCAL_EMPTY_DIRS:
+        try:
+            os.rmdir(d)
+        except OSError:
+            pass
+        parent = os.path.dirname(d)
+        if os.path.basename(parent) == "Portio":
+            try:
+                os.rmdir(parent)
+            except OSError:
+                pass
     LOCAL_FILES.clear()
     LOCAL_DIRS.clear()
+    LOCAL_EMPTY_DIRS.clear()
     REMOTE_CLEAN.clear()
 
 
@@ -415,6 +428,8 @@ def run_sftp(app, target):
                  and wsl_sha(target, f"{base}/{rt_name}") == sha_bytes(rt_data), str(st)[:120]):
         return
     local_dir = app.js("(async()=>{cur.localDir = cur.localDir || await localRoot(cur.t); return cur.localDir;})()")
+    if local_dir:
+        LOCAL_EMPTY_DIRS.append(local_dir)
     uid = sftp_enqueue(app, {"name": rt_name, "path": f"{base}/{rt_name}",
                              "size": len(rt_data), "is_dir": False}, "down", group=9103)
     st = sftp_wait_job(app, uid)
@@ -489,6 +504,8 @@ def run_sftp(app, target):
     if check("（准备）512 KB 下载源文件已上传到真盘", st.get("state") == "done"
              and wsl_sha(target, f"{base}/{rd_name}") == sha_bytes(rd_data), str(st)[:120]):
         local_dir = app.js("(async()=>{cur.localDir = cur.localDir || await localRoot(cur.t); return cur.localDir;})()")
+        if local_dir:
+            LOCAL_EMPTY_DIRS.append(local_dir)
         os.makedirs(local_dir or ".", exist_ok=True)
         part_local = os.path.join(local_dir, rd_name + ".portio-part")
         final_local = os.path.join(local_dir, rd_name)

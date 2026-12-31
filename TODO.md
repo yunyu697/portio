@@ -1,6 +1,6 @@
 # TODO（Portio 唯一待办清单）
 
-状态：**待办 36 · 进行中 1 · 待验收 0 · 已完成 27 · 挂账 7**
+状态：**待办 37 · 进行中 1 · 待验收 0 · 已完成 28 · 挂账 7**
 
 口径：全项目只有这一份清单，条目只增不删。`docs/roadmap.md`（F 编号与批次排期）、`docs/backlog.md`（点子）、
 `docs/ui-coverage.md`（界面条款覆盖）都是它的来源页，不再是待办的凭据；查「还剩多少事」只看本文。
@@ -35,6 +35,7 @@
 | T21 | 批 7 发版链与证据图收口（1.5.8-Alpha1） | 173 张证据图全量重拍、指纹 `0c1f2008b6213612` 逐张对上（A31）；tag `v1.5.8-Alpha1` → `82723b1`，Release 四资产回填（CI 的 setup 5,645,508 B / sha256 `2b04554721c5…`，A48）；整份 RC **53 项 53 通过 0 失败 0 未验**（1282.8s，退出码 0） | 已完成 1.5.8-Alpha1（`82723b1`） |
 | T22 | 收口 G9：门厅宽窗 / 窄窗的稿侧帧 + 按「稿侧渲染 + 机侧截图」对稿（1.5.9-Alpha1） | 稿 `design/portio-shell.html` frame A 改宽窗两栏、末帧补 760×520 单列，`frames.json` 登记 `gate-wide.png` / `gate-narrow.png`（A55 三张尺寸全对）；§21.1 差值表 10 个对象全 0 差（inner 1004 / conn 520 / side 440 / gap 44 / 版行 1004 右缘对齐 / 列表行高 32 / 窄窗 520 单列无溢出）；照图查出并修两处真缺陷（侧栏列表横滚、版行掉回 520）；A76 **8/8**、A77 61 项 0 不一致；单测 34 条 | 已完成 1.5.9-Alpha1 |
 | T27 | 去掉 WebView2 自带的右键菜单（终端区、空白处右击不再弹浏览器菜单；自绘菜单照常） | `no_native_context_menu` 建窗后设 `AreDefaultContextMenusEnabled(false)` 并读回 0（主窗日志：`WebView2 默认右键菜单已关闭（读回 0）`）；`ui/main.js` 捕获阶段兜底；fmt + clippy 绿，官方出包（exe/setup 重建） | 已完成（1.6.0-Alpha2；读回 0、fmt + clippy 绿、官方 NSIS 出包；证据图 173 张指纹 fa1d71bfd7f1f330；整份 RC 54 通过 / 0 失败 / 0 未验（1495.5 s，exit 0）） |
+| T30 | 临时文件清不干净：`%TEMP%` 攒了 715 个目录 + 13 个文件 ≈ 96.6 MB（`portio-wv2-*`、`portio_gate_*`、`gatelay-*`、`setgeom-*`、`portio-media` 等），因 `ignore_errors` 删锁住的 profile 静默失败、单测 mkdtemp 无收尾、媒体缓存测试不清理 | 清空存量；根因修复：`vdesktop.py` 退出重试删 profile + 收占用的 WebView2 子进程 + 跑前清 >3h 旧 `portio-wv2-*`；`test_release_gate.py` 建目录登记 + `tearDownModule/atexit` 清；`gate_layout_check.py` / `settings_layout_check.py` 删锁前收子进程并重试；`alpha3_e2e.py` 收尾只删本轮新增的 `portio-media`；`real_e2e.py` 清空的下载目录；`queue_shots.py` 清 tmp；`rc.py` 启动清扫纳入 `portio_gate_`/`gatelay-`/`setgeom-`。验证：相关单测 40 条全过、门厅布局 8/8、设置页几何 11/11、真 OpenSSH multi 6/6；跑完 `%TEMP%` 残留 0，全走不可逆删除 | 已完成（2026-12-31；清理 728 项 / 96.6 MB，复跑后 `%TEMP%` 残留 0） |
 
 ## 二、待验收
 

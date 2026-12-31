@@ -3,8 +3,10 @@
 以及 tag 与仓库版本不一致或后缀不认识时必须判失败（不能静默按正式版发包）。
 """
 
+import atexit
 import io
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -14,16 +16,37 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import release_gate as rg  # noqa: E402
 import version as vt  # noqa: E402
 
+_TMP_DIRS: list[str] = []
+
+
+def _cleanup_tmp_dirs() -> None:
+    for d in _TMP_DIRS:
+        shutil.rmtree(d, ignore_errors=True)
+    _TMP_DIRS.clear()
+
+
+def tearDownModule() -> None:
+    _cleanup_tmp_dirs()
+
+
+atexit.register(_cleanup_tmp_dirs)
+
+
+def _mk_root(ver: str | None = None) -> str:
+    d = tempfile.mkdtemp(prefix="portio_gate_")
+    _TMP_DIRS.append(d)
+    (Path(d) / "ui").mkdir(parents=True, exist_ok=True)
+    if ver is not None:
+        (Path(d) / "ui" / "index.html").write_text(
+            f'<span class="verchip">{ver}</span><span class="ver">{ver}</span>',
+            encoding="utf-8",
+        )
+    return d
+
 
 def make_root(ver: str) -> str:
     """造一个只有 ui/index.html 的最小仓库根。"""
-    d = tempfile.mkdtemp(prefix="portio_gate_")
-    (Path(d) / "ui").mkdir(parents=True, exist_ok=True)
-    (Path(d) / "ui" / "index.html").write_text(
-        f'<span class="verchip">{ver}</span><span class="ver">{ver}</span>',
-        encoding="utf-8",
-    )
-    return d
+    return _mk_root(ver)
 
 
 class ClassifyTest(unittest.TestCase):
@@ -85,7 +108,7 @@ class RepoVersionTest(unittest.TestCase):
         self.assertEqual(rg.repo_version(Path(root)), "9.9.9-RC7")
 
     def test_missing_span_fails(self):
-        d = tempfile.mkdtemp(prefix="portio_gate_")
+        d = _mk_root()
         (Path(d) / "ui").mkdir(parents=True, exist_ok=True)
         (Path(d) / "ui" / "index.html").write_text("<p>没有版本号</p>", encoding="utf-8")
         with self.assertRaises(rg.GateError):

@@ -140,8 +140,8 @@ def _std_handle(target, opened: list[int]) -> int:
     if target is not None and hasattr(target, "fileno"):
         return msvcrt.get_osfhandle(target.fileno())
     if target is None:
-        fd = os.open(os.path.join(tempfile.gettempdir(), "_portio-vd-app.log"),
-                     os.O_WRONLY | os.O_CREAT | os.O_APPEND)
+        # 别往 %TEMP% 落 _portio-vd-app.log：没给输出就丢弃，磁盘上不留垃圾
+        fd = os.open(os.devnull, os.O_WRONLY)
         opened.append(fd)
         return msvcrt.get_osfhandle(fd)
     raise TypeError(f"不认识的 stdout/stderr 参数：{target!r}")
@@ -197,6 +197,66 @@ def desktop_windows(pid: int) -> list[str]:
 
 
 
+_PROFILE_RELEASE_TRIES = 10
+_PROFILE_RELEASE_SLEEP = 0.3
+_PROFILE_STALE_HOURS = 3
+
+
+def _kill_profile_procs(path: str) -> None:
+    """收掉还占着这份 profile 的 WebView2 子进程（按命令行里的 user-data-dir 认）。"""
+    if sys.platform != "win32":
+        return
+    q = path.replace("'", "''")
+    script = ("Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and "
+              "$_.CommandLine.Contains('%s') } | ForEach-Object { "
+              "Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }" % q)
+    try:
+        subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def _remove_profile(path: str) -> bool:
+    """删一份一次性 profile：库文件可能还占着，重试几次，真删不掉就报出来。"""
+    for attempt in range(_PROFILE_RELEASE_TRIES):
+        if not os.path.exists(path):
+            return True
+        try:
+            shutil.rmtree(path, ignore_errors=False)
+        except OSError:
+            pass
+        if not os.path.exists(path):
+            return True
+        if attempt == 0:
+            _kill_profile_procs(path)
+        time.sleep(_PROFILE_RELEASE_SLEEP)
+    print(f"  ! 临时 profile 删不掉，仍在盘上：{path}", file=sys.stderr)
+    return False
+
+
+def _sweep_stale_profiles() -> None:
+    """上一局被杀掉/删失败留下的 portio-wv2-*：只认自己的前缀，只清够旧的。"""
+    root = tempfile.gettempdir()
+    now = time.time()
+    try:
+        names = os.listdir(root)
+    except OSError:
+        return
+    for name in names:
+        if not name.startswith("portio-wv2-"):
+            continue
+        path = os.path.join(root, name)
+        try:
+            if not os.path.isdir(path):
+                continue
+            if (now - os.path.getmtime(path)) / 3600 < _PROFILE_STALE_HOURS:
+                continue
+        except OSError:
+            continue
+        _remove_profile(path)
+
+
 def isolate_webview_profile(env: dict | None) -> dict | None:
     """把 WebView2 的浏览器 profile 换成一次性目录，再交给进程。
 
@@ -213,6 +273,10 @@ def isolate_webview_profile(env: dict | None) -> dict | None:
     """
     if env is None or os.environ.get("PORTIO_E2E_SHARED_PROFILE"):
         return env
+    global _stale_swept
+    if not _stale_swept:
+        _stale_swept = True
+        _sweep_stale_profiles()
     env = dict(env)
     env.setdefault("WEBVIEW2_USER_DATA_FOLDER", tempfile.mkdtemp(prefix="portio-wv2-"))
     _profiles.append(env["WEBVIEW2_USER_DATA_FOLDER"])
@@ -222,10 +286,11 @@ def isolate_webview_profile(env: dict | None) -> dict | None:
 def _sweep_profiles() -> None:
     for path in _profiles:
         if path and os.path.isdir(path):
-            shutil.rmtree(path, ignore_errors=True)
+            _remove_profile(path)
 
 
 _profiles: list[str] = []
+_stale_swept = False
 atexit.register(_sweep_profiles)
 
 

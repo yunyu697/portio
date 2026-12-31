@@ -5,7 +5,7 @@
 
 用法：python scripts/queue_shots.py（先在 target/release 有产物）
 """
-import os, sys, time, json, tempfile, base64
+import os, shutil, sys, time, json, tempfile, base64
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, "scripts"))
@@ -137,4 +137,5 @@ finally:
     if kh_old is not None:
         with open(kh_path, "wb") as f:
             f.write(kh_old)
+    shutil.rmtree(tmp, ignore_errors=True)
     print("done")

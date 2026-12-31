@@ -532,7 +532,7 @@ PROFILE_RELEASE_SLEEP = 0.5
 PROFILE_STALE_HOURS = 6
 # e2e / perf / shots 那些临时目录整族按岁数清：被杀掉的局不会自己收（DT-2805）。
 # 3 小时够把「另一局正在跑的」放过——一局最长的也不过一小时。
-E2E_TEMP_PREFIX = "portio-"
+E2E_TEMP_PREFIX = ("portio-", "portio_gate_", "gatelay-", "setgeom-")
 E2E_TEMP_STALE_HOURS = 3
 CREATED_PROFILES: list[Path] = []
 LEAKED_PROFILES: list[Path] = []
@@ -662,16 +662,16 @@ def sweep_stale_profiles(root: Path | None = None, now: float | None = None,
 def sweep_stale_e2e_temps(root: Path | None = None, now: float | None = None,
                           stale_hours: float = E2E_TEMP_STALE_HOURS,
                           release=release_profile) -> tuple[int, int]:
-    """整族 `portio-*` 临时目录按岁数扫一遍，返回（清掉几个 / 放回多少字节）。
+    """整族 `portio-*` / `gatelay-*` / `setgeom-*` 临时目录按岁数扫一遍，返回（清掉几个 / 放回多少字节）。
 
-    profile 那几类有各自的收尾（release_profile），可 e2e / perf / shots 的临时目录只靠
+    profile 那几类有各自的收尾（release_profile），可 e2e / perf / shots / 布局门禁的临时目录只靠
     `atexit` / `finally`——被 taskkill 掉的局（超时、断 CDP、脚本半路炸）这两条都不跑，
     于是每被杀一次就留一份 12k 文件的目录。攒到 2026-12-30 有 441 份、CPU 常驻 90%+，
     量出来的性能数全是别人的耗时（DT-2805）。所以开跑前连着一族一起按岁数清。
     """
     root = Path(root) if root is not None else temp_root()
     count = freed = 0
-    for p in profile_dirs(root, (E2E_TEMP_PREFIX,), now, stale_hours):
+    for p in profile_dirs(root, E2E_TEMP_PREFIX, now, stale_hours):
         size = profile_bytes(p)
         if release(p, sleep=lambda _s: None):
             count += 1

@@ -732,6 +732,41 @@ def socks5(port, host, dport, atyp=3):
     return s
 
 
+def _media_cache_snapshot():
+    """记下跑之前 portio-media 里已有的文件，收尾只删这轮新落进来的。"""
+    root = os.path.join(tempfile.gettempdir(), "portio-media")
+    existed = os.path.isdir(root)
+    files = set()
+    if existed:
+        for base, _dirs, names in os.walk(root):
+            for n in names:
+                files.add(os.path.join(base, n))
+    return root, existed, files
+
+
+def _clean_new_media_cache(root, existed, before):
+    if not os.path.isdir(root):
+        return
+    for base, dirs, names in os.walk(root, topdown=False):
+        for n in names:
+            p = os.path.join(base, n)
+            if p not in before:
+                try:
+                    os.remove(p)
+                except OSError:
+                    pass
+        for n in dirs:
+            try:
+                os.rmdir(os.path.join(base, n))
+            except OSError:
+                pass
+    if not existed:
+        try:
+            os.rmdir(root)
+        except OSError:
+            pass
+
+
 def main():
     ap = argparse.ArgumentParser(description="Alpha3 真链路端到端")
     ap.add_argument("--json", metavar="PATH", help="把逐条结果落成 JSON（供 rc.py 分组读取）")
@@ -746,6 +781,7 @@ def main():
         if not free_port(port):
             raise SystemExit(f"{port} 被占用了，先放掉再跑")
 
+    media_root, media_root_existed, media_before = _media_cache_snapshot()
     tmp = tempfile.mkdtemp(prefix="portio-a3-")
     root = os.path.join(tmp, "remote")
     ldir = os.path.join(tmp, "local")
@@ -7690,6 +7726,7 @@ return {okc,gone,blank,a:ra,b:rb}})()""" % (json.dumps(iso_a), json.dumps(iso_b)
             pass
         restore_bytes(keep)
         time.sleep(0.6)
+        _clean_new_media_cache(media_root, media_root_existed, media_before)
         shutil.rmtree(tmp, ignore_errors=True)
 
     bad = [c for c in checks if not c[1]]
