@@ -5,7 +5,14 @@
 
 ## [Unreleased]
 
-下一版在整理中；最近发布的改动见下方 `[1.6.0-Alpha1]`。
+### Fixed
+
+- WebView2 自带的右键菜单（「重新加载 / 另存为 / 打印 / 检查…」）去掉：Rust 侧在建窗后把
+  `ICoreWebView2Settings::SetAreDefaultContextMenusEnabled(false)` 设上并读回核对（`no_native_context_menu`，主窗与
+  「在新窗口打开」的新窗都过一遍），页面侧再加一条捕获阶段的 `contextmenu` 兜底；标签、标签组、文件行、抽屉、分栏柄
+  这些自绘菜单照常弹。终端区右击不再弹浏览器菜单。
+
+最近发布的改动见下方 `[1.6.0-Alpha1]`。
 
 ## [1.6.0-Alpha1] - 2026-12-30
 

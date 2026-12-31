@@ -16,6 +16,11 @@ const IS_SUB_WIN = WIN_LABEL !== "main";
 const winKey = (k) => (IS_SUB_WIN ? `${k}::${WIN_LABEL}` : k);
 window.__portioWin = WIN_LABEL;
 
+// WebView 自带的右键菜单一律不要：右键只用页面里自绘的菜单（标签、文件行、抽屉、分栏柄），
+// 没自绘的地方右击就当没发生。Windows 上 Rust 侧已把 WebView2 默认菜单关掉，
+// 这条是其它平台与兜底；捕获阶段只挡默认，自绘菜单在元素上的 contextmenu 监听照常跑。
+document.addEventListener("contextmenu", (e) => e.preventDefault(), true);
+
 const S = new Map();   // id → 会话
 let cur = null;
 const store = new Map();   // user@host:port → 记录

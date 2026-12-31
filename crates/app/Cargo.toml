@@ -27,6 +27,8 @@ tauri-plugin-notification = "2"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Ole", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
+# 关 WebView2 自带右键菜单要用到 ICoreWebView2Settings；版本跟 Cargo.lock 里 tauri/wry 带进来的那版对齐
+webview2-com = "0.39"
 
 # 原生拖出（拖到资源管理器）：WebView2 自己发不出文件拖源，桌面端借 OLE 的 DoDragDrop。
 [target.'cfg(any(target_os = "windows", target_os = "macos"))'.dependencies]

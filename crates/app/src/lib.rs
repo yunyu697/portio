@@ -269,6 +269,62 @@ fn round_corners(win: &tauri::WebviewWindow, app: &tauri::AppHandle) {
     }
 }
 
+/// 关掉 WebView2 自带的右键菜单（「重新加载 / 另存为 / 打印 / 检查…」那一套）。
+/// Portio 的右键全在页面里自绘（标签、标签组、文件行、抽屉、分栏柄），没自绘的地方右击就是
+/// 误触或空白处，原生菜单盖上来只会抢焦点、露出浏览器味；关的只是 WebView2 的默认菜单，
+/// `contextmenu` 事件照发，自绘菜单不受影响。主窗与后来新开的窗口都要过这一遍。
+fn no_native_context_menu(win: &tauri::WebviewWindow, app: &tauri::AppHandle) {
+    #[cfg(target_os = "windows")]
+    {
+        let handle = app.clone();
+        if let Err(e) = win.with_webview(move |wv| unsafe {
+            let res = wv
+                .controller()
+                .CoreWebView2()
+                .and_then(|w| w.Settings())
+                .and_then(|s| {
+                    s.SetAreDefaultContextMenusEnabled(false)?;
+                    // 读回一遍：设置调用成功不等于值真落上了，日志里留个读数好核对
+                    let mut on: i32 = -1;
+                    // 读回参数是 windows-result 的 BOOL（repr(transparent) 的 i32），按指针转过去
+                    s.AreDefaultContextMenusEnabled(&mut on as *mut i32 as *mut _)?;
+                    Ok(on)
+                });
+            match res {
+                Ok(0) => diag::write_entry(
+                    &handle,
+                    "info",
+                    "setup",
+                    "WebView2 默认右键菜单已关闭（读回 0）",
+                ),
+                Ok(v) => diag::write_entry(
+                    &handle,
+                    "warn",
+                    "setup",
+                    &format!("WebView2 默认右键菜单没关掉：读回 {v}"),
+                ),
+                Err(err) => diag::write_entry(
+                    &handle,
+                    "warn",
+                    "setup",
+                    &format!("关 WebView2 默认右键菜单失败：{err}"),
+                ),
+            }
+        }) {
+            diag::write_entry(
+                app,
+                "warn",
+                "setup",
+                &format!("关 WebView2 默认右键菜单没排上：{e}"),
+            );
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (win, app);
+    }
+}
+
 /// 多窗口的登记表：窗口序号 + 新窗起来时要连哪一台。
 ///
 /// 要连的站点不能塞进 URL：那会把用户名、跳板、日志模板一起摊在地址栏与日志里，
@@ -333,6 +389,7 @@ async fn window_open(
         }
     };
     round_corners(&win, &app);
+    no_native_context_menu(&win, &app);
     // 关窗只收这扇窗的会话：窗口销毁是后端事件，前端有没有机会说话都不影响。
     let handle = app.clone();
     let lab = label.clone();
@@ -567,6 +624,7 @@ pub fn run() {
             };
             // 圆角与后续新窗同一遍处理（见 round_corners）
             round_corners(&win, app.handle());
+            no_native_context_menu(&win, app.handle());
             // 调试时想开 devtools 就设 PORTIO_DEVTOOLS=1，默认不自动弹，免得挡住窗口截图与演示。
             // 注意 open_devtools 只在 debug 构建里存在，所以用属性宏而不是 cfg! 宏：
             // cfg! 是运行期布尔，Release 编译时这行代码仍然要参与编译，会直接报 E0599。
