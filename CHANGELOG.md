@@ -5,14 +5,19 @@
 
 ## [Unreleased]
 
+下一版在整理中；最近发布的改动见下方 `[1.6.0-Alpha2]`。
+
+## [1.6.0-Alpha2] - 2026-12-31
+
+Portio 的右键全在页面里自绘（标签、标签组、文件行、抽屉、分栏柄），但没自绘的地方——终端区、空白处——
+右击弹出的还是 WebView2 自带那套浏览器菜单（「重新加载 / 另存为 / 打印 / 检查…」），盖上来只会抢焦点。
+
 ### Fixed
 
-- WebView2 自带的右键菜单（「重新加载 / 另存为 / 打印 / 检查…」）去掉：Rust 侧在建窗后把
-  `ICoreWebView2Settings::SetAreDefaultContextMenusEnabled(false)` 设上并读回核对（`no_native_context_menu`，主窗与
-  「在新窗口打开」的新窗都过一遍），页面侧再加一条捕获阶段的 `contextmenu` 兜底；标签、标签组、文件行、抽屉、分栏柄
-  这些自绘菜单照常弹。终端区右击不再弹浏览器菜单。
-
-最近发布的改动见下方 `[1.6.0-Alpha1]`。
+- WebView2 自带的右键菜单去掉：Rust 侧在建窗后把 `ICoreWebView2Settings::SetAreDefaultContextMenusEnabled(false)`
+  设上并读回核对（`no_native_context_menu`，主窗与「在新窗口打开」的新窗都过一遍），页面侧再加一条捕获阶段的
+  `contextmenu` 兜底；标签、标签组、文件行、抽屉、分栏柄这些自绘菜单照常弹。终端区右击不再弹浏览器菜单。
+  `crates/app` 新增 `webview2-com = "0.39"` 依赖（版本与 Cargo.lock 里 tauri/wry 带进来的那版对齐）。
 
 ## [1.6.0-Alpha1] - 2026-12-30
 
