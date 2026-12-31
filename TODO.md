@@ -34,7 +34,7 @@
 | T15 | 诊断第④条「门厅式单列首屏」：宽屏留白过大 | 宽窗并两栏（内容宽 1004 + 缝 44 + 断点 1100，无最近连接不并栏）、窄窗 760×520 仍单列；`gate_layout_check.py`（A76）真机 6/6；`skin_spec_check.py` 61 项 0 不一致（A77） | 已完成 1.5.8-Alpha1 |
 | T21 | 批 7 发版链与证据图收口（1.5.8-Alpha1） | 173 张证据图全量重拍、指纹 `0c1f2008b6213612` 逐张对上（A31）；tag `v1.5.8-Alpha1` → `82723b1`，Release 四资产回填（CI 的 setup 5,645,508 B / sha256 `2b04554721c5…`，A48）；整份 RC **53 项 53 通过 0 失败 0 未验**（1282.8s，退出码 0） | 已完成 1.5.8-Alpha1（`82723b1`） |
 | T22 | 收口 G9：门厅宽窗 / 窄窗的稿侧帧 + 按「稿侧渲染 + 机侧截图」对稿（1.5.9-Alpha1） | 稿 `design/portio-shell.html` frame A 改宽窗两栏、末帧补 760×520 单列，`frames.json` 登记 `gate-wide.png` / `gate-narrow.png`（A55 三张尺寸全对）；§21.1 差值表 10 个对象全 0 差（inner 1004 / conn 520 / side 440 / gap 44 / 版行 1004 右缘对齐 / 列表行高 32 / 窄窗 520 单列无溢出）；照图查出并修两处真缺陷（侧栏列表横滚、版行掉回 520）；A76 **8/8**、A77 61 项 0 不一致；单测 34 条 | 已完成 1.5.9-Alpha1 |
-| T27 | 去掉 WebView2 自带的右键菜单（终端区、空白处右击不再弹浏览器菜单；自绘菜单照常） | `no_native_context_menu` 建窗后设 `AreDefaultContextMenusEnabled(false)` 并读回 0（主窗日志：`WebView2 默认右键菜单已关闭（读回 0）`）；`ui/main.js` 捕获阶段兜底；fmt + clippy 绿，官方出包（exe/setup 重建） | 已完成（1.6.0-Alpha2；读回 0、fmt + clippy 绿、官方 NSIS 出包；证据图 173 张指纹 fa1d71bfd7f1f330） |
+| T27 | 去掉 WebView2 自带的右键菜单（终端区、空白处右击不再弹浏览器菜单；自绘菜单照常） | `no_native_context_menu` 建窗后设 `AreDefaultContextMenusEnabled(false)` 并读回 0（主窗日志：`WebView2 默认右键菜单已关闭（读回 0）`）；`ui/main.js` 捕获阶段兜底；fmt + clippy 绿，官方出包（exe/setup 重建） | 已完成（1.6.0-Alpha2；读回 0、fmt + clippy 绿、官方 NSIS 出包；证据图 173 张指纹 fa1d71bfd7f1f330；整份 RC 54 通过 / 0 失败 / 0 未验（1495.5 s，exit 0）） |
 
 ## 二、待验收
 

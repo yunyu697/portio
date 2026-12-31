@@ -8,7 +8,7 @@
 `docs/scripts.md`（脚本台账：谁在跑、什么时候跑），
 这里只留结论与口径。
 
-- 当前版本：**1.6.0-Alpha2**（T27：WebView2 自带的右键菜单去掉——Rust 侧 `no_native_context_menu` 建窗后设 `AreDefaultContextMenusEnabled(false)` 并读回 0（主窗与「在新窗口打开」新窗都过），`ui/main.js` 捕获阶段 `contextmenu` 兜底；日志读回「WebView2 默认右键菜单已关闭（读回 0）」；fmt + clippy 绿、官方 NSIS 出包）
+- 当前版本：**1.6.0-Alpha2**（T27：WebView2 自带的右键菜单去掉——Rust 侧 `no_native_context_menu` 建窗后设 `AreDefaultContextMenusEnabled(false)` 并读回 0（主窗与「在新窗口打开」新窗都过），`ui/main.js` 捕获阶段 `contextmenu` 兜底；日志读回「WebView2 默认右键菜单已关闭（读回 0）」；fmt + clippy 绿、官方 NSIS 出包；证据图 173 张指纹 fa1d71bfd7f1f330；整份 RC 54 项 54 通过 / 0 失败 / 0 未验（1495.5 s））
 - 上一版：**1.6.0-Alpha1**（T24：换视角有了即时反馈——点掩码 / 筛选 / 列头排序那一瞬 `ls()` 先把旧行收起、列头写「载入中…」，等整棵目录读完再上屏；失败把旧行放回去。e2e 在 `await` 之前读 DOM，断「点下去行数 0、`viewPending` 真、列头载入中」，与远端快慢无关；顺带把三处靠旧行断言的 e2e 改成等「列完」再读，避免换成假绿；顺带修掉偶发卡在「0 项 · 载入中」永挂——更早发出的列举晚到达时原先先写界面状态再查序号，新筛选结果被冲掉且观察器没人起；现在过期回包一个字段都不碰，观察器单次轮询失败最多重试 6 次。整份 RC 54 项 54 通过 / 0 失败 / 0 未验（1201.2 s））
 - 再上一版：**1.5.10-Alpha1**（T23 捡回 G1：SFTP 目录列举单开第二条 subsystems 通道，`DirWalker` 按批读、`Registry.dirs` 留快照给 `sftp_list(reuse)` 复用，列头读完前写「已载入 N 项 · 载入中」；本机 12,020 项目录首屏 1129 → 126 ms（测台同口径成本 85 ms，净值 41 ms）、第二页 765 → 56 ms、读满 3.27 s、三轮总量全对 12,020；门禁新增 A78（`scripts/perf_list.py`，lazy SFTP 测台三轮各起一台应用））
 - 再上一版：**1.5.9-Alpha1**（T22 收口 G9：门厅补上宽窗两栏 / 窄窗单列两张稿侧帧并入库，对稿按「稿侧渲染 + 机侧截图」两张原图逐项比，§21.1 出差值表；照图查出两处真缺陷并修——右栏列表因 `.list li` 的 −8 负边距挂出横向滚动条、版行漏认领 `grid-area: ver` 掉回 520 宽被挤进左栏；A76 由 6 条加到 8 条（侧栏无横滚、版行横跨两栏），`--shots` 可存机侧原图）
